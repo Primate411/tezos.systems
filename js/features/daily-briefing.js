@@ -4106,7 +4106,6 @@ export async function initHotTodayIsland(stats, xtzPrice) {
   wireHotTodayVisibility();
   if (hotTodaySurfaceVisible()) {
     renderHotTodayState('loading', mergedStats);
-    void refreshNftPulse();
   }
   wireNetworkContextNavigation(island);
   wireHotTodayRealtime();
@@ -4128,6 +4127,7 @@ export async function updateHotTodayIsland(stats, xtzPrice) {
   // a brief bounded settle window so the ticker pops in once with its leading
   // headline set instead of flashing a partial strip and shifting moments later.
   if (!hotTodayHasRendered && pulseHasConfirmedStats(mergedStats)) {
+    if (hotTodaySurfaceVisible()) void refreshNftPulse();
     await withTimeout(Promise.allSettled([
       loadGeneratedMilestoneCatalog(),
       resolveExactBlockMilestoneMoment(mergedStats),
