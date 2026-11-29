@@ -629,12 +629,14 @@ async function init({ applyInitialRoute = true, initialChamber = '' } = {}) {
     // Network Health period scan since initNetworkHealth() just started one).
     refreshInBackground({ forceNetworkHealth: false });
 
-    // Only fetch 30d Supabase history for sparklines when stat cards are visible.
+    // Only fetch 30d Supabase history for sparklines when stat cards or chamber sparklines are visible.
     if (areSparklinesVisible()) {
         ensureAppFeature('history').then(() => {
             addCardHistoryButtons?.();
             updateSparklines?.();
         }).catch(() => {});
+    } else {
+        observeSparklineVisibility();
     }
 
     // Setup sparkline refresh interval (visibility-gated and display-gated)
@@ -3276,8 +3278,37 @@ function updateTz4ChamberTile(stats) {
     }
 }
 
+let sparklineVisibilityObserver = null;
+
 function areSparklinesVisible() {
-    return localStorage.getItem(STATS_VISIBLE_KEY) === 'true';
+    if (localStorage.getItem(STATS_VISIBLE_KEY) === 'true') return true;
+    const canvases = document.querySelectorAll('canvas.sparkline-chart');
+    for (const canvas of canvases) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) return true;
+    }
+    return false;
+}
+
+function observeSparklineVisibility() {
+    if (sparklineVisibilityObserver || typeof IntersectionObserver !== 'function') return;
+    const canvases = document.querySelectorAll('canvas.sparkline-chart');
+    if (!canvases.length) return;
+    sparklineVisibilityObserver = new IntersectionObserver((entries) => {
+        const visible = entries.some((entry) => (
+            entry.isIntersecting
+            && entry.boundingClientRect.width > 0
+            && entry.boundingClientRect.height > 0
+        ));
+        if (!visible) return;
+        sparklineVisibilityObserver?.disconnect();
+        sparklineVisibilityObserver = null;
+        ensureAppFeature('history').then(() => {
+            addCardHistoryButtons?.();
+            updateSparklines?.();
+        }).catch(() => {});
+    }, { threshold: 0.01 });
+    canvases.forEach((canvas) => sparklineVisibilityObserver.observe(canvas));
 }
 
 function syncLiveSparklineMetrics(stats) {
