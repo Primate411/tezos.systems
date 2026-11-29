@@ -7,9 +7,9 @@
  * Loaded from index.html as <script src="..."></script> (no defer/async).
  */
 (function () {
-    var DEFAULT = 'aurora';
-    var THEME_CSS_VERSION = '703';
-    var VALID = ['aurora', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'valley', 'warzone'];
+    var DEFAULT = 'valley';
+    var THEME_CSS_VERSION = '704';
+    var VALID = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
     var THEME_FONTS = {
         aurora: ['Chakra+Petch:wght@400;600;700'],
         matrix: ['Share+Tech+Mono'],

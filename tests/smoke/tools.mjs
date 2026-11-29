@@ -1118,9 +1118,10 @@ export function createToolsSmokeSuites({
     assert(response?.ok(), `widget builder: failed with HTTP ${response?.status()}`);
     await page.locator('#preview-frame').waitFor({ state: 'visible', timeout: 10000 });
     await expectCount(page, '#widget-type-grid .widget-type-btn', 8, 'widget builder type buttons');
+    await expectCount(page, '#theme-grid .theme-btn[data-theme="valley"]', 1, 'widget builder valley theme');
     await expectCount(page, '#theme-grid .theme-btn[data-theme="aurora"]', 1, 'widget builder aurora theme');
     await expectCount(page, '#theme-grid .theme-btn[data-theme="transparent"]', 1, 'widget builder transparent theme');
-    await page.waitForFunction(() => new URL(document.querySelector('#preview-frame')?.src || location.href).searchParams.get('theme') === 'aurora', null, { timeout: 5000 });
+    await page.waitForFunction(() => new URL(document.querySelector('#preview-frame')?.src || location.href).searchParams.get('theme') === 'valley', null, { timeout: 5000 });
 
     for (const label of ['Custom Accent Color', 'Custom accent color hex value', 'Width (px)', 'Height (px)', 'Refresh Interval (seconds)', 'Baker Address']) {
       assert(await page.getByLabel(label, { exact: true }).count() === 1, `widget builder: missing unique accessible label ${label}`);

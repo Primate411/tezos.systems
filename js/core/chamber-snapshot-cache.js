@@ -9,6 +9,8 @@ const ROOMS = new Set(['capital', 'ecosystem', 'minerals', 'metals', 'uranium', 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const STORAGE_TIMEOUT_MS = 350;
+const CACHE_SHA256_HEX = /^[0-9a-f]{64}$/i;
+const cacheEncoder = new TextEncoder();
 
 function accessRecord(key, record) {
     return new Promise((resolve) => {
@@ -64,12 +66,13 @@ export function createChamberSnapshotCache({ key, validateSnapshot, validateSumm
                     const record = await accessRecord(key);
                     const age = Date.now() - record?.storedAt;
                     if (record?.version !== 1 || !Number.isFinite(age) || age < 0 || age > MAX_AGE_MS
-                        || typeof record.text !== 'string' || new TextEncoder().encode(record.text).length > MAX_BYTES
-                        || await sha256Text(record.text) !== record.fileSha256) return null;
+                        || typeof record.text !== 'string' || cacheEncoder.encode(record.text).length > MAX_BYTES) return null;
+                    const actualSha256 = await sha256Text(record.text);
+                    if (actualSha256 !== record.fileSha256) return null;
                     const snapshot = await validateSnapshot(JSON.parse(record.text));
                     if (snapshot.generatedAt !== record.generatedAt) return null;
                     const summary = record.summary && validateSummary ? await validateSummary(record.summary) : null;
-                    await assertSnapshotMatchesProjection(snapshot, record.text, summary && receiptFor(summary));
+                    await assertSnapshotMatchesProjection(snapshot, record.text, summary && receiptFor(summary), { fileSha256: actualSha256 });
                     return { snapshot, summary };
                 } catch { return null; } // A corrupt cache is a miss, never a broken room.
             })();
@@ -77,15 +80,18 @@ export function createChamberSnapshotCache({ key, validateSnapshot, validateSumm
         },
         // Call only after the normal schema, semantic hash, and exact projection
         // checks have succeeded. Retain original bytes and clocks for rechecking.
-        async save(text, summary = null) {
+        async save(text, summary = null, { snapshot = null, fileSha256 = null } = {}) {
             try {
-                if (new TextEncoder().encode(text).length > MAX_BYTES) return;
-                const snapshot = JSON.parse(text);
+                if (cacheEncoder.encode(text).length > MAX_BYTES) return;
+                const parsed = snapshot || JSON.parse(text);
+                const digest = typeof fileSha256 === 'string' && CACHE_SHA256_HEX.test(fileSha256)
+                    ? fileSha256.toLowerCase()
+                    : await sha256Text(text);
                 await accessRecord(key, {
                     version: 1, text, summary,
-                    generatedAt: snapshot.generatedAt,
+                    generatedAt: parsed.generatedAt,
                     storedAt: Date.now(),
-                    fileSha256: await sha256Text(text)
+                    fileSha256: digest
                 });
             } catch { /* Storage is an optimization, never a rendering dependency. */ }
         }

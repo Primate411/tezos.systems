@@ -62,7 +62,7 @@ const PRICE_FETCH_TIMEOUT_MS = 2500;
 const MILESTONE_FETCH_TIMEOUT_MS = 2800;
 const MILESTONE_RECEIPT_TIMEOUT_MS = 10000;
 const MILESTONE_CATALOG_URL = '/data/milestone-catalog.json';
-const HOT_TODAY_LIVE_TICK_MS = 1000;
+const HOT_TODAY_LIVE_TICK_MS = 15000;
 const HOT_TODAY_INITIAL_TIMEOUT_MS = 20000;
 const HOT_SIGNAL_RENDER_THROTTLE_MS = 1000;
 const HOT_SIGNAL_RENDER_CAP = 12;
@@ -856,7 +856,11 @@ function requestExactMilestoneMoment({ key, url, level, target, current }) {
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), MILESTONE_RECEIPT_TIMEOUT_MS);
   let verified = false;
-  const receipt = fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal })
+  const receipt = fetch(url, {
+    headers: { Accept: 'application/json' },
+    signal: controller.signal,
+    __tezosSystemsSurface: pulseTickerElement()
+  })
     .then(response => response.ok ? response.json() : null)
     .then((block) => {
       const createdAt = Date.parse(block?.timestamp || '');
@@ -4102,11 +4106,15 @@ export async function initHotTodayIsland(stats, xtzPrice) {
   wireHotTodayVisibility();
   if (hotTodaySurfaceVisible()) {
     renderHotTodayState('loading', mergedStats);
+    void refreshNftPulse();
   }
   wireNetworkContextNavigation(island);
   wireHotTodayRealtime();
   schedulePulseHistoryLoad();
-  await withTimeout(loadReleaseRadarSignal(), 2500);
+  await Promise.all([
+    withTimeout(loadReleaseRadarSignal(), 2500),
+    withTimeout(loadGeneratedMilestoneCatalog(), 1500)
+  ]);
   if (mergedStats?.cycle) await updateHotTodayIsland(mergedStats, xtzPrice);
 }
 
@@ -4116,12 +4124,19 @@ export async function updateHotTodayIsland(stats, xtzPrice) {
   if (!mergedStats?.cycle) return;
   lastXtzPrice = xtzPrice;
   lastLiveCandidateFingerprint = '';
-  // Current confirmed signals do not depend on optional briefing enrichment
-  // (whales, exact milestones, or the reader's baker). Publish them on cold
-  // start; the complete briefing then reconciles quietly into the same ticker.
-  if (!hotTodayHasRendered && pulseHasConfirmedStats(mergedStats)
-    && getLiveCandidateSignals(mergedStats).length) {
-    renderToHotIsland(mergedStats.cycle, [], mergedStats);
+  // On cold load, give fast exact-milestone verification and catalog readiness
+  // a brief bounded settle window so the ticker pops in once with its leading
+  // headline set instead of flashing a partial strip and shifting moments later.
+  if (!hotTodayHasRendered && pulseHasConfirmedStats(mergedStats)) {
+    await withTimeout(Promise.allSettled([
+      loadGeneratedMilestoneCatalog(),
+      resolveExactBlockMilestoneMoment(mergedStats),
+      resolveExactCycleMilestoneMoment(mergedStats)
+    ]), 900);
+    if (!hotTodayHasRendered && pulseHasConfirmedStats(mergedStats)
+      && getLiveCandidateSignals(mergedStats).length) {
+      renderToHotIsland(mergedStats.cycle, [], mergedStats);
+    }
   }
   try {
     const briefing = await generate(mergedStats, xtzPrice);

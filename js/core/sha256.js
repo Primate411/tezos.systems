@@ -35,11 +35,13 @@ function rotateRight(value, distance) {
     return (value >>> distance) | (value << (32 - distance));
 }
 
+const SHARED_TEXT_ENCODER = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+
 function utf8Bytes(value) {
     const text = String(value);
-    if (typeof TextEncoder !== 'undefined') {
+    if (SHARED_TEXT_ENCODER) {
         try {
-            return new TextEncoder().encode(text);
+            return SHARED_TEXT_ENCODER.encode(text);
         } catch {
             // Continue with the equivalent UTF-8 encoder below.
         }
@@ -170,17 +172,43 @@ export function sha256FallbackHex(value) {
     return bytesToHex(digest);
 }
 
+const RECENT_TEXT_DIGEST_LIMIT = 4;
+const RECENT_TEXT_DIGEST_TTL_MS = 5000;
+const recentTextDigests = new Map();
+
+function rememberTextDigest(text, hex) {
+    if (recentTextDigests.size >= RECENT_TEXT_DIGEST_LIMIT) {
+        const oldestKey = recentTextDigests.keys().next().value;
+        const oldest = recentTextDigests.get(oldestKey);
+        if (oldest?.timer) clearTimeout(oldest.timer);
+        recentTextDigests.delete(oldestKey);
+    }
+    const timer = typeof setTimeout === 'function'
+        ? setTimeout(() => { recentTextDigests.delete(text); }, RECENT_TEXT_DIGEST_TTL_MS)
+        : null;
+    timer?.unref?.();
+    recentTextDigests.set(text, { hex, timer });
+}
+
 export async function sha256Text(value, { subtle = globalThis.crypto?.subtle } = {}) {
     const text = String(value);
+    const useMemo = subtle === globalThis.crypto?.subtle;
+    if (useMemo) {
+        const hit = recentTextDigests.get(text);
+        if (hit) return hit.hex;
+    }
+    let hex = '';
     if (subtle?.digest) {
         try {
             const digest = new Uint8Array(await subtle.digest('SHA-256', utf8Bytes(text)));
-            if (digest.length === 32) return bytesToHex(digest);
+            if (digest.length === 32) hex = bytesToHex(digest);
         } catch {
             // A deterministic fallback still verifies the exact same receipt.
         }
     }
-    return sha256FallbackHex(text);
+    if (!hex) hex = sha256FallbackHex(text);
+    if (useMemo) rememberTextDigest(text, hex);
+    return hex;
 }
 
 // Consumers use ?serialization=1 to avoid reusing a pre-serializer module in

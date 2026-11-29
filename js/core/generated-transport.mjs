@@ -7,7 +7,15 @@ export const MAX_GENERATED_SOURCE_BYTES = 4 * 1024 * 1024;
 const MAX_NODES = 500_000;
 const MAX_DEPTH = 64;
 const MAX_SHAPES = 2048;
-const bytes = value => new TextEncoder().encode(value).length;
+const textEncoder = new TextEncoder();
+const bytes = value => textEncoder.encode(value).length;
+const primitiveJsonLowerBound = item => {
+    if (item === null) return 4;
+    const kind = typeof item;
+    if (kind === 'string') return item.length + 2;
+    if (kind === 'boolean') return item ? 4 : 5;
+    return String(item).length;
+};
 const assert = (condition, message) => {
     if (!condition) throw new Error(`Generated transport: ${message}`);
 };
@@ -64,7 +72,7 @@ export async function decodeGeneratedTransport(text, path, sha256Text) {
     const envelope = JSON.parse(text);
     // Older deployments and controlled fixtures may still supply expanded JSON.
     // Callers retain their original schema, content, and exact-file checks.
-    if (!object(envelope) || !Object.hasOwn(envelope, 'transport')) return { value: envelope, text };
+    if (!object(envelope) || !Object.hasOwn(envelope, 'transport')) return { value: envelope, text, fileSha256: null };
     assert(envelope.transport === GENERATED_TRANSPORT_VERSION, 'unsupported version');
     const source = envelope.source;
     assert(object(source) && source.path === sourcePath(path), 'wrong source identity');
@@ -90,7 +98,7 @@ export async function decodeGeneratedTransport(text, path, sha256Text) {
         if (!Array.isArray(item)) {
             assert(item === null || ['string', 'boolean'].includes(typeof item)
                 || (typeof item === 'number' && Number.isFinite(item)), 'invalid encoded value');
-            charge(JSON.stringify(item).length);
+            charge(primitiveJsonLowerBound(item));
             return item;
         }
         const id = item[0], length = item.length - 1;
@@ -111,6 +119,7 @@ export async function decodeGeneratedTransport(text, path, sha256Text) {
     const value = decode(envelope.data);
     const sourceText = `${JSON.stringify(value, null, source.indent)}\n`;
     assert(bytes(sourceText) === source.bytes, 'source byte length mismatch');
-    assert(await sha256Text(sourceText) === source.sha256, 'source SHA-256 mismatch');
-    return { value, text: sourceText };
+    const actualSha256 = await sha256Text(sourceText);
+    assert(actualSha256 === source.sha256, 'source SHA-256 mismatch');
+    return { value, text: sourceText, fileSha256: actualSha256 };
 }

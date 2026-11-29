@@ -8,7 +8,7 @@ const SHA256_HEX = /^[0-9a-f]{64}$/i;
  * semantic content hash and the byte-for-byte file digest: either mismatch can
  * indicate a partial deploy, proxy skew, or a stale intermediary response.
  */
-export async function assertSnapshotMatchesProjection(snapshot, sourceText, receipt, { label = 'Snapshot' } = {}) {
+export async function assertSnapshotMatchesProjection(snapshot, sourceText, receipt, { label = 'Snapshot', fileSha256 = null } = {}) {
     if (!receipt) return snapshot;
 
     const expectedContentHash = String(receipt.contentHash || '');
@@ -23,7 +23,9 @@ export async function assertSnapshotMatchesProjection(snapshot, sourceText, rece
         throw new Error(`${label} does not match the launcher projection content receipt.`);
     }
 
-    const actualFileSha256 = await sha256Text(sourceText);
+    const actualFileSha256 = typeof fileSha256 === 'string' && SHA256_HEX.test(fileSha256)
+        ? fileSha256
+        : await sha256Text(sourceText);
     if (actualFileSha256.toLowerCase() !== expectedFileSha256.toLowerCase()) {
         throw new Error(`${label} does not match the launcher projection exact-file receipt.`);
     }

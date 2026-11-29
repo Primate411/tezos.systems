@@ -28,7 +28,7 @@
     <!-- AI/Agent discoverability -->
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
     <meta name="googlebot" content="index, follow">
-    <meta name="theme-color" content="#0a0a14">
+    <meta name="theme-color" content="#171A12">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     
     <!-- Content Security Policy -->
@@ -40,7 +40,7 @@
     <!-- Critical font: always needed -->
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <!-- Theme fonts are injected by theme-preload.js for the active theme only. -->
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet"></noscript>
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"></noscript>
     
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -51,35 +51,25 @@
     <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#45E0C8">
     <link rel="manifest" href="/site.webmanifest">
 
-    <link rel="stylesheet" href="css/styles.min.css?v=703">
-    <link id="shell-extras-css" rel="stylesheet" href="css/shell-extras.min.css?v=703">
-    <link rel="stylesheet" href="css/loading.min.css?v=703">
-    <link id="hero-search-css" rel="stylesheet" href="css/hero-search.min.css?v=703">
-    <link rel="stylesheet" href="css/site-map.min.css?v=703">
+    <link rel="stylesheet" href="css/styles.min.css?v=704">
+    <link id="shell-extras-css" rel="stylesheet" href="css/shell-extras.min.css?v=704">
+    <link rel="stylesheet" href="css/loading.min.css?v=704">
+    <link id="hero-search-css" rel="stylesheet" href="css/hero-search.min.css?v=704">
+    <link rel="stylesheet" href="css/site-map.min.css?v=704">
     <link id="hen-shared-css" rel="stylesheet" href="css/hen-mode.min.css?v=100">
     <script src="js/core/hen-init.js?v=83" defer></script>
 
     <!-- Modulepreload critical JS for parallel fetch -->
     <link rel="modulepreload" href="js/core/tzkt-throttle.js">
-    <link rel="modulepreload" href="js/core/app.js?v=703">
+    <link rel="modulepreload" href="js/core/app.js?v=704">
     <link rel="modulepreload" href="js/core/api.js">
     <link rel="modulepreload" href="js/core/config.js">
     <link rel="modulepreload" href="js/core/data-assets.js">
     <link rel="modulepreload" href="js/core/utils.js">
-    <link rel="modulepreload" href="js/core/wallet.js">
-    <link rel="modulepreload" href="js/core/my-tezos-entries.mjs">
-    <link rel="modulepreload" href="js/core/my-tezos-models.mjs">
-    <link rel="modulepreload" href="js/core/my-tezos-db.mjs">
-    <link rel="modulepreload" href="js/core/my-tezos-request-broker.mjs">
     <link rel="modulepreload" href="js/ui/animations.js">
     <link rel="modulepreload" href="js/ui/share.js">
     <link rel="modulepreload" href="js/ui/wayfinder.js">
-    <link rel="modulepreload" href="js/features/my-tezos.js?v=703">
-    <link rel="modulepreload" href="js/features/my-tezos-portfolio.js">
-    <link rel="modulepreload" href="js/features/my-tezos-portfolio-model.mjs">
-    <link rel="modulepreload" href="js/features/my-tezos-tabs.mjs">
-    <link rel="modulepreload" href="js/features/my-tezos-memory.mjs">
-    <link rel="modulepreload" href="js/features/my-baker.js">
+    <link rel="modulepreload" href="js/features/my-tezos.js?v=704">
 
     <!-- JSON-LD Structured Data -->
     <script type="application/ld+json">
@@ -254,28 +244,16 @@
     }
     </script>
     <!-- GoatCounter Analytics -->
-    <script src="js/core/goatcounter-init.js"></script>
+    <script src="js/core/goatcounter-init.js" defer></script>
     <script data-goatcounter="https://tezsys.goatcounter.com/count"
             src="//gc.zgo.at/count.js" async></script>
-    <!-- Price Intelligence Structured Data -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "Tezos Systems",
-      "url": "https://tezos.systems",
-      "description": "Live Tezos blockchain dashboard with price intelligence, staking analytics, and network health monitoring.",
-      "applicationCategory": "FinanceApplication",
-      "operatingSystem": "Web"
-    }
-    </script>
 </head>
 <body>
     <!-- Apply saved/default theme before first paint to prevent the theme flash.
          Classic (render-blocking) external script — CSP forbids inline scripts,
          and ES modules are deferred so they'd paint first. -->
-    <script src="js/core/theme-preload.js?v=703"></script>
-    <script src="js/core/home-layout-preload.js?v=703"></script>
+    <script src="js/core/theme-preload.js?v=704"></script>
+    <script src="js/core/home-layout-preload.js?v=704"></script>
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="top-utility-row">
     <div id="corner-gift-tray" class="corner-gift-tray" aria-label="Corner tools">
@@ -3026,9 +3004,9 @@
 
 
     <!-- Load app as module -->
-    <script type="module" src="js/effects/theme-loader.js?v=703"></script>
-    <script type="module" src="js/effects/valley-loader.js?v=703"></script>
-    <script type="module" src="js/core/app.js?v=703"></script>
+    <script type="module" src="js/effects/theme-loader.js?v=704"></script>
+    <script type="module" src="js/effects/valley-loader.js?v=704"></script>
+    <script type="module" src="js/core/app.js?v=704"></script>
     <!-- My Baker Info Modal -->
     <div class="modal-overlay" id="my-baker-modal" aria-hidden="true">
         <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="my-baker-modal-title" tabindex="-1">
@@ -3181,8 +3159,6 @@
         </div>
     </div>
 
-    <script type="module" src="js/ui/gauge.js"></script>
-    <script type="module" src="js/features/price.js"></script>
     <!-- Moments Toast Container -->
     <div id="moments-toast-container"></div>
 

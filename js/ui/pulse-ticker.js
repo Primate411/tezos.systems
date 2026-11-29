@@ -13,11 +13,13 @@ let signals = [];
 let heldSignalId = '';
 let heldAnchorRun = 'live';
 let lastPhase = 0;
+let lastMeasuredRunWidth = 0;
 let runFitsViewport = false;
 let sectionIsIntersecting = true;
 let leaveTimer = null;
 let resizeTimer = null;
 let durationFrame = null;
+let revealTimer = null;
 let coarseHoldScrollY = 0;
 let intersectionObserver = null;
 let bodyClassObserver = null;
@@ -89,7 +91,15 @@ function escapedSignalId(value) {
   return globalThis.CSS?.escape ? CSS.escape(text) : text.replace(/(["\\])/g, '\\$1');
 }
 
-function applyDuration(phase = lastPhase) {
+function clearReveal(section = pulseTickerElement()) {
+  if (revealTimer) {
+    window.clearTimeout(revealTimer);
+    revealTimer = null;
+  }
+  if (section?.dataset.pulseReveal) delete section.dataset.pulseReveal;
+}
+
+function applyDuration(phase = lastPhase, { force = false } = {}) {
   const section = pulseTickerElement();
   const viewport = section?.querySelector('#pulse-ticker-viewport');
   const track = viewport?.querySelector('[data-pulse-track]');
@@ -98,19 +108,34 @@ function applyDuration(phase = lastPhase) {
   const seconds = measureDuration(track);
   const restoreStartedAt = performance.now();
   const runWidth = run.getBoundingClientRect().width;
+  const hadLiveAnimation = Boolean(track.getAnimations?.()[0]);
+  const widthChanged = Math.abs(runWidth - lastMeasuredRunWidth) > 1;
   runFitsViewport = runWidth <= viewport.clientWidth + 1;
-  if (seconds > 0) section.style.setProperty('--pulse-ticker-duration', `${seconds}s`);
+  const needsTimingSync = force || !hadLiveAnimation || widthChanged;
+  if (seconds > 0 && needsTimingSync) {
+    section.style.setProperty('--pulse-ticker-duration', `${seconds}s`);
+    lastMeasuredRunWidth = runWidth;
+  }
   updateMotionMode();
-  restorePhase(track, phase);
-  if (durationFrame !== null) window.cancelAnimationFrame(durationFrame);
-  durationFrame = window.requestAnimationFrame(() => {
+  if (durationFrame !== null) {
+    window.cancelAnimationFrame(durationFrame);
     durationFrame = null;
-    if (!track.isConnected) return;
-    const elapsedPhase = section.dataset.pulseMotion === 'running' && seconds > 0
-      ? (performance.now() - restoreStartedAt) / (seconds * 1000)
-      : 0;
-    restorePhase(track, (phase + elapsedPhase) % 1);
-  });
+  }
+  if (!needsTimingSync) return;
+  // Flush the updated custom property so animation.effect.getTiming().duration
+  // reflects the new run width synchronously before restoring phase.
+  if (hadLiveAnimation && widthChanged) void track.offsetWidth;
+  restorePhase(track, phase);
+  if (!track.getAnimations?.()[0] && section.dataset.pulseMotion !== 'static') {
+    durationFrame = window.requestAnimationFrame(() => {
+      durationFrame = null;
+      if (!track.isConnected) return;
+      const elapsedPhase = section.dataset.pulseMotion === 'running' && seconds > 0
+        ? (performance.now() - restoreStartedAt) / (seconds * 1000)
+        : 0;
+      restorePhase(track, (phase + elapsedPhase) % 1);
+    });
+  }
 }
 
 function truncateAtWord(value, limit = 72) {
@@ -401,7 +426,7 @@ export function mountPulseTicker() {
       resizeTimer = null;
       const track = section.querySelector('[data-pulse-track]');
       const phase = capturePhase(track);
-      applyDuration(phase);
+      applyDuration(phase, { force: true });
       if (heldSignalId) {
         const held = signals.find(signal => signal.id === heldSignalId);
         if (held) renderShelf(held);
@@ -414,6 +439,11 @@ export function mountPulseTicker() {
   wireMediaChange(hoverQuery, () => {
     if (heldSignalId) coarseHoldScrollY = window.scrollY;
   });
+  document.fonts?.ready?.then(() => {
+    if (!signals.length || !section.isConnected) return;
+    const track = section.querySelector('[data-pulse-track]');
+    applyDuration(capturePhase(track));
+  }).catch(() => {});
   updateMotionMode();
   return section;
 }
@@ -425,8 +455,9 @@ export function renderPulseTicker(nextSignals, { hasRendered = false } = {}) {
   mountPulseTicker();
   const cleanSignals = Array.isArray(nextSignals) ? nextSignals.filter(signal => signal?.text) : [];
   if (!cleanSignals.length) return;
+  const enteringFromLoading = !hasRendered && section.dataset.pulseState === 'loading';
   const previousTrack = viewport.querySelector('[data-pulse-track]');
-  const phase = capturePhase(previousTrack);
+  const phase = enteringFromLoading ? 0 : capturePhase(previousTrack);
   signals = cleanSignals;
   const liveHtml = signals.map((signal, index) => buildItem(signal, { index })).join('');
   const echoHtml = signals.map((signal, index) => buildItem(signal, { echo: true, index })).join('');
@@ -435,13 +466,27 @@ export function renderPulseTicker(nextSignals, { hasRendered = false } = {}) {
       <div class="pulse-ticker-run" data-pulse-run="live" data-quiet-key="pulse-live">${liveHtml}</div>
       <div class="pulse-ticker-run pulse-ticker-run-echo" data-pulse-run="echo" data-quiet-key="pulse-echo" aria-hidden="true">${echoHtml}</div>
     </div>`;
-  if (hasRendered && viewport.childElementCount) quietlySyncHtml(viewport, tickerHtml);
-  else viewport.innerHTML = tickerHtml;
+  if (hasRendered && viewport.childElementCount) {
+    clearReveal(section);
+    quietlySyncHtml(viewport, tickerHtml);
+  } else {
+    lastMeasuredRunWidth = 0;
+    lastPhase = 0;
+    delete viewport.dataset.quietRefreshSettled;
+    viewport.innerHTML = tickerHtml;
+    if (enteringFromLoading && !reducedMotionQuery?.matches) {
+      clearReveal(section);
+      section.dataset.pulseReveal = 'entering';
+      revealTimer = window.setTimeout(() => clearReveal(section), 640);
+    } else {
+      clearReveal(section);
+    }
+  }
   section.hidden = false;
   section.dataset.pulseState = 'ready';
   section.setAttribute('aria-busy', 'false');
   section.setAttribute('aria-live', hasRendered ? 'off' : 'polite');
-  applyDuration(phase);
+  applyDuration(phase, { force: enteringFromLoading });
   if (heldSignalId) {
     const held = signals.find(signal => signal.id === heldSignalId);
     if (held) renderShelf(held);
@@ -455,6 +500,9 @@ export function renderPulseTickerState(state, copy = {}) {
   if (!section || !viewport || pulseTickerHidden(section)) return;
   mountPulseTicker();
   releasePulseTicker();
+  clearReveal(section);
+  lastMeasuredRunWidth = 0;
+  lastPhase = 0;
   signals = [];
   const loading = state === 'loading';
   const route = String(copy.route || '#pulse');

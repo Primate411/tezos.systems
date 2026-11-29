@@ -135,9 +135,15 @@ let closeNetworkHealthChamber, initNetworkHealth, refreshNetworkHealth;
 let initHeroSearch;
 import { initSiteWayfinder } from '../ui/wayfinder.js';
 
+const pendingHistoryMetrics = new Map();
 // Legacy controllers can open without fetching or initializing the dashboard graph.
 const APP_FEATURE_LOADERS = {
-    'history': () => loadChamberFeature('history', { initialize: false }).then(module => { ({ closeCycleHistoryChamber, initHistoryModal, updateSparklines, addCardHistoryButtons, setLatestLiveMetric, openCardHistoryModal } = module); return module; }),
+    'history': () => loadChamberFeature('history', { initialize: false }).then(module => {
+        ({ closeCycleHistoryChamber, initHistoryModal, updateSparklines, addCardHistoryButtons, setLatestLiveMetric, openCardHistoryModal } = module);
+        for (const [metric, value] of pendingHistoryMetrics) setLatestLiveMetric?.(metric, value);
+        pendingHistoryMetrics.clear();
+        return module;
+    }),
     'governance-alerts': () => importAppFeatureModule('governance-alerts', '../features/governance-alerts.js').then(module => { ({ initGovernanceAlerts } = module); return module; }),
     'whales': () => importAppFeatureModule('whales', '../features/whales.js').then(module => { ({ initWhaleTracker } = module); return module; }),
     'sleeping-giants': () => importAppFeatureModule('sleeping-giants', '../features/sleeping-giants.js').then(module => { ({ initSleepingGiants } = module); return module; }),
@@ -162,7 +168,20 @@ const APP_FEATURE_LOADERS = {
 const appFeaturePromises = new Map();
 const appFeatureModules = new Map();
 const appFeatureAttempts = new Map();
-const OPTIONAL_APP_FEATURES = new Set(['calculator', 'comparison', 'state-of-tezos', 'native-explorer']);
+const OPTIONAL_APP_FEATURES = new Set([
+    'calculator',
+    'comparison',
+    'state-of-tezos',
+    'native-explorer',
+    'history',
+    'whales',
+    'sleeping-giants',
+    'baker-report-card',
+    'upgrade-effect',
+    'price-intelligence',
+    'rewards-tracker',
+    'moments'
+]);
 const initializedOptionalFeatures = new Set();
 let latestComparisonStats = {};
 
@@ -457,19 +476,35 @@ async function init({ applyInitialRoute = true, initialChamber = '' } = {}) {
     safe('governanceAlerts', initGovernanceAlerts);
     safe('protocolHistoryChamber', initProtocolHistoryChamber);
     safe('protocolHistoryHeaderLauncher', initProtocolHistoryHeaderLauncher);
-    safe('cycleHistoryChamber', () => initStaticChamberEntry('history', initHistoryModal));
     
     // Initialize changelog modal
     safe('changelog', initChangelog);
     
-    // Initialize card history buttons
-    safe('cardHistory', addCardHistoryButtons);
-    
-    // Initialize whale tracker
-    safe('whaleTracker', () => initWhaleTracker({ legacyUi: false }));
-    
-    // Initialize sleeping giants
-    safe('sleepingGiants', () => initSleepingGiants({ legacyUi: false }));
+    // Lightweight data bridges avoid eagerly loading Whale/Giants modules at boot.
+    safe('whaleTrackerBridge', () => {
+        if (!window.whaleTracker) {
+            window.whaleTracker = {
+                get transactions() { return []; },
+                get snapshot() { return { transactions: [], updatedAt: null, error: null }; },
+                refresh: () => ensureAppFeature('whales').then(() => initWhaleTracker({ legacyUi: false })).then(() => window.whaleTracker?.refresh?.()),
+                toggle: () => ensureAppFeature('whales').then(module => module.toggleWhaleTracker?.())
+            };
+        }
+    });
+    safe('sleepingGiantsBridge', () => {
+        if (!window.sleepingGiantsData) {
+            let storedAwakenings = [];
+            try {
+                const parsed = JSON.parse(localStorage.getItem('tezos-sleeping-giants-awakenings') || '[]');
+                if (Array.isArray(parsed)) storedAwakenings = parsed;
+            } catch { /* Ignore storage errors. */ }
+            window.sleepingGiantsData = {
+                get giants() { return []; },
+                get awakenings() { return storedAwakenings; },
+                get snapshot() { return { giants: [], awakenings: storedAwakenings, updatedAt: null, error: null }; }
+            };
+        }
+    });
 
     // Initialize price bar
     safe('priceBar', initPriceBar);
@@ -490,10 +525,22 @@ async function init({ applyInitialRoute = true, initialChamber = '' } = {}) {
     // Initialize My Baker
     safe('myBaker', initMyBaker);
 
-    // Initialize Rewards Calculator
-    safe('bakerReportCard', initBakerReportCard);
+    // Only load legacy Baker Report Card observer when legacy #my-baker-section is used without the drawer.
+    safe('bakerReportCard', () => {
+        if (document.getElementById('my-baker-section') && !document.getElementById('drawer-baker')) {
+            ensureAppFeature('baker-report-card').then(() => initBakerReportCard?.()).catch(() => {});
+        }
+    });
 
-    safe('momentsTimeline', initMomentsTimeline);
+    // Only load Moments timeline eagerly when saved moments already exist.
+    safe('momentsTimeline', () => {
+        try {
+            const raw = localStorage.getItem('tezos-systems-moments');
+            if (raw && raw !== '[]') {
+                ensureAppFeature('moments').then(() => initMomentsTimeline?.()).catch(() => {});
+            }
+        } catch { /* Ignore storage errors. */ }
+    });
     safe('comparisonToggle', initComparisonToggle);
     safe('cyclePulse', () => initCyclePulse({}));
     safe('dailyBriefing', () => initDailyBriefing({}, 0));
@@ -501,7 +548,7 @@ async function init({ applyInitialRoute = true, initialChamber = '' } = {}) {
     safe('rewardsTracker', () => {
         if (localStorage.getItem('tezos-systems-my-baker-address')) {
             const p = parseFloat(document.querySelector('.price-value')?.textContent?.replace(/[^0-9.]/g, '')) || 0;
-            initRewardsTracker(state.currentStats || {}, p);
+            ensureAppFeature('rewards-tracker').then(() => initRewardsTracker?.(state.currentStats || {}, p)).catch(() => {});
         }
     });
     safe('navButtons', initNavButtons);
@@ -542,6 +589,9 @@ async function init({ applyInitialRoute = true, initialChamber = '' } = {}) {
     
     // Only render cached full stats if the user enabled Network Stats.
     const statsWanted = localStorage.getItem(STATS_VISIBLE_KEY) === 'true';
+    if (statsWanted) {
+        import('../ui/gauge.js').catch(() => {});
+    }
     if (cachedStats && statsWanted) {
         debugLog('⚡ Rendering cached data instantly');
         statsDataLoaded = true;
@@ -570,18 +620,28 @@ async function init({ applyInitialRoute = true, initialChamber = '' } = {}) {
     }
     if (cachedStats) updateTz4ChamberTile(cachedStats);
 
-    // Check API health (non-blocking)
-    checkApiHealth().then(health => debugLog('API Health:', health));
+    // Check API health only when debug diagnostics are explicitly enabled.
+    if (localStorage.getItem('tezos-systems-debug') === 'true') {
+        checkApiHealth().then(health => debugLog('API Health:', health));
+    }
 
-    // Fetch hero data + conditional full stats
-    refreshInBackground();
+    // Fetch hero data + conditional full stats (skip forcing a second
+    // Network Health period scan since initNetworkHealth() just started one).
+    refreshInBackground({ forceNetworkHealth: false });
 
-    // Initialize history features
-    updateSparklines(); // Don't await - let it load in background
+    // Only fetch 30d Supabase history for sparklines when stat cards are visible.
+    if (areSparklinesVisible()) {
+        ensureAppFeature('history').then(() => {
+            addCardHistoryButtons?.();
+            updateSparklines?.();
+        }).catch(() => {});
+    }
 
-    // Setup sparkline refresh interval (visibility-gated)
+    // Setup sparkline refresh interval (visibility-gated and display-gated)
     setInterval(() => {
-        if (document.visibilityState === 'visible') updateSparklines();
+        if (document.visibilityState === 'visible' && areSparklinesVisible()) {
+            ensureAppFeature('history').then(() => updateSparklines?.()).catch(() => {});
+        }
     }, REFRESH_INTERVALS.sparkline);
 
     // Setup refresh interval
@@ -704,7 +764,7 @@ function showDeltasPanel(deltas) {
 /**
  * Refresh data in background without showing loading states
  */
-async function refreshInBackground({ includeHeavy = true } = {}) {
+async function refreshInBackground({ includeHeavy = true, forceNetworkHealth = true } = {}) {
     debugLog(`🔄 Fetching ${includeHeavy ? 'full' : 'headline'} data in background...`);
     
     try {
@@ -762,8 +822,8 @@ async function refreshInBackground({ includeHeavy = true } = {}) {
         const bgXtzPrice = parseFloat(document.querySelector(".price-value")?.textContent?.replace(/[^0-9.]/g, "")) || 0;
         updateDailyBriefing(comparisonStats, bgXtzPrice);
         updateHotTodayIsland(comparisonStats, bgXtzPrice);
-        updateRewardsTracker(comparisonStats, bgXtzPrice);
-        updatePriceIntelligence(comparisonStats, bgXtzPrice);
+        updateRewardsTracker?.(comparisonStats, bgXtzPrice);
+        updatePriceIntelligence?.(comparisonStats, bgXtzPrice);
 
         if (!fullStatsPublished) {
             state.lastUpdate = statsObservationDate(heroStats);
@@ -782,7 +842,7 @@ async function refreshInBackground({ includeHeavy = true } = {}) {
             refreshMyBaker({ quiet: true });
             callLoadedChamberFeature('leaderboard', 'refreshLeaderboard', { quiet: true });
             refreshMyTezos();
-            refreshNetworkHealth({ force: true });
+            if (forceNetworkHealth) refreshNetworkHealth({ force: true });
             state.lastHeavyRefreshAt = Date.now();
         }
 
@@ -829,6 +889,7 @@ async function refresh() {
         if (isPriceIntelligenceSelected()) {
             const piPrice = parseFloat(document.querySelector('.price-value')?.textContent?.replace(/[^0-9.]/g, '')) || 0;
             try {
+                await ensureAppFeature('price-intelligence');
                 await initPriceIntelligence(state.currentStats, piPrice);
             } catch (err) {
                 console.warn('[price-intel] failed to initialize:', err);
@@ -1150,7 +1211,7 @@ async function updateStats(newStats) {
 
     // Detect milestones by comparing old vs new
     if (oldStats && Object.keys(oldStats).length > 0) {
-        checkMoments(oldStats, newStats);
+        ensureAppFeature('moments').then(() => checkMoments?.(oldStats, newStats)).catch(() => {});
     }
 
     // Update about modal with live data
@@ -1168,7 +1229,7 @@ async function updateStats(newStats) {
     const xtzPrice = parseFloat(document.querySelector(".price-value")?.textContent?.replace(/[^0-9.]/g, "")) || 0;
     updateDailyBriefing(state.currentStats, xtzPrice);
     updateHotTodayIsland(state.currentStats, xtzPrice);
-    updateRewardsTracker(state.currentStats, xtzPrice);
+    updateRewardsTracker?.(state.currentStats, xtzPrice);
 
     // Update page title with live stats
     updatePageTitle(state.currentStats);
@@ -1601,9 +1662,9 @@ function initMyTezosButton() {
         const addr = e.detail?.address;
         if (addr) {
             const p = parseFloat(document.querySelector(".price-value")?.textContent?.replace(/[^0-9.]/g, "")) || 0;
-            initRewardsTracker(state.currentStats || {}, p);
+            ensureAppFeature('rewards-tracker').then(() => initRewardsTracker?.(state.currentStats || {}, p)).catch(() => {});
         } else {
-            destroyRewardsTracker();
+            destroyRewardsTracker?.();
         }
     });
     window.addEventListener('storage', (e) => {
@@ -1920,7 +1981,7 @@ function initLazyChamberLaunchers() {
     }
 
     Object.entries(CHAMBER_FEATURES).forEach(([entryId, config]) => {
-        if (['health', 'history', 'my', 'anthology', 'chambers'].includes(entryId)) return;
+        if (['health', 'my', 'anthology', 'chambers'].includes(entryId)) return;
         const card = chamberEntryNode(entryId);
         if (card) {
             card.dataset.chamberEntryId = entryId;
@@ -3215,6 +3276,10 @@ function updateTz4ChamberTile(stats) {
     }
 }
 
+function areSparklinesVisible() {
+    return localStorage.getItem(STATS_VISIBLE_KEY) === 'true';
+}
+
 function syncLiveSparklineMetrics(stats) {
     if (!stats) return;
 
@@ -3225,11 +3290,14 @@ function syncLiveSparklineMetrics(stats) {
         if (rawValue === null || rawValue === undefined || rawValue === '') continue;
         const value = Number(rawValue);
         if (!Number.isFinite(value)) continue;
-        setLatestLiveMetric(metric, value);
+        if (setLatestLiveMetric) setLatestLiveMetric(metric, value);
+        else pendingHistoryMetrics.set(metric, value);
         hasMetric = true;
     }
 
-    if (hasMetric) updateSparklines();
+    if (hasMetric && areSparklinesVisible()) {
+        ensureAppFeature('history').then(() => updateSparklines?.()).catch(() => {});
+    }
 }
 
 // ==========================================
@@ -3269,6 +3337,11 @@ function initTezosStatsToggle() {
             const newStats = await fetchAllStats();
             saveStats(newStats);
             await updateStats(newStats);
+            import('../ui/gauge.js').catch(() => {});
+            ensureAppFeature('history').then(() => {
+                addCardHistoryButtons?.();
+                updateSparklines?.();
+            }).catch(() => {});
             state.lastUpdate = statsObservationDate(newStats);
             updateLastRefreshTime();
             reportDataQuality(newStats);
@@ -3361,6 +3434,7 @@ function initPriceIntelToggle() {
         if (newState && !piInitialized) {
             const piPrice = parseFloat(document.querySelector('.price-value')?.textContent?.replace(/[^0-9.]/g, '')) || 0;
             try {
+                await ensureAppFeature('price-intelligence');
                 await initPriceIntelligence(state.currentStats || {}, piPrice);
                 piInitialized = true;
             } catch (err) {
@@ -3378,6 +3452,7 @@ function initPriceIntelToggle() {
             if (!isPriceIntelligenceSelected()) return;
             const piPrice = parseFloat(document.querySelector('.price-value')?.textContent?.replace(/[^0-9.]/g, '')) || 0;
             try {
+                await ensureAppFeature('price-intelligence');
                 await initPriceIntelligence(state.currentStats || {}, piPrice);
                 piInitialized = true;
             } catch (err) {
@@ -4693,7 +4768,7 @@ function initUptimeClock() {
             if (!chartButton) return;
             const key = chartButton.dataset.openCardHistory || explainActiveKey;
             closeTopContinuityExplanation();
-            openCardHistoryModal(key, 'all');
+            ensureAppFeature('history').then(() => openCardHistoryModal(key, 'all')).catch(() => {});
         });
         topContinuityPanel.appendChild(explain);
         return explain;
@@ -5377,10 +5452,10 @@ function renderProtocolTimeline(protocols) {
             && previousProtocolName !== currentProtocol.name;
         if (activatedInSession) {
             triggerProtocolActivationCeremony(previousProtocolName, currentProtocol.name, upgradeCount);
-            checkMoments(
+            ensureAppFeature('moments').then(() => checkMoments?.(
                 { upgradeCount: previousUpgradeCount, currentProtocolName: previousProtocolName },
                 { upgradeCount, currentProtocolName: currentProtocol.name }
-            );
+            )).catch(() => {});
         } else if (headerProtocolEl) {
             headerProtocolEl.textContent = currentProtocol.name;
         }
@@ -5408,7 +5483,7 @@ function renderProtocolTimeline(protocols) {
     // detach focus or collapse an Impact panel the reader already opened.
     if (timelineEl.dataset.protocolTimelineSignature === timelineSignature
         && timelineEl.querySelector(':scope > .timeline-track')) {
-        initUpgradeEffect();
+        ensureAppFeature('upgrade-effect').then(() => initUpgradeEffect?.()).catch(() => {});
         return;
     }
     
@@ -5455,7 +5530,7 @@ function renderProtocolTimeline(protocols) {
     initRichTooltips(protocols, timelineEl, renderGeneration);
     
     // Initialize Upgrade Effect chart (toggle below timeline)
-    initUpgradeEffect();
+    ensureAppFeature('upgrade-effect').then(() => initUpgradeEffect?.()).catch(() => {});
     
 }
 
@@ -7384,6 +7459,11 @@ function applyDeepLink() {
         if (toggle?.dataset.openChamber === 'network-pulse') {
             localStorage.setItem(STATS_VISIBLE_KEY, 'true');
             sections.forEach((section) => { section.style.display = ''; });
+            import('../ui/gauge.js').catch(() => {});
+            ensureAppFeature('history').then(() => {
+                addCardHistoryButtons?.();
+                updateSparklines?.();
+            }).catch(() => {});
             toggle.title = 'Network Pulse Chamber: Open';
             if (!statsDataLoaded) {
                 statsDataLoaded = true;

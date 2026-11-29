@@ -231,10 +231,10 @@ async function fetchSnapshot(summary = lastEntrySummary) {
     if (activeSnapshotFetch) return activeSnapshotFetch;
     const sourceReceipt = summary?.source || null;
     activeSnapshotFetch = fetchGeneratedSnapshot(ECOSYSTEM_SNAPSHOT_URL)
-        .then(async ({ value, text }) => {
+        .then(async ({ value, text, fileSha256 }) => {
             await validateSnapshot(value);
             await assertSnapshotMatchesProjection(value, text, sourceReceipt, { label: 'Ecosystem snapshot' });
-            void snapshotCache.save(text, summary);
+            void snapshotCache.save(text, summary, { snapshot: value, fileSha256: fileSha256 || sourceReceipt?.fileSha256 || null });
             return value;
         })
         .finally(() => {

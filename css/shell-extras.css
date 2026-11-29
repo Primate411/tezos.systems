@@ -4301,7 +4301,7 @@
 }
 
 [data-quiet-refreshing="true"],
-[data-quiet-refreshing="true"] * {
+[data-quiet-refreshing="true"] *:not(.pulse-ticker-track) {
     scroll-behavior: auto !important;
     animation: none !important;
     transition: none !important;
@@ -4901,10 +4901,18 @@ body.release-update-safe-area-raised .chamber-room-scroll {
 }
 
 .pulse-ticker-clock{
+    min-width: 4.9rem;
     max-width: 19rem;
     overflow: hidden;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
     text-overflow: ellipsis;
     white-space: nowrap;
+    transition: opacity 220ms ease;
+}
+
+.pulse-ticker-strip[data-pulse-state="loading"] .pulse-ticker-clock{
+    opacity: 0.72;
 }
 
 .pulse-ticker-info{
@@ -5048,21 +5056,112 @@ body.release-update-safe-area-raised .chamber-room-scroll {
 }
 
 .pulse-ticker-item-placeholder{
-    min-width: clamp(240px, 25vw, 360px);
+    grid-template-columns: minmax(4.6rem, 32%) minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    column-gap: 0.52rem;
+    row-gap: 0.42rem;
+    min-width: clamp(275px, 28vw, 395px);
+    min-height: 44px;
+    pointer-events: auto;
 }
 
 .pulse-ticker-item-placeholder :is(i, b, span){
     display: block;
-    width: 100%;
-    height: 8px;
     border-radius: 999px;
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
-    background-size: 220% 100%;
-    animation: pulseTickerLoading 1.35s linear infinite;
+    background: linear-gradient(
+        105deg,
+        color-mix(in srgb, var(--text-primary) 7%, transparent) 0%,
+        color-mix(in srgb, var(--text-primary) 7%, transparent) 30%,
+        color-mix(in srgb, var(--accent-cyan) 24%, color-mix(in srgb, var(--text-primary) 13%, transparent)) 50%,
+        color-mix(in srgb, var(--text-primary) 7%, transparent) 70%,
+        color-mix(in srgb, var(--text-primary) 7%, transparent) 100%
+    );
+    background-size: 260% 100%;
+    background-position: 130% 0;
+    animation: pulseTickerLoading 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.pulse-ticker-item-placeholder i{
+    grid-column: 1 / -1;
+    width: 34%;
+    height: 6px;
+    opacity: 0.72;
+}
+
+.pulse-ticker-item-placeholder b{
+    width: 100%;
+    height: 10px;
+    opacity: 0.94;
+}
+
+.pulse-ticker-item-placeholder span{
+    width: 84%;
+    height: 9px;
+    opacity: 0.68;
+}
+
+.pulse-ticker-item-placeholder:nth-child(2){
+    grid-template-columns: minmax(5.2rem, 36%) minmax(0, 1fr);
+}
+
+.pulse-ticker-item-placeholder:nth-child(2) i{
+    width: 28%;
+}
+
+.pulse-ticker-item-placeholder:nth-child(2) span{
+    width: 92%;
+}
+
+.pulse-ticker-item-placeholder:nth-child(2) :is(i, b, span){
+    animation-delay: 0.24s;
+}
+
+.pulse-ticker-item-placeholder:nth-child(3){
+    grid-template-columns: minmax(4.2rem, 29%) minmax(0, 1fr);
+}
+
+.pulse-ticker-item-placeholder:nth-child(3) i{
+    width: 40%;
+}
+
+.pulse-ticker-item-placeholder:nth-child(3) span{
+    width: 76%;
+}
+
+.pulse-ticker-item-placeholder:nth-child(3) :is(i, b, span){
+    animation-delay: 0.48s;
+}
+
+.pulse-ticker-strip[data-pulse-reveal="entering"] .pulse-ticker-item:not(.pulse-ticker-item-placeholder){
+    animation: pulseTickerPopIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pulse-ticker-strip[data-pulse-reveal="entering"] .pulse-ticker-item:nth-child(2){
+    animation-delay: 55ms;
+}
+
+.pulse-ticker-strip[data-pulse-reveal="entering"] .pulse-ticker-item:nth-child(3){
+    animation-delay: 110ms;
+}
+
+.pulse-ticker-strip[data-pulse-reveal="entering"] .pulse-ticker-item:nth-child(n+4){
+    animation-delay: 160ms;
 }
 
 .pulse-ticker-item.is-arriving{
     animation: pulseTickerArrival 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes pulseTickerPopIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px) scale(0.988);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 
 @keyframes pulseTickerShelfIn {
@@ -5077,7 +5176,8 @@ body.release-update-safe-area-raised .chamber-room-scroll {
 }
 
 @keyframes pulseTickerLoading {
-    to { background-position: -220% 0; }
+    0% { background-position: 130% 0; }
+    100% { background-position: -130% 0; }
 }
 
 [data-theme="dark"] .pulse-ticker-bar{
@@ -5145,6 +5245,7 @@ body.release-update-safe-area-raised .chamber-room-scroll {
 @media (prefers-reduced-motion: reduce) {
     .pulse-ticker-track,
     .pulse-ticker-item.is-arriving,
+    .pulse-ticker-strip[data-pulse-reveal="entering"] .pulse-ticker-item:not(.pulse-ticker-item-placeholder),
     .pulse-ticker-item-placeholder :is(i, b, span),
     .pulse-ticker-shelf{
         animation: none;
@@ -6621,4 +6722,11 @@ body[data-theme]:not([data-theme="aurora"]) :is(.ecosystem-content, .ecosystem-e
 }
 @media (max-width: 360px) {
     .chamber-content .chamber-house-header .chamber-proposal-info .proposal-name { font-size: 15px; }
+}
+
+/* Skip layout and paint work for collapsed chamber categories and hidden toggleable sections. */
+.toggleable-section:not(.visible),
+.chamber-category[data-chamber-expanded="false"] .chamber-category-cards {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 320px;
 }

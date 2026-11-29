@@ -4,10 +4,10 @@
  */
 
 const THEME_KEY = 'tezos-systems-theme';
-export const THEMES = ['aurora', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'valley', 'warzone'];
-// Aurora — bespoke animated default; striking but legible.
-export const DEFAULT_THEME = 'aurora';
-const THEME_CSS_VERSION = '703';
+export const THEMES = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
+// Valley — painted horizon default; calm, rich, and legible.
+export const DEFAULT_THEME = 'valley';
+const THEME_CSS_VERSION = '704';
 const THEME_FONT_FAMILIES = {
     aurora: ['Chakra+Petch:wght@400;600;700'],
     matrix: ['Share+Tech+Mono'],
@@ -175,7 +175,7 @@ export function openThemePicker() {
         : document.getElementById('theme-toggle');
 
     // Theme categories for organized picker
-    const ANIMATED_THEMES = ['aurora', 'matrix', 'hen', 'void', 'ember', 'signal', 'abyss', 'moss', 'valley', 'warzone', 'nerv', 'bubblegum'];
+    const ANIMATED_THEMES = ['valley', 'matrix', 'hen', 'void', 'ember', 'signal', 'abyss', 'moss', 'aurora', 'warzone', 'nerv', 'bubblegum'];
     const CLASSIC_THEMES = ['default', 'dark', 'clean'];
 
     function renderThemeRow(theme) {
@@ -403,7 +403,8 @@ function updateThemeIcon(theme) {
     if (icon) {
         // Show icon based on current theme
         const icons = {
-            'default': '🎨',
+            'aurora': '🌌',
+            'default': '💎',
             'matrix': '💚',
             'hen': '▓',
             'void': '🕳️',

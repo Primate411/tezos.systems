@@ -341,10 +341,10 @@ function fetchMineralsSnapshot(summary = lastEntrySummary) {
     if (activeFetch) return activeFetch;
     const sourceReceipt = summary?.fullSnapshot || null;
     activeFetch = fetchGeneratedSnapshot(MINERALS_SNAPSHOT_URL)
-        .then(async ({ value: snapshot, text }) => {
+        .then(async ({ value: snapshot, text, fileSha256 }) => {
             await validateSnapshot(snapshot);
             await assertSnapshotMatchesProjection(snapshot, text, sourceReceipt, { label: 'Minerals snapshot' });
-            void snapshotCache.save(text, summary);
+            void snapshotCache.save(text, summary, { snapshot, fileSha256: fileSha256 || sourceReceipt?.fileSha256 || null });
             return snapshot;
         })
         .finally(() => { activeFetch = null; });

@@ -344,7 +344,7 @@ function fetchMetalsSnapshot(summary = lastEntrySummary) {
             }
             await validateSnapshot(snapshot);
             await assertSnapshotMatchesProjection(snapshot, sourceText, sourceReceipt, { label: 'Metals snapshot' });
-            void snapshotCache.save(sourceText, summary);
+            void snapshotCache.save(sourceText, summary, { snapshot, fileSha256: sourceReceipt?.fileSha256 || null });
             return snapshot;
         })
         .finally(() => { activeFetch = null; });

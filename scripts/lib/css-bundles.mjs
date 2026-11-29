@@ -1,5 +1,5 @@
 /** CSS build inputs and outputs shared by generation and commit staging. */
-export const CSS_THEMES = ['aurora', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'valley', 'warzone'];
+export const CSS_THEMES = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
 
 export const LAZY_SURFACE_STYLES = [
   'capital.css',

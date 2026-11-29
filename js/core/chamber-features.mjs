@@ -173,6 +173,9 @@ export const CHAMBER_FEATURES = Object.freeze({
     history: {
         modulePath: '../features/history.js', init: 'initHistoryModal',
         open: 'openCycleHistoryChamber', close: 'closeCycleHistoryChamber', closeArgs: [{ preserveRoute: true }],
+        launchers: ['#history-btn'],
+        exclusiveLaunchers: true,
+        closeFeatureMenu: true,
         standalone: { route: 'history', overlayId: 'history-modal', dialogSelector: '.cycle-history-content', launcher: '#cycle-history-entry-card', queryKeys: ['range', 'metric'], fragments: ['history-modal'] }
     },
     my: {

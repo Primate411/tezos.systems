@@ -45,6 +45,7 @@ const cache = {
 };
 
 const HISTORICAL_PAGE_SIZE = 1000;
+const HISTORY_RANGE_ORDER = ['24h', '7d', '30d', '90d', 'all'];
 const LB_EMA_DISABLE_THRESHOLD = 1_000_000_000;
 const LB_EMA_DENOMINATOR = 2_000_000_000;
 const GOVERNANCE_SNAPSHOT_TTL = 60 * 1000;
@@ -440,6 +441,30 @@ function fetchSharedYearlyRate() {
 }
 
 /**
+ * Deduplicated fetch for /context/total_supply (shared by fetchIssuance, fetchTotalSupply, and fallbacks)
+ */
+let _totalSupplyPromise = null;
+function fetchSharedTotalSupply() {
+    if (!_totalSupplyPromise) {
+        _totalSupplyPromise = fetchText(`${ENDPOINTS.octez.base}${ENDPOINTS.octez.totalSupply}`)
+            .finally(() => { _totalSupplyPromise = null; });
+    }
+    return _totalSupplyPromise;
+}
+
+/**
+ * Deduplicated fetch for /context/total_frozen_stake (fallback only when TzKT statistics omit stake totals)
+ */
+let _totalFrozenStakePromise = null;
+function fetchSharedTotalFrozenStake() {
+    if (!_totalFrozenStakePromise) {
+        _totalFrozenStakePromise = fetchText(`${ENDPOINTS.octez.base}${ENDPOINTS.octez.totalFrozenStake}`)
+            .finally(() => { _totalFrozenStakePromise = null; });
+    }
+    return _totalFrozenStakePromise;
+}
+
+/**
  * Fetch baker data from TzKT API
  * Optimized: uses /count endpoint + select fields (saves ~2-5MB vs full baker list)
  */
@@ -485,6 +510,8 @@ async function _doFetchBakers() {
  * Fetch cycle info from Octez RPC.
  */
 export async function fetchCycleInfo() {
+    // Start constants in parallel with header instead of waiting behind /metadata.
+    const constantsPromise = fetchSharedConstants().catch(() => null);
     const header = await fetchWithRetry(`${ENDPOINTS.octez.base}/chains/main/blocks/head/header`, { validate: validateHeader });
     // Octez /header does not normally include a hash. Pin metadata to the
     // validated level so a head advance cannot mix adjacent cycle receipts.
@@ -519,7 +546,7 @@ export async function fetchCycleInfo() {
     let blockTimeSec = 6; // safe fallback
     let actualBlocksPerCycle = 14400; // safe fallback
     try {
-        const constants = await fetchSharedConstants();
+        const constants = await constantsPromise;
         if (constants && constants.minimal_block_delay) {
             blockTimeSec = parseInt(constants.minimal_block_delay);
         }
@@ -730,7 +757,7 @@ export async function fetchIssuance() {
         const [rpcRateRaw, constantsRaw, supplyRaw, lbStateRaw] = await Promise.allSettled([
             fetchSharedYearlyRate(),
             fetchSharedConstants(),
-            fetchText(`${ENDPOINTS.octez.base}/chains/main/blocks/head/context/total_supply`),
+            fetchSharedTotalSupply(),
             fetchLiquidityBakingSubsidyState()
         ]);
 
@@ -894,11 +921,7 @@ async function fetchRecentActivityCutoffLevel() {
  */
 export async function fetchStakingRatio() {
     try {
-        const [statsResult, frozenStakeResult, supplyResult] = await Promise.allSettled([
-            fetchSharedStats(),
-            fetchText(`${ENDPOINTS.octez.base}${ENDPOINTS.octez.totalFrozenStake}`),
-            fetchText(`${ENDPOINTS.octez.base}${ENDPOINTS.octez.totalSupply}`)
-        ]);
+        const statsResult = await Promise.allSettled([fetchSharedStats()]).then(results => results[0]);
 
         const stats = statsResult.status === 'fulfilled' && statsResult.value && typeof statsResult.value === 'object'
             ? statsResult.value
@@ -919,7 +942,21 @@ export async function fetchStakingRatio() {
         const bakingPower = readStatsNumber('totalBakingPower');
         const totalDelegators = readStatsNumber('totalDelegators');
         const totalStakers = readStatsNumber('totalStakers');
-        const rpcSupply = supplyResult.status === 'fulfilled' ? parseMutezText(supplyResult.value) : 0;
+        const tzktStaked = ownStaked !== null && externalStaked !== null
+            ? ownStaked + externalStaked
+            : legacyFrozen;
+
+        // Only query Octez RPC supply/frozen_stake when TzKT statistics omit them.
+        const needRpcSupply = !(statsSupply > 0);
+        const needRpcFrozen = tzktStaked === null;
+        const [frozenStakeResult, supplyResult] = (needRpcFrozen || needRpcSupply)
+            ? await Promise.allSettled([
+                needRpcFrozen ? fetchSharedTotalFrozenStake() : Promise.resolve(null),
+                needRpcSupply ? fetchSharedTotalSupply() : Promise.resolve(null)
+            ])
+            : [{ status: 'fulfilled', value: null }, { status: 'fulfilled', value: null }];
+
+        const rpcSupply = needRpcSupply && supplyResult.status === 'fulfilled' ? parseMutezText(supplyResult.value) : 0;
         const totalSupply = (statsSupply > 0 ? statsSupply : 0) || rpcSupply || 0;
         
         if (totalSupply === 0) {
@@ -941,12 +978,9 @@ export async function fetchStakingRatio() {
             };
         }
         
-        const rpcFrozenStake = frozenStakeResult.status === 'fulfilled'
+        const rpcFrozenStake = needRpcFrozen && frozenStakeResult.status === 'fulfilled'
             ? parseMutezText(frozenStakeResult.value)
             : null;
-        const tzktStaked = ownStaked !== null && externalStaked !== null
-            ? ownStaked + externalStaked
-            : legacyFrozen;
         const totalStaked = tzktStaked ?? rpcFrozenStake;
         if (totalStaked === null || totalStaked < 0 || totalStaked > totalSupply) {
             return {
@@ -1030,8 +1064,7 @@ export async function fetchStakingRatio() {
  * Fetch total supply
  */
 async function fetchTotalSupply() {
-    const url = `${ENDPOINTS.octez.base}${ENDPOINTS.octez.totalSupply}`;
-    const supplyMutez = await fetchText(url);
+    const supplyMutez = await fetchSharedTotalSupply();
     const supply = parseMutezText(supplyMutez) / 1e6;
     if (supply <= 0) throw new Error('Total supply unavailable');
     return supply;
@@ -1114,11 +1147,9 @@ async function fetchRollups() {
 export async function fetchStakingAPY() {
     let failedInputs = [];
     try {
-        const [rateResult, statsResult, frozenStakeResult, supplyResult, constantsResult] = await Promise.allSettled([
+        const [rateResult, statsResult, constantsResult] = await Promise.allSettled([
             fetchSharedYearlyRate(),
             fetchSharedStats(),
-            fetchText(`${ENDPOINTS.octez.base}${ENDPOINTS.octez.totalFrozenStake}`),
-            fetchText(`${ENDPOINTS.octez.base}${ENDPOINTS.octez.totalSupply}`),
             fetchSharedConstants()
         ]);
 
@@ -1134,10 +1165,19 @@ export async function fetchStakingAPY() {
         const ownDelegatedMutez = readNonNegativeStat('totalOwnDelegated');
         const externalDelegatedMutez = readNonNegativeStat('totalExternalDelegated');
         const hasDelegatedFields = ownDelegatedMutez !== null && externalDelegatedMutez !== null;
-        const fallbackSupplyMutez = supplyResult.status === 'fulfilled' ? parseMutezText(supplyResult.value) : 0;
-        const fallbackFrozenStakeMutez = frozenStakeResult.status === 'fulfilled' ? parseMutezText(frozenStakeResult.value) : 0;
-        const supplyMutez = Number(stats.totalSupply || 0) || fallbackSupplyMutez || 0;
+        const sourceSupplyMutez = Number(stats.totalSupply || 0);
         const sourceStaked = getTzktTotalStaked(stats);
+        const needRpcSupply = !(sourceSupplyMutez > 0);
+        const needRpcFrozen = !Number.isFinite(sourceStaked);
+        const [frozenStakeResult, supplyResult] = (needRpcFrozen || needRpcSupply)
+            ? await Promise.allSettled([
+                needRpcFrozen ? fetchSharedTotalFrozenStake() : Promise.resolve(null),
+                needRpcSupply ? fetchSharedTotalSupply() : Promise.resolve(null)
+            ])
+            : [{ status: 'fulfilled', value: null }, { status: 'fulfilled', value: null }];
+        const fallbackSupplyMutez = needRpcSupply && supplyResult.status === 'fulfilled' ? parseMutezText(supplyResult.value) : 0;
+        const fallbackFrozenStakeMutez = needRpcFrozen && frozenStakeResult.status === 'fulfilled' ? parseMutezText(frozenStakeResult.value) : 0;
+        const supplyMutez = sourceSupplyMutez || fallbackSupplyMutez || 0;
         const stakedMutez = Number.isFinite(sourceStaked) ? sourceStaked : fallbackFrozenStakeMutez;
         const delegatedMutez = hasDelegatedFields
             ? ownDelegatedMutez + externalDelegatedMutez
@@ -1500,19 +1540,39 @@ function unavailableHistoryReceipt(error) {
     };
 }
 
+function findCachedSupersetReceipt(keyPrefix, range) {
+    const requestedIndex = HISTORY_RANGE_ORDER.indexOf(range);
+    if (requestedIndex < 0) return null;
+    const now = Date.now();
+    const startMs = getHistoryStartTime(range).getTime();
+    for (let index = requestedIndex + 1; index < HISTORY_RANGE_ORDER.length; index += 1) {
+        const wider = historicalDataCache.get(`${keyPrefix}:${HISTORY_RANGE_ORDER[index]}`);
+        if (wider?.data && (now - wider.timestamp) < CACHE_TTLS.memory && wider.data.status === 'available') {
+            const rows = (wider.data.rows || []).filter((row) => {
+                const ts = Date.parse(row?.timestamp || '');
+                return Number.isFinite(ts) && ts >= startMs;
+            });
+            return availableHistoryReceipt(rows);
+        }
+    }
+    return null;
+}
+
 // Historical data fetching. Receipt variants expose source availability to
 // provenance-sensitive surfaces without changing the longstanding array
 // return contract used by sparklines and card-history callers.
 export async function fetchHistoricalDataReceipt(range = '7d') {
     const cacheKey = `history:${range}`;
     const cached = historicalDataCache.get(cacheKey);
-    if (cached && (cached.promise || (Date.now() - cached.timestamp) < cache.ttl)) {
+    if (cached && (cached.promise || (Date.now() - cached.timestamp) < CACHE_TTLS.memory)) {
         try {
             return await (cached.promise || cached.data);
         } catch (error) {
             return unavailableHistoryReceipt(error);
         }
     }
+    const superset = findCachedSupersetReceipt('history', range);
+    if (superset) return superset;
 
     // Do not yield between checking the cache and registering the request.
     // Concurrent charts share the complete paginated receipt, even past its TTL.
@@ -1573,15 +1633,17 @@ async function fetchSupabaseHistoryRowsReceipt(table, range = '7d', select = '*'
         throw new Error(`Unsupported Supabase history table: ${table}`);
     }
 
-    const cacheKey = `history-table:${table}:${range}:${select}`;
+    const cacheKey = `history-table:${table}:${select}:${range}`;
     const cached = historicalDataCache.get(cacheKey);
-    if (cached && (cached.promise || (Date.now() - cached.timestamp) < cache.ttl)) {
+    if (cached && (cached.promise || (Date.now() - cached.timestamp) < CACHE_TTLS.memory)) {
         try {
             return await (cached.promise || cached.data);
         } catch (error) {
             return unavailableHistoryReceipt(error);
         }
     }
+    const superset = findCachedSupersetReceipt(`history-table:${table}:${select}`, range);
+    if (superset) return superset;
 
     const startTime = getHistoryStartTime(range);
     const headers = {
@@ -1670,7 +1732,7 @@ async function fetchLatestHistoryRow(config, table) {
 export async function fetchSupabaseHistoryFreshness() {
     const cacheKey = 'history-freshness';
     const cached = historicalDataCache.get(cacheKey);
-    if (cached && (cached.promise || (Date.now() - cached.timestamp) < cache.ttl)) {
+    if (cached && (cached.promise || (Date.now() - cached.timestamp) < CACHE_TTLS.memory)) {
         return cached.promise || cached.data;
     }
 

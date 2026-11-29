@@ -256,7 +256,7 @@ async function fetchWhaleArtifact({ force = false } = {}) {
             if (lastArtifact && Date.parse(artifact.generatedAt) < Date.parse(lastArtifact.generatedAt)) {
                 throw new Error('Shared archive is older than the retained receipt.');
             }
-            void snapshotCache.save(text);
+            void snapshotCache.save(text, null, { snapshot: artifact });
             return artifact;
         })
         .then((artifact) => {

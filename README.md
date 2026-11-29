@@ -387,7 +387,7 @@ Zero staked supply remains zero instead of falling back to another balance.
 
 ## Themes
 
-There are 15 visual themes in `js/ui/theme.js`. `aurora` is the default theme.
+There are 15 visual themes in `js/ui/theme.js`. `valley` is the default theme.
 The theme picker groups animated themes separately from classic data-focused
 themes, and stores the selection in `localStorage` under
 `tezos-systems-theme`. Every picker row includes a compact copy control for its
@@ -420,7 +420,7 @@ decorative instead of mutating readable data.
 
 | Theme | Role |
 |-------|------|
-| `aurora` | Default animated aurora theme |
+| `valley` | Default warm painterly landscape with gently swaying trees, dense full-depth meadow grass, and an earthy path ending at a hilltop bench |
 | `matrix` | Terminal/data-rain theme |
 | `hen` | hic et nunc terminal/CRT theme |
 | `default` | Midnight classic |
@@ -433,7 +433,7 @@ decorative instead of mutating readable data.
 | `bubblegum` | Pink playful theme |
 | `abyss` | Deep-ocean theme |
 | `moss` | Green organic theme |
-| `valley` | Warm painterly landscape with gently swaying trees, dense full-depth meadow grass, and an earthy path ending at a hilltop bench |
+| `aurora` | Animated aurora theme |
 | `warzone` | Amber command theme |
 
 HEN is both a selectable persisted dashboard theme and a separate live-feed
@@ -2831,8 +2831,9 @@ Important version model:
   so the waiting-worker prompt can explain the incoming build before reloading.
 - The footer fetches `version.json` with `cache: 'no-store'` and also fetches
   the latest GitHub `main` commit at runtime.
-- `sw.js` treats `/version.json` as network-first and same-origin shell assets
-  as network-first with cache fallback.
+- `sw.js` treats HTML navigations, `/version.json`, and mutable JSON data as
+  network-first, serves versioned (`?v=`) static assets cache-first, and serves
+  unversioned same-origin static assets stale-while-revalidate.
 - Cross-origin API responses bypass Cache Storage and failed requests surface
   as unavailable instead of replaying stale telemetry as current.
 

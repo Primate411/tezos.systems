@@ -299,10 +299,10 @@ function fetchCapitalSnapshot(summary = lastEntrySummary) {
     if (activeFetch) return activeFetch;
     const sourceReceipt = summary?.source || null;
     activeFetch = fetchGeneratedSnapshot(CAPITAL_SNAPSHOT_URL)
-        .then(async ({ value: snapshot, text: sourceText }) => {
+        .then(async ({ value: snapshot, text: sourceText, fileSha256 }) => {
             await validateSnapshot(snapshot);
             await assertSnapshotMatchesProjection(snapshot, sourceText, sourceReceipt, { label: 'Capital snapshot' });
-            void snapshotCache.save(sourceText, summary);
+            void snapshotCache.save(sourceText, summary, { snapshot, fileSha256: fileSha256 || sourceReceipt?.fileSha256 || null });
             return snapshot;
         })
         .finally(() => {

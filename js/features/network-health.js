@@ -161,6 +161,7 @@ let heartbeatGasLimitCacheAt = 0;
 let heartbeatGasLimitInFlight = null;
 let liveHeadPillResizeObserver = null;
 let liveHeadPillFitFrame = null;
+let recentBlocksRingBuffer = [];
 let liveHeadExpanded = false;
 let liveHeadDepthMode = 'compact';
 let liveHeadCustomRows = 20;
@@ -2826,19 +2827,28 @@ async function fetchHeartbeatL1Voting(blocks) {
         .map((block) => Number(block?.level ?? block))
         .filter((level) => Number.isFinite(level) && level > 0);
     if (!levels.length) return null;
-    const startLevel = Math.min(...levels);
+    const rangeStart = Math.min(...levels);
     const endLevel = Math.max(...levels);
-    if (heartbeatL1VotingCoverageIncludes(heartbeatL1VotingCoverage, startLevel, endLevel)
+    if (heartbeatL1VotingCoverageIncludes(heartbeatL1VotingCoverage, rangeStart, endLevel)
         && Date.now() - heartbeatL1VotingCoverage.updatedAt < HEARTBEAT_SUPPLEMENT_MAX_AGE) {
         return heartbeatL1VotingCoverage;
     }
     if (heartbeatL1VotingInFlight) {
         const active = heartbeatL1VotingInFlight;
-        if (startLevel >= active.startLevel && endLevel <= active.endLevel) return active.promise;
+        if (rangeStart >= active.startLevel && endLevel <= active.endLevel) return active.promise;
         await active.promise;
         return fetchHeartbeatL1Voting(blocks);
     }
 
+    const prior = heartbeatL1VotingCoverage;
+    const canIncrement = Boolean(
+        prior?.complete
+        && !prior.clipped
+        && prior.startLevel <= rangeStart
+        && prior.endLevel >= rangeStart
+        && prior.endLevel < endLevel
+    );
+    const startLevel = canIncrement ? prior.endLevel + 1 : rangeStart;
     const ballotFields = 'id,hash,level,timestamp,delegate,vote';
     const proposalFields = 'id,hash,level,timestamp,delegate';
     const query = `level.ge=${startLevel}&level.le=${endLevel}&status=applied&limit=${HEARTBEAT_L1_VOTING_LIMIT}`;
@@ -2857,8 +2867,14 @@ async function fetchHeartbeatL1Voting(blocks) {
             ? periodsResult.value
             : null;
         const complete = ballots !== null && proposals !== null && periods !== null;
-        const byLevel = new Map(levels.map((level) => [level, []]));
-        const periodsByLevel = new Map(levels.map((level) => [level, []]));
+        const byLevel = new Map(levels.map((level) => [
+            level,
+            canIncrement && level <= prior.endLevel ? [...(prior.byLevel.get(level) || [])] : []
+        ]));
+        const periodsByLevel = new Map(levels.map((level) => [
+            level,
+            canIncrement && level <= prior.endLevel ? [...(prior.periodsByLevel.get(level) || [])] : []
+        ]));
         if (complete) {
             for (const row of ballots) {
                 const level = Number(row?.level);
@@ -2874,7 +2890,7 @@ async function fetchHeartbeatL1Voting(blocks) {
             }
         }
         const coverage = {
-            startLevel,
+            startLevel: rangeStart,
             endLevel,
             byLevel,
             periodsByLevel,
@@ -2891,7 +2907,7 @@ async function fetchHeartbeatL1Voting(blocks) {
     }).finally(() => {
         if (heartbeatL1VotingInFlight?.promise === promise) heartbeatL1VotingInFlight = null;
     });
-    heartbeatL1VotingInFlight = { startLevel, endLevel, promise };
+    heartbeatL1VotingInFlight = { startLevel: rangeStart, endLevel, promise };
     return promise;
 }
 
@@ -3217,18 +3233,31 @@ async function fetchHeartbeatMissedRights(blocks) {
     const limit = Math.max(MISSED_RIGHTS_LIMIT, levels.length * 40);
     if (heartbeatMissedRightsCache?.startLevel === startLevel
         && heartbeatMissedRightsCache?.endLevel === endLevel
-        && Date.now() - heartbeatMissedRightsCache.updatedAt < LIVE_REFRESH_INTERVAL) {
+        && !heartbeatMissedRightsCache.sampleClipped) {
         return heartbeatMissedRightsCache;
     }
     if (heartbeatMissedRightsInFlight?.startLevel === startLevel && heartbeatMissedRightsInFlight?.endLevel === endLevel) {
         return heartbeatMissedRightsInFlight.promise;
     }
-    const promise = fetchMissedRights('attestation', startLevel, endLevel, limit, { priority: 'enrichment' }).then((attestations) => {
+    const prior = heartbeatMissedRightsCache;
+    const canIncrement = Boolean(
+        prior
+        && !prior.sampleClipped
+        && prior.startLevel <= startLevel
+        && prior.endLevel >= startLevel
+        && prior.endLevel < endLevel
+    );
+    const queryStart = canIncrement ? prior.endLevel + 1 : startLevel;
+    const promise = fetchMissedRights('attestation', queryStart, endLevel, limit, { priority: 'enrichment' }).then((incoming) => {
+        const retained = canIncrement
+            ? (prior.attestations || []).filter((item) => item.level >= startLevel && item.level <= prior.endLevel)
+            : [];
+        const attestations = [...incoming, ...retained];
         heartbeatMissedRightsCache = {
             startLevel,
             endLevel,
             attestations,
-            sampleClipped: attestations.length >= limit,
+            sampleClipped: incoming.length >= limit,
             updatedAt: Date.now()
         };
         heartbeatMissedRightsFailureRange = null;
@@ -4070,7 +4099,7 @@ async function fetchUsagePulse({ force = false, priority = 'normal' } = {}) {
     const since = usageWindowStart();
     usagePulseInFlight = Promise.all([
         fetchJson(`${TZKT}/operations/transactions/count?status=applied&timestamp.ge=${since}`, 1, { priority }).catch(() => null),
-        fetchJson(`${TZKT}/operations/transactions?status=applied&timestamp.ge=${since}&select=amount&limit=${USAGE_AMOUNT_PAGE_LIMIT}`, 1, { priority }).catch(() => null),
+        fetchJson(`${TZKT}/operations/transactions?status=applied&timestamp.ge=${since}&amount.gt=0&select=amount&limit=${USAGE_AMOUNT_PAGE_LIMIT}`, 1, { priority }).catch(() => null),
         fetchJson(`${TZKT}/tokens/transfers/count?token.metadata.artifactUri.null=false&timestamp.ge=${since}`, 1, { priority }).catch(() => null),
         fetchActivityTape({ priority }).catch(() => activityTapeCache)
     ]).then(([txCount, amounts, nftCount, tape]) => {
@@ -4336,9 +4365,35 @@ async function fetchRecentBlocks(limit = LAST_BLOCK_LIMIT, { priority = 'normal'
     const fields = 'level,cycle,proto,timestamp,producer,proposer,attestationPower,attestationCommittee,payloadRound,blockRound'
         + ',fees,rewardDelegated,rewardStakedOwn,rewardStakedEdge,rewardStakedShared'
         + ',bonusDelegated,bonusStakedOwn,bonusStakedEdge,bonusStakedShared';
-    const url = `${TZKT}/blocks?sort.desc=level&limit=${limit + 1}&select=${fields}`;
+    const required = limit + 1;
+    const prevHead = recentBlocksRingBuffer[0]?.level || 0;
+    const canIncrement = prevHead > 1 && recentBlocksRingBuffer.length >= required;
+
+    if (canIncrement) {
+        const overlapLevel = prevHead - 1;
+        const deltaUrl = `${TZKT}/blocks?sort.desc=level&level.ge=${overlapLevel}&limit=${required}&select=${fields}`;
+        const rawDelta = await fetchJson(deltaUrl, 2, { priority });
+        const delta = (Array.isArray(rawDelta) ? rawDelta : []).map(normalizeBlock);
+        if (delta.length > 0 && delta.length < required) {
+            const byLevel = new Map(recentBlocksRingBuffer.map((row) => [row.level, row]));
+            for (const row of delta) byLevel.set(row.level, row);
+            const merged = [...byLevel.values()]
+                .sort((a, b) => b.level - a.level)
+                .slice(0, Math.max(required, recentBlocksRingBuffer.length));
+            if (merged.length >= limit) {
+                recentBlocksRingBuffer = merged.slice(0, Math.max(required, LAST_BLOCK_LIMIT + 1));
+                return addBlockIntervals(merged).slice(0, limit);
+            }
+        }
+    }
+
+    const url = `${TZKT}/blocks?sort.desc=level&limit=${required}&select=${fields}`;
     const blocks = await fetchJson(url, 2, { priority });
-    return addBlockIntervals((Array.isArray(blocks) ? blocks : []).map(normalizeBlock)).slice(0, limit);
+    const normalized = (Array.isArray(blocks) ? blocks : []).map(normalizeBlock);
+    if (normalized.length) {
+        recentBlocksRingBuffer = normalized.slice(0, Math.max(required, LAST_BLOCK_LIMIT + 1));
+    }
+    return addBlockIntervals(normalized).slice(0, limit);
 }
 
 async function fetchLastBlocks() {
@@ -4638,9 +4693,11 @@ async function fetchNetworkHealthChamberData() {
     const octezVersionsPromise = fetchOctezVersions(requestOptions);
     let periods = cachedData?.periods || [];
     let periodUpdatedAt = cachedData?.periodUpdatedAt || 0;
-    if (standalone && headLevel && !periodCacheIsFresh(cachedData)) {
+    let fetchedPeriods = false;
+    if (headLevel && !periodCacheIsFresh(cachedData)) {
         periods = await Promise.all(PERIODS.map(period => fetchPeriod(period, headLevel, new Date())));
         periodUpdatedAt = Date.now();
+        fetchedPeriods = true;
     }
     let missedAttestations = [];
     let missedBlocks = [];
@@ -4682,7 +4739,15 @@ async function fetchNetworkHealthChamberData() {
         cycleTiming: cycleTiming || cachedData?.cycleTiming || null,
         currentCycle
     };
-    if (standalone) { cachedData = data; saveCachedData(data); }
+    if (standalone) {
+        cachedData = data;
+        lastFullFetch = periodUpdatedAt || lastFullFetch;
+        saveCachedData(data);
+    } else if (fetchedPeriods && cachedData) {
+        cachedData = { ...cachedData, periods, periodUpdatedAt };
+        lastFullFetch = periodUpdatedAt;
+        saveCachedData(cachedData);
+    }
     return data;
 }
 

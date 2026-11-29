@@ -6,11 +6,12 @@
  * so installing an update does not download the whole site.
  */
 
-const CACHE_NAME = 'tezos-systems-v703';
+const CACHE_NAME = 'tezos-systems-v704';
+const SW_VERSION = CACHE_NAME.replace('tezos-systems-v', '');
 const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 const CURRENT_CACHES = new Set([CACHE_NAME, RUNTIME_CACHE]);
 
-const RUNTIME_CACHE_LIMIT = 64;
+const RUNTIME_CACHE_LIMIT = 320;
 const API_NETWORK_TIMEOUT_MS = 12_000;
 
 // Minimum viable shell. The rest of the module graph is cached as the browser
@@ -89,6 +90,50 @@ const CDN_HOSTS = new Set([
     'fonts.gstatic.com',
     'unpkg.com'
 ]);
+
+const STATIC_ASSET_PREFIXES = ['/css/', '/js/', '/assets/'];
+const STATIC_ASSET_EXTENSIONS = /\.(?:js|mjs|css|svg|png|webp|woff2?|ico|webmanifest)$/i;
+
+function isSameOriginStaticAsset(url, request) {
+    if (request.mode === 'navigate') return false;
+    if (url.pathname.startsWith('/data/') || url.pathname === '/version.json' || url.pathname === '/sw.js') return false;
+    return STATIC_ASSET_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))
+        || STATIC_ASSET_EXTENSIONS.test(url.pathname);
+}
+
+function isVersionedStaticAsset(url, request) {
+    return isSameOriginStaticAsset(url, request) && /^\d+$/.test(url.searchParams.get('v') || '');
+}
+
+const SHELL_ASSET_PATHS = new Set(SHELL_ASSETS);
+
+async function matchCachedOrShell(request, pathname, version = '') {
+    const exact = await caches.match(request);
+    if (exact) return exact;
+    if (SHELL_ASSET_PATHS.has(pathname) && (!version || version === SW_VERSION)) {
+        return caches.match(pathname);
+    }
+    return null;
+}
+
+async function staleWhileRevalidateRuntime(request, event, pathname) {
+    const cached = await matchCachedOrShell(request, pathname);
+    const networkPromise = fetchWithTimeout(request, API_NETWORK_TIMEOUT_MS, { cache: 'no-cache' })
+        .then((response) => {
+            if (response.ok) {
+                event.waitUntil(putBounded(RUNTIME_CACHE, request, response.clone(), RUNTIME_CACHE_LIMIT));
+            }
+            return response;
+        })
+        .catch(() => null);
+    if (cached) {
+        event.waitUntil(networkPromise);
+        return cached;
+    }
+    const fresh = await networkPromise;
+    if (fresh) return fresh;
+    return new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
+}
 
 async function trimCache(cacheName, maxEntries) {
     const cache = await caches.open(cacheName);
@@ -171,8 +216,8 @@ async function networkFirstRuntime(request, event) {
     }
 }
 
-async function cacheFirstRuntime(request, event) {
-    const cached = await caches.match(request);
+async function cacheFirstRuntime(request, event, pathname = '', version = '') {
+    const cached = pathname ? await matchCachedOrShell(request, pathname, version) : await caches.match(request);
     if (cached) return cached;
     try {
         const response = await fetchWithTimeout(request, API_NETWORK_TIMEOUT_MS);
@@ -253,6 +298,14 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (url.origin === self.location.origin) {
+        if (isVersionedStaticAsset(url, request)) {
+            event.respondWith(cacheFirstRuntime(request, event, url.pathname, url.searchParams.get('v') || ''));
+            return;
+        }
+        if (isSameOriginStaticAsset(url, request)) {
+            event.respondWith(staleWhileRevalidateRuntime(request, event, url.pathname));
+            return;
+        }
         event.respondWith(networkFirstRuntime(request, event));
     }
 });
