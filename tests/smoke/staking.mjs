@@ -648,6 +648,8 @@ export function createStakingSmokeSuites({
       await expectCount(page, '#baker-directory-panel [data-baker-action="stake"]', 502, 'Baker Directory stake controls');
       await page.locator(`#baker-directory-panel tr[data-address="${SAMPLE_ADDRESS}"] [data-baker-action="delegate"]`).click();
       await page.locator('#baker-action-modal.active [data-baker-action-submit="delegate"]:not([disabled])').waitFor({ state: 'visible', timeout: 10000 });
+      const delegateDialogText = await page.locator('#baker-action-modal').innerText();
+      assert(delegateDialogText.includes('Temple') && delegateDialogText.includes('Review delegation in Temple'), `Baker delegation action: expected wallet name from getWalletInfo() in dialog: ${delegateDialogText}`);
       await page.locator('#baker-action-modal [data-baker-action-submit="delegate"]').click();
       await page.waitForFunction(() => window.__octezConnectRequests?.length === 1, null, { timeout: 5000 });
       const request = await page.evaluate(() => window.__octezConnectRequests[0]);

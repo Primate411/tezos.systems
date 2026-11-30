@@ -19,7 +19,9 @@ import { BAKER_INCIDENT_LIMIT, buildBakerIncidents, readAttestationAllowance } f
 import { BAKER_SCHEDULE_LIMIT, MAINTENANCE_BUFFER_MINUTES, MAINTENANCE_DURATIONS, buildBakerSchedule, isBakerScheduleFresh, planBakerMaintenance, readBakerRewardThresholds } from '../core/baker-schedule.mjs';
 import {
     BAKING_BENJAMINS_DELEGATE_ADDRESS,
+    formatWalletPromptTarget,
     getWalletAccount,
+    getWalletInfo,
     requestConnectedWalletDelegation,
     shortAddress as shortWalletAddress
 } from '../core/wallet.js';
@@ -2561,6 +2563,12 @@ async function renderDelegationGuidance(data, requestSeq) {
                     const fresh = await fetchDelegationGuidanceState();
                     const freshBlocked = guidanceBlockedReason(fresh);
                     if (freshBlocked) throw new Error(freshBlocked);
+                    const walletInfo = await getWalletInfo();
+                    const walletTarget = formatWalletPromptTarget(walletInfo);
+                    if (status) {
+                        status.textContent = `Check ${walletTarget} to approve the delegation.`;
+                        status.dataset.tone = '';
+                    }
                     const { result } = await requestConnectedWalletDelegation(BAKING_BENJAMINS_DELEGATE_ADDRESS);
                     const operationHash = String(result?.operationHash || result?.transactionHash || '');
                     if (status) {

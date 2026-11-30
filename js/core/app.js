@@ -62,7 +62,9 @@ import {
     SAVED_ADDRESSES_KEY,
     connectOctezWallet,
     disconnectOctezWallet,
+    formatWalletPromptTarget,
     getStoredWalletAddress,
+    getWalletInfo,
     initFooterDelegation,
     isTezosAddress,
     preloadOctezConnect,
@@ -1444,10 +1446,17 @@ function initMyTezosButton() {
             document.getElementById('drawer-wallet-connect-btn'),
             document.getElementById('my-tezos-wallet-connect')
         ].filter(Boolean);
+        let waitNotice = null;
         buttons.forEach((btn) => { btn.disabled = true; });
         if (button) button.textContent = 'Opening...';
         updateWalletDrawerState('', 'Opening wallet...');
         try {
+            const existingWallet = getStoredWalletAddress() ? await getWalletInfo() : null;
+            const walletTarget = formatWalletPromptTarget(existingWallet);
+            waitNotice = setTimeout(() => {
+                if (button) button.textContent = 'Waiting...';
+                updateWalletDrawerState('', `Check ${walletTarget} to approve connection...`);
+            }, 3500);
             const account = await connectOctezWallet({ syncMyTezos: true });
             if (account?.address) {
                 await openMyTezosTarget(account.address);
@@ -1458,6 +1467,7 @@ function initMyTezosButton() {
         } catch (error) {
             updateWalletDrawerState('', `Wallet failed: ${error?.message || error}`);
         } finally {
+            if (waitNotice) clearTimeout(waitNotice);
             buttons.forEach((btn) => {
                 btn.disabled = false;
                 btn.textContent = btn.dataset.walletIdleLabel || 'Connect wallet';

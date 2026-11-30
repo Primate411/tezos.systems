@@ -245,18 +245,19 @@ export function createUpstreamsSmokeSuites({
         hasActiveEvent: Boolean(sdk.BeaconEvent?.ACTIVE_ACCOUNT_SET),
         hasPermissionsRequest: typeof clientPrototype.requestPermissions === 'function',
         hasOperationRequest: typeof clientPrototype.requestOperation === 'function',
-        hasActiveAccountRead: typeof clientPrototype.getActiveAccount === 'function'
+        hasActiveAccountRead: typeof clientPrototype.getActiveAccount === 'function',
+        hasActiveWalletInfoRead: typeof clientPrototype.getActiveWalletInfo === 'function'
       };
     });
 
-    assert(sdkState.src === 'https://esm.sh/@tezos-x/octez.connect-sdk@4.8.5?bundle', `octez connect sdk loader: unexpected SDK source ${JSON.stringify(sdkState)}`);
+    assert(sdkState.src === 'https://esm.sh/@ecadlabs/beacon-sdk@4.9.0-ecad?bundle', `octez connect sdk loader: unexpected SDK source ${JSON.stringify(sdkState)}`);
     assert(sdkState.hasFactory, `octez connect sdk loader: missing dApp client factory ${JSON.stringify(sdkState)}`);
     assert(sdkState.hasDAppClientClass, `octez connect sdk loader: missing DAppClient class ${JSON.stringify(sdkState)}`);
     assert(sdkState.network === 'mainnet', `octez connect sdk loader: missing mainnet enum ${JSON.stringify(sdkState)}`);
     assert(sdkState.transaction === 'transaction', `octez connect sdk loader: missing transaction operation kind ${JSON.stringify(sdkState)}`);
     assert(sdkState.delegation === 'delegation', `octez connect sdk loader: missing delegation operation kind ${JSON.stringify(sdkState)}`);
     assert(sdkState.hasActiveEvent, `octez connect sdk loader: missing Beacon active account event ${JSON.stringify(sdkState)}`);
-    assert(sdkState.hasPermissionsRequest && sdkState.hasOperationRequest && sdkState.hasActiveAccountRead, `octez connect sdk loader: client shape mismatch ${JSON.stringify(sdkState)}`);
+    assert(sdkState.hasPermissionsRequest && sdkState.hasOperationRequest && sdkState.hasActiveAccountRead && sdkState.hasActiveWalletInfoRead, `octez connect sdk loader: client shape mismatch ${JSON.stringify(sdkState)}`);
 
     await page.close();
     assert(issues.length === 0, `octez connect sdk loader browser issues:\n${issues.join('\n')}`);

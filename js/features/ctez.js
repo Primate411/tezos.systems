@@ -10,7 +10,9 @@ import { API_URLS } from '../core/config.js';
 import { escapeHtml } from '../core/utils.js';
 import {
     connectOctezWallet,
+    formatWalletPromptTarget,
     getStoredWalletAddress,
+    getWalletInfo,
     preloadOctezConnect,
     requestWalletOperation,
     shortAddress
@@ -661,9 +663,15 @@ function wireCtezWalletActions(root) {
     connectButton?.addEventListener('focus', prewarmWallet);
 
     connectButton?.addEventListener('click', async () => {
+        let waitNotice = null;
         setWalletButtonsBusy(root, true);
-        setWalletFeedback(root, 'Opening Octez.Connect wallet pairing...', 'pending');
+        setWalletFeedback(root, 'Opening wallet pairing...', 'pending');
         try {
+            const existingWallet = getStoredWalletAddress() ? await getWalletInfo() : null;
+            const walletTarget = formatWalletPromptTarget(existingWallet);
+            waitNotice = setTimeout(() => {
+                setWalletFeedback(root, `Check ${walletTarget} to approve pairing...`, 'pending');
+            }, 3500);
             const account = await connectOctezWallet({ syncMyTezos: true });
             updateCtezWalletStatus(root, account?.address);
             setWalletFeedback(root, account?.address
@@ -674,6 +682,7 @@ function wireCtezWalletActions(root) {
         } catch (error) {
             setWalletFeedback(root, `Wallet connection failed: ${error?.message || error}`, 'error');
         } finally {
+            if (waitNotice) clearTimeout(waitNotice);
             setWalletButtonsBusy(root, false);
         }
     });
@@ -709,10 +718,12 @@ function wireCtezWalletActions(root) {
         try {
             const plan = getClosePlanCopy(oven, to);
             const operations = buildCtezCloseOvenOperations(oven, to);
+            const walletInfo = await getWalletInfo();
+            const walletTarget = formatWalletPromptTarget(walletInfo);
             setWalletReview(root, `Wallet request: ${plan.review}`);
-            setWalletFeedback(root, `Sending ${operations.length === 1 ? 'operation' : 'batch'} to your wallet for review...`, 'pending');
+            setWalletFeedback(root, `Check ${walletTarget} to review and approve the ${operations.length === 1 ? 'operation' : 'batch'}.`, 'pending');
             await requestWalletOperation(operations);
-            setWalletFeedback(root, 'Wallet accepted the close request. Refresh after it confirms.', 'success');
+            setWalletFeedback(root, `${walletInfo?.name || 'Wallet'} accepted the close request. Refresh after it confirms.`, 'success');
         } catch (error) {
             setWalletFeedback(root, `Close request failed: ${error?.message || error}`, 'error');
         } finally {

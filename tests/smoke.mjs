@@ -5264,7 +5264,7 @@ async function loadPlaywright() {
 }
 
 async function installOctezConnectMock(context, address = SAMPLE_ADDRESS, options = {}) {
-  await context.addInitScript(({ mockAddress, hangPermissions, startConnected }) => {
+  await context.addInitScript(({ mockAddress, hangPermissions, rejectPermissionsError, startConnected, walletName }) => {
     const activeAccount = {
       address: mockAddress,
       network: { type: 'mainnet' },
@@ -5282,6 +5282,9 @@ async function installOctezConnectMock(context, address = SAMPLE_ADDRESS, option
     const client = {
       async requestPermissions() {
         window.__octezConnectPermissionRequests += 1;
+        if (rejectPermissionsError) {
+          throw new Error(rejectPermissionsError);
+        }
         if (hangPermissions) {
           return new Promise(() => {});
         }
@@ -5293,8 +5296,14 @@ async function installOctezConnectMock(context, address = SAMPLE_ADDRESS, option
       async getActiveAccount() {
         return currentAccount;
       },
+      async getActiveWalletInfo() {
+        return currentAccount && walletName ? { name: walletName } : undefined;
+      },
       async requestOperation(input) {
         window.__octezConnectRequests.push(input);
+        if (window.__octezConnectHoldOperation) {
+          await window.__octezConnectHoldOperation;
+        }
         return { transactionHash: `ooSmoke${window.__octezConnectRequests.length}` };
       },
       async disconnect() {
@@ -5327,7 +5336,9 @@ async function installOctezConnectMock(context, address = SAMPLE_ADDRESS, option
   }, {
     mockAddress: address,
     hangPermissions: Boolean(options.hangPermissions),
-    startConnected: Boolean(options.startConnected)
+    rejectPermissionsError: options.rejectPermissionsError || '',
+    startConnected: Boolean(options.startConnected),
+    walletName: options.walletName === undefined ? 'Temple' : options.walletName
   });
 }
 
@@ -5369,6 +5380,7 @@ export class DAppClient {
   async requestPermissions() { return null; }
   async requestOperation() { return { transactionHash: 'ooHermeticSmoke' }; }
   async getActiveAccount() { return null; }
+  async getActiveWalletInfo() { return undefined; }
   async disconnect() {}
   async clearActiveAccount() {}
   async subscribeToEvent() {}
@@ -5399,7 +5411,7 @@ async function fulfillHermeticSharedAsset(route, url) {
     });
     return true;
   }
-  if (url.href === 'https://esm.sh/@tezos-x/octez.connect-sdk@4.8.5?bundle') {
+  if (url.href === 'https://esm.sh/@ecadlabs/beacon-sdk@4.9.0-ecad?bundle') {
     await route.fulfill({
       status: 200,
       contentType: 'application/javascript; charset=utf-8',

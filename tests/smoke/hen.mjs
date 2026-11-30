@@ -554,10 +554,11 @@ export function createHenSmokeSuites({
       serviceWorkers: 'block'
     });
     await installFeatureMocks(timeoutContext);
-    await installOctezConnectMock(timeoutContext, SAMPLE_ADDRESS, { hangPermissions: true });
+    await installOctezConnectMock(timeoutContext, SAMPLE_ADDRESS, {
+      rejectPermissionsError: 'PEER_UNREACHABLE: Wallet connection timed out'
+    });
     await timeoutContext.addInitScript(() => {
       window.__HEN_IMAGE_RETRY_DELAYS__ = [50, 100];
-      window.__TEZOS_WALLET_CONNECT_TIMEOUT_MS__ = 80;
     });
     const timeoutPage = await timeoutContext.newPage();
     const timeoutResponse = await timeoutPage.goto(`${baseUrl}/?hen=1`, { waitUntil: 'domcontentloaded' });

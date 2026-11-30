@@ -2333,6 +2333,7 @@ const HenMode = (() => {
     async function connectWalletFromHen() {
         var connect = el('hen-wallet-connect');
         var waitNotice = null;
+        var walletTarget = 'your wallet app';
         if (connect) {
             connect.disabled = true;
             connect.textContent = 'opening';
@@ -2340,9 +2341,15 @@ const HenMode = (() => {
         showCliOutput(['> opening wallet connect']);
         try {
             var wallet = await walletModule();
+            var existingWallet = wallet.getStoredWalletAddress && wallet.getStoredWalletAddress() && wallet.getWalletInfo
+                ? await wallet.getWalletInfo()
+                : null;
+            walletTarget = wallet.formatWalletPromptTarget
+                ? wallet.formatWalletPromptTarget(existingWallet, 'your wallet app')
+                : (existingWallet && existingWallet.name ? existingWallet.name : 'your wallet app');
             waitNotice = setTimeout(function() {
                 if (connect) connect.textContent = 'waiting';
-                showCliOutput(['> wallet prompt waiting', '  check your wallet app, extension, or popup blocker']);
+                showCliOutput(['> wallet prompt waiting', '  check ' + walletTarget + ', extension, or popup blocker']);
             }, 3500);
             var account = await wallet.connectOctezWallet({ syncMyTezos: true });
             var address = account && account.address;
@@ -2351,9 +2358,9 @@ const HenMode = (() => {
             showCliOutput(['> connected ' + shortAddr(address)]);
         } catch (err) {
             console.warn('[HEN] wallet connect failed:', err);
-            var timedOut = /timed out/i.test(String(err && err.message ? err.message : err));
+            var timedOut = /timed out|peer_unreachable/i.test(String(err && err.message ? err.message : err));
             showCliOutput(timedOut
-                ? ['> wallet prompt timed out', '  check your wallet app, extension, or popup blocker, then try connect again']
+                ? ['> wallet prompt timed out', '  check ' + walletTarget + ', extension, or popup blocker, then try connect again']
                 : ['> wallet connect failed']
             );
         } finally {

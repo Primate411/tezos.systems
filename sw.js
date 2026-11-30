@@ -6,7 +6,7 @@
  * so installing an update does not download the whole site.
  */
 
-const CACHE_NAME = 'tezos-systems-v704';
+const CACHE_NAME = 'tezos-systems-v705';
 const SW_VERSION = CACHE_NAME.replace('tezos-systems-v', '');
 const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 const CURRENT_CACHES = new Set([CACHE_NAME, RUNTIME_CACHE]);

@@ -1235,13 +1235,15 @@ export function createShellStaticChecks({
       ['dashboard initializes footer delegation', "safe('footerDelegation', () => initFooterDelegation(document))", app],
       ['standalone footer initializes delegation', 'initFooterDelegation(footer)', siteNav],
       ['footer delegation button styling', '.footer-delegate-button', siteMapCss],
-      ['Octez.Connect SDK pin', '@tezos-x/octez.connect-sdk@${OCTEZ_CONNECT_VERSION}', wallet],
-      ['Octez.Connect ESM loader', 'https://esm.sh/@tezos-x/octez.connect-sdk@${OCTEZ_CONNECT_VERSION}?bundle', wallet],
-      ['Octez.Connect lazy loader', 'loadOctezConnect', wallet],
-      ['Octez.Connect preload helper', 'preloadOctezConnect', wallet],
-      ['Octez.Connect SDK timeout', 'WALLET_SDK_TIMEOUT_MS', wallet],
-      ['Octez.Connect permission timeout', 'WALLET_CONNECT_TIMEOUT_MS', wallet],
-      ['Octez.Connect connect timeout override', '__TEZOS_WALLET_CONNECT_TIMEOUT_MS__', wallet],
+      ['Beacon SDK pin', '@ecadlabs/beacon-sdk@${OCTEZ_CONNECT_VERSION}', wallet],
+      ['Beacon SDK 4.9.0-ecad version', "OCTEZ_CONNECT_VERSION = '4.9.0-ecad'", wallet],
+      ['Beacon SDK ESM loader', 'https://esm.sh/@ecadlabs/beacon-sdk@${OCTEZ_CONNECT_VERSION}?bundle', wallet],
+      ['Beacon SDK lazy loader', 'loadOctezConnect', wallet],
+      ['Beacon SDK preload helper', 'preloadOctezConnect', wallet],
+      ['Beacon SDK load timeout', 'WALLET_SDK_TIMEOUT_MS', wallet],
+      ['Beacon wallet info helper', 'export async function getWalletInfo', wallet],
+      ['Beacon active wallet info lookup', 'client.getActiveWalletInfo', wallet],
+      ['Beacon wallet prompt target helper', 'formatWalletPromptTarget', wallet],
       ['Octez.Connect My Tezos sync key', 'tezos-systems-my-baker-address', wallet],
       ['Octez.Connect wallet storage key', 'tezos-systems-octez-wallet-address', wallet],
       ['HEN wallet preconnect helper', 'function preloadWalletConnect()', henMode],
@@ -1623,6 +1625,10 @@ export function createShellStaticChecks({
     ];
     for (const [label, snippet, text] of deepLinkContracts) {
       if (!text.includes(snippet)) fail(`missing deep-link contract: ${label}`);
+    }
+    if (wallet.includes('WALLET_CONNECT_TIMEOUT_MS')
+        || /withWalletTimeout\(\s*\(\)\s*=>\s*[^)]*request(?:Permissions|Operation)/.test(wallet)) {
+      fail('js/core/wallet.js must not wrap wallet approval requests (requestPermissions/requestOperation) in a short app-side timeout');
     }
     const historyChamberCssForClean = await readText('css/history-chamber.css');
     if (styles.includes('.chamber-content:not(.maxis-content)') || /\[data-theme=['"]clean['"]\] #history-modal \.cycle-history-content/.test(historyChamberCssForClean)) {

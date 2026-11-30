@@ -602,8 +602,23 @@ export function createMyTezosAccountSmokeSuites({
     assert(connectedState.status.includes('Wallet tz1aWX…T1Z9'), `my tezos wallet connect: status mismatch ${JSON.stringify(connectedState)}`);
 
     await page.locator('#drawer-close').click();
+    await page.evaluate(() => {
+      window.__octezConnectHoldOperation = new Promise((resolve) => {
+        window.__releaseFooterDelegation = resolve;
+      });
+    });
     await page.locator('[data-footer-delegate]').click();
     await page.waitForFunction(() => window.__octezConnectRequests?.length === 1, null, { timeout: 10000 });
+    const pendingDelegationState = await page.evaluate(() => ({
+      button: document.querySelector('[data-footer-delegate]')?.textContent?.trim() || '',
+      status: document.querySelector('[data-footer-delegate-status]')?.textContent?.trim() || ''
+    }));
+    assert(
+      pendingDelegationState.button.includes('Temple') && pendingDelegationState.status.includes('Check Temple to approve the delegation'),
+      `footer delegation: pending wallet prompt should name the connected wallet ${JSON.stringify(pendingDelegationState)}`
+    );
+    await page.evaluate(() => window.__releaseFooterDelegation?.());
+    await page.waitForFunction(() => document.querySelector('[data-footer-delegate]')?.textContent?.trim() === 'Submitted', null, { timeout: 10000 });
     const delegationState = await page.evaluate(() => ({
       requests: window.__octezConnectRequests || [],
       permissionRequests: window.__octezConnectPermissionRequests || 0,

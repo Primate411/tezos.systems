@@ -13,7 +13,9 @@ import { escapeHtml, formatFreshnessStamp, formatMutez } from '../core/utils.js'
 import { buildBakerCapacitySnapshot } from '../core/baker-capacity.mjs';
 import {
     connectOctezWallet,
+    formatWalletPromptTarget,
     getWalletAccount,
+    getWalletInfo,
     requestConnectedWalletDelegation,
     requestConnectedWalletStake,
     shortAddress
@@ -1307,6 +1309,22 @@ function actionStatusHtml(state) {
     return `<p class="baker-action-status" data-tone="${escapeHtml(state.tone || '')}" role="status" aria-live="polite">${escapeHtml(state.status)}${state.operationHash ? ` · <a href="https://tzkt.io/${encodeURIComponent(state.operationHash)}" target="_blank" rel="noopener noreferrer">View operation</a>` : ''}</p>`;
 }
 
+function setBakerActionLiveStatus(message, tone = '') {
+    const overlay = document.getElementById('baker-action-modal');
+    const footer = overlay?.querySelector('.baker-action-footer');
+    if (!overlay || !footer) return;
+    let statusEl = overlay.querySelector('.baker-action-status');
+    if (!statusEl) {
+        statusEl = document.createElement('p');
+        statusEl.className = 'baker-action-status';
+        statusEl.setAttribute('role', 'status');
+        statusEl.setAttribute('aria-live', 'polite');
+        footer.before(statusEl);
+    }
+    statusEl.dataset.tone = tone;
+    statusEl.textContent = message;
+}
+
 async function renderBakerActionDialog({ refresh = false } = {}) {
     const state = bakerActionState;
     if (!state) return;
@@ -1322,12 +1340,13 @@ async function renderBakerActionDialog({ refresh = false } = {}) {
         `;
         try {
             const wallet = await getWalletAccount({ quiet: true });
-            const [account, baker] = await Promise.all([
+            const [account, baker, walletInfo] = await Promise.all([
                 wallet?.address ? fetchBakerActionAccount(wallet) : Promise.resolve(null),
-                fetchFreshActionBaker(state.baker.address)
+                fetchFreshActionBaker(state.baker.address),
+                wallet?.address ? getWalletInfo() : Promise.resolve(null)
             ]);
             if (!bakerActionState || bakerActionState.requestId !== requestId) return;
-            bakerActionState = { ...bakerActionState, baker, wallet, account, accountLoaded: true };
+            bakerActionState = { ...bakerActionState, baker, wallet, walletInfo, account, accountLoaded: true };
         } catch (error) {
             if (!bakerActionState || bakerActionState.requestId !== requestId) return;
             bakerActionState = {
@@ -1341,8 +1360,9 @@ async function renderBakerActionDialog({ refresh = false } = {}) {
 
     const current = bakerActionState;
     if (!current) return;
-    const { baker, wallet, account, mode } = current;
+    const { baker, wallet, walletInfo, account, mode } = current;
     const connected = Boolean(wallet?.address);
+    const walletName = walletInfo?.name || '';
     const wrongNetwork = Boolean(wallet?.network?.type && wallet.network.type !== 'mainnet');
     const registeredDelegate = account?.type === 'delegate';
     const currentDelegate = String(account?.delegate?.address || '');
@@ -1368,12 +1388,18 @@ async function renderBakerActionDialog({ refresh = false } = {}) {
     const pending = baker.pendingStakingParameters
         ? '<p class="baker-action-warning">This baker has a pending staking-parameter change. Review the wallet request and current terms carefully.</p>'
         : '';
+    const connectedWalletLabel = connected
+        ? (walletName ? `${walletName} · ${shortAddress(wallet.address)}` : shortAddress(wallet.address))
+        : 'Not connected';
+    const submitLabel = mode === 'stake'
+        ? (walletName ? `Review stake in ${walletName}` : 'Review stake in wallet')
+        : (walletName ? `Review delegation in ${walletName}` : 'Review delegation in wallet');
     content.innerHTML = `
         <span class="feature-kicker">Wallet-reviewed action</span>
         <h2 id="baker-action-title">${escapeHtml(title)}</h2>
         <code class="baker-action-address">${escapeHtml(baker.address)}</code>
         <dl class="baker-action-facts">
-            <div><dt>Connected wallet</dt><dd>${connected ? escapeHtml(shortAddress(wallet.address)) : 'Not connected'}</dd></div>
+            <div><dt>Connected wallet</dt><dd>${escapeHtml(connectedWalletLabel)}</dd></div>
             <div><dt>Delegation room</dt><dd>${exactXtz(baker.freeDelegationCapacity)} XTZ</dd></div>
             <div><dt>Staking room</dt><dd>${exactXtz(baker.freeStakingCapacity)} XTZ</dd></div>
             <div><dt>Staker reward edge</dt><dd>${(Number(baker.rewardEdge || 0) * 100).toFixed(1)}%</dd></div>
@@ -1392,7 +1418,7 @@ async function renderBakerActionDialog({ refresh = false } = {}) {
         ${actionStatusHtml(current)}
         <div class="baker-action-footer">
             ${!connected ? '<button type="button" data-baker-action-connect>Connect wallet</button>' : ''}
-            <button type="button" class="primary" data-baker-action-submit="${mode}" ${mode === 'stake' ? (canStake ? '' : 'disabled') : (canDelegate ? '' : 'disabled')}>${mode === 'stake' ? 'Review stake in wallet' : 'Review delegation in wallet'}</button>
+            <button type="button" class="primary" data-baker-action-submit="${mode}" ${mode === 'stake' ? (canStake ? '' : 'disabled') : (canDelegate ? '' : 'disabled')}>${escapeHtml(submitLabel)}</button>
         </div>
     `;
 }
@@ -1436,10 +1462,13 @@ async function submitBakerAction(button) {
     const mode = current.mode;
     try {
         const wallet = await getWalletAccount();
-        const [account, baker] = await Promise.all([
+        const [account, baker, freshWalletInfo] = await Promise.all([
             fetchBakerActionAccount(wallet),
-            fetchFreshActionBaker(current.baker.address)
+            fetchFreshActionBaker(current.baker.address),
+            getWalletInfo()
         ]);
+        const walletInfo = freshWalletInfo || current.walletInfo || null;
+        const walletTarget = formatWalletPromptTarget(walletInfo);
         if (account.type === 'delegate') throw new Error('Registered baker accounts cannot use this action');
         const delegate = String(account.delegate?.address || '');
         let result;
@@ -1449,6 +1478,7 @@ async function submitBakerAction(button) {
             if (baker.active === false || balance > Math.max(0, baker.freeDelegationCapacity)) {
                 throw new Error('The baker no longer has enough delegation room for this wallet');
             }
+            setBakerActionLiveStatus(`Check ${walletTarget} to approve the delegation.`);
             ({ result } = await requestConnectedWalletDelegation(baker.address));
         } else {
             if (delegate !== baker.address) throw new Error('This wallet must first be delegated to the selected baker');
@@ -1463,6 +1493,7 @@ async function submitBakerAction(button) {
             const roomMutez = BigInt(String(Math.max(0, Math.floor(Number(baker.freeStakingCapacity || 0) * 1_000_000))));
             if (amountMutez > roomMutez) throw new Error('The amount exceeds the baker’s current staking room');
             if (liquidMutez <= reserveMutez || amountMutez > liquidMutez - reserveMutez) throw new Error('Leave at least 1 XTZ liquid for fees');
+            setBakerActionLiveStatus(`Check ${walletTarget} to approve the stake.`);
             ({ result } = await requestConnectedWalletStake(amountMutez.toString()));
         }
         const operationHash = operationHashFrom(result);
@@ -1470,6 +1501,7 @@ async function submitBakerAction(button) {
             ...current,
             baker,
             wallet,
+            walletInfo,
             account,
             accountLoaded: true,
             operationHash,

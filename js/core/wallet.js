@@ -1,8 +1,8 @@
 /**
- * Octez.Connect wallet bridge for Tezos.Systems.
+ * Beacon / Octez.Connect wallet bridge for Tezos.Systems.
  *
- * The site is intentionally framework-free, so the SDK is loaded lazily from
- * its browser bundle only when a wallet action needs it.
+ * The site is intentionally framework-free, so @ecadlabs/beacon-sdk is loaded
+ * lazily from its browser ESM bundle only when a wallet action needs it.
  */
 
 import {
@@ -18,8 +18,8 @@ export {
     normalizeSavedMyTezosEntries
 } from './my-tezos-entries.mjs';
 
-export const OCTEZ_CONNECT_VERSION = '4.8.5';
-export const OCTEZ_CONNECT_SRC = `https://esm.sh/@tezos-x/octez.connect-sdk@${OCTEZ_CONNECT_VERSION}?bundle`;
+export const OCTEZ_CONNECT_VERSION = '4.9.0-ecad';
+export const OCTEZ_CONNECT_SRC = `https://esm.sh/@ecadlabs/beacon-sdk@${OCTEZ_CONNECT_VERSION}?bundle`;
 
 export const MY_TEZOS_ADDRESS_KEY = 'tezos-systems-my-baker-address';
 export const WALLET_ADDRESS_KEY = 'tezos-systems-octez-wallet-address';
@@ -34,7 +34,6 @@ let _activeAccount = null;
 const WALLET_DISCONNECT_TIMEOUT_MS = 2500;
 const WALLET_CLEAR_TIMEOUT_MS = 1000;
 const WALLET_SDK_TIMEOUT_MS = 15000;
-const WALLET_CONNECT_TIMEOUT_MS = 45000;
 const WALLET_ACCOUNT_TIMEOUT_MS = 5000;
 
 export function isTezosAccountAddress(address) {
@@ -83,6 +82,33 @@ function rememberAccount(account, status = 'ready') {
     } catch {}
     emitWalletUpdate(_activeAccount, status);
     return _activeAccount;
+}
+
+function normalizeWalletInfo(info) {
+    const name = String(info?.name || '').trim();
+    if (!name) return null;
+    return {
+        ...info,
+        name
+    };
+}
+
+export async function getWalletInfo({ quiet = true } = {}) {
+    try {
+        const client = await getDAppClient();
+        const raw = typeof client.getActiveWalletInfo === 'function'
+            ? await client.getActiveWalletInfo()
+            : (typeof client.getWalletInfo === 'function' ? await client.getWalletInfo() : null);
+        return normalizeWalletInfo(raw);
+    } catch (error) {
+        if (!quiet) throw error;
+        return null;
+    }
+}
+
+export function formatWalletPromptTarget(walletInfo, fallback = 'your wallet') {
+    const name = String(walletInfo?.name || '').trim();
+    return name || fallback;
 }
 
 function emitPortfolioUpdate(entries, source = 'wallet') {
@@ -314,11 +340,7 @@ export function syncWalletToMyTezos(address) {
 
 export async function connectOctezWallet({ syncMyTezos = false } = {}) {
     const client = await getDAppClient();
-    const permissions = await withWalletTimeout(
-        () => client.requestPermissions(),
-        walletTimeoutOverride('__TEZOS_WALLET_CONNECT_TIMEOUT_MS__', WALLET_CONNECT_TIMEOUT_MS),
-        'Wallet connection'
-    );
+    const permissions = await client.requestPermissions();
     let account = null;
     try {
         account = await withWalletTimeout(
@@ -327,7 +349,7 @@ export async function connectOctezWallet({ syncMyTezos = false } = {}) {
             'Wallet account lookup'
         );
     } catch (error) {
-        console.warn('[wallet] Octez.Connect account lookup failed:', error?.message || error);
+        console.warn('[wallet] Beacon account lookup failed:', error?.message || error);
     }
     const active = rememberAccount(account || permissions, 'connected');
     if (syncMyTezos && active?.address) syncWalletToMyTezos(active.address);
@@ -470,10 +492,14 @@ export function initFooterDelegation(root = document) {
         button.addEventListener('click', async () => {
             if (button.disabled) return;
             button.disabled = true;
-            button.textContent = 'Open wallet…';
+            button.textContent = 'Checking wallet…';
             status.textContent = '';
             status.dataset.tone = '';
             try {
+                const walletInfo = await getWalletInfo();
+                const walletTarget = formatWalletPromptTarget(walletInfo);
+                button.textContent = walletInfo?.name ? `Check ${walletInfo.name}…` : 'Check wallet…';
+                status.textContent = `Check ${walletTarget} to approve the delegation.`;
                 const { result } = await requestConnectedWalletDelegation();
                 const operationHash = result?.operationHash || result?.transactionHash || '';
                 button.textContent = 'Submitted';
