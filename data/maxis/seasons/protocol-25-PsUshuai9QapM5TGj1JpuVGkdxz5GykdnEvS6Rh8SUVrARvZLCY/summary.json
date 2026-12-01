@@ -44,9 +44,9 @@
         "sourceUrl": "https://tzkt.io/13857889"
       }
     },
-    "status": "active",
-    "endsAt": null,
-    "endsWhen": "next Tezos protocol activation"
+    "status": "settling",
+    "endsAt": "2026-12-01T01:12:25.000Z",
+    "endsWhen": null
   },
   "rules": {
     "version": "protocol-maxis-v2",
@@ -80977,10 +80977,10 @@
     "schema": 1,
     "measurement": "utf8-compact-state-shaped-shards-v3",
     "rulesBytes": 329074,
-    "summaryBytes": 2901283,
+    "summaryBytes": 2901714,
     "transactionStateBytes": 8782076,
     "passportShardsBytes": 48226385,
-    "totalBytes": 60238818,
+    "totalBytes": 60239249,
     "shardCount": 64,
     "maxShard": {
       "shard": "3e",
@@ -80993,5 +80993,14 @@
     },
     "withinBudget": true,
     "violations": []
+  },
+  "settlement": {
+    "status": "awaiting-source-settlement",
+    "protocolEndedAt": "2026-12-01T01:12:25.000Z",
+    "nextProtocolFirstLevel": 16046689,
+    "observedAt": "2026-12-01T10:29:37.537Z",
+    "eligibleAt": "2026-12-02T01:12:25.000Z",
+    "minimumDelayHours": 24,
+    "reason": "TzKT and OBJKT indexes receive a conservative post-activation settlement window before permanent champions and Passport shards are rebuilt."
   }
 }
