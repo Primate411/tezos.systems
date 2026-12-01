@@ -30,7 +30,7 @@ assert.equal(tezosX.confidence, 'low', 'conflicting platform roadmap and deploym
 assert.equal(tezosX.lifecycle, 'forecast', 'kernel deployment does not silently become a full-platform release');
 assert.equal(tezosX.horizon, 'H2 2026-H1 2027 rollout ongoing', 'the reviewed roadmap phase must not read as a completed launch');
 assert.match(tezosX.summary, /Ongoing H2 2026-H1 2027 rollout.*Full Tezos X rollout remains unconfirmed/, 'an ongoing phased rollout does not prove launch completion');
-assert.match(tezosX.summary, /Kernel 7\.1 mainnet deployment is confirmed/, 'the reviewed lane distinguishes deployed kernel infrastructure');
+assert.match(tezosX.summary, /Kernel 8\.0 \(Horus\) mainnet deployment is confirmed/, 'the reviewed lane distinguishes deployed kernel infrastructure');
 assert.match(tezosX.highlight, /Kernel deployment and full Tezos X rollout are separate claims/, 'the scope boundary remains explicit');
 for (const url of [
   'https://governance.etherlink.com/api/slow/pastPeriods',
@@ -41,10 +41,10 @@ for (const url of [
 assert(tezosX.history.some(row => /Retracted the earlier FAST-null inference/.test(row.reason)), 'the prior mistaken inference is explicitly corrected in history');
 assert.equal(octez.confidence, 'high', 'published binaries and a canonical release support confirmed release confidence');
 assert.equal(octez.lifecycle, 'released');
-assert.equal(octez.label, 'Octez 25.3');
-assert.equal(octez.releasedAt, '2026-10-20T08:19:14.336Z', 'Octez publication must use released_at, not the October 15 source commit date');
-assert(octez.evidence.some(receipt => receipt.url.endsWith('/releases/octez-v25.2')), 'the superseded publication receipt remains inspectable');
-assert(octez.history.some(row => /confirm Octez 25.3, superseding 25.2/.test(row.reason)), 'a material release change appends history');
+assert.equal(octez.label, 'Octez 26.0');
+assert.equal(octez.releasedAt, '2026-11-30T11:46:28.000Z', 'Octez publication must use released_at, not the November 23 source commit date');
+assert(octez.evidence.some(receipt => receipt.url.endsWith('/releases/octez-v25.3')), 'the superseded publication receipt remains inspectable');
+assert(octez.history.some(row => /confirm Octez 26\.0, superseding 25\.3/.test(row.reason)), 'a material release change appends history');
 assert(octez.evidence.some((receipt) => receipt.url === 'https://octez.tezos.com/releases/'), 'the Octez lane checks the canonical public release page');
 assert.equal(evmNode.lifecycle, 'released', 'the direct 0.69 publication is a confirmed release');
 assert.equal(evmNode.label, 'EVM Node 0.69');
