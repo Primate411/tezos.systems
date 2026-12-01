@@ -556,7 +556,7 @@
       "block": 13857889,
       "headline": "10 MB/s DAL, dynamic lag, rollup-governed PVMs",
       "changes": [
-        "DAL bandwidth 0.66→10 MB/s",
+        "DAL bandwidth 0.66\u219210 MB/s",
         "Dynamic DAL attestation lag",
         "Rollup-aligned PVM activation",
         "sTEZ, tz5, and SWRR gated on mainnet"
@@ -602,10 +602,45 @@
           }
         ]
       }
+    },
+    {
+      "number": 26,
+      "name": "Ushuaia2",
+      "hash": "PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy",
+      "date": "2026-12-01",
+      "block": 16046689,
+      "countsAsUpgrade": false,
+      "headline": "Security UAU follow-up to Ushuaia",
+      "changes": [
+        "Security fix shipped as a User-Activated Upgrade, outside the on-chain governance cycle",
+        "Required Octez v26.0 across node, baker, accuser, and DAL components before block 16,046,689",
+        "Full technical details withheld by Nomadic Labs, Trilitech, and Functori until after activation"
+      ],
+      "blockTime": 6,
+      "debate": "Ushuaia2 skipped the ordinary amendment track entirely: Nomadic Labs released Octez v26.0 on November 30, 2026 with a User-Activated Upgrade that switched Mainnet to Ushuaia2 at block 16,046,689 around 01:05 UTC on December 1, naming it a security fix and withholding full details until after activation to protect the network. The Agora thread focused on operator logistics rather than the fix itself: upgrade sequencing across all Octez components, tezbake and tezsign update timing, TzInit package availability, and TzKT briefly reporting bakers as running v25.3 after they baked on v26. Core teams stressed that unupgraded nodes halt (missing rewards, deactivation risk) but downtime is not slashed and a recovery procedure exists. Because the technical content remains undisclosed, this chapter records the activation receipt and operator impact without characterizing the underlying fix.",
+      "contention": true,
+      "history": {
+        "title": "Ushuaia2: A Security UAU at Cycle 1430",
+        "subtitle": "Protocol 26 activates by user-activated upgrade, skipping the governance cycle",
+        "sections": [
+          {
+            "heading": "The Activation Receipt",
+            "content": "Ushuaia2 (protocol hash PtUSHuaiA2p) activated at block 16,046,689 in cycle 1430, with Ushuaia's last block at 16,046,688. Nomadic Labs announced the UAU with Octez v26.0's release on November 30, 2026 at 12:07 UTC, targeting block 16,046,689 around 01:05 UTC on December 1. Nodes on Octez v25.3 or earlier halt at the activation block until upgraded; downtime costs rewards but is not slashed, and a remediation procedure was published in the announcement thread."
+          },
+          {
+            "heading": "Why a UAU Instead of Governance",
+            "content": "A User-Activated Upgrade is the established mechanism for shipping fixes faster than a full governance cycle allows: core teams ship the protocol hash in a release, and the community activates it by upgrading before the fixed block. That speed comes with a trade-off the Ushuaia record had just demonstrated the other way - Ushuaia itself went through the full on-chain amendment process only months earlier. Ushuaia2 is therefore kept as a protocol-history chapter with countsAsUpgrade:false, mirroring the Paris C follow-up convention, and does not increase the self-amendment total."
+          },
+          {
+            "heading": "What Is Not Yet Known",
+            "content": "As of activation, the core teams had deliberately not published the technical substance of the security fix, promising full details after activation. Block-level constants visible on TzKT (block time, cycle length, ramp-up settings) match Ushuaia's. This chapter should be revised once the official post-activation disclosure lands."
+          }
+        ]
+      }
     }
   ],
   "meta": {
-    "generated": "2026-06-30",
+    "generated": "2026-12-01",
     "sources": [
       "TzKT API",
       "Octez protocol documentation",
@@ -614,8 +649,8 @@
       "Tezos Spotlight"
     ],
     "totalUpgrades": 21,
-    "upgradeCountConvention": "Paris C is kept as a protocol-history chapter but is not counted as a separate self-amendment total because it was a quick Paris B follow-up.",
-    "currentProtocol": "Ushuaia",
+    "upgradeCountConvention": "Paris C is kept as a protocol-history chapter but is not counted as a separate self-amendment total because it was a quick Paris B follow-up. Ushuaia2 is likewise kept as a chapter but not counted because it was a security User-Activated Upgrade outside the on-chain governance cycle.",
+    "currentProtocol": "Ushuaia2",
     "currentBlockTime": 6
   }
 }
