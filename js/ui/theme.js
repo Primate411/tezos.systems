@@ -7,7 +7,7 @@ const THEME_KEY = 'tezos-systems-theme';
 export const THEMES = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
 // Valley — painted horizon default; calm, rich, and legible.
 export const DEFAULT_THEME = 'valley';
-const THEME_CSS_VERSION = '705';
+const THEME_CSS_VERSION = '706';
 const THEME_FONT_FAMILIES = {
     aurora: ['Chakra+Petch:wght@400;600;700'],
     matrix: ['Share+Tech+Mono'],

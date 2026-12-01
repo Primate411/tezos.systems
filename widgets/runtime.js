@@ -110,6 +110,7 @@ export const COMBO_STAT_OPTIONS = [
 const COMBO_STAT_KEYS = new Set(COMBO_STAT_OPTIONS.map((stat) => stat.key));
 const PROTOCOL_HASH_NAMES = {
     PsUshuai: 'Ushuaia',
+    PtUSHuai: 'Ushuaia2',
     PtTALLiN: 'Tallinn',
     PtSeouLo: 'Seoul',
     PsRiotum: 'Rio',

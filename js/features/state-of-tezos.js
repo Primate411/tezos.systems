@@ -15,6 +15,7 @@ const SELF_AMENDMENTS = 21;
 // Protocol hash prefix → human name (first 8 chars of hash → name)
 const PROTO_NAMES = {
     PsUshuai: 'Ushuaia',
+    PtUSHuai: 'Ushuaia2',
     PtTALLiN: 'Tallinn',
     PsSEouLn: 'Seoul',
     PtRioGEA: 'Rio',

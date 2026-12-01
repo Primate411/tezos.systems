@@ -14,6 +14,7 @@ const LB_EMA_DISABLE_THRESHOLD = 1_000_000_000;
 const LB_MINUTES_PER_YEAR = 365.25 * 24 * 60;
 const PROTOCOL_HASH_NAMES = {
     PsUshuai: 'Ushuaia',
+    PtUSHuai: 'Ushuaia2',
     PtTALLiN: 'Tallinn',
     PtSeouLo: 'Seoul',
     PsRiotum: 'Rio',
