@@ -104,6 +104,18 @@ export async function smokeThroughputCapacity(browser, baseUrl, { installFeature
     await page.waitForTimeout(250);
     assert(await page.evaluate(() => scrollY === window.__capacityReaderScroll), 'no delayed restoration overwrites reader scroll');
 
+    // Per-level activity receipts arrive on a paced tape, so the measured TPS
+    // enriches in stages and a partial rate can persist for seconds. The
+    // settled four-block window always measures the same deterministic rate
+    // (10 mocked applied transactions across the 24-second window), so wait
+    // for that exact value before snapshotting last-good figures; a partial
+    // enrichment must not be misread as a failed-refresh regression.
+    const waitMeasuredRateSettled = () => page.waitForFunction(
+        () => document.querySelector('.chain-throughput-value')?.textContent === '0.42',
+        undefined, { timeout: 8000 }
+    );
+    await waitMeasuredRateSettled();
+
     const lastGood = await rail.innerText();
     fail = true;
     await refresh();
@@ -112,6 +124,7 @@ export async function smokeThroughputCapacity(browser, baseUrl, { installFeature
     fail = false;
     await refresh();
     await page.waitForFunction(() => document.querySelector('#chain-throughput').dataset.feedState === 'live');
+    await waitMeasuredRateSettled();
     metadataFail = true;
     await refresh();
     await page.waitForFunction(() => document.querySelector('#chain-throughput').dataset.feedState === 'stale');
