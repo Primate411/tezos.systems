@@ -647,6 +647,15 @@ export function createHomeStaticChecks({
     if (!tour.includes('window.innerWidth - (VIEWPORT_PAD * 2)')) {
       fail('tooltip tour must size its tooltip from the viewport so mobile help never starts off-screen');
     }
+    if (!tour.includes('watchTargetLayout(el)') || !tour.includes('new ResizeObserver(schedulePosition)')) {
+      fail('tooltip tour must reposition in the same frame the target or document geometry changes, not only on the 250ms poll');
+    }
+    if (!tour.includes("tooltip.classList.add('tour-snap')") || !tour.includes("tooltip.classList.remove('tour-snap')")) {
+      fail('tooltip tour must snap each step placement without animating top/left so the visible tooltip never lags its computed position');
+    }
+    if (!tour.includes('verticalOverlap(') || !tour.includes('clampedAbove')) {
+      fail('tooltip tour must verify the clamped placement against the target and flip sides when clamping would overlap');
+    }
     for (const snippet of [
       'Focus command bar',
       'Open selected command result',

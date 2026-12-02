@@ -15095,6 +15095,11 @@ body {
     transform: translateY(0);
     pointer-events: auto;
 }
+/* Step changes snap the tooltip into place before the entrance fade so the
+   measured position never lags the computed placement mid-transition. */
+.tour-tooltip.tour-snap {
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
 .tour-title {
     font-size: 0.95rem;
     font-weight: 700;

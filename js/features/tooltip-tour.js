@@ -63,6 +63,7 @@
     let positionTimer = 0;
     let nudgeResizeHandler = null;
     let surfaceObserver = null;
+    let layoutObserver = null;
 
     function ensureNudgeAvoidanceStyle() {
         if (document.getElementById('tour-nudge-toast-avoidance')) return;
@@ -264,6 +265,27 @@
         });
     }
 
+    // CI smoke runs caught the tooltip keeping a placement computed from a
+    // transient pre-settle rect: layout shifts with no scroll or resize event
+    // only healed on the next 250ms poll. Reposition in the same frame the
+    // target or document geometry changes instead.
+    function watchTargetLayout(el) {
+        if (typeof ResizeObserver !== 'function') return;
+        if (!layoutObserver) layoutObserver = new ResizeObserver(schedulePosition);
+        layoutObserver.disconnect();
+        layoutObserver.observe(el);
+        layoutObserver.observe(document.documentElement);
+    }
+
+    function stopWatchingTargetLayout() {
+        if (!layoutObserver) return;
+        layoutObserver.disconnect();
+    }
+
+    function verticalOverlap(top, rect, ttHeight) {
+        return Math.max(0, Math.min(rect.bottom, top + ttHeight) - Math.max(rect.top, top));
+    }
+
     function positionTooltip(el) {
         if (!tooltip || !backdrop || !el) return;
 
@@ -303,13 +325,18 @@
 
         var spaceBelow = window.innerHeight - rect.bottom - TOOLTIP_GAP - VIEWPORT_PAD;
         var spaceAbove = rect.top - TOOLTIP_GAP - VIEWPORT_PAD;
-        var top = rect.bottom + TOOLTIP_GAP;
-        if (spaceBelow < ttHeight && spaceAbove > spaceBelow) {
-            top = rect.top - ttHeight - TOOLTIP_GAP;
-        }
-
+        var preferAbove = spaceBelow < ttHeight && spaceAbove > spaceBelow;
         var topMax = Math.max(VIEWPORT_PAD, window.innerHeight - ttHeight - VIEWPORT_PAD);
-        top = clamp(top, VIEWPORT_PAD, topMax);
+        var clampedBelow = clamp(rect.bottom + TOOLTIP_GAP, VIEWPORT_PAD, topMax);
+        var clampedAbove = clamp(rect.top - ttHeight - TOOLTIP_GAP, VIEWPORT_PAD, topMax);
+        var top = preferAbove ? clampedAbove : clampedBelow;
+        // Clamping can push the tooltip back over a tall target (both placements
+        // overlap near the mid-band). When the other side is collision-free, take it.
+        var chosenOverlap = verticalOverlap(top, rect, ttHeight);
+        if (chosenOverlap > 1) {
+            var other = preferAbove ? clampedBelow : clampedAbove;
+            if (verticalOverlap(other, rect, ttHeight) < chosenOverlap) top = other;
+        }
 
         tooltip.style.left = left + 'px';
         tooltip.style.top = top + 'px';
@@ -341,12 +368,25 @@
 
         activeTarget = el;
         scrollTargetIntoView(el);
+        watchTargetLayout(el);
+
+        // Snap the step's first placement into position without animating
+        // top/left: the 0.35s ease otherwise leaves the measured rect lagging
+        // the computed placement, which a smoke assertion can read as overlap.
+        tooltip.classList.add('tour-snap');
 
         requestAnimationFrame(function () {
             positionTooltip(el);
             requestAnimationFrame(function () {
                 positionTooltip(el);
                 tooltip.classList.add('tour-visible');
+                // One more pass once the entrance fade is under way so the
+                // visible tooltip reflects settled geometry, then re-enable
+                // transitions for smooth follow on later repositions.
+                requestAnimationFrame(function () {
+                    positionTooltip(el);
+                    tooltip.classList.remove('tour-snap');
+                });
             });
         });
     }
@@ -368,6 +408,7 @@
         window.removeEventListener('resize', schedulePosition);
         window.removeEventListener('scroll', schedulePosition);
         activeTarget = null;
+        stopWatchingTargetLayout();
         if (positionFrame) {
             cancelAnimationFrame(positionFrame);
             positionFrame = 0;
