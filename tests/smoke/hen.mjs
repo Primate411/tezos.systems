@@ -433,6 +433,10 @@ export function createHenSmokeSuites({
     assert(walletConnectSync.savedWallet === SAMPLE_ADDRESS && walletConnectSync.savedProfile === SAMPLE_ADDRESS, `HEN mode wallet connect did not sync identity: ${JSON.stringify(walletConnectSync)}`);
     assert(/Owned NFTs/i.test(walletConnectSync.profileText) && /Marketplace|Spent|Sales/i.test(walletConnectSync.profileText), `HEN mode collector stats missing useful profile data: ${walletConnectSync.profileText}`);
 
+    // Regression: the background fresh-mint poll can prepend a new card at any
+    // moment. The saved filter is keyed by favorite token, so it must surface
+    // exactly the saved piece even when the saved piece arrived via the poll.
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('.hen-card-title')).some((el) => /Fresh Teia Smoke Mint/.test(el.textContent || '')), null, { timeout: 30000 });
     await page.locator('.hen-card-favorite').first().click();
     await page.locator('#hen-filter-saved').click();
     await page.waitForFunction(() => document.querySelectorAll('#hen-grid .hen-card').length === 1, null, { timeout: 10000 });

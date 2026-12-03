@@ -1044,6 +1044,14 @@ function smokeHenModeTokens(postData = '') {
     query = JSON.parse(postData || '{}').query || postData;
   } catch {}
   const allSources = query.includes('_or:');
+  // Saved-filter queries carry one {fa_contract, token_id} pair per favorite
+  // key. The live ObjKT API filters by those keys, so the fixture must too:
+  // a piece that arrived through the fresh-mint poll is otherwise invisible
+  // to the saved view and the grid renders the empty state.
+  const savedKeys = Array.from(
+    query.matchAll(/fa_contract:\s*\{_eq:\s*"([^"]+)"\},\s*token_id:\s*\{_eq:\s*"([^"]+)"\}/g),
+    (match) => `${match[1]}:${match[2]}`
+  );
   const teiaOnly = !allSources && query.includes(`fa_contract: {_eq: "${henContract}"}`);
   const objktOnly = !allSources && query.includes(`fa_contract: {_neq: "${henContract}"}`);
   const priceMaxMatch = query.match(/lowest_ask:\s*\{_gt:\s*"0",\s*_lte:\s*"(\d+)"/);
@@ -1055,26 +1063,25 @@ function smokeHenModeTokens(postData = '') {
   const searchTerm = searchMatch ? searchMatch[1].toLowerCase() : '';
   const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
   const retryImage = 'ipfs://smoke-hen-image';
-  const rows = query.includes('timestamp: {_gt:')
-    ? [
-      {
-        token_id: '900001',
-        fa_contract: henContract,
-        name: 'Fresh Teia Smoke Mint',
-        timestamp: new Date(Date.now() + 1000).toISOString(),
-        mime: 'image/png',
-        supply: '5',
-        lowest_ask: 1500000,
-        display_uri: retryImage,
-        thumbnail_uri: retryImage,
-        creators: [{ creator_address: SAMPLE_ADDRESS }],
-        fa: { name: 'hic et nunc', logo: retryImage },
-        holders: [{ holder_address: SAMPLE_ADDRESS, quantity: '1' }, { holder_address: SAMPLE_ADDRESS_2, quantity: '1' }],
-        listings_active: [{ amount: '2', amount_left: '1', price_xtz: 1500000, timestamp: new Date().toISOString() }],
-        listing_sales: [{ price_xtz: 1000000, timestamp: new Date(Date.now() - 120000).toISOString() }]
-      }
-    ]
-    : [
+  const pollRows = [
+    {
+      token_id: '900001',
+      fa_contract: henContract,
+      name: 'Fresh Teia Smoke Mint',
+      timestamp: new Date(Date.now() + 1000).toISOString(),
+      mime: 'image/png',
+      supply: '5',
+      lowest_ask: 1500000,
+      display_uri: retryImage,
+      thumbnail_uri: retryImage,
+      creators: [{ creator_address: SAMPLE_ADDRESS }],
+      fa: { name: 'hic et nunc', logo: retryImage },
+      holders: [{ holder_address: SAMPLE_ADDRESS, quantity: '1' }, { holder_address: SAMPLE_ADDRESS_2, quantity: '1' }],
+      listings_active: [{ amount: '2', amount_left: '1', price_xtz: 1500000, timestamp: new Date().toISOString() }],
+      listing_sales: [{ price_xtz: 1000000, timestamp: new Date(Date.now() - 120000).toISOString() }]
+    }
+  ];
+  const rows = query.includes('timestamp: {_gt:') ? pollRows : [
     {
       token_id: '881518',
       fa_contract: henContract,
@@ -1108,7 +1115,10 @@ function smokeHenModeTokens(postData = '') {
       listing_sales: [{ price_xtz: 2500000, timestamp: new Date(Date.now() - 180000).toISOString() }]
     }
   ];
-  let scopedRows = rows;
+  const savedPool = query.includes('timestamp: {_gt:') ? rows : rows.concat(pollRows);
+  let scopedRows = savedKeys.length
+    ? savedPool.filter((token) => savedKeys.includes(`${token.fa_contract}:${token.token_id}`))
+    : rows;
   if (teiaOnly) scopedRows = scopedRows.filter((token) => token.fa_contract === henContract);
   if (objktOnly) scopedRows = scopedRows.filter((token) => token.fa_contract !== henContract);
   if (priceMax) scopedRows = scopedRows.filter((token) => Number(token.lowest_ask) > 0 && Number(token.lowest_ask) <= priceMax);

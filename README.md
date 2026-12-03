@@ -2198,6 +2198,11 @@ sender cannot leak an unmocked account lookup into hermetic validation.
 The archive fixture takes one clock reading for all receipt timestamps, keeping
 its 24-hour window exact even when construction crosses a millisecond boundary;
 the static gate exercises this with an advancing clock and the runtime validator.
+HEN's saved filter sends one `{fa_contract, token_id}` pair per favorite key; the
+hermetic ObjKT fixture filters saved queries by those keys and keeps the
+fresh-mint poll row in its saved pool, so a piece that arrived through the
+background poll stays visible to the saved grid instead of rendering the empty
+state.
 Live Head inspector checks use a real pointer move to a hit-tested, keyed trigger
 and then verify the opened receipt. This avoids repeating a hover action after
 the inspector has opened over its own trigger, while retaining reading-lock,
