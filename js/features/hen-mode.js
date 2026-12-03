@@ -81,6 +81,7 @@ const HenMode = (() => {
     let loading = false;
     let offset = 0;
     let pollTimer = null;
+    let pollInFlight = false;
     let newestTimestamp = null;
     let isActive = false;
     let searchMode = null;
@@ -1763,14 +1764,23 @@ const HenMode = (() => {
     }
 
     async function pollNew() {
-        if (!newestTimestamp || !isActive) return;
+        if (pollInFlight || !newestTimestamp || !isActive) return;
         if (sortMode !== DEFAULT_SORT_MODE) {
             stopIdleIndicator();
             updateStatusStrip();
             return;
         }
+        // A poll response that resolves after a feed reset (filter, search,
+        // sort, source, or artist change) describes a feed state that no
+        // longer exists; prepending it would show cards that violate the
+        // active filters. feedGeneration is bumped by every reset, and the
+        // in-flight flag stops overlapping ticks from double-inserting the
+        // same mint when a poll outlives its interval.
+        pollInFlight = true;
+        var generation = feedGeneration;
         try {
             var fresh = await fetchFreshTokens(newestTimestamp);
+            if (!isActive || generation !== feedGeneration) return;
             if (fresh.length > 0) {
                 resetIdleIndicator();
                 rememberTokens(fresh);
@@ -1781,6 +1791,7 @@ const HenMode = (() => {
                         console.warn('[HEN] viewer holdings error:', err);
                     }
                 }
+                if (!isActive || generation !== feedGeneration) return;
                 var visibleFresh = visibleTokensFromFetched(fresh);
                 if (visibleFresh.length === 0) {
                     offset += fresh.length;
@@ -1817,6 +1828,8 @@ const HenMode = (() => {
             }
         } catch (e) {
             console.error('[HEN] poll error:', e);
+        } finally {
+            pollInFlight = false;
         }
     }
 
@@ -2610,6 +2623,9 @@ const HenMode = (() => {
         pollTimer = setInterval(function() {
             if (document.visibilityState === 'visible') pollNew();
         }, POLL_INTERVAL);
+        // Test hook: smoke tests trigger a poll deterministically instead of
+        // racing the fifteen-second interval.
+        window.__henPollNow = pollNew;
         if (cliInput()) cliInput().focus();
     }
 
@@ -2617,6 +2633,7 @@ const HenMode = (() => {
         if (!isActive) return;
         isActive = false;
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        pollInFlight = false;
         if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
         setIdleListening(false);
         stopNowLine();

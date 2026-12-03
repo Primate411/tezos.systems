@@ -227,11 +227,14 @@ export function createHenSmokeSuites({
 
   async function smokeHenMode(browser, baseUrl) {
     const issues = [];
+    // Holds the hermetic fresh-mint poll response so the stale-poll regression
+    // below can release it after a filter change.
+    const henPollGate = { hold: false, release: null, onHeld: null };
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
       serviceWorkers: 'block'
     });
-    await installFeatureMocks(context);
+    await installFeatureMocks(context, { henTokenGate: henPollGate });
     await installOctezConnectMock(context);
     await context.addInitScript((address) => {
       window.__HEN_IMAGE_RETRY_DELAYS__ = [50, 100];
@@ -498,8 +501,31 @@ export function createHenSmokeSuites({
       return labels.includes('TEIA') && labels.includes('OBJKT');
     }, null, { timeout: 10000 });
 
+    // Stale-poll regression: a fresh-mint poll response that lands after a
+    // feed-state change must be discarded. Hold one poll response, change the
+    // editions filter while it is in flight, then release it and prove the
+    // grid never shows a TEIA card that violates the active filter. Before
+    // the feedGeneration guard this intermittently failed CI with a
+    // waitForSources timeout (stale TEIA card left in the grid).
+    henPollGate.hold = true;
+    const pollHeld = new Promise((resolve) => { henPollGate.onHeld = resolve; });
+    // Fire the poll without awaiting it: pollNew's promise only settles after
+    // the gate releases, and evaluate awaits returned promises.
+    await page.evaluate(() => { void window.__henPollNow(); });
+    const pollHeldInTime = await Promise.race([
+      pollHeld.then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), 10000))
+    ]);
+    assert(pollHeldInTime, 'HEN mode gated poll response was never held');
+
     await enterHenCommand('editions 4');
     await waitForSources(['OBJKT']);
+    henPollGate.hold = false;
+    const pollReleasedAt = await page.evaluate(() => Date.now());
+    henPollGate.release();
+    await page.waitForFunction((since) => Date.now() - since > 1500
+      && !Array.from(document.querySelectorAll('.hen-card-source')).some((el) => el.textContent?.trim() === 'TEIA'),
+    pollReleasedAt, { timeout: 10000 });
     const editionStatus = await page.locator('#hen-status-strip').innerText();
     assert(editionStatus.includes('editions <= 4'), `HEN mode edition filter status missing: ${editionStatus}`);
 

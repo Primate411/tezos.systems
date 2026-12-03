@@ -1738,6 +1738,12 @@ async function installFeatureMocks(context, options = {}) {
   const networkHealthBlocksDelayMs = Number(options.networkHealthBlocksDelayMs) || 0;
   const etherlinkQuiet = Boolean(options.etherlinkQuiet);
   const etherlinkNullProposal = Boolean(options.etherlinkNullProposal);
+  // Optional gate for holding the HEN fresh-mint poll response so a test can
+  // release it after a feed-state change and prove stale poll batches are
+  // discarded rather than prepended.
+  const henTokenGate = (options.henTokenGate && typeof options.henTokenGate === 'object')
+    ? options.henTokenGate
+    : null;
   const etherlinkPromotionFailure = Boolean(options.etherlinkPromotionFailure);
   const etherlinkPromotion = Boolean(options.etherlinkPromotion) || etherlinkPromotionFailure;
   const governanceNoProposal = Boolean(options.governanceNoProposal);
@@ -2370,6 +2376,17 @@ async function installFeatureMocks(context, options = {}) {
             }]
           }
         });
+      }
+      const henPollQuery = /timestamp:\s*\{_gt:/.test(postData);
+      if (henTokenGate && henPollQuery) {
+        if (henTokenGate.hold) {
+          await new Promise((resolve) => {
+            henTokenGate.release = resolve;
+            if (henTokenGate.onHeld) henTokenGate.onHeld();
+          });
+        } else if (henTokenGate.onHeld) {
+          henTokenGate.onHeld();
+        }
       }
       return fulfillJson(route, { data: { token: smokeHenModeTokens(postData) } });
     }
