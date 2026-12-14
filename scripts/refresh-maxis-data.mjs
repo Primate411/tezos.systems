@@ -2305,6 +2305,18 @@ async function main() {
 
 export { evaluatorImplementationHash as maxisImplementationHash };
 
+// Frozen v2 adapters exported for scripts/repair-maxis-exact-close-state.mjs.
+// Exports live outside the hashed implementation closure (function bodies,
+// immutable modules, and constants are untouched), so the frozen season
+// implementation hash is unchanged by this surface.
+export {
+  createTransactionScanState,
+  resolveTransactionTarget,
+  scanTransactionTarget,
+  seasonPaths,
+  transactionAccumulatorErrors
+};
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main().catch((error) => {
     if (error?.code === 'MAXIS_TRANSACTION_DEFERRED') {

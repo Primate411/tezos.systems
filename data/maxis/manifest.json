@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-01T19:29:53.780Z",
+  "generatedAt": "2026-12-14T17:29:21.042Z",
   "activeSeasonId": "protocol-26-PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy",
   "current": {
     "seasonId": "protocol-26-PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy",
@@ -27,7 +27,7 @@
       "activationLevel": 13857889,
       "activatedAt": "2026-06-30T00:31:52.000Z",
       "activationDateSource": "TzKT block 13857889 timestamp (level and protocol identity from data/governance-refresh-report.json currentProtocol)",
-      "status": "settling",
+      "status": "finalized",
       "endsAt": "2026-12-01T01:12:25.000Z",
       "endsWhen": null,
       "rulesVersion": "protocol-maxis-v2",
@@ -126,10 +126,11 @@
         "3e",
         "3f"
       ],
-      "lastSnapshotAt": "2026-12-01T02:09:34.581Z",
-      "archiveUrl": null,
+      "lastSnapshotAt": "2026-12-01T01:12:25.000Z",
+      "archiveUrl": "/data/maxis/seasons/protocol-25-PsUshuai9QapM5TGj1JpuVGkdxz5GykdnEvS6Rh8SUVrARvZLCY/summary.json",
       "transactionStatePath": "/data/maxis/seasons/protocol-25-PsUshuai9QapM5TGj1JpuVGkdxz5GykdnEvS6Rh8SUVrARvZLCY/transaction-state.json",
-      "transactionStateHash": "aed91a2862d7789339172928874860a29e30e3e9959116764d9180c1461ab774"
+      "transactionStateHash": "6cae0526442d6782822dca8b88ab9fefff203c3fb9795091591e24b8bc10f175",
+      "finalizedAt": "2026-12-14T17:07:25.619Z"
     },
     {
       "id": "protocol-26-PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy",
@@ -241,25 +242,10 @@
         "3e",
         "3f"
       ],
-      "lastSnapshotAt": "2026-12-01T19:29:53.780Z",
+      "lastSnapshotAt": "2026-12-14T17:29:21.042Z",
       "archiveUrl": null,
       "transactionStatePath": "/data/maxis/seasons/protocol-26-PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy/transaction-state.json",
-      "transactionStateHash": "845ad8301052c29ceab7089e6ac076887ec44da9ae05a8428c9349804b3ed047"
+      "transactionStateHash": "e2b928023422db023fbce35d82cfbf050a7e67d1b27737c65a641bc66e774f89"
     }
-  ],
-  "rollover": {
-    "status": "active-with-settling",
-    "settlingSeasonId": "protocol-25-PsUshuai9QapM5TGj1JpuVGkdxz5GykdnEvS6Rh8SUVrARvZLCY",
-    "activeSeasonId": "protocol-26-PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy",
-    "protocolEndedAt": "2026-12-01T01:12:25.000Z",
-    "eligibleAt": "2026-12-02T01:12:25.000Z",
-    "minimumDelayHours": 24,
-    "evaluatorConstraint": {
-      "rulesVersion": "protocol-maxis-v2",
-      "evaluatorVersion": "maxis-evaluator-v2",
-      "implementationHash": "a43edb758d54dec810cf8d92e8e576f48926c444b3c7ccff1c73471e94d55ea6",
-      "rulesHash": "2c1a2d149cf4122ef49459a724479c1ae41c4f6557b13f890b8734095664c392",
-      "policy": "The generator implementation and scoring definition cannot change while a prior season is settling. A future scoring upgrade requires versioned evaluator modules."
-    }
-  }
+  ]
 }

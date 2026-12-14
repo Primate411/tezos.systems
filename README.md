@@ -1910,6 +1910,12 @@ until close; a future scoring upgrade must live in a separately versioned
 evaluator rather than reinterpreting an old season through new code. Finalized
 archives validate and render against their own frozen lane catalog, not the
 current evaluator's category constants.
+If an exact-close finalization becomes impossible because the settling season's
+persisted Transaction accumulator overshot the protocol boundary,
+`node scripts/repair-maxis-exact-close-state.mjs --season <id>
+--end-level-exclusive <level>` rebuilds the exact-close state from the newest
+committed ancestor using the frozen v2 adapters only; the generator and every
+frozen season hash stay unchanged.
 The milestone catalog has a 14-day or 100-commit freshness ceiling. Scheduled
 runs refresh up to eight hours before the time limit to cover the next six-hour
 writer interval and dispatch delay, and account for the commit they will publish.
