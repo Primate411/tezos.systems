@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "maxis-l2-governance-careers",
-  "generatedAt": "2026-12-16T08:36:26.602Z",
+  "generatedAt": "2026-12-16T18:19:29.759Z",
   "coverage": {
     "status": "complete",
     "mode": "canonical-period-complete-bigmap-receipts",
@@ -105,7 +105,7 @@
           "track": "fast",
           "source": "https://governance.etherlink.com/api/fast/pastPeriods",
           "rows": 31,
-          "contentHash": "516a8575d72b657fb792d0d378ea4471bb12e3691b1d624a8bc07b54ee795dd9",
+          "contentHash": "4943facc9bb3db3122f68faa65b670c6213cbbee5775a05bb6e5c3d722a7429d",
           "complete": true,
           "error": null
         },
@@ -133,14 +133,14 @@
     },
     "bigmaps": {
       "source": "TzKT /bigmaps exact canonical-period contracts",
-      "rows": 125,
-      "expectedRows": 125,
+      "rows": 128,
+      "expectedRows": 128,
       "contracts": 10,
       "contractReceipts": [
         {
           "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
-          "inventoryRows": 63,
-          "relevantRows": 39,
+          "inventoryRows": 67,
+          "relevantRows": 42,
           "pages": 1,
           "completionProof": "terminal-short-page",
           "complete": true,
@@ -235,9 +235,9 @@
     },
     "keys": {
       "source": "TzKT /bigmaps/{ptr}/keys plus /blocks level timestamps",
-      "rows": 854,
-      "expectedRows": 854,
-      "maps": 79,
+      "rows": 863,
+      "expectedRows": 863,
+      "maps": 81,
       "perMap": [
         {
           "ptr": 646464,
@@ -1186,11 +1186,35 @@
           "complete": true,
           "truncated": false,
           "error": null
+        },
+        {
+          "ptr": 837786,
+          "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+          "path": "voting_context.period.proposal.upvoters_proposals",
+          "rows": 8,
+          "expectedRows": 8,
+          "pages": 1,
+          "completionProof": "inventory-totalKeys-and-terminal-short-page",
+          "complete": true,
+          "truncated": false,
+          "error": null
+        },
+        {
+          "ptr": 837787,
+          "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+          "path": "voting_context.period.proposal.proposals",
+          "rows": 1,
+          "expectedRows": 1,
+          "pages": 1,
+          "completionProof": "inventory-totalKeys-and-terminal-short-page",
+          "complete": true,
+          "truncated": false,
+          "error": null
         }
       ],
       "levelTimestamps": {
-        "rows": 768,
-        "expectedRows": 768,
+        "rows": 776,
+        "expectedRows": 776,
         "complete": true,
         "error": null
       },
@@ -1235,9 +1259,9 @@
     },
     "head": {
       "source": "TzKT /head",
-      "level": 16263404,
-      "timestamp": "2026-12-16T08:36:22.000Z",
-      "hash": "BKzo3kdCcaDXbmWDT6Vio9JuStrKXt5Dyt8fmSgRgyqgXB3NEPq",
+      "level": 16269174,
+      "timestamp": "2026-12-16T18:19:25.000Z",
+      "hash": "BLTi4xVQ5v9Bk2BbXmfzqPDHCkGcnftFwP5JGsRGfQ4WExEShip",
       "protocol": "PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy",
       "complete": true,
       "error": null
@@ -1245,17 +1269,17 @@
   },
   "periodLedger": {
     "count": 52,
-    "proposalCount": 28,
-    "promotionCount": 24,
+    "proposalCount": 29,
+    "promotionCount": 23,
     "firstLevel": 5913089,
-    "lastLevel": 16262688,
-    "observedHeadLevel": 16263404,
-    "observedHeadTimestamp": "2026-12-16T08:36:22.000Z",
+    "lastLevel": 16267488,
+    "observedHeadLevel": 16269174,
+    "observedHeadTimestamp": "2026-12-16T18:19:25.000Z",
     "trackCounts": {
       "fast": {
         "periods": 31,
-        "proposalPeriods": 17,
-        "promotionPeriods": 14
+        "proposalPeriods": 18,
+        "promotionPeriods": 13
       },
       "slow": {
         "periods": 19,
@@ -1798,25 +1822,6 @@
         "authoredProposals": 1
       },
       {
-        "id": "fast:KT1DxndcFitAbxLdJCN3C1pPivqbC3RJxD1R:1020:promotion",
-        "track": "fast",
-        "contract": "KT1DxndcFitAbxLdJCN3C1pPivqbC3RJxD1R",
-        "contractVotingIndex": 1020,
-        "phase": "promotion",
-        "startLevel": 12439489,
-        "endLevel": 12443088,
-        "startDateTime": "2026-03-22T00:12:37.000Z",
-        "endDateTime": "2026-03-22T06:13:25.000Z",
-        "officialZeroParticipation": true,
-        "bigmapPtrs": {
-          "participants": null
-        },
-        "participantBakers": 0,
-        "participantReceipts": 0,
-        "proposalKeys": 0,
-        "authoredProposals": 0
-      },
-      {
         "id": "fast:KT1DxndcFitAbxLdJCN3C1pPivqbC3RJxD1R:1026:proposal",
         "track": "fast",
         "contract": "KT1DxndcFitAbxLdJCN3C1pPivqbC3RJxD1R",
@@ -2284,15 +2289,35 @@
         "participantReceipts": 3,
         "proposalKeys": 1,
         "authoredProposals": 1
+      },
+      {
+        "id": "fast:KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo:963:proposal",
+        "track": "fast",
+        "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+        "contractVotingIndex": 963,
+        "phase": "proposal",
+        "startLevel": 16262689,
+        "endLevel": 16267488,
+        "startDateTime": "2026-12-16T07:23:28.000Z",
+        "endDateTime": "2026-12-16T15:28:34.000Z",
+        "officialZeroParticipation": false,
+        "bigmapPtrs": {
+          "participants": 837786,
+          "proposals": 837787
+        },
+        "participantBakers": 8,
+        "participantReceipts": 8,
+        "proposalKeys": 1,
+        "authoredProposals": 1
       }
     ]
   },
   "totals": {
-    "participantReceipts": 823,
-    "proposalParticipantReceipts": 342,
+    "participantReceipts": 831,
+    "proposalParticipantReceipts": 350,
     "promotionBallots": 481,
-    "proposalKeys": 31,
-    "authoredProposals": 31,
+    "proposalKeys": 32,
+    "authoredProposals": 32,
     "participatingBakers": 84,
     "rankedActiveBakers": 66
   },
@@ -2304,21 +2329,21 @@
       "status": "ready",
       "address": "tz1T1fRJmpPp1pN2z45sivxdbKNQtyatzCVx",
       "alias": "Zir0h's bakery",
-      "score": 43,
-      "scoreLabel": "43 L2 governance windows",
-      "context": "23 proposal · 20 promotion · FAST / SLOW / SEQUENCER",
+      "score": 44,
+      "scoreLabel": "44 L2 governance windows",
+      "context": "24 proposal · 20 promotion · FAST / SLOW / SEQUENCER",
       "method": "Most distinct completed Etherlink governance windows participated in among currently active Tezos delegates. A baker counts once per FAST, SLOW, or Sequencer window, regardless of proposal count, ballot choice, voting key, or voting power.",
       "clock": "all-time-active",
       "windowKind": "all-time-active",
       "source": "Official Etherlink canonical period ledger reconciled with complete TzKT big-map receipts",
       "sourceUrl": "https://tzkt.io/tz1T1fRJmpPp1pN2z45sivxdbKNQtyatzCVx",
-      "lastActivity": "2026-12-16T07:03:19.000Z",
+      "lastActivity": "2026-12-16T15:00:52.000Z",
       "scoreVector": {
-        "windows": 43,
+        "windows": 44,
         "tracks": 3,
         "promotionWindows": 20,
-        "receipts": 43,
-        "lastActivityLevel": 16262492
+        "receipts": 44,
+        "lastActivityLevel": 16267211
       }
     },
     {
@@ -2328,27 +2353,51 @@
       "status": "ready",
       "address": "tz1aJHKKUWrwfsuoftdmwNBbBctjSWchMWZY",
       "alias": "La Boulange",
-      "score": 42,
-      "scoreLabel": "42 L2 governance windows",
-      "context": "22 proposal · 20 promotion · FAST / SLOW / SEQUENCER",
+      "score": 43,
+      "scoreLabel": "43 L2 governance windows",
+      "context": "23 proposal · 20 promotion · FAST / SLOW / SEQUENCER",
       "method": "Most distinct completed Etherlink governance windows participated in among currently active Tezos delegates. A baker counts once per FAST, SLOW, or Sequencer window, regardless of proposal count, ballot choice, voting key, or voting power.",
       "clock": "all-time-active",
       "windowKind": "all-time-active",
       "source": "Official Etherlink canonical period ledger reconciled with complete TzKT big-map receipts",
       "sourceUrl": "https://tzkt.io/tz1aJHKKUWrwfsuoftdmwNBbBctjSWchMWZY",
-      "lastActivity": "2026-12-15T23:47:13.000Z",
+      "lastActivity": "2026-12-16T14:18:10.000Z",
       "scoreVector": {
-        "windows": 42,
+        "windows": 43,
         "tracks": 3,
         "promotionWindows": 20,
-        "receipts": 42,
-        "lastActivityLevel": 16258143
+        "receipts": 43,
+        "lastActivityLevel": 16266784
       }
     },
     {
       "category": "l2_governance",
       "title": "L2 Governance Maxi",
       "rank": 3,
+      "status": "ready",
+      "address": "tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
+      "alias": "Everstake",
+      "score": 40,
+      "scoreLabel": "40 L2 governance windows",
+      "context": "22 proposal · 18 promotion · FAST / SLOW / SEQUENCER",
+      "method": "Most distinct completed Etherlink governance windows participated in among currently active Tezos delegates. A baker counts once per FAST, SLOW, or Sequencer window, regardless of proposal count, ballot choice, voting key, or voting power.",
+      "clock": "all-time-active",
+      "windowKind": "all-time-active",
+      "source": "Official Etherlink canonical period ledger reconciled with complete TzKT big-map receipts",
+      "sourceUrl": "https://tzkt.io/tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
+      "lastActivity": "2026-12-16T14:58:34.000Z",
+      "scoreVector": {
+        "windows": 40,
+        "tracks": 3,
+        "promotionWindows": 18,
+        "receipts": 41,
+        "lastActivityLevel": 16267188
+      }
+    },
+    {
+      "category": "l2_governance",
+      "title": "L2 Governance Maxi",
+      "rank": 4,
       "status": "ready",
       "address": "tz1i36vhJwdv75p4zfRu3TPyqhaXyxDWGoz9",
       "alias": "LibertéZ.ꜩ",
@@ -2372,49 +2421,25 @@
     {
       "category": "l2_governance",
       "title": "L2 Governance Maxi",
-      "rank": 4,
-      "status": "ready",
-      "address": "tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
-      "alias": "Everstake",
-      "score": 39,
-      "scoreLabel": "39 L2 governance windows",
-      "context": "21 proposal · 18 promotion · FAST / SLOW / SEQUENCER",
-      "method": "Most distinct completed Etherlink governance windows participated in among currently active Tezos delegates. A baker counts once per FAST, SLOW, or Sequencer window, regardless of proposal count, ballot choice, voting key, or voting power.",
-      "clock": "all-time-active",
-      "windowKind": "all-time-active",
-      "source": "Official Etherlink canonical period ledger reconciled with complete TzKT big-map receipts",
-      "sourceUrl": "https://tzkt.io/tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
-      "lastActivity": "2026-11-10T08:39:10.000Z",
-      "scoreVector": {
-        "windows": 39,
-        "tracks": 3,
-        "promotionWindows": 18,
-        "receipts": 40,
-        "lastActivityLevel": 15752250
-      }
-    },
-    {
-      "category": "l2_governance",
-      "title": "L2 Governance Maxi",
       "rank": 5,
       "status": "ready",
       "address": "tz1dCaMnnMJk76UodjewCK67ABiXWjcKj73N",
       "alias": "Captain Stake",
-      "score": 35,
-      "scoreLabel": "35 L2 governance windows",
-      "context": "14 proposal · 21 promotion · FAST / SLOW / SEQUENCER",
+      "score": 36,
+      "scoreLabel": "36 L2 governance windows",
+      "context": "15 proposal · 21 promotion · FAST / SLOW / SEQUENCER",
       "method": "Most distinct completed Etherlink governance windows participated in among currently active Tezos delegates. A baker counts once per FAST, SLOW, or Sequencer window, regardless of proposal count, ballot choice, voting key, or voting power.",
       "clock": "all-time-active",
       "windowKind": "all-time-active",
       "source": "Official Etherlink canonical period ledger reconciled with complete TzKT big-map receipts",
       "sourceUrl": "https://tzkt.io/tz1dCaMnnMJk76UodjewCK67ABiXWjcKj73N",
-      "lastActivity": "2026-12-16T07:09:13.000Z",
+      "lastActivity": "2026-12-16T14:17:40.000Z",
       "scoreVector": {
-        "windows": 35,
+        "windows": 36,
         "tracks": 3,
         "promotionWindows": 21,
-        "receipts": 36,
-        "lastActivityLevel": 16262551
+        "receipts": 37,
+        "lastActivityLevel": 16266779
       }
     },
     {
@@ -2496,21 +2521,21 @@
       "status": "ready",
       "address": "tz1P2Po7YM526ughEsRbY4oR9zaUPDZjxFrb",
       "alias": "P2P.org",
-      "score": 27,
-      "scoreLabel": "27 L2 governance windows",
-      "context": "14 proposal · 13 promotion · FAST / SLOW / SEQUENCER",
+      "score": 28,
+      "scoreLabel": "28 L2 governance windows",
+      "context": "15 proposal · 13 promotion · FAST / SLOW / SEQUENCER",
       "method": "Most distinct completed Etherlink governance windows participated in among currently active Tezos delegates. A baker counts once per FAST, SLOW, or Sequencer window, regardless of proposal count, ballot choice, voting key, or voting power.",
       "clock": "all-time-active",
       "windowKind": "all-time-active",
       "source": "Official Etherlink canonical period ledger reconciled with complete TzKT big-map receipts",
       "sourceUrl": "https://tzkt.io/tz1P2Po7YM526ughEsRbY4oR9zaUPDZjxFrb",
-      "lastActivity": "2026-11-10T07:35:13.000Z",
+      "lastActivity": "2026-12-16T14:20:10.000Z",
       "scoreVector": {
-        "windows": 27,
+        "windows": 28,
         "tracks": 3,
         "promotionWindows": 13,
-        "receipts": 27,
-        "lastActivityLevel": 15751628
+        "receipts": 28,
+        "lastActivityLevel": 16266804
       }
     },
     {
@@ -5609,18 +5634,18 @@
       "alias": "P2P.org",
       "clock": "career",
       "coverageMode": "canonical-period-complete-bigmap-receipts",
-      "lifetimeWindows": 27,
-      "lifetimeProposalWindows": 14,
+      "lifetimeWindows": 28,
+      "lifetimeProposalWindows": 15,
       "lifetimePromotionWindows": 13,
-      "lifetimeReceiptCount": 27,
+      "lifetimeReceiptCount": 28,
       "lifetimeAuthoredProposals": 0,
       "tracksParticipated": 3,
       "trackActivity": {
         "fast": {
-          "windows": 17,
-          "proposalWindows": 9,
+          "windows": 18,
+          "proposalWindows": 10,
           "promotionWindows": 8,
-          "receiptCount": 17,
+          "receiptCount": 18,
           "authoredProposals": 0
         },
         "slow": {
@@ -5962,10 +5987,22 @@
           "firstActivityLevel": 15751628,
           "lastActivityLevel": 15751628,
           "lastActivityAt": "2026-11-10T07:35:13.000Z"
+        },
+        {
+          "id": "fast:KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo:963:proposal",
+          "track": "fast",
+          "phase": "proposal",
+          "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+          "contractVotingIndex": 963,
+          "receiptCount": 1,
+          "authoredProposals": 0,
+          "firstActivityLevel": 16266804,
+          "lastActivityLevel": 16266804,
+          "lastActivityAt": "2026-12-16T14:20:10.000Z"
         }
       ],
-      "lastL2GovernanceActivityLevel": 15751628,
-      "lastL2GovernanceActivityAt": "2026-11-10T07:35:13.000Z",
+      "lastL2GovernanceActivityLevel": 16266804,
+      "lastL2GovernanceActivityAt": "2026-12-16T14:20:10.000Z",
       "activeDelegate": true,
       "activeDelegateL2GovernanceRank": 9,
       "sourceUrl": "https://tzkt.io/tz1P2Po7YM526ughEsRbY4oR9zaUPDZjxFrb"
@@ -6160,7 +6197,7 @@
       "lastL2GovernanceActivityLevel": 14412618,
       "lastL2GovernanceActivityAt": "2026-08-08T12:40:01.000Z",
       "activeDelegate": true,
-      "activeDelegateL2GovernanceRank": 23,
+      "activeDelegateL2GovernanceRank": 26,
       "sourceUrl": "https://tzkt.io/tz1P6WKJu2rcbxKiKRZHKQKmKrpC9TfW1AwM"
     },
     "tz1PWCDnz783NNGGQjEFFsHtrcK5yBW4E2rm": {
@@ -8885,18 +8922,18 @@
       "alias": "Zir0h's bakery",
       "clock": "career",
       "coverageMode": "canonical-period-complete-bigmap-receipts",
-      "lifetimeWindows": 43,
-      "lifetimeProposalWindows": 23,
+      "lifetimeWindows": 44,
+      "lifetimeProposalWindows": 24,
       "lifetimePromotionWindows": 20,
-      "lifetimeReceiptCount": 43,
+      "lifetimeReceiptCount": 44,
       "lifetimeAuthoredProposals": 0,
       "tracksParticipated": 3,
       "trackActivity": {
         "fast": {
-          "windows": 22,
-          "proposalWindows": 12,
+          "windows": 23,
+          "proposalWindows": 13,
           "promotionWindows": 10,
-          "receiptCount": 22,
+          "receiptCount": 23,
           "authoredProposals": 0
         },
         "slow": {
@@ -9430,10 +9467,22 @@
           "firstActivityLevel": 16262492,
           "lastActivityLevel": 16262492,
           "lastActivityAt": "2026-12-16T07:03:19.000Z"
+        },
+        {
+          "id": "fast:KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo:963:proposal",
+          "track": "fast",
+          "phase": "proposal",
+          "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+          "contractVotingIndex": 963,
+          "receiptCount": 1,
+          "authoredProposals": 0,
+          "firstActivityLevel": 16267211,
+          "lastActivityLevel": 16267211,
+          "lastActivityAt": "2026-12-16T15:00:52.000Z"
         }
       ],
-      "lastL2GovernanceActivityLevel": 16262492,
-      "lastL2GovernanceActivityAt": "2026-12-16T07:03:19.000Z",
+      "lastL2GovernanceActivityLevel": 16267211,
+      "lastL2GovernanceActivityAt": "2026-12-16T15:00:52.000Z",
       "activeDelegate": true,
       "activeDelegateL2GovernanceRank": 1,
       "sourceUrl": "https://tzkt.io/tz1T1fRJmpPp1pN2z45sivxdbKNQtyatzCVx"
@@ -11689,18 +11738,18 @@
       "alias": "La Boulange",
       "clock": "career",
       "coverageMode": "canonical-period-complete-bigmap-receipts",
-      "lifetimeWindows": 42,
-      "lifetimeProposalWindows": 22,
+      "lifetimeWindows": 43,
+      "lifetimeProposalWindows": 23,
       "lifetimePromotionWindows": 20,
-      "lifetimeReceiptCount": 42,
+      "lifetimeReceiptCount": 43,
       "lifetimeAuthoredProposals": 18,
       "tracksParticipated": 3,
       "trackActivity": {
         "fast": {
-          "windows": 21,
-          "proposalWindows": 11,
+          "windows": 22,
+          "proposalWindows": 12,
           "promotionWindows": 10,
-          "receiptCount": 21,
+          "receiptCount": 22,
           "authoredProposals": 10
         },
         "slow": {
@@ -12222,10 +12271,22 @@
           "firstActivityLevel": 16258143,
           "lastActivityLevel": 16258143,
           "lastActivityAt": "2026-12-15T23:47:13.000Z"
+        },
+        {
+          "id": "fast:KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo:963:proposal",
+          "track": "fast",
+          "phase": "proposal",
+          "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+          "contractVotingIndex": 963,
+          "receiptCount": 1,
+          "authoredProposals": 0,
+          "firstActivityLevel": 16266784,
+          "lastActivityLevel": 16266784,
+          "lastActivityAt": "2026-12-16T14:18:10.000Z"
         }
       ],
-      "lastL2GovernanceActivityLevel": 16258143,
-      "lastL2GovernanceActivityAt": "2026-12-15T23:47:13.000Z",
+      "lastL2GovernanceActivityLevel": 16266784,
+      "lastL2GovernanceActivityAt": "2026-12-16T14:18:10.000Z",
       "activeDelegate": true,
       "activeDelegateL2GovernanceRank": 2,
       "sourceUrl": "https://tzkt.io/tz1aJHKKUWrwfsuoftdmwNBbBctjSWchMWZY"
@@ -12236,18 +12297,18 @@
       "alias": "Everstake",
       "clock": "career",
       "coverageMode": "canonical-period-complete-bigmap-receipts",
-      "lifetimeWindows": 39,
-      "lifetimeProposalWindows": 21,
+      "lifetimeWindows": 40,
+      "lifetimeProposalWindows": 22,
       "lifetimePromotionWindows": 18,
-      "lifetimeReceiptCount": 40,
+      "lifetimeReceiptCount": 41,
       "lifetimeAuthoredProposals": 2,
       "tracksParticipated": 3,
       "trackActivity": {
         "fast": {
-          "windows": 23,
-          "proposalWindows": 13,
+          "windows": 24,
+          "proposalWindows": 14,
           "promotionWindows": 10,
-          "receiptCount": 24,
+          "receiptCount": 25,
           "authoredProposals": 2
         },
         "slow": {
@@ -12733,12 +12794,24 @@
           "firstActivityLevel": 15752250,
           "lastActivityLevel": 15752250,
           "lastActivityAt": "2026-11-10T08:39:10.000Z"
+        },
+        {
+          "id": "fast:KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo:963:proposal",
+          "track": "fast",
+          "phase": "proposal",
+          "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+          "contractVotingIndex": 963,
+          "receiptCount": 1,
+          "authoredProposals": 0,
+          "firstActivityLevel": 16267188,
+          "lastActivityLevel": 16267188,
+          "lastActivityAt": "2026-12-16T14:58:34.000Z"
         }
       ],
-      "lastL2GovernanceActivityLevel": 15752250,
-      "lastL2GovernanceActivityAt": "2026-11-10T08:39:10.000Z",
+      "lastL2GovernanceActivityLevel": 16267188,
+      "lastL2GovernanceActivityAt": "2026-12-16T14:58:34.000Z",
       "activeDelegate": true,
-      "activeDelegateL2GovernanceRank": 4,
+      "activeDelegateL2GovernanceRank": 3,
       "sourceUrl": "https://tzkt.io/tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM"
     },
     "tz1aaaHPurqA9bmbWtvas7tH96ezzJtPLWBQ": {
@@ -13945,18 +14018,18 @@
       "alias": "Captain Stake",
       "clock": "career",
       "coverageMode": "canonical-period-complete-bigmap-receipts",
-      "lifetimeWindows": 35,
-      "lifetimeProposalWindows": 14,
+      "lifetimeWindows": 36,
+      "lifetimeProposalWindows": 15,
       "lifetimePromotionWindows": 21,
-      "lifetimeReceiptCount": 36,
+      "lifetimeReceiptCount": 37,
       "lifetimeAuthoredProposals": 3,
       "tracksParticipated": 3,
       "trackActivity": {
         "fast": {
-          "windows": 21,
-          "proposalWindows": 10,
+          "windows": 22,
+          "proposalWindows": 11,
           "promotionWindows": 11,
-          "receiptCount": 22,
+          "receiptCount": 23,
           "authoredProposals": 3
         },
         "slow": {
@@ -14394,10 +14467,22 @@
           "firstActivityLevel": 16262551,
           "lastActivityLevel": 16262551,
           "lastActivityAt": "2026-12-16T07:09:13.000Z"
+        },
+        {
+          "id": "fast:KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo:963:proposal",
+          "track": "fast",
+          "phase": "proposal",
+          "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+          "contractVotingIndex": 963,
+          "receiptCount": 1,
+          "authoredProposals": 0,
+          "firstActivityLevel": 16266779,
+          "lastActivityLevel": 16266779,
+          "lastActivityAt": "2026-12-16T14:17:40.000Z"
         }
       ],
-      "lastL2GovernanceActivityLevel": 16262551,
-      "lastL2GovernanceActivityAt": "2026-12-16T07:09:13.000Z",
+      "lastL2GovernanceActivityLevel": 16266779,
+      "lastL2GovernanceActivityAt": "2026-12-16T14:17:40.000Z",
       "activeDelegate": true,
       "activeDelegateL2GovernanceRank": 5,
       "sourceUrl": "https://tzkt.io/tz1dCaMnnMJk76UodjewCK67ABiXWjcKj73N"
@@ -17568,7 +17653,7 @@
       "lastL2GovernanceActivityLevel": 15942285,
       "lastL2GovernanceActivityAt": "2026-11-23T17:18:46.000Z",
       "activeDelegate": true,
-      "activeDelegateL2GovernanceRank": 3,
+      "activeDelegateL2GovernanceRank": 4,
       "sourceUrl": "https://tzkt.io/tz1i36vhJwdv75p4zfRu3TPyqhaXyxDWGoz9"
     },
     "tz1iS7kehbR1CKAd38HrssP38BBz8GC9Zhy4": {
@@ -18262,18 +18347,18 @@
       "alias": "Ledger by Kiln",
       "clock": "career",
       "coverageMode": "canonical-period-complete-bigmap-receipts",
-      "lifetimeWindows": 8,
-      "lifetimeProposalWindows": 4,
+      "lifetimeWindows": 9,
+      "lifetimeProposalWindows": 5,
       "lifetimePromotionWindows": 4,
-      "lifetimeReceiptCount": 8,
+      "lifetimeReceiptCount": 9,
       "lifetimeAuthoredProposals": 0,
       "tracksParticipated": 2,
       "trackActivity": {
         "fast": {
-          "windows": 5,
-          "proposalWindows": 3,
+          "windows": 6,
+          "proposalWindows": 4,
           "promotionWindows": 2,
-          "receiptCount": 5,
+          "receiptCount": 6,
           "authoredProposals": 0
         },
         "slow": {
@@ -18387,10 +18472,22 @@
           "firstActivityLevel": 15995052,
           "lastActivityLevel": 15995052,
           "lastActivityAt": "2026-11-27T10:22:01.000Z"
+        },
+        {
+          "id": "fast:KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo:963:proposal",
+          "track": "fast",
+          "phase": "proposal",
+          "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+          "contractVotingIndex": 963,
+          "receiptCount": 1,
+          "authoredProposals": 0,
+          "firstActivityLevel": 16266531,
+          "lastActivityLevel": 16266531,
+          "lastActivityAt": "2026-12-16T13:51:37.000Z"
         }
       ],
-      "lastL2GovernanceActivityLevel": 15995052,
-      "lastL2GovernanceActivityAt": "2026-11-27T10:22:01.000Z",
+      "lastL2GovernanceActivityLevel": 16266531,
+      "lastL2GovernanceActivityAt": "2026-12-16T13:51:37.000Z",
       "activeDelegate": true,
       "activeDelegateL2GovernanceRank": 24,
       "sourceUrl": "https://tzkt.io/tz3LV9aGKHDnAZHCtC9SjNtTrKRu678FqSki"
@@ -19408,18 +19505,18 @@
       "alias": "Ledger Enterprise by Kiln",
       "clock": "career",
       "coverageMode": "canonical-period-complete-bigmap-receipts",
-      "lifetimeWindows": 8,
-      "lifetimeProposalWindows": 4,
+      "lifetimeWindows": 9,
+      "lifetimeProposalWindows": 5,
       "lifetimePromotionWindows": 4,
-      "lifetimeReceiptCount": 8,
+      "lifetimeReceiptCount": 9,
       "lifetimeAuthoredProposals": 0,
       "tracksParticipated": 2,
       "trackActivity": {
         "fast": {
-          "windows": 5,
-          "proposalWindows": 3,
+          "windows": 6,
+          "proposalWindows": 4,
           "promotionWindows": 2,
-          "receiptCount": 5,
+          "receiptCount": 6,
           "authoredProposals": 0
         },
         "slow": {
@@ -19533,12 +19630,24 @@
           "firstActivityLevel": 15995050,
           "lastActivityLevel": 15995050,
           "lastActivityAt": "2026-11-27T10:21:49.000Z"
+        },
+        {
+          "id": "fast:KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo:963:proposal",
+          "track": "fast",
+          "phase": "proposal",
+          "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+          "contractVotingIndex": 963,
+          "receiptCount": 1,
+          "authoredProposals": 0,
+          "firstActivityLevel": 16266532,
+          "lastActivityLevel": 16266532,
+          "lastActivityAt": "2026-12-16T13:51:43.000Z"
         }
       ],
-      "lastL2GovernanceActivityLevel": 15995050,
-      "lastL2GovernanceActivityAt": "2026-11-27T10:21:49.000Z",
+      "lastL2GovernanceActivityLevel": 16266532,
+      "lastL2GovernanceActivityAt": "2026-12-16T13:51:43.000Z",
       "activeDelegate": true,
-      "activeDelegateL2GovernanceRank": 26,
+      "activeDelegateL2GovernanceRank": 23,
       "sourceUrl": "https://tzkt.io/tz3Vq38qYD3GEbWcXHMLt5PaASZrkDtEiA8D"
     },
     "tz3W7k9v3uniY1f2HQRKxymJybNvH3FgvZ5N": {
@@ -20277,19 +20386,19 @@
       "alias": "Kiln",
       "clock": "career",
       "coverageMode": "canonical-period-complete-bigmap-receipts",
-      "lifetimeWindows": 8,
-      "lifetimeProposalWindows": 4,
+      "lifetimeWindows": 9,
+      "lifetimeProposalWindows": 5,
       "lifetimePromotionWindows": 4,
-      "lifetimeReceiptCount": 8,
-      "lifetimeAuthoredProposals": 0,
+      "lifetimeReceiptCount": 9,
+      "lifetimeAuthoredProposals": 1,
       "tracksParticipated": 2,
       "trackActivity": {
         "fast": {
-          "windows": 5,
-          "proposalWindows": 3,
+          "windows": 6,
+          "proposalWindows": 4,
           "promotionWindows": 2,
-          "receiptCount": 5,
-          "authoredProposals": 0
+          "receiptCount": 6,
+          "authoredProposals": 1
         },
         "slow": {
           "windows": 3,
@@ -20402,10 +20511,22 @@
           "firstActivityLevel": 15995051,
           "lastActivityLevel": 15995051,
           "lastActivityAt": "2026-11-27T10:21:55.000Z"
+        },
+        {
+          "id": "fast:KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo:963:proposal",
+          "track": "fast",
+          "phase": "proposal",
+          "contract": "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo",
+          "contractVotingIndex": 963,
+          "receiptCount": 1,
+          "authoredProposals": 1,
+          "firstActivityLevel": 16266528,
+          "lastActivityLevel": 16266528,
+          "lastActivityAt": "2026-12-16T13:51:19.000Z"
         }
       ],
-      "lastL2GovernanceActivityLevel": 15995051,
-      "lastL2GovernanceActivityAt": "2026-11-27T10:21:55.000Z",
+      "lastL2GovernanceActivityLevel": 16266528,
+      "lastL2GovernanceActivityAt": "2026-12-16T13:51:19.000Z",
       "activeDelegate": true,
       "activeDelegateL2GovernanceRank": 25,
       "sourceUrl": "https://tzkt.io/tz3dKooaL9Av4UY15AUx9uRGL5H6YyqoGSPV"
@@ -21065,6 +21186,6 @@
   },
   "integrity": {
     "algorithm": "sha256-stable-json-v1",
-    "contentHash": "2b6711951f2a0fb3101cc6493c1db4240502c5a6f3dd796252711d7659b104e9"
+    "contentHash": "87450bc67f09a8d6d989cadb55cbabad8b3a82cc2d0b8bc712b26ffb7da2a79f"
   }
 }
