@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-18T12:49:37.834Z",
-  "status": "ok",
+  "generatedAt": "2026-12-18T22:00:56.424Z",
+  "status": "warning",
   "source": {
     "tzktEpochs": "https://api.tzkt.io/v1/voting/epochs?limit=1000&sort.asc=index",
     "tzktCurrentPeriod": "https://api.tzkt.io/v1/voting/periods/current",
@@ -33,16 +33,19 @@
     "kind": "proposal",
     "status": "active",
     "startTime": "2026-12-17T07:38:04Z",
-    "endTime": "2026-12-31T07:56:07Z",
-    "proposalHash": null,
-    "proposalName": null,
-    "proposalStatus": null,
+    "endTime": "2026-12-31T08:02:43Z",
+    "proposalHash": "PtViennaBpBo7SqMhW2PbXBeBDnKS4QyyaBb3pQNkAx86WL8Ezc",
+    "proposalName": "PtVienna...",
+    "proposalStatus": "active",
     "proposalAccepted": false,
     "proposalHasLore": false,
     "proposalAgoraTopic": null,
-    "initiator": null,
-    "upvotes": null,
-    "votingPower": null,
+    "initiator": {
+      "alias": "La Boulange",
+      "address": "tz1aJHKKUWrwfsuoftdmwNBbBctjSWchMWZY"
+    },
+    "upvotes": 4,
+    "votingPower": 2757672720912,
     "tally": {
       "yayVotingPower": null,
       "nayVotingPower": null,
@@ -59,8 +62,15 @@
       "missing": []
     },
     "activeProposalLore": {
-      "ok": true,
-      "missing": []
+      "ok": false,
+      "missing": [
+        {
+          "name": "PtVienna...",
+          "hash": "PtViennaBpBo7SqMhW2PbXBeBDnKS4QyyaBb3pQNkAx86WL8Ezc",
+          "status": "active",
+          "periodKind": "proposal"
+        }
+      ]
     },
     "voteHistory": {
       "epochCount": 104,
@@ -214,6 +224,17 @@
       "update": "Add concise user-facing entries for governance data controls, lore, and front-page behavior changes."
     }
   ],
-  "warnings": [],
+  "warnings": [
+    {
+      "code": "active-proposal-needs-research-watch",
+      "message": "Active proposal is not in protocol-data.json yet. Track TezosAgora, X, and official docs now; add balanced lore if it reaches Adoption/current protocol.",
+      "proposal": {
+        "name": "PtVienna...",
+        "hash": "PtViennaBpBo7SqMhW2PbXBeBDnKS4QyyaBb3pQNkAx86WL8Ezc",
+        "status": "active",
+        "periodKind": "proposal"
+      }
+    }
+  ],
   "blockers": []
 }
