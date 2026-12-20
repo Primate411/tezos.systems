@@ -84,10 +84,6 @@ async function readJson(file) {
     return JSON.parse(await fs.readFile(file, 'utf8'));
 }
 
-async function writeJson(file, data) {
-    await fs.writeFile(file, `${JSON.stringify(data, null, 2)}\n`);
-}
-
 async function fetchJson(url) {
     const response = await fetch(url, { headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`${url} HTTP ${response.status}`);
@@ -578,8 +574,9 @@ export async function main(argv = process.argv.slice(2)) {
         activeProposalAgoraTopic
     });
 
-    await writeJson(GOVERNANCE_VOTES_FILE, votesPayload);
-    await writeJson(GOVERNANCE_REPORT_FILE, report);
+    await fs.writeFile(GOVERNANCE_VOTES_FILE, `${JSON.stringify(votesPayload, null, 2)}\n`);
+    // The dashboard loads the report on startup, including on mobile.
+    await fs.writeFile(GOVERNANCE_REPORT_FILE, `${JSON.stringify(report)}\n`);
     await fs.writeFile(GOVERNANCE_FEED_FILE, buildGovernanceFeed({ generatedAt, report, periodVotes, race }));
 
     if (stage) await stageGeneratedFiles();

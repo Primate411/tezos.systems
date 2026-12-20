@@ -2860,7 +2860,7 @@ Use `npm run refresh:governance` before touching governance or protocol data.
 It updates:
 
 - `data/governance-votes.json`
-- `data/governance-refresh-report.json`
+- `data/governance-refresh-report.json` (compact JSON for the dashboard's initial load)
 - `feed.xml`
 
 The refresh report blocks when an accepted/current protocol is missing curated
