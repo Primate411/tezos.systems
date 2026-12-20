@@ -5,6 +5,12 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-20',
+        entries: [
+            { type: '🗳️', text: 'Compare Tezos protocol proposals by voting power, see how close each is to Exploration and look up which proposals a baker supports.' }
+        ]
+    },
+    {
         date: '2026-11-20',
         entries: [
             { type: '🔧', text: 'Release Radar confirms EVM Node 0.69 from its November 19 publication receipt: it aligns sequencer prevalidation with the kernel and is required before storage version 70+ kernels; full Tezos X launch remains unconfirmed' }

@@ -5,6 +5,7 @@ export const LAZY_SURFACE_STYLES = [
   'capital.css',
   'community-funding.css',
   'ecosystem.css',
+  'governance-proposals.css',
   'history-chamber.css',
   'hen-feed.css',
   'leaderboard.css',

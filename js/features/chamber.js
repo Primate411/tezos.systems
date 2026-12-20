@@ -14,6 +14,11 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
  */
 
 import { escapeHtml, formatFreshnessStamp, formatLiveCountdown, matchesTextQuery, setDataFreshnessState, startLiveTimeTicker } from '../core/utils.js';
+import { ballotProposal, proposalInfo, proposalRace, supportPercent } from '../core/proposal-race.mjs';
+import { showProposalRace } from './governance-proposals.js';
+import { quietlySyncHtml } from '../core/quiet-refresh.js';
+import { versionedAsset } from '../core/asset-version.js';
+import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 import { API_URLS } from '../core/config.js';
 import { loadDataAsset } from '../core/data-assets.js';
 import { fetchCurrentVotingPeriod } from '../core/api.js';
@@ -35,6 +40,7 @@ const LIVE_PROPOSAL_CONTEXT = [
     }
 ];
 
+let stopProposalRace;
 let _chamberEntryTimer = null;
 let _chamberEntryVisibilityWired = false;
 let _chamberEntryRefreshInFlight = false;
@@ -44,7 +50,7 @@ const STAGES = [
         key: 'proposal',
         label: 'Proposal',
         icon: '📜',
-        detail: 'Bakers upvote candidate protocol hashes; the leading proposal advances.'
+        detail: 'Only a sole leader that meets the proposal quorum advances.'
     },
     {
         key: 'exploration',
@@ -172,9 +178,11 @@ async function fetchEpochData(epochIndex, currentPeriod = null) {
         loadGovernanceReport()
     ]);
     const protocols = withActiveProposalName(baseProtocols, report);
-    let proposal = epoch.proposals?.[0] || null;
-
-    let votePeriod = chooseVotePeriod(epoch, currentPeriod);
+    const race = currentPeriod?.kind === 'proposal' && currentPeriod.status === 'active'
+        ? proposalRace(epoch, currentPeriod) : null;
+    if (race) await ensureChamberStylesheet('l1-proposals-css', versionedAsset('/css/governance-proposals.min.css'));
+    const proposal = race ? race.leader : ballotProposal(epoch, currentPeriod);
+    const votePeriod = race ? null : chooseVotePeriod(epoch, currentPeriod);
     
     let voters = [];
     if (votePeriod) {
@@ -194,11 +202,13 @@ async function fetchEpochData(epochIndex, currentPeriod = null) {
         }
     }
     
-    return { epoch, proposal, votePeriod, voters, previousVotePeriod, previousVoters, protocols, report };
+    return { epoch, proposal, race, votePeriod, voters, previousVotePeriod, previousVoters, protocols, report };
 }
 
 async function fetchChamberData(epochIndex) {
+    if (epochIndex && epochIndex === _latestEpochIndex) epochIndex = null;
     if (epochIndex && _chamberCache[epochIndex] && (Date.now() - _chamberCacheTime[epochIndex]) < CACHE_TTL) {
+        _currentEpochIndex = epochIndex;
         return _chamberCache[epochIndex];
     }
     
@@ -406,6 +416,8 @@ function protocolHashMatches(hash, prefix) {
 }
 
 function protocolFromHash(hash, protocols = []) {
+    const known = proposalInfo(hash);
+    if (known) return known;
     const fromData = protocols.find(p => protocolHashMatches(hash, p.hash));
     if (fromData) return fromData;
     return null;
@@ -1109,15 +1121,7 @@ function findPeriod(epoch, kind) {
 }
 
 function proposalDisplayName(data) {
-    if (isEmptyLiveProposalWindow(data)) return 'No proposals submitted yet';
     return data?.proposal?.hash ? extractProtoName(data.proposal.hash, data.protocols || []) : 'Current proposal';
-}
-
-function isEmptyLiveProposalWindow(data) {
-    const period = data?.currentPeriod;
-    if (period?.status !== 'active' || period?.kind !== 'proposal') return false;
-    const proposals = Array.isArray(data?.epoch?.proposals) ? data.epoch.proposals : [];
-    return !data?.proposal?.hash && proposals.length === 0 && Number(period?.proposalsCount || 0) === 0;
 }
 
 function activeProtocolLore(data) {
@@ -1146,10 +1150,9 @@ function governanceResolutionLine(data) {
 }
 
 function liveProposalContext(data) {
-    if (isEmptyLiveProposalWindow(data)) return null;
+    const known = proposalInfo(data.proposal?.hash);
+    if (known) return { href: known.href, bullets: [known.change, known.difference] };
     const candidates = [
-        data.report?.currentGovernance?.proposalHash,
-        data.report?.currentGovernance?.proposalName,
         data.proposal?.hash,
         data.proposal?.alias,
         data.currentPeriod?.proposal?.hash,
@@ -1162,28 +1165,19 @@ function liveProposalContext(data) {
 }
 
 function renderProposalIntel(data) {
-    const emptyProposalWindow = isEmptyLiveProposalWindow(data);
     const protocol = activeProtocolLore(data);
     const changes = Array.isArray(protocol?.changes) ? protocol.changes.slice(0, 3) : [];
     const liveContext = liveProposalContext(data);
     const proposalPeriod = findPeriod(data.epoch, 'proposal');
     const proposals = Array.isArray(data.epoch?.proposals) ? data.epoch.proposals : [];
     const rivals = Math.max(0, proposals.length - 1);
-    const upvotes = emptyProposalWindow
-        ? 'waiting for the first submission'
-        : data.proposal?.upvotes ? `${formatCount(data.proposal.upvotes)} upvotes` : 'upvote stake unavailable';
-    const contextBullets = emptyProposalWindow
-        ? [
-            'The current proposal window is open, but no protocol hash has been submitted yet.',
-            'Quorum and Yay thresholds do not apply until a proposal advances to Exploration.',
-            'Prior epoch proposals remain available below as historical receipts, not as the live race.'
-        ]
-        : changes.length ? changes : liveContext?.bullets || [];
+    const upvotes = data.proposal?.upvotes ? `${formatCount(data.proposal.upvotes)} upvotes` : 'upvotes unavailable';
+    const contextBullets = changes.length ? changes : liveContext?.bullets || [];
     const context = contextBullets.length
         ? contextBullets.map((change) => `<li>${escapeHtml(change)}</li>`).join('')
-        : `<li>${escapeHtml(protocol?.headline || data.report?.currentGovernance?.proposalName || 'Curated protocol bullets are pending while this proposal is live.')}</li>`;
-    const agoraHref = liveContext?.href || (data.report?.currentGovernance?.proposalHash
-        ? `https://www.tezosagora.org/search?q=${encodeURIComponent(data.report.currentGovernance.proposalHash)}`
+        : `<li>${escapeHtml(protocol?.headline || 'No published summary for this proposal yet.')}</li>`;
+    const agoraHref = liveContext?.href || (data.proposal?.hash
+        ? `https://www.tezosagora.org/search?q=${encodeURIComponent(data.proposal.hash)}`
         : 'https://www.tezosagora.org');
     const activePeriod = data.currentPeriod?.status === 'active'
         ? data.currentPeriod
@@ -1246,7 +1240,6 @@ function governanceNextLine(data) {
     const active = activeGovernancePeriod(data);
     const stage = normalizedGovernanceStage(active?.kind || data.currentPeriod?.kind || '');
     if (!data.isLive && !active) return 'This epoch is complete; the receipts below show how it resolved.';
-    if (stage === 'proposal') return 'Bakers are choosing the leading hash. If one leads when the window closes, Exploration opens next.';
     if (stage === 'exploration') return 'If quorum and 80% Yay clear, the proposal enters Cooldown; otherwise it fails here.';
     if (stage === 'testing') return 'No ballots now. Promotion is the final baker vote.';
     if (stage === 'promotion') return 'If quorum and 80% Yay clear again, Adoption schedules activation.';
@@ -1303,7 +1296,6 @@ function proposalActionLabel(data) {
     const proposalName = proposalDisplayName(data);
     if (stage === 'adoption') return `${proposalName} activation runway`;
     if (stage === 'testing') return `${proposalName} cooldown review`;
-    if (stage === 'proposal') return 'Proposal window watch';
     if (isBallotPeriod(stage)) return `${proposalName} ${periodTitle(stage)} vote`;
     return data.isLive ? `${periodTitle(stage)} governance state` : 'Historical governance record';
 }
@@ -1317,12 +1309,7 @@ function quietGovernanceSummary(data) {
     if (stage === 'testing') {
         return `${proposalName} passed Exploration. Cooldown is the no-ballot review window before bakers get the final Promotion vote.`;
     }
-    if (stage === 'proposal') {
-        if (isEmptyLiveProposalWindow(data)) {
-            return 'The proposal window is open, but no protocol hash has been submitted yet. Quorum and Yay thresholds begin only if a proposal advances to Exploration.';
-        }
-        return 'Bakers are upvoting candidate protocol hashes. Quorum and Yay thresholds only become live once a proposal advances to Exploration.';
-    }
+
     if (!data.isLive) {
         return 'This governance epoch is complete. Tezos L1 Governance is showing the recorded vote receipts and the wider memory of past amendment outcomes.';
     }
@@ -1353,16 +1340,6 @@ function nextGovernanceMilestone(data) {
             label: 'Next ballot',
             value: startText ? `${startText} UTC` : 'Promotion pending',
             detail: 'Promotion opens after Cooldown'
-        };
-    }
-
-    if (stage === 'proposal') {
-        return {
-            label: 'Window closes',
-            value: countdown && countdown !== 'Ended' ? countdown : (endText ? `${endText} UTC` : 'Timing pending'),
-            detail: 'Leading hash advances if the proposal period selects one',
-            countdownEndTime: active?.endTime,
-            countdownEnded: endText ? `${endText} UTC` : 'Timing pending'
         };
     }
 
@@ -1438,20 +1415,7 @@ function governanceWatchItems(data) {
             'Compare turnout with prior failed votes; quiet review windows can still change sentiment.'
         ];
     }
-    if (stage === 'proposal') {
-        if (isEmptyLiveProposalWindow(data)) {
-            return [
-                'Watch for the first submitted protocol hash before treating prior-epoch lore as current.',
-                'No quorum or Yay threshold exists yet; this is still an empty proposal-selection window.',
-                'Set My Tezos if you want the next live ballot tied back to your baker.'
-            ];
-        }
-        return [
-            'Watch leading hash, upvotes, and initiator before Exploration starts.',
-            'No quorum or Yay threshold exists yet; this is still proposal selection.',
-            'Set My Tezos if you want the live vote state tied back to your baker later.'
-        ];
-    }
+
     return [
         'Read the latest vote receipt before jumping to the historical log.',
         'Failed votes below show whether governance risk came from quorum or supermajority.',
@@ -1939,7 +1903,7 @@ function renderChamber(data, container) {
         : !isLiveVote && votePeriod
             ? `Current ${periodTitle(currentPeriod?.kind)} period; showing latest ${votePeriodTitle(votePeriod)} result`
             : '';
-    const liveGridHtml = votePeriod ? `
+    const liveGridHtml = data.race ? '' : votePeriod ? `
         <div class="chamber-grid ${isLiveVote ? 'chamber-grid-live-first' : ''}">
             <div class="chamber-col-left">
                 ${renderSupermajorityGauge(votePeriod, data)}
@@ -1967,13 +1931,23 @@ function renderChamber(data, container) {
     const processHtml = renderGovernanceProcess(epoch, { compact: true });
     const pipelineHtml = `<div class="chamber-pipeline ${isLiveVote ? 'chamber-pipeline-compact' : ''}">${renderPipeline(epoch, isLive)}</div>`;
 
-    container.innerHTML = `
+    stopProposalRace?.();
+    stopProposalRace = null;
+    const overview = data.race ? `
+        <div id="chamber-proposals"></div>
+        ${processHtml}
+        ${renderEpochNav(epoch.index, isLive)}
+        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="l1-history">
+            <summary>Historical Exploration and Promotion ballots</summary>${renderChronologicalVoteLog()}
+        </details>` : `
         ${renderProposalHeader(data)}
         ${renderChamberVerdict({ key: 'chamber', state: isLive ? 'observed' : 'archive', sentence: isLive ? `Tezos governance epoch ${epoch.index} is in its ${periodTitle(currentPeriod?.kind)} period.` : `Epoch ${epoch.index} is a historical governance epoch.`, note: isLive ? 'The current period is distinct from any earlier ballot result shown below.' : 'Its ballots are not the current live vote.', receipts: [['Epoch', epoch.index], ['Ballot rows', voters?.length ?? 'Unavailable']] })}
         ${renderGovernancePhaseHero(data)}
-        ${isEmptyLiveProposalWindow(data) ? `<details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="l1-period-context"><summary>Proposal period context &amp; earlier ballots</summary>${renderGovernanceNow(data)}</details>` : renderGovernanceNow(data)}
+        ${renderGovernanceNow(data)}
         ${renderProposalIntel(data)}
-        ${liveGridHtml + pipelineHtml + processHtml}
+        ${liveGridHtml + pipelineHtml + processHtml}`;
+    container.innerHTML = `
+        ${overview}
         <div class="chamber-footer chamber-anim-fade" style="animation-delay:800ms">
             <a href="https://tzkt.io/governance" target="_blank" rel="noopener">TzKT Governance →</a>
             <a href="https://www.tezosagora.org" target="_blank" rel="noopener">Agora →</a>
@@ -1983,6 +1957,10 @@ function renderChamber(data, container) {
         </div>
     `;
     
+    if (data.race) {
+        stopProposalRace = showProposalRace(container.querySelector('#chamber-proposals'), data.race,
+            path => fetchJson(`${TZKT}/${path}`), CHAMBER_ENTRY_REFRESH_MS);
+    }
     hydrateCurrentStageVoteOrder(data);
     hydrateHistoricalComparison(data);
     hydrateChronologicalVoteLog(data);
@@ -2080,9 +2058,12 @@ async function navigateEpoch(direction) {
     const body = document.querySelector('.chamber-body');
     if (!body) return;
     
+    stopProposalRace?.();
+    stopProposalRace = null;
     body.innerHTML = `<div class="chamber-loading"><div class="chamber-pending-context"><span>Tezos Systems</span><b aria-hidden="true">/</b><strong>L1 Governance</strong></div><div class="chamber-loading-text">Preheating Epoch ${escapeHtml(String(newIndex))}</div><div class="chamber-loading-subtext">The Chamber frame stays here while its vote ledger changes.</div><div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div></div>`;
     
     const data = await fetchChamberData(newIndex);
+    if (!body.closest('#chamber-modal.active')) return;
     if (!data) {
         body.innerHTML = `<div class="chamber-error"><div class="chamber-pending-context"><span>Tezos Systems</span><b aria-hidden="true">/</b><strong>L1 Governance</strong></div><div class="error-icon">⚠️</div><div class="error-title">Epoch ${escapeHtml(String(newIndex))} not found</div><button class="chamber-retry-btn" data-chamber-nav="${-direction}">Go back</button></div>`;
         const retryBtn = body.querySelector('[data-chamber-nav]');
@@ -2148,6 +2129,7 @@ export async function openChamber({ isCurrent = () => true } = {}) {
         if (!isCurrent()) return;
         console.error('Chamber fetch error:', err);
     }
+    if (!isCurrent() || !overlay.classList.contains('active')) return;
     if (!data) {
         overlay.querySelector('.chamber-body').innerHTML = `
             <div class="chamber-error">
@@ -2181,6 +2163,8 @@ export async function openChamber({ isCurrent = () => true } = {}) {
 export function closeChamber() {
     const overlay = document.getElementById('chamber-modal');
     if (!requestChamberClose(overlay)) return;
+    stopProposalRace?.();
+    stopProposalRace = null;
     if (overlay) {
         overlay.classList.remove('active');
         deactivateChamberDialog(overlay);
@@ -2256,9 +2240,9 @@ function setEntryHero(heroEl, text = '') {
     if (!heroEl) return;
     const cleanText = String(text || '').trim();
     heroEl.classList.toggle('has-proposal-name', Boolean(cleanText));
-    heroEl.innerHTML = cleanText
+    quietlySyncHtml(heroEl, cleanText
         ? `${CHAMBER_MARK_SVG}<span>${escapeHtml(cleanText)}</span>`
-        : CHAMBER_MARK_SVG;
+        : CHAMBER_MARK_SVG);
 }
 
 function formatEntryPct(value, decimals = 1) {
@@ -2292,7 +2276,7 @@ function calcEntryBallots(period) {
 function setEntryMetrics(metricsEl, metrics) {
     if (!metricsEl) return;
     metricsEl.hidden = false;
-    metricsEl.innerHTML = metrics.map((metric) => `
+    quietlySyncHtml(metricsEl, metrics.map((metric) => `
         <div class="chamber-entry-metric ${metric.className || ''}">
             <span>${escapeHtml(metric.label)}</span>
             <strong${liveCountdownAttrs(metric.countdownEndTime, {
@@ -2301,7 +2285,7 @@ function setEntryMetrics(metricsEl, metrics) {
                 empty: metric.countdownEmpty
             })}>${escapeHtml(metric.value)}</strong>
         </div>
-    `).join('');
+    `).join(''));
 }
 
 function clearEntryMetrics(card, metricsEl) {
@@ -2309,7 +2293,7 @@ function clearEntryMetrics(card, metricsEl) {
     if (card) card.dataset.chamberEntrySize = 'compact';
     if (!metricsEl) return;
     metricsEl.hidden = true;
-    metricsEl.innerHTML = '';
+    quietlySyncHtml(metricsEl, '');
 }
 
 async function resolveEntryProposalName(currentPeriod) {
@@ -2324,7 +2308,7 @@ async function resolveEntryProposalName(currentPeriod) {
         const protocols = protocolsResult.status === 'fulfilled'
             ? withActiveProposalName(protocolsResult.value, report)
             : [];
-        const proposal = epoch?.proposals?.[0]
+        const proposal = ballotProposal(epoch, currentPeriod)
             || epoch?.proposal
             || currentPeriod?.proposal
             || currentPeriod?.proposalHash
@@ -2360,7 +2344,7 @@ function startEntryCardRefresh() {
 }
 
 async function loadEntryCardStatus({ force = false } = {}) {
-    if (_chamberEntryRefreshInFlight && !force) return;
+    if (_chamberEntryRefreshInFlight || document.visibilityState !== 'visible') return;
     _chamberEntryRefreshInFlight = true;
     try {
         const mini = document.getElementById('chamber-entry-mini');
@@ -2374,19 +2358,38 @@ async function loadEntryCardStatus({ force = false } = {}) {
         if (!currentPeriod || typeof currentPeriod !== 'object') {
             throw new Error('Current voting period unavailable');
         }
+        if (document.visibilityState !== 'visible') return;
+        const isProposal = currentPeriod.status === 'active' && currentPeriod.kind === 'proposal';
+        const race = isProposal
+            ? proposalRace(await fetchJson(`${TZKT}/voting/epochs/${currentPeriod.epoch}`), currentPeriod)
+            : null;
+        const isActive = currentPeriod.status === 'active' && !isProposal;
+        const proposalName = isActive ? await resolveEntryProposalName(currentPeriod) : '';
+        if (document.visibilityState !== 'visible') return;
         if (card) {
+            card.classList.remove('chamber-data-stale');
             const updatedAt = Date.now();
             card.dataset.updatedLabel = formatFreshnessStamp(updatedAt, { source: 'TzKT' });
             setDataFreshnessState(card, updatedAt, CHAMBER_ENTRY_REFRESH_MS * 2);
         }
-        const isActive = currentPeriod.status === 'active' && currentPeriod.kind !== 'proposal';
         const isLiveVote = isActive && isBallotPeriod(currentPeriod);
         const stageName = periodTitle(currentPeriod.kind);
-        const proposalName = isActive || currentPeriod.kind === 'proposal'
-            ? await resolveEntryProposalName(currentPeriod)
-            : '';
-        
-        if (isLiveVote) {
+        if (race?.candidates.length) {
+            const { candidates, leader, period, threshold, tied } = race;
+            setEntryHero(heroEl, leader?.name || (tied ? 'Tied for lead' : 'Proposals'));
+            if (description) description.textContent = leader && candidates.length > 1 ? 'Leading proposal' : 'Proposal period';
+            quietlySyncHtml(mini, '<span class="entry-live-dot"></span> Upvotes open · refresh 60s');
+            mini.classList.add('live');
+            card?.classList.remove('chamber-entry-adoption', 'chamber-entry-risk');
+            card?.classList.add('chamber-entry-live', 'chamber-entry-wide');
+            if (card) card.dataset.chamberEntrySize = 'wide';
+            setEntryMetrics(metricsEl, [
+                { label: 'Time left', value: entryCountdown(period.endTime), countdownEndTime: period.endTime },
+                { label: 'Candidates', value: formatCount(candidates.length) },
+                { label: 'Top power', value: supportPercent(candidates[0], race) },
+                { label: 'Threshold', value: threshold === null ? 'Unknown' : `${period.upvotesQuorum}%` }
+            ]);
+        } else if (isLiveVote) {
             const supermajority = calcSupermajority(currentPeriod);
             const participation = calcEntryParticipation(currentPeriod);
             const quorum = Number(currentPeriod.ballotsQuorum);
@@ -2396,7 +2399,7 @@ async function loadEntryCardStatus({ force = false } = {}) {
             const yayMet = Number.isFinite(supermajority) && supermajority >= threshold;
             setEntryHero(heroEl, proposalName);
             if (description) description.textContent = `${stageName} ballot open`;
-            mini.innerHTML = `<span class="entry-live-dot"></span> Live ${stageName} vote · refresh 60s`;
+            quietlySyncHtml(mini, `<span class="entry-live-dot"></span> Live ${stageName} vote · refresh 60s`);
             mini.classList.add('live');
             card?.classList.remove('chamber-entry-adoption');
             card?.classList.add('chamber-entry-live', 'chamber-entry-wide');
@@ -2432,7 +2435,7 @@ async function loadEntryCardStatus({ force = false } = {}) {
             card?.classList.remove('chamber-entry-live');
             if (currentPeriod.kind === 'adoption') {
                 const activationTime = fmtUtcDateTime(currentPeriod.endTime);
-                mini.innerHTML = 'No ballots: final runway before the protocol switch.';
+                mini.textContent = 'No ballots: final runway before the protocol switch.';
                 card?.classList.remove('chamber-entry-risk');
                 card?.classList.add('chamber-entry-adoption', 'chamber-entry-wide');
                 if (card) card.dataset.chamberEntrySize = 'wide';
@@ -2460,16 +2463,16 @@ async function loadEntryCardStatus({ force = false } = {}) {
                 const detail = currentPeriod.kind === 'testing'
                     ? 'testing and review'
                     : 'no ballots open';
-                mini.innerHTML = `${stageName} · ${detail}`;
+                mini.textContent = `${stageName} · ${detail}`;
                 clearEntryMetrics(card, metricsEl);
             }
         } else {
-            const isQuietProposalPeriod = currentPeriod.kind === 'proposal';
+            const isQuietProposalPeriod = race?.candidates.length === 0;
             setEntryHero(heroEl, isQuietProposalPeriod ? 'No Proposal' : '');
             if (description) description.textContent = isQuietProposalPeriod
                 ? 'L1 · Proposal period'
                 : 'Governance watch';
-            mini.innerHTML = isQuietProposalPeriod
+            mini.textContent = isQuietProposalPeriod
                 ? 'No active L1 proposal · refresh 60s'
                 : 'Governance idle';
             mini.classList.remove('live');
@@ -2502,6 +2505,7 @@ async function loadEntryCardStatus({ force = false } = {}) {
             }
         }
     } catch (error) {
+        if (document.visibilityState !== 'visible') return;
         console.warn('Tezos L1 Governance entry refresh failed:', error);
         const mini = document.getElementById('chamber-entry-mini');
         const card = mini?.closest('.chamber-entry-card');

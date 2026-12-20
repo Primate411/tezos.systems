@@ -86,6 +86,12 @@ export function createDataStaticChecks({
     if (!feed.includes('<rss version="2.0"') || !feed.includes('https://tezos.systems/chamber/')) {
       fail('feed.xml must be an RSS feed linking governance items to /chamber/');
     }
+    if (report.currentGovernance?.kind === 'proposal' && report.currentGovernance?.proposalHash) {
+      const currentItem = feed.split('</item>')[0];
+      if (!currentItem.includes('of eligible voting power') || /Participation|yay [0-9]/.test(currentItem)) {
+        fail('Proposal RSS must describe support by voting power without ballot percentages');
+      }
+    }
     const activeName = report.currentGovernance?.proposalName;
     if (activeName && !feed.includes(activeName)) {
       fail(`feed.xml should include active proposal name ${activeName}`);

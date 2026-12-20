@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { ballotProposal, proposalRace, proposalSupporters, supportPercent } from '../js/core/proposal-race.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 
@@ -665,6 +666,33 @@ async function checkSharedOctezReceipts() {
   assert.equal((await api.fetchOctezVersions()).latestVersion, '26.0');
 }
 
+async function checkL1ProposalRace() {
+  const period = { epoch: 91, index: 172, status: 'active', kind: 'proposal', totalVotingPower: 100000019, upvotesQuorum: 5 };
+  const one = { hash: 'Proposal1', votingPower: 4999999, upvotes: 1 };
+  const other = { hash: 'Proposal2', votingPower: 3000000, upvotes: 1 };
+  const race = (...proposals) => proposalRace({ index: period.epoch, proposals, periods: [period] }, period);
+  const close = race(other, one);
+  assert.equal(close.leader.hash, one.hash);
+  assert.equal(close.threshold, 5000000);
+  assert.equal(close.gap, 1, 'Never qualify on rounded percentages');
+  assert.equal(supportPercent(close.leader, close), '<5.00%');
+  assert.equal(race({ ...one, votingPower: 5000000 }).gap, 0);
+  assert.equal(race({ ...one, votingPower: 5000001 }).gap, 0);
+  assert.equal(race(one, { ...other, votingPower: one.votingPower }).leader, null);
+  assert.equal(race(one, { ...other, votingPower: null }).leader, null);
+  assert.equal(race().leader, null);
+  assert.equal(race({ ...one, href: 'unreviewed' }).leader.href, undefined);
+  assert.equal(ballotProposal({ proposals: [one, other] }, { proposalHash: other.hash }), other);
+  assert.throws(() => proposalSupporters(close, []), /do not match/);
+  assert.throws(() => proposalRace({ index: 91, proposals: [one] }, { ...period, proposalsCount: 2 }), /Incomplete/);
+  const view = await fs.readFile(new URL('js/features/governance-proposals.js', ROOT), 'utf8');
+  assert.match(view, /document\.visibilityState === 'visible' && root\.closest\('#chamber-modal\.active'\)/);
+  assert.match(view, /window\.setInterval\(\(\) => refresh\(\), interval\)/);
+  assert.match(view, /await readSupporters[\s\S]*?if \(!visible\(\)\) return;\s*quietlySyncHtml\(root, renderResults/);
+  assert.match(view, /document\.removeEventListener\('visibilitychange', onVisibility\)/);
+}
+
+await checkL1ProposalRace();
 await checkSharedOctezReceipts();
 await checkWhaleForcedRefreshCoalescing();
 await checkConcurrentHistoryReceipts();

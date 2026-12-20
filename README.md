@@ -1378,7 +1378,13 @@ inline modal styles in `js/core/app.js`.
   sourced from `data/governance-votes.json`. The command deck does not carry a
   separate governance prompt; live and quiet governance context lives
   in the Tezos L1 Governance card and modal. The Tezos L1 Governance card refreshes every 60 seconds
-  and expands during active ballot periods to show proposal name, time left,
+  and shows the leading proposal, voting power, threshold and candidate count
+  when bakers are submitting upvotes. The room ranks all proposals by voting
+  power against the eligible total. A separate seating chart counts each baker
+  once, including bakers backing multiple proposals. Search by alias or address,
+  filter by proposal and follow each upvote to TzKT. A visible Proposal view
+  reconciles the period and upvotes every minute, retaining the last complete
+  results on failure. During active ballots the card shows proposal name, time left,
   quorum, supermajority, and ballot context; during Adoption it expands with a
   no-ballot runway explanation and activation timing. During an empty Proposal
   period, the compact card leads with `No Proposal` while retaining the current

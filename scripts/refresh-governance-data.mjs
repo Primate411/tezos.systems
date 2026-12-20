@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { proposalInfo, proposalRace, supportPercent } from '../js/core/proposal-race.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -107,7 +108,7 @@ function proposalAliases(proposal) {
 }
 
 function proposalName(proposal) {
-    return proposalAliases(proposal)[0]
+    return proposalInfo(proposal?.hash)?.name || proposalAliases(proposal)[0]
         || (proposal?.hash ? `${proposal.hash.slice(0, 8)}...` : null);
 }
 
@@ -117,7 +118,7 @@ function agoraTopicName(topic) {
 }
 
 function proposalDisplayName(proposal, agoraTopic = null) {
-    return proposalAliases(proposal)[0]
+    return proposalInfo(proposal?.hash)?.name || proposalAliases(proposal)[0]
         || agoraTopicName(agoraTopic)
         || (proposal?.hash ? `${proposal.hash.slice(0, 8)}...` : null);
 }
@@ -336,7 +337,7 @@ function summarizeCurrentGovernance(currentPeriod, epochs, protocolData, activeP
             nayVotingPower: currentPeriod.nayVotingPower ?? null,
             passVotingPower: currentPeriod.passVotingPower ?? null,
             yayPct: supermajorityPct(currentPeriod),
-            participationPct: pct(participated, currentPeriod.totalVotingPower),
+            participationPct: currentPeriod.kind === 'proposal' ? null : pct(participated, currentPeriod.totalVotingPower),
             ballotsQuorum: currentPeriod.ballotsQuorum ?? null,
             supermajority: currentPeriod.supermajority ?? null
         }
@@ -463,7 +464,7 @@ function governanceFeedItem(item) {
     </item>`;
 }
 
-function buildGovernanceFeed({ generatedAt, report, periodVotes }) {
+function buildGovernanceFeed({ generatedAt, report, periodVotes, race }) {
     const builtAt = new Date(generatedAt);
     const current = report.currentGovernance || {};
     const link = 'https://tezos.systems/chamber/';
@@ -480,12 +481,17 @@ function buildGovernanceFeed({ generatedAt, report, periodVotes }) {
         const kind = current.kind ? `${current.kind[0].toUpperCase()}${current.kind.slice(1)}` : 'Governance';
         const status = periodStatusLabel(current.status);
         const closes = current.endTime ? ` Ends ${current.endTime}.` : '';
+        const standings = race?.candidates.map(candidate => {
+            const label = candidate.hash === current.proposalHash ? name : candidate.name;
+            return `${label} · ${supportPercent(candidate, race)} of eligible voting power · ${candidate.upvotes ?? 'unknown'} upvotes`;
+        });
         items.push({
-            title: `${name} ${kind} vote is ${status}`,
+            title: race ? 'Tezos proposal upvotes are open' : `${name} ${kind} vote is ${status}`,
             link,
             guid: `tezos-governance:${current.epoch}:${current.period}:${current.kind}:${current.status}:current`,
             pubDate: current.startTime || generatedAt,
-            description: `${name} is in ${kind} ${status} on Tezos.${closes} Participation ${formatPctValue(current.tally?.participationPct)}, yay ${formatPctValue(current.tally?.yayPct)}, quorum ${formatPctValue(current.tally?.ballotsQuorum)}.`
+            description: race ? `${standings.join('. ')}. Bakers can back multiple proposals.${closes}`
+                : `${name} is in ${kind} ${status} on Tezos.${closes} Participation ${formatPctValue(current.tally?.participationPct)}, yay ${formatPctValue(current.tally?.yayPct)}, quorum ${formatPctValue(current.tally?.ballotsQuorum)}.`
         });
     }
 
@@ -544,6 +550,8 @@ export async function main(argv = process.argv.slice(2)) {
         fetchJson(`${TZKT}/protocols?sort.asc=code`)
     ]);
     const currentEpoch = epochs.find((epoch) => epoch.index === currentPeriod.epoch) || null;
+    const race = currentPeriod.kind === 'proposal' && currentPeriod.status === 'active'
+        ? proposalRace(currentEpoch, currentPeriod) : null;
     const currentProposal = periodProposal(currentPeriod, currentEpoch?.proposals || []);
     const activeProposalAgoraTopic = await lookupAgoraTopic(currentProposal?.hash);
 
@@ -572,7 +580,7 @@ export async function main(argv = process.argv.slice(2)) {
 
     await writeJson(GOVERNANCE_VOTES_FILE, votesPayload);
     await writeJson(GOVERNANCE_REPORT_FILE, report);
-    await fs.writeFile(GOVERNANCE_FEED_FILE, buildGovernanceFeed({ generatedAt, report, periodVotes }));
+    await fs.writeFile(GOVERNANCE_FEED_FILE, buildGovernanceFeed({ generatedAt, report, periodVotes, race }));
 
     if (stage) await stageGeneratedFiles();
 
