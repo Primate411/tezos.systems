@@ -7,7 +7,8 @@ export const CHANGELOG = [
     {
         date: '2026-12-21',
         entries: [
-            { type: '🗳️', text: 'L1 Governance checks votes every 15 seconds while open. See the latest upvote at the top and expand older votes without a second scrollbar.' }
+            { type: '🗳️', text: 'L1 Governance checks votes every 15 seconds while open. See the latest upvote at the top and expand older votes without a second scrollbar.' },
+            { type: '🔔', text: 'Governance reminders appear only in browsers that support notifications. The RSS feed remains available.' }
         ]
     },
     {

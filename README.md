@@ -1399,8 +1399,9 @@ inline modal styles in `js/core/app.js`.
   button.
 - Governance Alert strip above Chambers during Proposal, Exploration, or
   Promotion only. It turns a saved My Tezos baker into a visible vote/upvote
-  check with Chamber, RSS, My Tezos, and optional browser-reminder actions; it
-  stays hidden outside active voting windows.
+  check with links to the Chamber, My Tezos, and RSS. The reminders button
+  appears only in browsers that support notifications. The strip stays
+  hidden outside active voting windows.
 - Liquidity Baking dashboard tile and monitor with EMA state, a compact latest
   baker vote tape and recent unique vote-switcher strip on the tile, recent
   block votes, latest baker votes, contextual help, protocol-history lore, EMA

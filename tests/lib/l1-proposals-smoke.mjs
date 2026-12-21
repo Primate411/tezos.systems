@@ -74,6 +74,8 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             let fixture = proposalFixture(0, now), failed = false, reads = 0;
             await context.route(/\/v1\/(voting\/periods\/current|voting\/epochs\/(current|103)|operations\/proposals)(\?|$)/, route => {
                 const url = new URL(route.request().url());
+                // Home's Network Health requests a block range on the same endpoint.
+                if (url.searchParams.has('level.ge')) return route.fallback();
                 if (failed) return route.fulfill({ status: 503, json: {} });
                 if (url.pathname.endsWith('/proposals')) {
                     reads++;
@@ -254,7 +256,12 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             fixture = proposalFixture(0, now);
             await currentPeriod.click();
             await room.locator('#proposal-jump').filter({ hasText: 'Baker 26' }).waitFor();
+            const supportsNotifications = width === 1440;
+            if (!supportsNotifications) await page.addInitScript(() => { delete window.Notification; });
             await page.goto(`${baseUrl}/?theme=${theme}`, { waitUntil: 'domcontentloaded' });
+            const alerts = page.locator('#governance-alert-strip');
+            await alerts.locator('a[href="/feed.xml"]').waitFor({ state: 'visible' });
+            assert.equal(await alerts.locator('[data-governance-alert-action="notify"]').count(), supportsNotifications ? 1 : 0);
             const category = page.locator('#chambers-grid [data-chamber-category="governance"] .chamber-category-toggle').first();
             await category.waitFor({ state: 'visible' });
             if (await category.getAttribute('aria-expanded') !== 'true') await category.click();

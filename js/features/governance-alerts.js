@@ -19,7 +19,7 @@ let refreshTimer = null;
 let latestAlertContext = null;
 
 function canNotify() {
-    return 'Notification' in window;
+    return typeof window.Notification === 'function' && typeof Notification.requestPermission === 'function';
 }
 
 function alertsEnabled() {
@@ -163,11 +163,9 @@ function voteStatusCopy(period, vote, savedBaker) {
 
 function render(root, period, vote, savedBaker) {
     const copy = voteStatusCopy(period, vote, savedBaker);
-    const notifyLabel = alertsEnabled()
-        ? 'Reminders on'
-        : canNotify()
-            ? 'Enable reminders'
-            : 'RSS only';
+    const reminderButton = canNotify()
+        ? `<button type="button" data-governance-alert-action="notify">${alertsEnabled() ? 'Reminders on' : 'Enable reminders'}</button>`
+        : '';
 
     latestAlertContext = { period, vote, savedBaker };
     const wasHidden = root.hidden;
@@ -183,7 +181,7 @@ function render(root, period, vote, savedBaker) {
                 <a class="governance-alert-primary" href="/chamber/" data-governance-alert-action="chamber">Open Chamber</a>
                 <a href="#my-tezos" data-governance-alert-action="my-tezos">My Tezos</a>
                 <a href="/feed.xml" type="application/rss+xml" data-governance-alert-action="rss">RSS</a>
-                <button type="button" data-governance-alert-action="notify" ${canNotify() ? '' : 'disabled'}>${escapeHtml(notifyLabel)}</button>
+                ${reminderButton}
             </div>
         </div>
     `);
