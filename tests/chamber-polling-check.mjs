@@ -21,6 +21,7 @@ async function loadBrowserModule(relativePath, exposure, globals = {}) {
     setTimeout,
     clearTimeout,
     API_URLS: { tzkt: 'https://example.test/v1' },
+    fetchWithDeadline: async (url, options, _timeout, consume) => consume(await globals.fetch(url, options)),
     loadDataAsset: async () => ({}),
     escapeHtml: (value) => String(value ?? ''),
     formatFreshnessStamp: () => 'fresh',

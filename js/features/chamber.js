@@ -21,7 +21,7 @@ import { versionedAsset } from '../core/asset-version.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 import { API_URLS } from '../core/config.js';
 import { loadDataAsset } from '../core/data-assets.js';
-import { fetchCurrentVotingPeriod } from '../core/api.js';
+import { fetchCurrentVotingPeriod, fetchWithDeadline } from '../core/api.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
 
 const TZKT = API_URLS.tzkt;
@@ -169,13 +169,15 @@ function unlockPageScrollForChamber() {
 }
 
 async function fetchJson(url) {
-    const response = await fetch(url, {
+    // TzKT may queue a background read while the user opens another chamber.
+    // Start the network deadline at dispatch and cover the JSON body too.
+    return fetchWithDeadline(url, {
         cache: 'no-store',
-        signal: AbortSignal.timeout(12000),
         __tezosSystemsSurface: '#chamber-modal.active, #chamber-entry-card'
+    }, 12000, response => {
+        if (!response.ok) throw new Error(`Governance request failed (${response.status}) for ${url}`);
+        return response.json();
     });
-    if (!response.ok) throw new Error(`Governance request failed (${response.status}) for ${url}`);
-    return response.json();
 }
 
 // A roster is usable for individual decisions only when it reconciles to
