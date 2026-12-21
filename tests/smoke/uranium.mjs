@@ -767,6 +767,16 @@ export function createUraniumSmokeSuites({
         roomArtAlt: panel?.querySelector('.uranium-core-stage.is-room img')?.alt || ''
       };
     });
+    const verifyBasisClocks = async () => {
+      const dates = await page.locator('.uranium-basis-dates').innerText();
+      const inputs = snapshotFixture.physical.derived.inputs;
+      for (const input of [inputs.tokenQuoteObservedAt, inputs.oracleObservedAt, inputs.proofStatementAsOf]) {
+        const date = new Date(input).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+        assert(dates.includes(date), `uranium basis is missing ${date} in ${dates}`);
+      }
+      assert(dates.includes(snapshotFixture.sources.uraniumOracle.status), `uranium oracle status missing in ${dates}`);
+    };
+    await verifyBasisClocks();
     assert(shellState.hash === '#xu3o8', `uranium chamber: alias hash was not retained ${JSON.stringify(shellState)}`);
     assert(shellState.role === 'dialog' && shellState.modal === 'true' && shellState.labelledBy === 'uranium-title' && shellState.focusInside,
       `uranium chamber: dialog semantics or initial focus missing ${JSON.stringify(shellState)}`);
@@ -839,6 +849,7 @@ export function createUraniumSmokeSuites({
         price: panel?.querySelector('.uranium-live-quote strong')?.textContent?.trim() || ''
       };
     });
+    await verifyBasisClocks();
     assert(marketsState.selected === 'true' && marketsState.labelledBy === 'uranium-tab-markets'
       && /Kraken listing/i.test(marketsState.text) && /Public order book/i.test(marketsState.text)
       && marketsState.bookRows > 0 && marketsState.tradeRows > 0 && /^\$/.test(marketsState.price),

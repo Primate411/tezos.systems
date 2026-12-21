@@ -220,6 +220,7 @@ export function createMineralsSmokeSuites({
           groupContexts: panel?.querySelectorAll('.minerals-group-context-card').length || 0,
           marketSeries: panel?.querySelectorAll('[data-minerals-series] option').length || 0,
           tokenProducts: panel?.querySelectorAll('.minerals-token-product').length || 0,
+          reviews: [...panel.querySelectorAll('.minerals-token-product .minerals-issuer-review')].map(node => node.innerText),
           basketComponents: panel?.querySelectorAll('.minerals-basket-grid > article').length || 0,
           proofRows: panel?.querySelectorAll('.minerals-source-table tbody tr').length || 0,
           unavailableCards: panel?.querySelectorAll('.minerals-unavailable-grid > article').length || 0,
@@ -230,6 +231,11 @@ export function createMineralsSmokeSuites({
         /\b(?:buy|sell|trade|swap|bridge|redeem|execute|connect wallet)\b/i.test(label)
       )));
     }
+    const issuer = snapshotFixture.sources.metalsIoProducts;
+    const expiry = new Date(issuer.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    const label = Date.parse(issuer.expiresAt) <= Date.now() ? 'expired' : 'expires';
+    assert(viewCoverage.etherlink.reviews.length === 3 && viewCoverage.etherlink.reviews.every(text => text.includes(`${label} ${expiry}`)),
+      `minerals chamber: issuer review clocks missing on product cards ${JSON.stringify(viewCoverage.etherlink.reviews)}`);
     assert(viewCoverage.atlas.atlasCards === 60 && /Sixty materials/i.test(viewCoverage.atlas.text)
       && viewCoverage.supply.supplyRows === 60 && viewCoverage.supply.coverageNotes === 5
       && viewCoverage.supply.groupContexts === 3 && /Reliance and production ledger/i.test(viewCoverage.supply.text)
@@ -525,6 +531,8 @@ export function createMineralsSmokeSuites({
       await mobilePage.locator('#minerals-modal.active .minerals-content').waitFor({ state: 'visible', timeout: 10000 });
       await mobilePage.waitForFunction(() => document.querySelector('#minerals-chamber-body')?.dataset.mineralsRendered === '1', null, { timeout: 10000 });
 
+      const search = await mobilePage.locator('#minerals-atlas-search').boundingBox();
+      assert(search.y + search.height <= viewport.height, `minerals search off the first screen at ${viewport.width}px ${JSON.stringify(search)}`);
       const geometryByView = {};
       for (const view of ['atlas', 'supply', 'markets', 'etherlink', 'proofbook']) {
         await mobilePage.locator(`[data-minerals-view="${view}"]`).click();

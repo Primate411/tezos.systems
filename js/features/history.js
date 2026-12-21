@@ -261,12 +261,17 @@ function destroyChartInstance(canvasId) {
     }
 }
 
-function normalizeMetricPoints(data, metric) {
-    const points = data
+function capturedMetricPoints(data, metric) {
+    return data
         .map(d => ({ value: metricValue(d[metric]), timestamp: new Date(d.timestamp) }))
         .filter(point => Number.isFinite(point.value) && !isNaN(point.timestamp.getTime()));
 
-    return withLatestLiveMetricPoint(points, metric);
+}
+
+function normalizeMetricPoints(data, metric) {
+    const points = capturedMetricPoints(data, metric);
+    const latest = liveMarker(points, metric);
+    return latest ? [...points, latest] : points;
 }
 
 function metricValue(value) {
@@ -964,13 +969,14 @@ function clearChartStatus(canvasId, options = {}) {
     }
     const canvas = document.getElementById(canvasId);
     if (canvas) {
+        canvas.closest('[data-history-metric]')?.querySelector('.history-metric-coverage')?.remove();
         renderChartEmptyState(canvas, config);
     }
     destroyChartInstance(canvasId);
 }
 
 export function setLatestLiveMetric(metric, value, timestamp = new Date()) {
-    const numericValue = Number(value);
+    const numericValue = metricValue(value);
     const pointTime = new Date(timestamp);
     if (!metric || !Number.isFinite(numericValue) || isNaN(pointTime.getTime())) return;
 
@@ -980,17 +986,26 @@ export function setLatestLiveMetric(metric, value, timestamp = new Date()) {
     });
 }
 
-function withLatestLiveMetricPoint(points, metric) {
+function liveMarker(points, metric) {
     const latest = latestLiveMetricPoints.get(metric);
-    if (!latest) return points;
+    const last = points.at(-1);
+    return latest && last && latest.timestamp >= last.timestamp ? latest : null;
+}
 
-    const next = points.slice();
-    const last = next[next.length - 1];
-    if (!last) return next;
-
-    if (latest.timestamp.getTime() < last.timestamp.getTime()) return next;
-    next[next.length - 1] = latest;
-    return next;
+function updateMetricCoverage(canvas, points, latest, unit) {
+    const section = canvas.closest('[data-history-metric]');
+    if (!section) return;
+    let receipt = section.querySelector('.history-metric-coverage');
+    if (!receipt) {
+        receipt = document.createElement('small');
+        receipt.className = 'history-metric-coverage';
+        canvas.after(receipt);
+    }
+    const stamp = date => date.toISOString().slice(0, 16).replace('T', ' ');
+    const start = stamp(points[0].timestamp);
+    const end = stamp(points.at(-1).timestamp);
+    receipt.textContent = `Captured ${start} → ${end} UTC`
+        + (latest ? ` · ◆ Live ${latest.value.toLocaleString('en-US', { maximumFractionDigits: 4 })}${unit} at ${stamp(latest.timestamp)} UTC` : '');
 }
 
 function formatSparklineTooltipValue(metric, value) {
@@ -1291,7 +1306,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
     destroyChartInstance(canvasId);
 
     // Extract values and timestamps
-    const points = normalizeMetricPoints(data, metric);
+    const points = capturedMetricPoints(data, metric);
     if (points.length < 2) {
         clearChartStatus(canvasId, {
             label,
@@ -1303,6 +1318,8 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
         return;
     }
     clearChartEmptyState(canvas);
+    const latest = liveMarker(points, metric);
+    updateMetricCoverage(canvas, points, latest, unit);
 
     const range = options.range || '7d';
     const maxPoints = getFullChartPointLimit(range);
@@ -1388,13 +1405,22 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
                 // Glow effect via shadow
                 borderCapStyle: 'round',
                 borderJoinStyle: 'round'
-            }]
+            }, ...(latest ? [{
+                label: 'Live',
+                data: [{ x: latest.timestamp.getTime(), y: latest.value }],
+                showLine: false,
+                pointStyle: 'rectRot',
+                pointRadius: 5,
+                pointBackgroundColor: primaryColor,
+                pointBorderWidth: 2,
+                pointBorderColor: '#fff'
+            }] : [])]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             parsing: false,
-            normalized: true,
+            normalized: !latest,
             animation: fastRender ? false : {
                 duration: 450,
                 easing: 'easeOutQuart'
@@ -1407,7 +1433,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
                 legend: { display: false },
                 tooltip: {
                     enabled: true,
-                    mode: 'index',
+                    mode: 'nearest',
                     intersect: false,
                     backgroundColor: 'rgba(0, 0, 0, 0.9)',
                     titleColor: primaryColor,
@@ -1422,7 +1448,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
                     callbacks: {
                         label: (context) => {
                             const val = context.parsed.y;
-                            return `${val.toLocaleString(undefined, {maximumFractionDigits: 2})}${unit}`;
+                            return `${context.datasetIndex === 1 ? 'Live' : 'Captured'} ${val.toLocaleString(undefined, {maximumFractionDigits: 2})}${unit}`;
                         },
                         title: (contexts) => {
                             const date = new Date(contexts[0].parsed.x);

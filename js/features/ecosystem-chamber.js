@@ -338,7 +338,7 @@ function filteredApps(snapshot) {
 function rankedApps(snapshot) {
     return filteredApps(snapshot)
         .map((app) => ({ app, summary: appSummary(app) }))
-        .filter(({ summary }) => numeric(summary.activeWallets) !== null)
+        .filter(({ summary }) => summary.weekStart === snapshot.completeWeek.weekStart && numeric(summary.activeWallets) !== null)
         .sort((left, right) => (
             right.summary.activeWallets - left.summary.activeWallets
             || (right.summary.interactions || 0) - (left.summary.interactions || 0)
@@ -369,7 +369,7 @@ function lineChart(rows, metricName, title, colorClass) {
     const height = 210;
     const padX = 12;
     const padY = 18;
-    const max = Math.max(1, ...data.map(({ value }) => value));
+    const max = Math.max(...data.map(({ value }) => value));
     const min = Math.min(0, ...data.map(({ value }) => value));
     const span = Math.max(1, max - min);
     const x = (index) => padX + ((width - (2 * padX)) * (data.length === 1 ? 0.5 : index / (data.length - 1)));
@@ -412,7 +412,7 @@ function renderCategoryFilters(snapshot) {
     const categories = ['all', ...(snapshot.universe?.categories || [])];
     return `
         <div class="ecosystem-category-wrap">
-            <span>Filter ranking + directory</span>
+            <span class="sr-only">Filter ranking + directory</span>
             <div class="ecosystem-categories" aria-label="App category">
                 ${categories.map((category) => `<button type="button" class="${currentCategory === category ? 'is-active' : ''}" aria-pressed="${currentCategory === category}" data-ecosystem-category="${escapeHtml(category)}">${escapeHtml(categoryLabel(category))}</button>`).join('')}
             </div>
@@ -438,7 +438,7 @@ function renderKpis(rows, snapshot) {
         ? snapshot.universe?.eligibleApps
         : snapshot.universe?.layers?.[currentLayer];
     return `
-        <div class="ecosystem-kpis chamber-stats">
+        <div class="ecosystem-kpis chamber-stats" role="group" aria-label="Network-wide addresses and the reviewed-app subset, measured separately.">
             <article class="is-network-primary" data-ecosystem-network-kpi><span>${escapeHtml(`${networkLabel} addresses`)}</span><strong>${escapeHtml(formatNumber(network?.activeWallets))}</strong><small>${escapeHtml(currentLayer === 'all' ? networkSplit(networkWeek) : layerLabel())} · completed week</small></article>
             <article><span>Tracked-app wallets</span><strong>${escapeHtml(formatNumber(tracked.activeWallets))}</strong><small>${escapeHtml(formatNumber(trackedAppCount))} reviewed dapps · same week</small></article>
             <article><span>Tracked interactions</span><strong>${escapeHtml(formatNumber(tracked.interactions))}</strong><small>${escapeHtml(formatNumber(tracked.callsPerWallet, 2))} calls / tracked wallet</small></article>
@@ -455,21 +455,22 @@ function renderRankTable(snapshot) {
             <tr>
                 <td class="is-rank">${rank}</td>
                 <td><button type="button" class="ecosystem-app-link" data-ecosystem-app="${escapeHtml(app.id)}"><strong>${escapeHtml(app.name)}</strong><small>${escapeHtml(categoryLabel(app.category))}</small></button></td>
-                <td>${app.layers.map((layer) => `<span class="ecosystem-layer-chip is-${escapeHtml(layer.id)}">${layer.id === 'tezos' ? 'L1' : 'L2'}</span>`).join(' ')}</td>
                 <td class="is-number"><strong>${escapeHtml(formatNumber(summary.activeWallets))}</strong></td>
+                <td>${app.layers.map((layer) => `<span class="ecosystem-layer-chip is-${escapeHtml(layer.id)}">${layer.id === 'tezos' ? 'L1' : 'L2'}</span>`).join(' ')}</td>
                 <td class="is-number">${escapeHtml(formatNumber(summary.interactions))}</td>
                 <td class="is-number"><span class="ecosystem-trend${trendClass(summary.wowPct)}">${escapeHtml(formatPct(summary.wowPct, { signed: true }))}</span></td>
                 <td class="is-number"><span class="ecosystem-trend${trendClass(summary.yoyPct)}">${escapeHtml(formatPct(summary.yoyPct, { signed: true }))}</span></td>
             </tr>
+            ${currentApp === app.id ? `<tr><td class="ecosystem-app-detail" colspan="7">${renderHistoryPanel(snapshot)}</td></tr>` : ''}
         `).join('')
         : '<tr><td colspan="7" class="ecosystem-empty-cell">No tracked apps have completed-week coverage for this filter.</td></tr>';
     return `
         <section class="ecosystem-panel" data-quiet-key="ecosystem-top-ten">
-            <div class="ecosystem-panel-head"><div><span class="ecosystem-eyebrow">Reviewed-app ranking</span><h3>Top 10 dapps</h3><p>Distinct addresses that called reviewed app contracts in the last completed Monday-to-Monday UTC week; this ranking is separate from the network-wide total above.</p></div><span class="ecosystem-week-label">${escapeHtml(formatWeek(snapshot.completeWeek?.weekStart))}</span></div>
-            <div class="ecosystem-table-wrap">
+            <div class="ecosystem-panel-head"><h3>${ranking.length === 10 ? 'Top 10 dapps' : 'Matching dapps'} · weekly wallets</h3></div>
+            <div class="ecosystem-table-wrap ecosystem-ranking">
                 <table class="ecosystem-table chamber-table">
-                    <caption class="sr-only">Top dapps by weekly active wallet address</caption>
-                    <thead><tr><th>#</th><th>Dapp</th><th>Layer</th><th class="is-number">Active wallets</th><th class="is-number">Interactions</th><th class="is-number">WoW</th><th class="is-number">YoY</th></tr></thead>
+                    <caption class="sr-only">Distinct wallets in the last completed Monday-to-Monday UTC week</caption>
+                    <thead><tr><th>#</th><th>Dapp</th><th class="is-number">Wallets</th><th>Layer</th><th class="is-number">Interactions</th><th class="is-number">WoW</th><th class="is-number">YoY</th></tr></thead>
                     <tbody>${rows}</tbody>
                 </table>
             </div>
@@ -485,6 +486,7 @@ function renderDirectory(snapshot) {
             <span class="ecosystem-directory-copy"><strong>${escapeHtml(app.name)}</strong><small>${escapeHtml(app.description)}</small></span>
             <span class="ecosystem-directory-metric"><strong>${escapeHtml(formatNumber(summary.activeWallets))}</strong><small>active wallets</small></span>
         </button>
+        ${currentApp === app.id && rank > 10 ? renderHistoryPanel(snapshot) : ''}
     `).join('');
     return `
         <section class="ecosystem-panel" data-quiet-key="ecosystem-directory">
@@ -563,15 +565,15 @@ function renderHistoryPanel(snapshot) {
                     ${selected ? `<a href="${escapeHtml(safeExternalUrl(selected.website))}" target="_blank" rel="noopener">Open dapp ↗</a><button type="button" data-ecosystem-clear-app>Show ecosystem</button>` : ''}
                 </div>
             </div>
+            <div class="ecosystem-chart-grid">
+                ${lineChart(rows, 'activeWallets', `${title} active wallets`, 'is-wallets')}
+                ${lineChart(rows, 'interactions', `${title} interactions`, 'is-interactions')}
+            </div>
             <div class="ecosystem-detail-kpis">
                 <span><small>Completed week</small><strong>${escapeHtml(formatNumber(summary.activeWallets))}</strong><em>${selected ? 'active wallets' : 'tracked-app wallets'}</em></span>
                 <span><small>WoW</small><strong class="${trendClass(summary.wowPct)}">${escapeHtml(formatPct(summary.wowPct, { signed: true }))}</strong><em>weekly change</em></span>
                 <span><small>YoY</small><strong class="${trendClass(summary.yoyPct)}">${escapeHtml(formatPct(summary.yoyPct, { signed: true }))}</strong><em>52-week change</em></span>
                 <span class="is-partial"><small>Partial week</small><strong>${escapeHtml(formatNumber(partial?.activeWallets))}</strong><em>not ranked</em></span>
-            </div>
-            <div class="ecosystem-chart-grid">
-                ${lineChart(rows, 'activeWallets', `${title} active wallets`, 'is-wallets')}
-                ${lineChart(rows, 'interactions', `${title} interactions`, 'is-interactions')}
             </div>
             ${renderHistoryTable(rows)}
             ${selected ? renderContractProofbook(selected) : ''}
@@ -642,31 +644,40 @@ function renderMethodology(snapshot) {
 }
 
 function ecosystemHeaderMeta(snapshot) {
-    const lastWeek = networkRows(snapshot).at(-1);
-    const active = metricFor(lastWeek, 'all')?.activeWallets;
-    return `${formatNumber(active)} active addresses · ${formatNumber(snapshot.universe?.eligibleApps)} reviewed apps · week of ${formatWeek(lastWeek?.weekStart)}`;
+    const { weekStart, weekEnd } = snapshot.completeWeek;
+    const calendar = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    return `Completed week · ${calendar.formatRange(new Date(weekStart), new Date(weekEnd))} UTC`;
 }
 
-/** Lead with the completed week's answer; the counting boundary follows. */
 function ecosystemReading(snapshot, freshness) {
-    const [leader] = rankedApps(snapshot);
-    const active = metricFor(networkRows(snapshot).at(-1))?.activeWallets;
-    const scope = currentLayer === 'all' ? 'network-wide' : `on ${layerLabel()}`;
-    const sentence = leader
-        ? `${leader.app.name} led the last completed week with ${formatNumber(leader.summary.activeWallets)} active wallets; ${formatNumber(active)} addresses were active ${scope}.`
-        : `${formatNumber(active)} addresses were active ${scope} in the last completed week.`;
+    const ranking = rankedApps(snapshot);
+    const top = ranking[0];
+    const network = metricFor(networkRows(snapshot).at(-1));
+    const tracked = metricFor(snapshot.weeks.at(-1));
+    const category = categoryLabel(currentCategory);
+    const scope = `${category} · ${layerLabel()}`;
+    let sentence;
+    if (!top) sentence = `${scope} · No completed-week coverage.`;
+    else if (top.summary.activeWallets === 0) sentence = `${scope} · No active wallets across ${ranking.length} reviewed apps.`;
+    else if (currentCategory === 'all') {
+        sentence = `${layerLabel()} · ${network?.approximate ? '≈' : ''}${formatNumber(network?.activeWallets)} active addresses overall · ${formatNumber(tracked?.activeWallets)} tracked-app wallets.`;
+    } else {
+        const count = top.summary.activeWallets;
+        const tied = ranking.filter(row => row.summary.activeWallets === count);
+        const label = tied.length > 1 ? `${tied.length} apps tied at` : `${top.app.name} led with`;
+        sentence = `${scope} · ${label} ${formatNumber(count)} active wallets.`;
+    }
     return {
         key: 'ecosystem',
         state: lastRefreshError || freshness.stale ? 'watch' : 'snapshot',
         sentence,
-        note: 'Rankings use the last completed UTC week; the current week is partial, and addresses are not people.',
-        receipts: [['Reviewed apps', snapshot.apps.length], ['Weekly observations', snapshot.weeks.length]]
+        note: 'Addresses can repeat across layers.'
     };
 }
 
 function renderChamber(snapshot) {
     if (!snapshot.universe.categories.includes(currentCategory)) currentCategory = 'all';
-    if (currentApp && !snapshot.apps.some((app) => app.id === currentApp)) currentApp = '';
+    if (currentApp && !rankedApps(snapshot).some(({ app }) => app.id === currentApp)) currentApp = '';
     const rows = snapshot.weeks;
     const freshness = freshnessPresentation(snapshot);
     return `
@@ -678,12 +689,10 @@ function renderChamber(snapshot) {
                 title: 'Ecosystem Activity',
                 titleId: 'ecosystem-title',
                 chips: `${renderChamberChip(freshness.stale ? 'Stale snapshot' : 'Weekly ledger', { tone: freshness.stale ? 'historical' : 'live' })}<span class="ecosystem-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="ecosystem-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
-                summary: 'Network-wide addresses and the reviewed-app subset, measured separately.',
+                summary: ecosystemHeaderMeta(snapshot),
                 summaryClass: 'ecosystem-intro',
-                meta: escapeHtml(ecosystemHeaderMeta(snapshot)),
                 className: 'chamber-anim-fade'
             })}
-            ${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources || snapshot.sourceReceipts)}
             ${renderChamberVerdict(ecosystemReading(snapshot, freshness))}
         </div>
         ${renderLayerTabs()}
@@ -692,14 +701,15 @@ function renderChamber(snapshot) {
             ${renderRangeTabs()}
             ${renderCategoryFilters(snapshot)}
         </div>
+        ${renderRankTable(snapshot)}
         ${renderKpis(rows, snapshot)}
         <div class="ecosystem-chart-grid ecosystem-overview-charts">
             ${lineChart(rangeRows(rows), 'activeWallets', `${layerLabel()} tracked-app wallets`, 'is-wallets')}
             ${lineChart(rangeRows(rows), 'interactions', `${layerLabel()} tracked-app interactions`, 'is-interactions')}
         </div>
-        ${renderRankTable(snapshot)}
         ${renderDirectory(snapshot)}
-        ${renderHistoryPanel(snapshot)}
+        ${currentApp ? '' : renderHistoryPanel(snapshot)}
+        ${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources || snapshot.sourceReceipts)}
         ${renderMethodology(snapshot)}
         </div>
         <footer class="ecosystem-footer">

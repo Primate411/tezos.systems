@@ -59,7 +59,7 @@ function readLiquidityBakingHotState() {
 }
 
 function dispatchLiquidityBakingHotSignal(data) {
-    if (!data || !Number.isFinite(Number(data.emaPct))) return;
+    if (!data || !Number.isFinite(data.emaPct)) return;
     const previous = readLiquidityBakingHotState();
     const disabled = Boolean(data.disabled);
     const emaPct = Number(data.emaPct);
@@ -217,11 +217,23 @@ function voteFromToggle(toggle) {
 }
 
 function emaPct(ema) {
-    return Math.max(0, Math.min(100, ((Number(ema) || 0) / LB_EMA_DENOMINATOR) * 100));
+    if (typeof ema !== 'number' || !Number.isFinite(ema)) return null;
+    return Math.max(0, Math.min(100, (ema / LB_EMA_DENOMINATOR) * 100));
 }
 
-function subsidyDisabled(ema) {
-    return (Number(ema) || 0) >= LB_THRESHOLD;
+function emaDisplay(data) {
+    if (data.emaPct === null) {
+        return { label: 'Unavailable', status: 'SUBSIDY UNKNOWN', tone: 'unknown', width: '0%', context: 'No EMA reported for the latest block' };
+    }
+    return {
+        label: `${data.emaPct.toFixed(1)}%`,
+        status: data.disabled ? 'SUBSIDY DISABLED' : 'SUBSIDY ACTIVE',
+        tone: data.disabled ? 'disabled' : 'active',
+        width: `${data.emaPct.toFixed(2)}%`,
+        context: data.disabled
+            ? 'OFF-vote EMA has reached the 50% disable threshold'
+            : 'OFF-vote EMA is below the 50% disable threshold'
+    };
 }
 
 function countVotes(blocks) {
@@ -255,6 +267,7 @@ function summarizeBakers(blocks) {
 function summarizeBlocks(blocks) {
     const latest = blocks[0] || null;
     const oldest = blocks[blocks.length - 1] || null;
+    const pct = emaPct(latest?.lbToggleEma);
     return {
         blocks,
         latest,
@@ -264,14 +277,14 @@ function summarizeBlocks(blocks) {
         timeSpan: latest && oldest ? formatSpan(oldest.timestamp, latest.timestamp) : 'n/a',
         blockRange: latest && oldest ? `${formatLevel(oldest.level)} → ${formatLevel(latest.level)}` : 'n/a',
         blockRangeShort: latest && oldest ? formatCompactLevelRange(oldest.level, latest.level) : 'n/a',
-        emaPct: latest ? emaPct(latest.lbToggleEma) : 0,
-        disabled: latest ? subsidyDisabled(latest.lbToggleEma) : false
+        emaPct: pct,
+        disabled: pct === null ? null : latest.lbToggleEma >= LB_THRESHOLD
     };
 }
 
 function calculateEmaDrift(blocks) {
     const points = (blocks || [])
-        .filter((block) => Number.isFinite(Number(block.lbToggleEma)) && block.timestamp)
+        .filter((block) => Number.isFinite(block.lbToggleEma) && block.timestamp)
         .map((block) => ({ pct: emaPct(block.lbToggleEma), time: new Date(block.timestamp).getTime(), level: Number(block.level) || 0 }))
         .sort((a, b) => a.time - b.time);
     if (points.length < 2) return null;
@@ -303,7 +316,7 @@ function calculateEmaDrift(blocks) {
 
 function renderEmaHistorySparkline(blocks = []) {
     const points = (blocks || [])
-        .filter((block) => Number.isFinite(Number(block.lbToggleEma)))
+        .filter((block) => Number.isFinite(block.lbToggleEma))
         .slice()
         .reverse()
         .map((block) => emaPct(block.lbToggleEma));
@@ -329,7 +342,12 @@ function renderEmaHistorySparkline(blocks = []) {
 
 function renderEmaForecastPanel(data) {
     const drift = calculateEmaDrift(data.blocks);
-    if (!drift) return '';
+    if (!drift || data.emaPct === null) return `
+        <section class="lb-panel lb-forecast-panel" id="lb-ema-forecast">
+            <div class="lb-panel-title">EMA Forecast</div>
+            <div class="lb-panel-subtitle">Insufficient EMA readings for a forecast.</div>
+        </section>
+    `;
     const direction = drift.perDay < -0.01 ? 'falling' : drift.perDay > 0.01 ? 'rising' : 'flat';
     const deltaSign = drift.delta > 0 ? '+' : '';
     const perDaySign = drift.perDay > 0 ? '+' : '';
@@ -361,7 +379,7 @@ function renderEmaHistoryPanel(data) {
     const drift = calculateEmaDrift(data.blocks);
     return `
         <section class="lb-panel lb-history-panel chamber-anim-fade" id="lb-ema-history" style="animation-delay:150ms">
-            <div class="lb-panel-title">EMA History Strip</div>
+            <div class="lb-panel-title">EMA History Strip · ${formatCount(data.blocks.length)} blocks</div>
             ${renderEmaHistorySparkline(data.blocks)}
             <div class="lb-panel-subtitle">${drift ? `Sample ${formatLevel(drift.first.level)} → ${formatLevel(drift.last.level)} · ${drift.first.pct.toFixed(2)}% → ${drift.last.pct.toFixed(2)}%` : 'Waiting for sampled history.'}</div>
         </section>
@@ -682,16 +700,13 @@ function renderVoteBar(label, key, count, total) {
     `;
 }
 
-function renderLiquidityBakingIntro(data) {
-    const stateCopy = data.disabled
-        ? 'Current state: the OFF-vote EMA is at or above the 50% disable threshold, so the subsidy is disabled.'
-        : 'Current state: the OFF-vote EMA is below the 50% disable threshold, so the subsidy can remain active.';
+function renderLiquidityBakingIntro() {
     return `
         <section class="lb-explainer chamber-anim-fade">
             <div class="lb-explainer-main">
                 <div class="lb-explainer-kicker">What is LB?</div>
                 <p><strong>Liquidity Baking</strong> is Tezos' protocol-level XTZ/tzBTC liquidity program. Bakers can include a small toggle vote in each block: ON, OFF, or PASS.</p>
-                <p>${escapeHtml(stateCopy)}</p>
+                <p>The subsidy turns off when the OFF-vote EMA reaches 50%.</p>
             </div>
             <div class="lb-explainer-facts" aria-label="Liquidity Baking quick facts">
                 <span><strong>Votes</strong> ON / OFF / PASS</span>
@@ -832,12 +847,7 @@ function renderGlobalMetrics(data) {
 }
 
 function renderEmaStatus(data) {
-    const pct = data.emaPct;
-    const capped = Math.min(100, pct);
-    const status = data.disabled ? 'SUBSIDY DISABLED' : 'SUBSIDY ACTIVE';
-    const context = data.disabled
-        ? 'OFF-vote EMA has reached the 50% disable threshold'
-        : 'OFF-vote EMA is below the 50% disable threshold';
+    const { label, status, tone, width, context } = emaDisplay(data);
     return `
         <section class="lb-panel lb-ema-panel lb-panel-has-help chamber-anim-fade" style="animation-delay:100ms">
             <div class="lb-panel-title">
@@ -850,14 +860,14 @@ function renderEmaStatus(data) {
                     linkText: 'Read Octez docs'
                 })}
             </div>
-            <div class="lb-ema-value" id="lb-ema-value">${pct.toFixed(1)}%</div>
+            <div class="lb-ema-value" id="lb-ema-value">${label}</div>
             <div class="lb-ema-meta" id="lb-ema-meta">${escapeHtml(context)}</div>
             <div class="lb-ema-meter">
                 <span class="lb-ema-threshold" style="left:50%"><span>50% disables</span></span>
-                <div class="lb-ema-fill ${data.disabled ? 'disabled' : 'active'}" id="lb-ema-fill" style="width:${capped.toFixed(2)}%"></div>
+                <div class="lb-ema-fill ${tone}" id="lb-ema-fill" style="width:${width}"></div>
             </div>
             <div class="lb-ema-sparkline" id="lb-ema-sparkline">${renderEmaSparkline(data.blocks)}</div>
-            <div class="lb-status-banner ${data.disabled ? 'disabled' : 'active'}" id="lb-status-banner">${status}</div>
+            <div class="lb-status-banner ${tone}" id="lb-status-banner">${status}</div>
         </section>
     `;
 }
@@ -1026,7 +1036,10 @@ function filterBakers(bakers, filter, query = _lbSearchQuery) {
 
 function renderBakerRows(bakers) {
     if (!bakers.length) return '<div class="lb-empty-inline">No bakers in this block sample.</div>';
-    return bakers.slice(0, 60).map((baker) => `
+    const cap = bakers.length > 60
+        ? `<div class="lb-panel-subtitle">Showing the latest 60 of ${formatCount(bakers.length)} matches. Search covers all sampled bakers.</div>`
+        : '';
+    return cap + bakers.slice(0, 60).map((baker) => `
         <div class="lb-table-row" data-lb-baker="${escapeHtml(baker.address)}" data-lb-level="${Number(baker.level) || 0}">
             <div class="lb-baker-cell">${bakerLinks(baker.address, baker.name)}</div>
             <span><span class="lb-vote-badge ${baker.vote.className}">${baker.vote.label}</span></span>
@@ -1132,31 +1145,26 @@ function updateGlobalMetrics(data) {
 }
 
 function updateEmaStatus(data) {
-    const pct = data.emaPct;
-    const capped = Math.min(100, pct);
-    const context = data.disabled
-        ? 'OFF-vote EMA has reached the 50% disable threshold'
-        : 'OFF-vote EMA is below the 50% disable threshold';
-    const status = data.disabled ? 'SUBSIDY DISABLED' : 'SUBSIDY ACTIVE';
+    const { label, status, width, context } = emaDisplay(data);
     const badge = document.getElementById('lb-header-badge');
     if (badge) {
-        badge.textContent = `EMA ${pct.toFixed(1)}%`;
+        badge.textContent = `EMA ${label}`;
         badge.classList.toggle('current', data.disabled);
-        badge.classList.toggle('live', !data.disabled);
+        badge.classList.toggle('live', data.disabled === false);
     }
-    setTextIfChanged('#lb-ema-value', `${pct.toFixed(1)}%`);
+    setTextIfChanged('#lb-ema-value', label);
     setTextIfChanged('#lb-ema-meta', context);
     const fill = document.getElementById('lb-ema-fill');
     if (fill) {
-        fill.style.width = `${capped.toFixed(2)}%`;
+        fill.style.width = width;
         fill.classList.toggle('disabled', data.disabled);
-        fill.classList.toggle('active', !data.disabled);
+        fill.classList.toggle('active', data.disabled === false);
     }
     const banner = document.getElementById('lb-status-banner');
     if (banner) {
         setTextIfChanged(banner, status);
         banner.classList.toggle('disabled', data.disabled);
-        banner.classList.toggle('active', !data.disabled);
+        banner.classList.toggle('active', data.disabled === false);
     }
     const sparkline = document.getElementById('lb-ema-sparkline');
     if (sparkline) quietlySyncHtml(sparkline, renderEmaSparkline(data.blocks));
@@ -1221,13 +1229,7 @@ function updateBakerVoteList(data, activeFilter = _lbActiveFilter) {
     const list = document.getElementById('lb-baker-vote-list');
     if (!list) return;
     const filtered = filterBakers(bakers, filter, _lbSearchQuery);
-    const signature = filtered.slice(0, 60).map((baker) => `${baker.address}:${baker.vote.key}:${baker.level}`).join('|');
-    if (list.dataset.lbRowsSignature === signature) return;
-    list.dataset.lbRowsSignature = signature;
-    list.innerHTML = renderBakerRows(filtered);
-    list.classList.remove('lb-soft-updated');
-    void list.offsetWidth;
-    list.classList.add('lb-soft-updated');
+    quietlySyncHtml(list, renderBakerRows(filtered));
     initBakerProfileLinks(list);
 }
 
@@ -1248,7 +1250,18 @@ function updateLiquidityBakingInPlace(data, container, activeFilter = _lbActiveF
 }
 
 function liquidityReading(data) {
-    return { key: 'liquidity-baking', state: data.disabled ? 'watch' : 'observed', sentence: data.disabled ? `The liquidity baking subsidy is off: the toggle EMA sits at ${data.emaPct.toFixed(1)}%.` : `The liquidity baking subsidy is on: the toggle EMA sits at ${data.emaPct.toFixed(1)}%.`, note: 'Individual block votes are not the same as the accumulated EMA signal.', receipts: [['Toggle EMA', `${data.emaPct.toFixed(1)}%`], ['Head', data.latest ? formatLevel(data.latest.level) : 'Unavailable']], timestamp: data.latest?.timestamp, clockLabel: 'Head' };
+    const { label } = emaDisplay(data);
+    return {
+        key: 'liquidity-baking',
+        state: data.disabled === null ? 'unavailable' : data.disabled ? 'watch' : 'observed',
+        sentence: data.disabled === null
+            ? 'The latest block has no toggle EMA. The subsidy state is unknown.'
+            : `The liquidity baking subsidy is ${data.disabled ? 'off' : 'on'}: the toggle EMA sits at ${label}.`,
+        note: 'Individual block votes are not the same as the accumulated EMA signal.',
+        receipts: [['Toggle EMA', label], ['Head', data.latest ? formatLevel(data.latest.level) : 'Unavailable']],
+        timestamp: data.latest?.timestamp,
+        clockLabel: 'Head'
+    };
 }
 
 function renderLiquidityBaking(data, container, activeFilter = _lbActiveFilter) {
@@ -1262,7 +1275,7 @@ function renderLiquidityBaking(data, container, activeFilter = _lbActiveFilter) 
             </div>
             <div class="chamber-title-row">
                 <h2 class="chamber-title">⚡ Liquidity Baking Monitor</h2>
-                <span class="chamber-badge ${data.disabled ? 'current' : 'live'}" id="lb-header-badge">EMA ${data.emaPct.toFixed(1)}%</span>
+                <span class="chamber-badge ${data.disabled === null ? '' : data.disabled ? 'current' : 'live'}" id="lb-header-badge">EMA ${emaDisplay(data).label}</span>
                 <span class="lb-live-pill lb-refresh-pill" id="lb-refresh-state">auto-refresh ${Math.round(LB_LIVE_REFRESH_MS / 1000)}s</span>
             </div>
             <div class="chamber-proposal-info">
@@ -1271,7 +1284,7 @@ function renderLiquidityBaking(data, container, activeFilter = _lbActiveFilter) 
             </div>
         </div>
         ${renderChamberVerdict(liquidityReading(data))}
-        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="lb-guide"><summary>How the subsidy and toggle work</summary><div class="chamber-disclosure-content">${renderLiquidityBakingIntro(data)}</div></details>
+        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="lb-guide"><summary>How the subsidy and toggle work</summary><div class="chamber-disclosure-content">${renderLiquidityBakingIntro()}</div></details>
         ${renderLiquidityBakingLoreShell()}
         <div class="lb-dashboard-grid">
             ${renderGlobalMetrics(data)}
@@ -1305,21 +1318,18 @@ async function refreshLiquidityBakingMonitor({ resetScroll = false, initial = fa
     const body = overlay?.querySelector('.lb-body');
     if (!overlay?.classList.contains('active') || !body || _lbRefreshInFlight) return;
 
-    const content = overlay.querySelector('.lb-content');
-    const scrollTop = content?.scrollTop || 0;
-    const activeFilter = document.querySelector('.lb-filter-btn.active')?.dataset.lbFilter || _lbActiveFilter;
     _lbRefreshInFlight = true;
     overlay.classList.add('lb-refreshing');
 
     try {
         const data = await fetchLiquidityBakingData(LB_MODAL_BLOCK_LIMIT, { force: !initial });
-        if (!overlay.classList.contains('active')) return;
+        if (!overlay.classList.contains('active') || (!initial && document.hidden)) return;
+        const activeFilter = body.querySelector('.lb-filter-btn.active')?.dataset.lbFilter || _lbActiveFilter;
         if (initial || resetScroll) {
             renderLiquidityBaking(data, body, activeFilter);
         } else {
-            updateLiquidityBakingInPlace(data, body, activeFilter);
+            quietlyMutate(body, () => updateLiquidityBakingInPlace(data, body, activeFilter));
         }
-        if (!resetScroll && content) content.scrollTop = scrollTop;
     } catch (err) {
         if (initial) throw err;
         console.warn('Liquidity Baking live refresh failed', err);
@@ -1539,20 +1549,20 @@ async function loadEntryCardStatus({ force = false } = {}) {
         const data = await fetchLiquidityBakingData(LB_MODAL_BLOCK_LIMIT, { force });
         const applyData = () => {
             dispatchLiquidityBakingHotSignal(data);
-            const status = data.disabled ? 'disabled' : 'active';
-            if (ema) ema.textContent = `${data.emaPct.toFixed(1)}%`;
-            if (description) description.textContent = `Subsidy ${status}`;
+            const { tone, label, width } = emaDisplay(data);
+            if (ema) ema.textContent = label;
+            if (description) description.textContent = `Subsidy ${tone}`;
             if (voteRows) quietlySyncHtml(voteRows, renderEntryVoteTape(data.blocks));
             if (switcherStrip) quietlySyncElement(switcherStrip, renderEntrySwitcherStrip(data));
             if (meterFill) {
-                meterFill.style.width = `${Math.min(100, Math.max(0, data.emaPct)).toFixed(2)}%`;
+                meterFill.style.width = width;
                 meterFill.classList.toggle('disabled', data.disabled);
-                meterFill.classList.toggle('active', !data.disabled);
+                meterFill.classList.toggle('active', data.disabled === false);
             }
             mini.textContent = 'Latest votes';
-            mini.classList.toggle('live', !data.disabled);
+            mini.classList.toggle('live', data.disabled === false);
             card?.classList.toggle('lb-subsidy-disabled', data.disabled);
-            card?.classList.toggle('lb-subsidy-active', !data.disabled);
+            card?.classList.toggle('lb-subsidy-active', data.disabled === false);
             if (card) {
                 const updatedAt = data.latest?.timestamp || Date.now();
                 card.dataset.lbRefreshedAt = String(Date.now());

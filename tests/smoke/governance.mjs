@@ -1043,6 +1043,13 @@ export function createGovernanceSmokeSuites({
     assert(etherlinkSlowState.activeTab === 'slow', `governance testing period: Etherlink SLOW tab did not activate, saw ${etherlinkSlowState.activeTab}`);
     assert(/No active SLOW proposal/.test(etherlinkSlowState.text), `governance testing period: Etherlink SLOW empty state missing: ${etherlinkSlowState.text.slice(0, 240)}`);
     assert(etherlinkSlowState.historyRows >= 2 && /Farfadet/.test(etherlinkSlowState.text), `governance testing period: Etherlink SLOW history missing: ${etherlinkSlowState.text.slice(0, 320)}`);
+    const retry = page.locator('[data-track-retry="slow"]');
+    await Promise.all([
+      page.waitForResponse((response) => response.url().includes('/contracts/KT1AXRU3wLc87WNhLhVGrgqDGubLACUMUgPb/storage')),
+      retry.click()
+    ]);
+    await page.waitForFunction(() => document.querySelector('[data-track-retry="slow"]')?.textContent === 'Retry SLOW', null, { timeout: 5000 });
+    assert(await page.locator('#etherlink-gov-tab-slow').getAttribute('aria-selected') === 'true', 'Retry preserves the selected idle track while FAST is active');
     await page.locator('#etherlink-governance-modal [data-etherlink-track="sequencer"]').click();
     const etherlinkSequencerState = await page.evaluate(() => ({
       activeTab: document.querySelector('#etherlink-governance-modal [data-etherlink-track].active')?.dataset.etherlinkTrack || '',
@@ -1131,6 +1138,9 @@ export function createGovernanceSmokeSuites({
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => window.matchMedia('(max-width: 640px)').matches, null, { timeout: 5000 });
+    const picker = page.locator('#chamber-period-picker');
+    assert(await picker.locator('option[value="10/13"]').count() === 1, 'Direct Athens Promotion ballot missing from the period picker');
+    assert(await picker.evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth), 'Ballot picker must fit the mobile chamber');
     const chamberMobileRows = await page.evaluate(() => {
       const inspectRows = (selector) => Array.from(document.querySelectorAll(selector)).slice(0, 4).map((row, rowIndex) => {
         const rowBox = row.getBoundingClientRect();
@@ -1309,13 +1319,17 @@ export function createGovernanceSmokeSuites({
       const timer = (window.__tezosSystemsIntervals || []).filter((item) => item.timeout === 6000).at(-1);
       const beforeLevel = document.querySelector('#lb-recent-block-list .lb-table-row')?.dataset.lbLevel || '';
       timer?.handler();
-      return { beforeLevel, hasTimer: Boolean(timer) };
+      const content = document.querySelector('#liquidity-baking-modal .lb-content');
+      content.scrollTop = 380;
+      return { beforeLevel, hasTimer: Boolean(timer), readerScroll: content.scrollTop };
     });
     assert(smoothRefreshStart.hasTimer, 'governance testing period: LB smooth refresh timer handler missing');
     await page.waitForFunction((beforeLevel) => {
       const top = document.querySelector('#lb-recent-block-list .lb-table-row')?.dataset.lbLevel || '';
       return top && top !== beforeLevel;
     }, smoothRefreshStart.beforeLevel, { timeout: 5000 });
+    const readerScroll = await page.locator('#liquidity-baking-modal .lb-content').evaluate(node => node.scrollTop);
+    assert(smoothRefreshStart.readerScroll > 0 && Math.abs(readerScroll - smoothRefreshStart.readerScroll) < 2, 'LB refresh overwrote scrolling while the request was in flight');
     const smoothRefreshState = await page.evaluate(() => ({
       sameBody: window.__lbBodyNode === document.querySelector('#liquidity-baking-modal .lb-body'),
       sameHeader: window.__lbHeaderNode === document.querySelector('#liquidity-baking-modal .lb-header'),
@@ -1438,7 +1452,11 @@ export function createGovernanceSmokeSuites({
         return false;
       }
     }, { timeout: 10000 });
+    const tz4Search = page.locator('#tz4-adoption-modal [data-tz4-search]');
+    await tz4Search.fill('Baker');
     const tz4TickStarted = await page.evaluate(() => {
+      window.__tz4Input = document.activeElement;
+      window.__tz4Input.setSelectionRange(1, 4);
       const timer = (window.__tezosSystemsIntervals || []).filter((item) => item.timeout === 60000).at(-1);
       timer?.handler();
       return Boolean(timer);
@@ -1446,6 +1464,9 @@ export function createGovernanceSmokeSuites({
     assert(tz4TickStarted, 'governance testing period: tz4 incremental refresh timer handler missing');
     const tz4IncrementalRequest = new URL((await tz4IncrementalRequestPromise).url());
     await page.waitForFunction(() => !document.querySelector('#tz4-adoption-modal')?.classList.contains('tz4-refreshing'), null, { timeout: 10000 });
+    assert(await tz4Search.evaluate(input => input === window.__tz4Input && input === document.activeElement
+      && input.value === 'Baker' && input.selectionStart === 1 && input.selectionEnd === 4), 'tz4 minute refresh replaced the search field or disturbed the selection');
+    await tz4Search.fill('');
     assert(tz4IncrementalRequest.searchParams.get('limit') === '1000' && tz4IncrementalRequest.searchParams.get('offset') === '0', `governance testing period: tz4 incremental page shape drifted ${tz4IncrementalRequest}`);
     assert(tz4DelegateRequests.length === tz4DelegateRequestsBeforeTick, `governance testing period: tz4 minute tick refetched the full active-baker set ${tz4DelegateRequests.map(String).join(', ')}`);
 
@@ -1688,8 +1709,8 @@ export function createGovernanceSmokeSuites({
     assert(/Bankroll|Smoke DEX/.test(tezlinkState.txText), `tezlink chamber: transaction tape target missing: ${tezlinkState.txText}`);
     assert(/30d Direction/.test(tezlinkState.trendText) && /TVL/.test(tezlinkState.trendText) && tezlinkState.sparklinePoints >= 20, `tezlink chamber: trend panel missing: ${tezlinkState.trendText}`);
     assert(/Active accounts/.test(tezlinkState.trendText) && !/total addresses/i.test(tezlinkState.trendText), `tezlink chamber: active-account direction must not fall back to a lifetime total ${tezlinkState.trendText}`);
-    assert(tezlinkState.trendMetricValues.length === 3 && tezlinkState.trendMetricValues.every((value) => value && value !== '--'), `tezlink chamber: 30d direction cells should not render empty dash placeholders: ${tezlinkState.trendMetricValues.join(', ')}`);
-    assert(/L1 Anchor/.test(tezlinkState.anchorText) && /sr1Smok/.test(tezlinkState.anchorText), `tezlink chamber: anchor panel missing rollup: ${tezlinkState.anchorText}`);
+    assert(tezlinkState.trendMetricValues.length === 3 && tezlinkState.trendMetricValues[1] === '+46.8%' && tezlinkState.trendMetricValues[2] === '+38.9%', `tezlink chamber: 30d direction cells should not render empty dash placeholders: ${tezlinkState.trendMetricValues.join(', ')}`);
+    assert(/L1 Anchor/.test(tezlinkState.anchorText) && /sr1Ghq6/.test(tezlinkState.anchorText), `tezlink chamber: anchor panel missing rollup: ${tezlinkState.anchorText}`);
     assert(/Gas Oracle/.test(tezlinkState.gasText) && /Average/.test(tezlinkState.gasText) && /21,000-gas transfer.*XTZ/.test(tezlinkState.gasText) && !/gas units/.test(tezlinkState.gasText), `tezlink chamber: gas oracle estimate is unclear ${tezlinkState.gasText}`);
     assert(tezlinkState.tokenRows >= 3 && /USDC\.e|WXTZ/.test(tezlinkState.tokenText), `tezlink chamber: token holder panel missing: ${tezlinkState.tokenText}`);
     assert(/Direct: \/tezosx\//.test(tezlinkState.footer), `tezlink chamber: direct footer missing: ${tezlinkState.footer}`);
@@ -1953,6 +1974,31 @@ export function createGovernanceSmokeSuites({
     assert(mobileState.closeVisible, 'ctez chamber mobile: close button should remain visible');
     assert(mobileState.modalWidth <= mobileState.viewportWidth, `ctez chamber mobile: modal wider than viewport: ${JSON.stringify(mobileState)}`);
     assert(mobileState.pageOverflow <= 2 && mobileState.modalOverflow <= 2 && mobileState.gridOverflows.every((value) => value <= 2), `ctez chamber mobile: horizontal overflow: ${JSON.stringify(mobileState)}`);
+    const address = mobilePage.locator('#ctez-readonly-address');
+    const scanBox = await address.boundingBox();
+    await address.fill('bad');
+    await address.press('Enter');
+    const feedback = mobilePage.locator('#ctez-wallet-feedback[role="status"]');
+    assert(await feedback.isVisible() && /valid tz1/i.test(await feedback.innerText()) && scanBox.y + scanBox.height <= 844,
+      `ctez invalid scan feedback must be visible with input on first screen ${JSON.stringify(scanBox)}`);
+    const summary = mobilePage.locator('#ctez-summary-strip');
+    let release;
+    const paused = new Promise(resolve => { release = resolve; });
+    await mobilePage.route('**/bigmaps/*/keys?**', async route => {
+      await paused;
+      await route.fulfill({ json: { error: 'no usable rows' } });
+    }, { times: 1 });
+    await address.fill(SAMPLE_ADDRESS);
+    await address.press('Enter');
+    await mobilePage.locator('#ctez-oven-panel[data-state="loading"]').waitFor();
+    const pending = await summary.textContent();
+    release();
+    await mobilePage.locator('#ctez-oven-panel[data-state="error"]').waitFor({ timeout: 5000 });
+    assert(!pending.includes('0 tez') && !(await summary.textContent()).includes('0 tez'), 'unknown ctez balances must stay unknown');
+    await mobilePage.route('**/bigmaps/*/keys?**', route => route.fulfill({ json: [] }), { times: 1 });
+    await address.press('Enter');
+    await mobilePage.locator('#ctez-oven-panel[data-state="empty"]').waitFor({ timeout: 5000 });
+    assert((await summary.textContent()).includes('0 tez'), 'a successful empty read reports zero');
     await mobileContext.close();
 
     assert(issues.length === 0, `ctez chamber browser issues:\n${issues.join('\n')}`);

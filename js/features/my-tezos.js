@@ -617,12 +617,7 @@ async function fetchBakerIncidents(bakerAddr, head) {
 }
 
 function normalizeBallotStatus(status) {
-    if (!status || status === 'none') return null;
-    return String(status).replace(/^voted_/, '');
-}
-
-function isCastVote(status) {
-    return Boolean(normalizeBallotStatus(status));
+    return ['voted_yay', 'voted_nay', 'voted_pass'].includes(status) ? status.slice(6) : null;
 }
 
 function governancePhaseName(kind) {
@@ -656,35 +651,23 @@ export async function fetchBakerVoteStatus(bakerAddr) {
         if (period.kind === 'proposal') {
             const proposalsCount = period.proposalsCount || 0;
             if (proposalsCount === 0) return null;
-            try {
-                const entry = await fetchCurrentVoter(bakerAddr);
-                const hasUpvoted = entry && isCastVote(entry.status);
-                return { ...base, proposal: `${proposalsCount} proposal${proposalsCount > 1 ? 's' : ''} injected`, voted: !!hasUpvoted, voteType: 'upvote', proposalsCount };
-            } catch {}
-            return { ...base, proposal: `${proposalsCount} proposal${proposalsCount > 1 ? 's' : ''}`, voted: false, voteType: 'upvote', proposalsCount };
+            const entry = await fetchCurrentVoter(bakerAddr);
+            if (!['none', 'upvoted'].includes(entry?.status)) return null;
+            return { ...base, proposal: `${proposalsCount} proposal${proposalsCount > 1 ? 's' : ''} injected`, voted: entry.status === 'upvoted', voteType: 'upvote', proposalsCount };
         }
         
         // Exploration / promotion — check yay/nay/pass + tally
         if (period.kind === 'exploration' || period.kind === 'promotion') {
             const proposalName = period.proposalName || period.proposal?.alias || period.proposal?.hash?.slice(0, 8) || 'Unknown';
-            const yayPower = period.yayVotingPower || 0;
-            const nayPower = period.nayVotingPower || 0;
-            const passPower = period.passVotingPower || 0;
-            const totalVoted = yayPower + nayPower + passPower;
-            const totalEligible = period.totalVotingPower || 0;
-            const quorumPct = totalEligible > 0 ? ((totalVoted / totalEligible) * 100) : null;
-            const yayNay = yayPower + nayPower;
-            const yayPct = yayNay > 0 ? ((yayPower / yayNay) * 100) : null;
-            const quorumNeeded = Number(period.ballotsQuorum);
-            
-            // Check this baker's vote
-            let voted = false, vote = null;
-            try {
-                const entry = await fetchCurrentVoter(bakerAddr);
-                vote = normalizeBallotStatus(entry?.status);
-                voted = Boolean(vote);
-            } catch {}
-            
+            const { yayVotingPower: yay, nayVotingPower: nay, passVotingPower: pass, totalVotingPower: total } = period;
+            const knownSplit = [yay, nay].every(Number.isFinite);
+            const quorumPct = knownSplit && Number.isFinite(pass) && total > 0 ? (yay + nay + pass) / total * 100 : null;
+            const yayPct = knownSplit && yay + nay > 0 ? yay / (yay + nay) * 100 : null;
+            const quorumNeeded = period.ballotsQuorum ?? null;
+            const entry = await fetchCurrentVoter(bakerAddr);
+            const vote = normalizeBallotStatus(entry?.status);
+            if (!vote && entry?.status !== 'none') return null;
+            const voted = Boolean(vote);
             return { ...base, proposal: proposalName, voted, vote, voteType: 'ballot', quorumPct, yayPct, quorumNeeded };
         }
         
@@ -1309,7 +1292,7 @@ function getStoryNextSignal(data) {
             tone: 'default'
         };
     }
-    if (data.bakerVote && !data.bakerVote.voted) {
+    if (data.bakerVote?.voted === false) {
         const left = data.bakerVote.endTime ? ` · ${formatGovTimeLeft(data.bakerVote.endTime)} left` : '';
         return {
             label: 'Now watching',
@@ -1672,7 +1655,7 @@ function renderWhileAwayNetworkCard() {
 function buildMorningBrief(data) {
     const cards = [];
 
-    if (data.bakerVote && !data.bakerVote.voted) {
+    if (data.bakerVote?.voted === false) {
         const v = data.bakerVote;
         const timeLeft = v.endTime ? formatGovTimeLeft(v.endTime) : '';
         const proposal = v.proposal ? escapeHtml(v.proposal) : 'the current governance period';
@@ -1691,7 +1674,7 @@ function buildMorningBrief(data) {
     if (data.bakerAddr && !cards.some(card => card.accent === 'governance')) {
         cards.push({ icon: '🏛️', title: 'Vote Check', accent: 'governance', body: data.bakerVote?.voted
             ? `Your baker has voted this period.<br><span class="brief-sub"><a href="#chamber">Open Chamber</a> · <a href="/feed.xml">RSS feed</a></span>`
-            : 'No governance receipt available yet.' });
+            : 'Baker participation unknown. No current vote receipt is available.' });
     }
 
     // Card 1: Earnings summary
@@ -2943,7 +2926,9 @@ async function renderMorningBrief(address, force = false) {
         }
 
         // Publish the data contract before optional drawer embellishments.
+        data.lastReadAt = Date.now();
         window._myTezosData = data;
+        renderActiveAccountSignal(data);
         maybeQueueAnniversaryToast(data);
 
         const overnightReport = buildOvernightCard(data, getOvernightSnapshot(data.fullAddress));
@@ -3012,6 +2997,7 @@ async function renderMorningBrief(address, force = false) {
             return;
         }
         console.warn('Morning Brief error:', err);
+        renderActiveAccountSignal(window._myTezosData, true);
         renderNetworkUnavailable();
         const pendingRewards = document.querySelector('#drawer-rewards .spark-label[data-text-pending]');
         if (pendingRewards) pendingRewards.textContent = 'Earnings trend unavailable.';
@@ -3144,6 +3130,7 @@ async function refreshOperatorSignal({ force = false } = {}) {
                 healthScore: calcBakerHealth(participation),
                 health: healthLabel(calcBakerHealth(participation)),
             };
+            renderActiveAccountSignal();
             if (!window._myTezosData.loading) renderBakerBrief(buildMorningBrief(window._myTezosData), window._myTezosData);
         }
         updateFreshness({ signalLive: true });
@@ -3428,12 +3415,41 @@ function renderMyTezosJourneys({ place = false } = {}) {
 
 export { setMyTezosView };
 
+function renderActiveAccountSignal(data = window._myTezosData, delayed = false) {
+    const target = document.getElementById('my-tezos-active-signal');
+    if (!target) return;
+    const address = localStorage.getItem(STORAGE_KEY);
+    const ready = address && data?.fullAddress === address && !data.loading;
+    const role = !ready ? (delayed ? 'Role unavailable' : 'Checking role') : data.isBaker ? 'Baker' : data.isStaker ? 'Staker' : data.bakerAddr ? 'Delegator' : 'No reward role';
+    let signal = '';
+    if (ready) {
+        if (data.bakerInactive) signal = 'Baker inactive';
+        else if (data.operatorStatus?.live?.value && data.operatorStatus.live.state !== 'unknown') signal = data.operatorStatus.live.value;
+        else if (data.bakerVote?.voted === true) signal = 'Baker voted';
+        else if (data.bakerVote?.voted === false) signal = 'Baker vote pending';
+        else if (Number.isFinite(data.totalXTZ)) signal = `${fmtCompact(data.totalXTZ)} ꜩ`;
+    }
+    const freshness = delayed && ready && data.lastReadAt
+        ? `last read ${new Date(data.lastReadAt).toISOString().slice(11, 19)} UTC` : '';
+    const text = address ? [shortAddress(address), role, signal, freshness].filter(Boolean).join(' · ') : '';
+    if (target.textContent !== text) quietlyMutate(target, () => { target.textContent = text; });
+}
+
 export function initMyTezos() {
     const drawer = document.getElementById('my-tezos-drawer');
     if (!drawer || drawer.dataset.personalInitialized === '1') return;
     drawer.dataset.personalInitialized = '1';
     const reading = document.getElementById('my-tezos-reading-verdict');
     if (reading) reading.innerHTML = renderChamberVerdict({ key: 'my', state: 'guide', sentence: 'This room follows your selected wallet scope; activity does not establish a person’s identity or link an L2 account.', receipts: [['Scope', 'Selected wallets'], ['Linked accounts', 'Explicit only']] });
+    const connected = document.getElementById('drawer-connected');
+    if (connected) {
+        const signal = document.createElement('div');
+        signal.className = 'portfolio-kicker';
+        signal.id = 'my-tezos-active-signal';
+        signal.setAttribute('aria-label', 'Active L1 wallet');
+        connected.prepend(signal);
+        renderActiveAccountSignal();
+    }
     organizeDrawerJourneys();
     initMyTezosPortfolio();
     initMyTezosScope();
@@ -3497,6 +3513,7 @@ export function initMyTezos() {
 
     window.addEventListener('my-baker-updated', (e) => {
         const newAddr = e.detail?.address;
+        renderActiveAccountSignal(null);
         if (newAddr) {
             updateDrawerGreeting('');
             document.querySelector('#drawer-baker .drawer-baker-grade')?.remove();
@@ -3571,7 +3588,14 @@ export function initMyTezos() {
             estDaily: estAnnual == null ? null : estAnnual / 365.25,
             estAnnual
         };
+        if (updated.bakerAddr !== current.bakerAddr) {
+            updated.bakerVote = null;
+            updated.operatorStatus = null;
+            updated.bakerInactive = false;
+        }
+        updated.lastReadAt = Date.now();
         window._myTezosData = updated;
+        renderActiveAccountSignal(updated);
         renderBriefTabs(buildMorningBrief(updated), updated);
         renderDelegationGuidance(updated, _briefRequestSeq).catch(() => {});
         window.dispatchEvent(new Event('my-tezos-data-ready'));

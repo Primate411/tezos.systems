@@ -37,7 +37,9 @@ npm test
 This runs:
 
 - `npm run test:static`: source and fixture checks for JSON validity, local asset references, cache-bust alignment, CSP domains, core DOM selector contracts, and served CSS freshness, plus local HTTP cache and fixture-server checks. No browser or live upstream is needed.
-- `npm run test:smoke`: starts a local static server, opens Chromium, checks the app shell/PWA/cache contract, desktop and mobile dashboard flows, governance/LB, feature workflows, themes, widgets, HEN, and standalone routes.
+- `npm run test:smoke:ci` starts a local server and runs the release set in isolated Chromium processes with pinned external data. It covers desktop and phone navigation, the app shell and offline behavior, every Chamber route, wallet review, data failures, quiet refresh, sharing, widgets and HEN. A retry-only pass still fails the run.
+
+List release checks with `npm run test:smoke:list -- --gate`. Use `npm run test:smoke:full` to run the full catalog once, or append `-- --only <name>` to that command to isolate a check. Nightly runs the full catalog twice plus a separate live upstream canary. The initial load budget stays a separate Pages prerequisite.
 
 ## Test ownership
 
@@ -79,8 +81,8 @@ npm run test:smoke:strict
 npm run test:smoke:live
 npm run test:initial-load
 npm run measure:load:ci
-node tests/smoke.mjs --only app-shell,route-crawl
-node tests/smoke.mjs --base-url http://127.0.0.1:9000 --only governance-lb
+node tests/smoke.mjs --only app-shell,standalone-links
+node tests/smoke.mjs --base-url http://127.0.0.1:9000 --only governance-lb-active
 ```
 
 - `--list` shows the available smoke suites.
@@ -104,9 +106,11 @@ do not show how long a visitor sees each stage.
 Run `npm run measure:load:ci` before accepting startup or asset-loading changes.
 It starts a local server and measures desktop and phone views, anonymous and
 saved-wallet state, and cold, warm, and installed-worker caches. Each of the
-twelve populated-fixture profiles gets one unscored warm-up and three measured
-runs. The report and diagnostics stay in `test-artifacts/initial-load/` on both
-success and failure; CI uploads this directory and Pages waits for the job.
+twelve populated-fixture profiles gets one measured run. Warm and installed
+worker profiles retain a separate cache-seeding visit and checks for reuse.
+For variation across runs use `npm run measure:load:ci -- --runs 3 --warmup-runs 1`.
+The report and diagnostics stay in `test-artifacts/initial-load/` on both
+success and failure. CI uploads this directory and Pages waits for the job.
 
 Review decoded JavaScript, CSS, JSON and total page bytes, same-origin page request count, and DOM
 count against `tests/fixtures/initial-load-budgets.json`. Resource policy and

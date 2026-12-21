@@ -337,6 +337,8 @@ export function createMetalsSmokeSuites({
         panelRole: panel?.getAttribute('role') || '',
         panelLabelledBy: panel?.getAttribute('aria-labelledby') || '',
         assayCards: panel?.querySelectorAll('.metals-assay-card').length || 0,
+        pairedRows: [...panel.querySelectorAll('.metals-assay-month')].filter(month =>
+          /December 2025/.test(month.innerText) && /Gold API.*UTC/.test(month.previousElementSibling.innerText)).length,
         assayText: panel?.textContent?.replace(/\s+/g, ' ').trim() || ''
       };
     });
@@ -344,6 +346,7 @@ export function createMetalsSmokeSuites({
       && shell.tablist === 'tablist' && JSON.stringify(shell.views) === JSON.stringify(['assay', 'markets', 'vnxau', 'proofbook'])
       && JSON.stringify(shell.selected) === JSON.stringify(['assay']) && shell.panelRole === 'tabpanel'
       && shell.panelLabelledBy === 'metals-tab-assay' && shell.assayCards === 8
+      && shell.pairedRows === 4 && /USD per troy ounce/.test(shell.assayText)
       && /Osmium.*Unavailable — not zero/i.test(shell.assayText),
     `metals chamber: dialog, tab, or complete assay semantics failed ${JSON.stringify(shell)}`);
 

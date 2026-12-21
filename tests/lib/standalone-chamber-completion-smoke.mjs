@@ -55,6 +55,15 @@ export async function smokeStandaloneChamberCompletion(browser, baseUrl, { insta
       await verdict.waitFor({ state: 'attached' });
       assert.equal(await verdict.count(), 1, 'One source-bounded summary per room');
       assert(!/undefined|NaN/.test(await verdict.innerText()), 'Summary has no missing-value artifacts');
+      if (id === 'chambers') {
+        assert.match(await verdict.innerText(), /7 topics · 22 of 22 rooms shown/);
+        const search = page.getByRole('searchbox', { name: 'Search rooms' });
+        await search.fill('whale watch');
+        await page.locator('.directory-matches a[href="/whales/"]').waitFor({ state: 'visible' });
+        await search.clear();
+        await page.getByRole('button', { name: 'Bakers', exact: true }).first().click();
+        assert.equal(await page.locator('[data-chamber-category="bakers"] .chamber-category-toggle').getAttribute('aria-expanded'), 'true');
+      }
       if (['capital', 'minerals', 'metals', 'uranium'].includes(id)) {
         assert.equal(await page.locator(`#${room.overlayId} .chamber-reading-guide dt`).count(), 3, 'Three source-scale reference rows');
       }

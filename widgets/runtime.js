@@ -358,24 +358,25 @@ export function createWidgetView({ source = 'TzKT', empty = null, notFound = fal
         commit({ render, error, receivedAt }) {
             quietlyMutate(root, () => {
                 setPendingFields(root, '[data-text-pending]', false);
+                let partial = false;
                 if (!error) {
-                    render();
-                    lastGoodAt = receivedAt;
+                    partial = render() === 'partial';
+                    if (!partial) lastGoodAt = receivedAt;
                 } else if (lastGoodAt === null) {
                     empty?.(error);
                     root.querySelectorAll('.loading').forEach(element => element.classList.remove('loading'));
                 }
                 const missing = notFound && error?.status === 404;
-                const state = error ? (missing ? 'missing' : lastGoodAt === null ? 'unavailable' : 'stale') : 'current';
+                const state = partial ? 'partial' : error ? (missing ? 'missing' : lastGoodAt === null ? 'unavailable' : 'stale') : 'current';
                 const clock = lastGoodAt === null ? '' : new Date(lastGoodAt).toISOString().slice(11, 16);
                 const age = lastGoodAt === null ? '' : Math.max(0, Math.floor((Date.now() - lastGoodAt) / 60000)) + 'm';
-                const label = error ? (missing ? 'Not found' : lastGoodAt === null ? 'Unavailable' : 'Stale ' + age) : clock + ' UTC';
+                const label = partial ? (lastGoodAt === null ? 'No history' : 'History stale') : error ? (missing ? 'Not found' : lastGoodAt === null ? 'Unavailable' : 'Stale ' + age) : clock + ' UTC';
                 setWidgetText(status, source + ' · ' + label);
                 status.dataset.state = state;
-                status.title = source + (error ? (missing ? ': baker not found' : ': refresh unavailable') : ': source received')
+                status.title = source + (partial ? ': current protocol received, history unavailable' : error ? (missing ? ': baker not found' : ': refresh unavailable') : ': source received')
                     + (lastGoodAt === null ? '' : '; last successful reading ' + new Date(lastGoodAt).toISOString());
                 if (lastGoodAt !== null) status.dataset.lastGoodAt = String(lastGoodAt);
-                setWidgetText(retry, error ? 'Retry' : 'Refresh');
+                setWidgetText(retry, error || partial ? 'Retry' : 'Refresh');
             });
         }
     };
@@ -396,9 +397,11 @@ export function requireWidgetNumber(value, { integer = false, minimum = 0 } = {}
     return number;
 }
 
-export function requireWidgetProtocol(protocol) {
+export function requireWidgetProtocol(protocol, { historical = false } = {}) {
     if (!protocol || typeof protocol.hash !== 'string' || !protocol.hash.trim()) throw new Error('Unavailable protocol');
-    requireWidgetNumber(protocol.code, { integer: true });
+    // TzKT includes genesis at level zero in the historical catalog.
+    const genesis = historical && widgetNumber(protocol.firstLevel) === 0;
+    requireWidgetNumber(protocol.code, { integer: true, minimum: genesis ? -1 : 0 });
     return protocol;
 }
 

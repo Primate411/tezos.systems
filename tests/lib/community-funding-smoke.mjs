@@ -22,6 +22,7 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
                 };
             }, width);
             const fixture = fundingFixtures();
+            fixture.ttcrowd.items.find(row => row.id === 'animation').summary = '![image](https://invalid.example/cover.jpg) Help **fund** [new art](https://invalid.example/art).';
             fixture.hacktez.items[0].image = 'https://funding.teztree.com/unavailable-smoke.png';
             await context.route('https://funding.teztree.com/unavailable-smoke.png', route => route.fulfill({ status: 404, body: '' }));
             await context.route('https://funding.teztree.com/replacement-smoke.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="green"/></svg>' }));
@@ -64,6 +65,9 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
             await page.locator('#funding-tab-campaigns').click();
             assert.equal(await page.locator('.funding-campaign').count(), 3);
             assert.equal(await page.locator('.funding-crowd').count(), 2);
+            const description = await page.locator('.funding-crowd .funding-description').first().innerText();
+            assert.equal(description, 'Help fund new art.');
+            assert.equal(await page.locator('.funding-crowd .funding-description img, .funding-crowd .funding-description a').count(), 0);
             assert.match(await page.locator('.funding-crowd').first().innerText(), /27.8 USD/);
             assert.match(await page.locator('.funding-crowd').nth(1).innerText(), /Treasury accounting/);
             assert.doesNotMatch(await page.locator('.funding-crowd').nth(1).innerText(), /raised/);

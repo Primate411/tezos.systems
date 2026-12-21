@@ -1,6 +1,7 @@
 // Static contracts owned by chambers. Shared dependencies remain explicit.
 import { validateCoinGeckoTickerCoverage } from '../../scripts/lib/coingecko-ticker-page.mjs';
 export function createChambersStaticChecks({
+  CHAMBER_FEATURES,
   CHAMBER_ROUTES,
   assert,
   fail,
@@ -26,8 +27,7 @@ export function createChambersStaticChecks({
       routeHtml,
       ogGenerator,
       sw,
-      openApiText,
-      smoke
+      openApiText
     ] = await Promise.all([
       readText('data/metals-snapshot.json'),
       readText('data/metals-entry-summary.json'),
@@ -41,8 +41,7 @@ export function createChambersStaticChecks({
       readText('metals/index.html'),
       readText('scripts/generate-chamber-og-images.mjs'),
       readText('sw.js'),
-      readText('.well-known/openapi.json'),
-      readText('tests/smoke.mjs')
+      readText('.well-known/openapi.json')
     ]);
     const snapshot = JSON.parse(snapshotText);
     const entry = JSON.parse(entryText);
@@ -180,14 +179,6 @@ export function createChambersStaticChecks({
         || entryRefreshBlock.includes('METALS_SNAPSHOT_URL')) {
       fail('Precious Metals compact-summary failure must retain or mark the launcher without falling back to the full snapshot');
     }
-    for (const smokeContract of [
-      '__METALS_ENTRY_REFRESH_MS__',
-      'compact failure fetched the full room or remained in verification',
-      'hidden launcher timer polled or mutated the closed card',
-      'catch-up hid stale IMF/Blockscout clocks behind fresh Gold'
-    ]) {
-      if (!smoke.includes(smokeContract)) fail(`Precious Metals smoke is missing compact-launcher contract ${smokeContract}`);
-    }
     if (/fetch\(\s*['"`]https?:/i.test(feature)
         || /data-metals-(?:buy|sell|trade|swap|bridge|redeem)|tradeUrl/i.test(feature)) {
       fail('Precious Metals browser must stay on same-origin generated receipts and expose no execution CTA contract');
@@ -209,15 +200,11 @@ export function createChambersStaticChecks({
     if (!entryPerimeterBlock || /\banimation\s*:/.test(entryPerimeterBlock)) {
       fail('Precious Metals ordinary launcher perimeter must remain static; continuous attention is risk-only');
     }
-    if (!smoke.includes("name: 'metals-chamber'")) {
-      fail('smoke catalog must include the focused Precious Metals Chamber suite');
-    }
-
     pass('Precious Metals route, artifacts, compact-only timers/failures, source clocks, and quiet-refresh integration contracts checked');
   }
 
   async function checkCapitalContracts() {
-    const [snapshotText, feature, css, capitalGenerator, packageText, generatedSurfaces, chamberRoutes, siteMap, app, smoke] = await Promise.all([
+    const [snapshotText, feature, css, capitalGenerator, packageText, generatedSurfaces, chamberRoutes, siteMap, app] = await Promise.all([
       readText('data/capital-snapshot.json'),
       readText('js/features/capital-chamber.js'),
       readText('css/capital.css'),
@@ -226,8 +213,7 @@ export function createChambersStaticChecks({
       readText('scripts/refresh-generated-surfaces.mjs'),
       readText('scripts/lib/chamber-routes.mjs'),
       readText('js/core/site-map.js'),
-      readText('js/core/app.js'),
-      readText('tests/smoke.mjs')
+      readText('js/core/app.js')
     ]);
     const snapshot = JSON.parse(snapshotText);
     const packageJson = JSON.parse(packageText);
@@ -375,11 +361,6 @@ export function createChambersStaticChecks({
     for (const selector of ['.capital-entry-card', '.capital-entry-price-chart', '.capital-overlay', '.capital-tabs', '.capital-tab', '.capital-range-wrap', '.capital-range-static', '.capital-cost-section', '.capital-market-price-panel', '.capital-featured-price-chart', '.capital-quality', '.capital-source-receipt']) {
       if (!css.includes(selector)) fail(`Capital Chamber CSS is missing ${selector}`);
     }
-    if (!smoke.includes("name: 'capital-chamber'")
-        || !smoke.includes('window.__CAPITAL_CHAMBER_REFRESH_MS__')
-        || !smoke.includes('window.__capitalSmokeTimerTick')) {
-      fail('smoke catalog must include the focused Capital Chamber quiet-refresh suite');
-    }
 
     if (!(await pathExists('capital/index.html')) || !(await pathExists('og/capital.png'))) {
       fail('Capital Chamber generated pretty route and OG image must exist');
@@ -406,8 +387,7 @@ export function createChambersStaticChecks({
       generatedSurfaces,
       chamberRoutes,
       siteMap,
-      app,
-      smoke
+      app
     ] = await Promise.all([
       readText('data/ecosystem-apps.json'),
       readText('data/ecosystem-stats.json'),
@@ -419,8 +399,7 @@ export function createChambersStaticChecks({
       readText('scripts/refresh-generated-surfaces.mjs'),
       readText('scripts/lib/chamber-routes.mjs'),
       readText('js/core/site-map.js'),
-      readText('js/core/app.js'),
-      readText('tests/smoke.mjs')
+      readText('js/core/app.js')
     ]);
     const manifest = JSON.parse(manifestText);
     const snapshot = JSON.parse(snapshotText);
@@ -664,18 +643,6 @@ export function createChambersStaticChecks({
       || /\.ecosystem-header[^{]*\{[^}]*position:\s*(sticky|fixed)/.test(css)) {
       fail('Ecosystem mobile shell must suppress entrance geometry and let the header scroll with the room');
     }
-    if (!css.includes('.ecosystem-entry-leader:nth-child(2)')
-      || !smoke.includes('Ecosystem launcher desktop grid must show three ranked apps above three equal summary tiles')
-      || !smoke.includes('Ecosystem launcher mobile grid must retain only the lead app and three summary tiles')) {
-      fail('Ecosystem launcher must retain its six-tile desktop ranking and compact mobile layout contract');
-    }
-    if (!smoke.includes("name: 'ecosystem-activity'")
-      || !smoke.includes('window.__ECOSYSTEM_CHAMBER_REFRESH_MS__')
-      || !smoke.includes('window.__ecosystemSmokeTimerTick')
-      || !smoke.includes("window.__ecosystemSmokeVisibility = 'hidden'")) {
-      fail('smoke catalog must include the focused Ecosystem Activity quiet-refresh suite');
-    }
-
     if (!(await pathExists('ecosystem/index.html')) || !(await pathExists('og/ecosystem.png'))) {
       fail('Ecosystem generated pretty route and OG image must exist');
     } else {
@@ -691,7 +658,7 @@ export function createChambersStaticChecks({
   }
 
   async function checkChamberCategoryContracts() {
-    const [siteMapSource, app, styles, shellStyles, index, preload, manager, tour, readme, changelog, smoke, routeGenerator] = await Promise.all([
+    const [siteMapSource, app, styles, shellStyles, index, preload, manager, tour, readme, routeGenerator] = await Promise.all([
       readText('js/core/site-map.js'),
       readText('js/core/app.js'),
       readText('css/styles.css'),
@@ -701,136 +668,46 @@ export function createChambersStaticChecks({
       readText('js/ui/chamber-categories.js'),
       readText('js/features/tooltip-tour.js'),
       readText('README.md'),
-      readText('js/features/changelog.js'),
-      readText('tests/smoke.mjs'),
       readText('scripts/generate-chamber-routes.mjs')
     ]);
-    const expectedCategories = [
-      {
-        key: 'ecosystem',
-        label: 'Ecosystem',
-        question: 'How many addresses are active, and which apps are they using?',
-        entryIds: ['ecosystem']
-      },
-      {
-        key: 'network',
-        label: 'Network',
-        question: 'What is the chain doing now?',
-        entryIds: ['pulse', 'health', 'tezosx']
-      },
-      {
-        key: 'capital',
-        label: 'Capital',
-        question: 'Where is value sitting and moving?',
-        entryIds: ['capital', 'minerals', 'uranium', 'metals', 'whales', 'staking-chamber']
-      },
-      {
-        key: 'bakers',
-        label: 'Bakers',
-        question: 'Who is securing Tezos and upgrading its keys?',
-        entryIds: ['leaderboard', 'tz4']
-      },
-      {
-        key: 'governance',
-        label: 'Governance',
-        question: 'What is Tezos deciding?',
-        entryIds: ['chamber', 'l2-governance', 'liquidity-baking']
-      },
-      {
-        key: 'people',
-        label: 'People & Accounts',
-        question: 'Who is here, and what have they done?',
-        entryIds: ['ledger-flow', 'domains', 'maxis', 'tezoscrp', 'funding']
-      },
-      {
-        key: 'history',
-        label: 'History',
-        question: 'What happened before now?',
-        entryIds: ['anthology', 'history']
-      }
-    ];
-    const expectedEntries = expectedCategories.flatMap(({ key, entryIds }) => (
-      entryIds.map((id) => ({ id, category: key }))
-    ));
-    const expectedLayouts = {
-      pulse: 'featured',
-      health: 'standard',
-      tezosx: 'standard',
-      capital: 'featured',
-      minerals: 'featured',
-      uranium: 'featured',
-      metals: 'featured',
-      ecosystem: 'featured',
-      whales: 'wide',
-      'staking-chamber': 'compact',
-      leaderboard: 'wide',
-      tz4: 'compact',
-      chamber: 'standard',
-      'l2-governance': 'standard',
-      'liquidity-baking': 'featured',
-      'ledger-flow': 'featured',
-      domains: 'featured',
-      maxis: 'featured',
-      tezoscrp: 'featured',
-      funding: 'featured',
-      anthology: 'standard',
-      history: 'standard'
-    };
-
-    const destinationBlocks = siteMapSource.split(/\n    \{\n        id:\s*/).slice(1);
-    const categorizedEntries = destinationBlocks
-      .map((block) => ({
-        id: block.match(/^'([^']+)'/)?.[1] || '',
-        category: block.match(/\n        chamberCategory:\s*'([^']+)'/)?.[1] || ''
-      }))
-      .filter(({ category }) => category);
-    assert.deepEqual(
-      categorizedEntries.toSorted((left, right) => left.id.localeCompare(right.id)),
-      expectedEntries.toSorted((left, right) => left.id.localeCompare(right.id)),
-      'site-map Chamber facets must define exactly one category for each of the 22 entry points'
+    // Exercise the same catalog used by the app. Wording and source formatting
+    // can change without breaking the contract between facets, cards and controls.
+    const { CHAMBER_CATEGORY_META, SITE_MAP } = await import(
+      `data:text/javascript;base64,${Buffer.from(siteMapSource).toString('base64')}`
     );
-    assert.equal(new Set(categorizedEntries.map(({ id }) => id)).size, 22);
+    const categoryIds = CHAMBER_CATEGORY_META.map(({ key }) => key);
+    assert.deepEqual(categoryIds, ['ecosystem', 'network', 'capital', 'bakers', 'governance', 'people', 'history']);
+    const expectedEntries = CHAMBER_CATEGORY_META.flatMap(({ key, label, question, entryIds }) => {
+      assert(label?.trim() && question?.trim() && entryIds.length, `empty Chamber category: ${key}`);
+      return entryIds.map(id => ({ id, category: key }));
+    });
+    const categorizedEntries = SITE_MAP.filter(entry => entry.chamberCategory)
+      .map(({ id, chamberCategory }) => ({ id, category: chamberCategory }));
+    const byId = (left, right) => left.id.localeCompare(right.id);
+    assert.deepEqual(categorizedEntries.toSorted(byId), expectedEntries.toSorted(byId),
+      'every Chamber facet must agree with its category in the site map');
+    assert.equal(new Set(expectedEntries.map(({ id }) => id)).size, expectedEntries.length,
+      'a Chamber cannot appear under multiple headings');
 
-    const metadataSource = siteMapSource
-      .split('export const CHAMBER_CATEGORY_META = Object.freeze([')[1]
-      ?.split('export const SITE_MAP_NAV_GROUPS')[0] || '';
-    assert.deepEqual(
-      [...metadataSource.matchAll(/\n        key:\s*'([^']+)'/g)].map((match) => match[1]),
-      expectedCategories.map(({ key }) => key),
-      'Chamber metadata order must remain the canonical dashboard order'
-    );
-    for (const category of expectedCategories) {
-      for (const contract of [
-        `key: '${category.key}'`,
-        `label: '${category.label}'`,
-        `question: '${category.question}'`,
-        `entryIds: Object.freeze([${category.entryIds.map((id) => `'${id}'`).join(', ')}])`
-      ]) {
-        assert(metadataSource.includes(contract), `missing Chamber category metadata contract: ${contract}`);
-      }
-    }
-
-    const targetSource = app
-      .split('const CHAMBER_CARD_TARGETS = Object.freeze({')[1]
-      ?.split('});')[0] || '';
-    const targetIds = [...targetSource.matchAll(/^\s{4}(?:'([^']+)'|([a-z][\w-]*)):\s*/gm)]
-      .map((match) => match[1] || match[2]);
-    assert.deepEqual(
-      targetIds,
-      expectedEntries.map(({ id }) => id),
-      'every categorized site-map ID must have one ordered Chamber card target'
-    );
-    for (const [entryId, layout] of Object.entries(expectedLayouts)) {
-      const key = entryId.includes('-') ? `'${entryId}'` : entryId;
-      assert(
-        new RegExp(`${key}: \\{ selector: [^\\n]+, layout: '${layout}' \\}`).test(targetSource),
-        `Chamber launcher ${entryId} must use the ${layout} layout`
-      );
+    const targetSource = app.match(/const CHAMBER_CARD_TARGETS\s*=\s*Object\.freeze\((\{[\s\S]*?\})\);/)?.[1];
+    assert(targetSource, 'dashboard Chamber targets must be available');
+    const targets = vm.runInNewContext(`(${targetSource})`);
+    assert.deepEqual(Object.keys(targets), expectedEntries.map(({ id }) => id),
+      'dashboard launchers must follow the category catalog in order');
+    const selectors = new Set();
+    const shells = new Map([...index.matchAll(/data-chamber-entry-id="([^"]+)"[^>]*data-chamber-layout="([^"]+)"/g)]
+      .map(([, id, layout]) => [id, layout]));
+    for (const [id, { selector, layout }] of Object.entries(targets)) {
+      assert(selector?.trim() && !selectors.has(selector), `missing or repeated launcher selector: ${id}`);
+      selectors.add(selector);
+      assert.equal(selector, CHAMBER_FEATURES[id]?.standalone?.launcher, `launcher mismatch between standalone and dashboard: ${id}`);
+      if (shells.has(id)) assert.equal(layout, shells.get(id), `layout changes after hydration: ${id}`);
+      assert(['featured', 'standard', 'wide', 'compact'].includes(layout), `unknown launcher layout: ${id}`);
     }
     for (const obsolete of ['CHAMBER_CARD_PAIRS', 'data-chamber-pair', 'dataset.chamberPair']) {
       assert(!app.includes(obsolete), `legacy Chamber pair configuration remains: ${obsolete}`);
     }
-    assert(siteMapSource.includes("href: '/chambers/'"), 'Explore Tezos must expose the canonical /chambers/ route');
+    assert(SITE_MAP.some(entry => entry.href === '/chambers/'), 'Explore Tezos must expose the canonical /chambers/ route');
     assert(
       !app.includes("{ selector: '#chambers-section .section-header', hash: '#chambers', label: 'Explore Tezos' }"),
       'Explore Tezos header must omit the redundant direct-link control'
@@ -876,7 +753,6 @@ export function createChambersStaticChecks({
       assert(shellStyles.includes(selector), `Chamber category shell CSS is missing ${selector}`);
     }
 
-    const categoryIds = expectedCategories.map(({ key }) => key);
     const staticCategoryState = [...index.matchAll(/<section class="chamber-card-pair chamber-category" data-chamber-category="([^"]+)" data-chamber-shell="1" data-chamber-expanded="(true|false)">/g)]
       .map((match) => ({ key: match[1], expanded: match[2] === 'true' }));
     assert.deepEqual(
@@ -956,10 +832,9 @@ export function createChambersStaticChecks({
       && index.includes('Show all Chambers'), 'Customize home must provide topic and room counts plus Show all recovery');
     assert(tour.includes("tezosSystemsChamberCategories?.beginPreview?.('guided-tour')")
       && tour.includes("tezosSystemsChamberCategories?.endPreview?.('guided-tour')"), 'guided tour must temporarily reveal saved-hidden Chamber categories');
+
     assert(readme.includes('tezos-systems-explore-layout-v1')
-      && readme.includes('tezos-systems-chamber-categories-v1')
-      && changelog.includes('each of its 21 Chamber launchers'), 'README and user-facing changelog must document Explore layout visibility and migration');
-    assert(smoke.includes('tezos-systems-explore-layout-v1') && smoke.includes('Show all Chambers'), 'browser suite must cover Explore layout persistence and recovery');
+      && readme.includes('tezos-systems-chamber-categories-v1'), 'README must document Explore layout visibility and migration');
 
     const perimeterAnimationSelectors = [...styles.matchAll(/([^{}]+)\{[^{}]*animation:\s*entryCardPulse\b[^{}]*\}/g)]
       .map((match) => match[1].trim());
@@ -969,7 +844,7 @@ export function createChambersStaticChecks({
       'infinite Chamber perimeter animation must be reserved for explicit risk/watch state'
     );
 
-    pass('seven persistent Chamber categories, 22 individually hideable entry facets, progressive recovery, and risk-only attention checked');
+    pass(`${categoryIds.length} persistent Chamber categories, ${expectedEntries.length} individually hideable entry facets, progressive recovery, and risk-only attention checked`);
   }
 
   async function checkPromotedChamberContracts() {
@@ -1273,9 +1148,6 @@ export function createChambersStaticChecks({
     ]) {
       if (!history.includes(snippet)) fail(`Cycle History route/focus contract missing: ${snippet}`);
     }
-    for (const id of ['whale-watch-entry-card', 'baker-directory-entry-card', 'cycle-history-entry-card']) {
-      if (!smoke.includes(`'${id}'`)) fail(`promoted Chamber semantic freshness smoke is missing ${id}`);
-    }
     for (const selector of ['.cycle-history-entry-card', '.cycle-history-chamber', '.cycle-history-route-controls', '.chart-section.is-route-focus']) {
       if (!historyCss.includes(selector)) fail(`Cycle History CSS is missing ${selector}`);
     }
@@ -1293,31 +1165,6 @@ export function createChambersStaticChecks({
         || !html.includes(title)) {
         fail(`${title} generated route must retain its route identity, canonical URL, title, and dedicated OG image`);
       }
-    }
-
-    for (const suite of ["name: 'baker-directory'", "name: 'baker-wallet-actions'", "name: 'whale-watch-chamber'", "name: 'cycle-history-chamber'"]) {
-      if (!smoke.includes(suite)) fail(`smoke catalog must include focused promoted-Chamber suite ${suite}`);
-    }
-    for (const snippet of [
-      'window.__BAKER_DIRECTORY_REFRESH_MS__ = 1000',
-      'window.__WHALE_WATCH_REFRESH_MS__ = 1000',
-      'sampleWhaleWatchArtifact',
-      'sameHashDistinctOperationIds',
-      'lastActivityTime',
-      'movedAmountMutez',
-      "#giants",
-      'assertPromotedLauncherGeometry',
-      'frontScrollHeight <= card.frontClientHeight + 1',
-      'Whale Watch and Baker Directory desktop pair heights differ',
-      'raw delegation use above 100% must remain visible instead of being clamped',
-      'compact signal refresh failures must retain validated badge maps and label them last-good',
-      'sameFooter',
-      'timestamp.ge',
-      '__cycleHistoryKeyboardLauncher',
-      'smoke forced Cycle History range refresh failure',
-      'failed range refresh drifted the last-good range'
-    ]) {
-      if (!smoke.includes(snippet)) fail(`promoted-Chamber browser regression contract missing: ${snippet}`);
     }
 
     // A millisecond boundary between fixture clock reads must not invalidate

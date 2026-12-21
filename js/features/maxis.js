@@ -1153,18 +1153,9 @@ function renderSeasonSelector() {
 function renderMaxisHero() {
     const data = chamberState.legacy;
     const state = freshness(data);
-    const categories = categoriesFor(data || {});
-    const clocks = [...new Set(categories.map((category) => windowLabel(leaderForCategory(data || {}, category)?.windowKind)))];
     return `
         <section class="maxis-protocol-hero maxis-context-hero maxis-maxis-hero chamber-anim-fade">
-            ${renderChamberHeader({ room: 'maxis', strip: ['Tezos.Systems', 'Tezos Maxis', 'Objective identities · honest clocks'], glyph: 'maxi', title: 'Who is a Maxi?', titleId: 'maxis-title', chips: renderChamberChip(state.stale ? 'Previous snapshot' : 'Ongoing records', { tone: state.stale ? 'historical' : 'live' }), className: 'maxis-house-header' })}
-            <p class="maxis-protocol-lead">Ongoing Tezos records, each with its own declared clock. These crowns do not reset at protocol activation.</p>
-            <div class="maxis-season-telemetry" aria-label="Ongoing Maxis snapshot status">
-                <span><strong>${escapeHtml(String(categories.length || '—'))}</strong>Maxi identities</span>
-                <span><strong>${escapeHtml(String(data ? uniqueRankedWallets(data) : '—'))}</strong>ranked wallets</span>
-                <span><strong>${escapeHtml(String(clocks.length || '—'))} clocks</strong>live · rolling · all-time</span>
-                <span><strong>${escapeHtml(state.label)}</strong>${state.stale ? 'previous valid snapshot' : 'generated snapshot'} · ${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}</span>
-            </div>
+            ${renderChamberHeader({ room: 'maxis', strip: ['Tezos.Systems', 'Tezos Maxis', 'Objective identities · honest clocks'], glyph: 'maxi', title: 'Who is a Maxi?', titleId: 'maxis-title', chips: renderChamberChip(state.stale ? 'Previous snapshot' : 'Ongoing records', { tone: state.stale ? 'historical' : 'live' }), meta: `${escapeHtml(state.label)} · ${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}`, className: 'maxis-house-header' })}
         </section>
     `;
 }
@@ -1674,9 +1665,12 @@ function renderMaxisIdentityCard(data, category, selected) {
     const scoreCopy = unavailable ? textValue(lane?.coverageState, 'coverage incomplete') : (leader ? scoreLabel(leader) : 'No qualifier yet');
     return `
         <button class="maxis-crown-card maxis-identity-card${category === selected ? ' is-selected' : ''}" type="button" aria-pressed="${category === selected ? 'true' : 'false'}" aria-controls="maxis-maxis-detail" aria-label="Inspect ${escapeHtml(title)}, ${escapeHtml(clock)} board" data-maxis-lane="${escapeHtml(category)}" data-maxis-overview-lane="${escapeHtml(category)}">
-            <span class="maxis-identity-card-top"><b class="maxis-identity-mark" aria-hidden="true">${CATEGORY_ICONS[category] || '•'}</b><span class="maxis-identity-clock"><b aria-hidden="true">◷</b>${escapeHtml(clock)}</span></span>
+            <span class="maxis-identity-card-top"><b class="maxis-identity-mark" aria-hidden="true">${CATEGORY_ICONS[category] || '•'}</b></span>
             <strong>${layer ? `<b class="maxis-identity-layer" aria-hidden="true">${escapeHtml(layer)}</b> ` : ''}${escapeHtml(cardTitle)}</strong>
-            <span class="maxis-identity-leader">${escapeHtml(leaderCopy)}</span>
+            <span class="maxis-identity-result">
+                <span class="maxis-identity-leader">${escapeHtml(leaderCopy)}</span>
+                <span class="maxis-identity-clock"><b aria-hidden="true">◷</b>${escapeHtml(clock)}</span>
+            </span>
             <small>${escapeHtml(scoreCopy)}</small>
             <span class="maxis-identity-cta">Inspect top 10 <b aria-hidden="true">→</b></span>
         </button>
@@ -1764,7 +1758,7 @@ function renderMaxisPanel() {
     const category = ensureValidLane(data);
     const lane = leaderForCategory(data, category);
     return `
-        ${renderRoomIntro('Stable identities · honest clocks', 'Every way to be a Tezos Maxi', 'Scan every ongoing identity at once. Each card declares its own live, rolling, all-time, or cross-lane clock; choose one to inspect the objective top 10 and its on-chain trails.')}
+        <div class="maxis-room-intro"><p>Choose a crown to inspect its top 10 and the underlying activity.</p></div>
         <section class="maxis-crown-grid maxis-identity-grid" aria-label="Ongoing Tezos Maxis identities">
             ${categoriesFor(data).map((identity) => renderMaxisIdentityCard(data, identity, category)).join('')}
         </section>
@@ -2898,7 +2892,7 @@ function renderChamberExperience() {
         <div class="maxis-experience${seasonContext ? ' has-season-context' : ''}" data-maxis-current-view="${selectedView}" data-maxis-season-phase="${escapeHtml(selectedSeasonPhase)}">
             ${seasonContext ? renderSeasonSelector() : ''}
             ${renderContextHero()}
-            ${renderChamberVerdict({ key: 'maxis', state: contextError ? 'unavailable' : selectedView === 'champions' ? 'archive' : 'snapshot', sentence: maxisAnswer(selectedView), note: selectedView === 'maxis' ? 'Each crown uses its disclosed natural clock; an ongoing career is not a protocol-season result.' : selectedView === 'champions' ? 'Active and settling results are not final titles.' : selectedView === 'passport' ? 'Career stamps and selected-season progress are separate records; missing historical shards stay local.' : 'This race is bounded by the selected protocol season, not an all-time career ranking.', receipts: [['View', selectedView], ['Record', footerDataLabel]] })}
+            ${renderChamberVerdict({ key: 'maxis', state: contextError ? 'unavailable' : selectedView === 'champions' ? 'archive' : 'snapshot', sentence: maxisAnswer(selectedView), note: selectedView === 'maxis' ? 'Each crown shows its own time window. Protocol changes do not reset these records.' : selectedView === 'champions' ? 'Active and settling results are not final titles.' : selectedView === 'passport' ? 'Career stamps span seasons. Current progress becomes a win only after the season is finalized.' : 'Only finalized results count as season wins. Live and settling positions may change.', receipts: [['View', selectedView], ['Record', footerDataLabel]] })}
             ${renderRoomTabs()}
             <section class="maxis-room-panel" id="maxis-panel-${selectedView}" role="tabpanel" aria-labelledby="maxis-tab-${selectedView}" tabindex="-1">
                 ${renderCurrentRoom()}

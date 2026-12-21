@@ -71,6 +71,7 @@ let bakerDirectoryState = {
     sort: 'stake',
     dir: 'desc',
     openOnly: false,
+    fitOnly: false,
     signal: 'all'
 };
 let bakerDirectoryTimer = null;
@@ -1176,6 +1177,7 @@ function directoryBakers({ ignoreSignal = false, ignoreSearch = false } = {}) {
     let rows = bakersData.filter((baker) => (
         (ignoreSearch || bakerMatchesDirectorySearch(baker, bakerDirectoryState.search))
         && (!bakerDirectoryState.openOnly || baker.openDelegationRoom)
+        && (!bakerDirectoryState.fitOnly || bakerMatchesFit(baker))
         && (ignoreSignal
             || bakerDirectoryState.signal === 'all'
             || directorySignalTone(baker).has(bakerDirectoryState.signal))
@@ -1636,6 +1638,7 @@ function bakerDirectoryDiscoverHtml() {
     const summary = bakerDirectorySummary();
     const pool = directoryBakers({ ignoreSignal: true });
     const matches = factualBakerFits(pool, fitPrefs, 6);
+    const matchCount = pool.filter(baker => bakerMatchesFit(baker)).length;
     const selected = selectedDirectoryBaker();
     const requestedNotFound = bakerDirectoryState.requestedBaker && !selected;
 
@@ -1670,6 +1673,13 @@ function bakerDirectoryDiscoverHtml() {
                                 </div>
                             </fieldset>
                         `).join('')}
+                    </div>
+                    <div class="baker-directory-section-heading">
+                        <div>
+                            <strong aria-live="polite" data-bdc-match-count="${matchCount}">Showing ${matches.length} of ${matchCount.toLocaleString('en-US')} matches</strong>
+                            <p>At least ${fitCapacityNeed(fitPrefs).toLocaleString('en-US')} XTZ in free delegation room${bakerDirectoryState.openOnly ? ' · Open ovens filter applied' : ''}.</p>
+                        </div>
+                        ${matchCount > matches.length ? '<div class="baker-directory-filter-rail"><button type="button" data-bdc-show-fits>View all matches</button></div>' : ''}
                     </div>
                     <div class="baker-directory-match-grid" aria-live="polite">
                         ${matches.length ? matches.map((item, index) => `
@@ -1721,8 +1731,11 @@ function bakerDirectoryDirectoryHtml() {
                     <span class="feature-kicker">Complete funded set</span>
                     <h2 id="baker-directory-list-title">Active baker directory</h2>
                     <p>${rows.length.toLocaleString('en-US')} of ${bakersData.length.toLocaleString('en-US')} funded active bakers shown</p>
+                    <p>Open ovens have at least 50,000 XTZ in free delegation room and less than 80% used.</p>
+                    ${bakerDirectoryState.fitOnly ? `<p>Discover filters · at least ${fitCapacityNeed(fitPrefs).toLocaleString('en-US')} XTZ room · ${escapeHtml(FIT_QUESTIONS.find(q => q.key === 'style').options.find(o => o.value === fitPrefs.style).detail)}</p>` : ''}
                 </div>
                 <div class="baker-directory-filter-rail" aria-label="Directory filters">
+                    ${bakerDirectoryState.fitOnly ? '<button type="button" data-bdc-clear-fits>Clear Discover filters</button>' : ''}
                     <button type="button" class="${bakerDirectoryState.openOnly ? 'active' : ''}" data-bdc-open-only aria-pressed="${bakerDirectoryState.openOnly ? 'true' : 'false'}"><span class="lb-open-capacity-dot" aria-hidden="true"></span> Open ovens</button>
                     <button type="button" data-bdc-view="signals">Explain signals</button>
                 </div>
@@ -1936,6 +1949,7 @@ function renderBakerDirectoryChamber({ quiet = false } = {}) {
 function setBakerDirectoryView(view, { focusTab = false } = {}) {
     if (!BAKER_DIRECTORY_VIEW_IDS.has(view)) return;
     bakerDirectoryState.view = view;
+    if (view !== 'directory') bakerDirectoryState.fitOnly = false;
     updateBakerDirectoryRouteState();
     renderBakerDirectoryChamber({ quiet: true });
     if (focusTab) {
@@ -1954,6 +1968,13 @@ function bindBakerDirectoryBody(body) {
         const bakerAction = target.closest('[data-baker-action][data-baker-address]');
         if (bakerAction) {
             openBakerActionDialog(bakerAction.dataset.bakerAction, bakerAction.dataset.bakerAddress);
+            return;
+        }
+
+        if (target.closest('[data-bdc-show-fits], [data-bdc-clear-fits]')) {
+            bakerDirectoryState.fitOnly = Boolean(target.closest('[data-bdc-show-fits]'));
+            bakerDirectoryState.signal = 'all';
+            setBakerDirectoryView('directory', { focusTab: true });
             return;
         }
 

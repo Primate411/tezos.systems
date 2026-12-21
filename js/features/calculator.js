@@ -43,18 +43,28 @@ async function getXTZPrice() {
     }
 }
 
+function rateContext(apy) {
+    const status = apy?._quality?.status === 'stale' ? 'stale network context' : 'network inputs';
+    const date = new Date(apy?._quality?.observedAt ?? apyFetchedAt);
+    return date.getTime() > 0 ? `${status} · ${date.toISOString().slice(0, 16).replace('T', ' ')} UTC` : status;
+}
+
+function staleAPY() {
+    return { ...cachedAPY, _quality: { ...cachedAPY._quality, status: 'stale' } };
+}
+
 async function getAPY() {
     if (cachedAPY && Date.now() - apyFetchedAt < CACHE_TTL) return cachedAPY;
     try {
         const result = await fetchStakingAPY();
-        if (Number.isFinite(result?.delegateAPY) && Number.isFinite(result?.stakeAPY)) {
+        if (Number.isFinite(result?.delegateAPY) && result.delegateAPY > 0 && Number.isFinite(result?.stakeAPY) && result.stakeAPY > 0) {
             cachedAPY = result;
             apyFetchedAt = Date.now();
-        }
+        } else if (cachedAPY) return staleAPY();
         return result;
     } catch (err) {
         console.error('Failed to fetch APY:', err);
-        return cachedAPY || {
+        return cachedAPY ? staleAPY() : {
             delegateAPY: null,
             stakeAPY: null,
             _quality: { status: 'unavailable', observedAt: null, error: err.message }
@@ -366,7 +376,7 @@ async function updateResults() {
         assumptionLabel = `${payout}% baker payout`;
     }
 
-    const freshness = apy?._quality?.status === 'stale' ? 'stale network context' : 'live network context';
+    const freshness = rateContext(apy);
     const rateLabel = `scenario · ${assumptionLabel} · ${freshness}`;
     setApyDisplay(apyPct, rateLabel);
 
@@ -404,9 +414,7 @@ async function updateBakerResults(ownStake, updateId) {
     // Show effective APY relative to own stake (if any)
     const effectiveAPY = ownStake > 0 ? (income.total / ownStake) * 100 : 0;
     if (ownStake > 0) {
-        const rateLabel = apy?._quality?.status === 'stale'
-            ? 'effective baker rate from stale network inputs'
-            : 'effective baker rate';
+        const rateLabel = `effective baker rate · ${rateContext(apy)}`;
         setApyDisplay(effectiveAPY, rateLabel);
     }
     else setResult('calc-apy-display', '—');

@@ -25,7 +25,7 @@ export const median = values => {
 };
 const round = (value, digits = 1) => Number.isFinite(value) ? Number(value.toFixed(digits)) : null;
 export function maxAdjacentDeltaPct(values) {
-  if (!values.length || !values.every(Number.isFinite)) return null;
+  if (values.length < 2 || !values.every(Number.isFinite)) return null;
   return Math.max(0, ...values.slice(1).map((value, i) => Math.abs(value - values[i]) / Math.max(1, Math.abs(values[i])) * 100));
 }
 export function summarizeInitialLoadRuns(runs) {

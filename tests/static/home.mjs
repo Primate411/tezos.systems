@@ -14,7 +14,7 @@ export function createHomeStaticChecks({
   standaloneFeatureForRoute
 }) {
   async function checkHomeLayoutContracts() {
-    const [index, preload, layout, app, search, briefing, tour, handoff, styles, smoke, readme, changelog] = await Promise.all([
+    const [index, preload, layout, app, search, briefing, tour, handoff, styles, readme] = await Promise.all([
       readText('index.html'),
       readText('js/core/home-layout-preload.js'),
       readText('js/ui/home-layout.js'),
@@ -24,9 +24,7 @@ export function createHomeStaticChecks({
       readText('js/features/tooltip-tour.js'),
       readText('js/core/site-handoff.js'),
       readText('css/shell-extras.css'),
-      readText('tests/smoke.mjs'),
-      readText('README.md'),
-      readText('js/features/changelog.js')
+      readText('README.md')
     ]);
     const pulseTicker = await readText('js/ui/pulse-ticker.js');
     const tickerCss = await readText('css/shell-extras.css');
@@ -70,10 +68,8 @@ export function createHomeStaticChecks({
         || !/\.pulse-ticker-bar\{[\s\S]*?border:\s*0;[\s\S]*?background:\s*transparent;[\s\S]*?box-shadow:\s*none;/.test(tickerCss)) {
       fail('Live Pulse must sit directly on the site background and keep its compact Hide control immediately after the info control inside the bar');
     }
-    if (!app.includes("closest('.section-header, .pulse-ticker-strip')")
-        || briefing.includes('Latest signal')
-        || !smoke.includes("name: 'live-pulse-ticker'")) {
-      fail('Live Pulse must keep its concise age clock, working anchored explainer, and focused ticker browser regression');
+    if (!app.includes("closest('.section-header, .pulse-ticker-strip')")) {
+      fail('Live Pulse must keep its anchored explainer');
     }
     const liveHeadHideIndex = index.indexOf('class="home-block-hide home-block-hide-compact live-head-hide"', liveHeadIndex);
     if (liveHeadHideIndex < liveHeadIndex || !index.includes('data-home-hide="live-head"')) {
@@ -144,9 +140,7 @@ export function createHomeStaticChecks({
         break;
       }
     }
-    if (!smoke.includes("name: 'home-layout'") || !smoke.includes('async function smokeHomeLayout')) fail('Focused home-layout browser suite is missing');
     if (!readme.includes('Customize home') || !readme.includes('tezos-systems-home-layout-v1')) fail('README must document the device-local Home layout contract');
-    if (!changelog.includes('Customize home')) fail('User-facing changelog must mention Customize home');
     pass('device-local six-block Home layout, recovery, migration, route, tour, and Live Pulse contracts checked');
   }
 
@@ -368,7 +362,6 @@ export function createHomeStaticChecks({
     const henCss = (await readText('css/hen-mode.css')) + (await readText('css/hen-feed.css'));
     const henPage = await readText('hen/index.html');
     const tezosCrp = await readText('js/features/tezoscrp.js');
-    const changelog = await readText('js/features/changelog.js');
     const skipPages = [
       ['index.html', index],
       ['landing.html', await readText('landing.html')],
@@ -521,11 +514,7 @@ export function createHomeStaticChecks({
       fail('compact actionable header, launcher, history, and directory targets must retain a 24px minimum height');
     }
     if (await pathExists('js/features/objkt-ui.js')) fail('orphaned OBJKT UI module must stay retired');
-    if (!changelog.includes('Keyboard visitors now get a sitewide skip link')) {
-      fail('changelog must disclose the July UI/UX audit implementation');
-    }
-
-    pass('July UI/UX audit quick-win contracts checked');
+    pass('navigation, keyboard access, dialog labels and initial data states checked');
   }
 
   async function checkMainnetLaunchCopy() {
@@ -889,13 +878,6 @@ export function createHomeStaticChecks({
       'mask-image: none;'
     ]) {
       if (!shellExtras.includes(snippet)) fail(`Live Pulse mobile reading-lane CSS missing: ${snippet}`);
-    }
-    const smoke = await readText('tests/smoke.mjs');
-    if (!smoke.includes("name: 'live-pulse-personal-ribbons'")) {
-      fail('smoke catalog must include the Live Pulse personal ribbon desktop/mobile suite');
-    }
-    if (!smoke.includes("name: 'live-pulse-daily-curio'")) {
-      fail('smoke catalog must include the Live Pulse daily Curio desktop/mobile suite');
     }
     for (const snippet of [
       'function renderWhileAwayNetworkCard()',

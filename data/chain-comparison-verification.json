@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-10-02T13:11:17.687Z",
-  "lastVerified": "2026-10-02",
+  "generatedAt": "2026-12-21T03:15:54.689Z",
+  "lastVerified": "2026-12-21",
   "policy": {
     "cadence": "monthly",
     "rule": "Every published static comparison number requires two distinct checks. Source disagreement or an ambiguous protocol transition fails without changing the last-good artifact.",
@@ -34,7 +34,7 @@
           "kind": "official-documentation",
           "source": "https://octez.tezos.com/docs/alpha/consensus.html",
           "observed": "6 seconds",
-          "contentSha256": "2d812f6ca8fcfeccf7f69beda095f5240a8ede2832191be6290c188c058c9e0c",
+          "contentSha256": "fe454921a2df523d10b5d49ef68c3b853d56e145a9d72205976ee808f1d2a5aa",
           "status": "verified"
         }
       ],
@@ -61,7 +61,7 @@
           "kind": "official-documentation",
           "source": "https://octez.tezos.com/docs/alpha/consensus.html",
           "observed": "2 confirmations × 6 seconds",
-          "contentSha256": "2d812f6ca8fcfeccf7f69beda095f5240a8ede2832191be6290c188c058c9e0c",
+          "contentSha256": "fe454921a2df523d10b5d49ef68c3b853d56e145a9d72205976ee808f1d2a5aa",
           "status": "verified"
         }
       ],
@@ -80,7 +80,7 @@
           "kind": "curated-repository-dataset",
           "source": "https://github.com/Primate411/tezos.systems/blob/main/data/protocol-data.json",
           "observed": "21 named upgrades",
-          "contentSha256": "510b7a812e9ec70a3d2ebfbc7a9572ff28eae467bbfa00aaa6e6c0e0c8f829e8",
+          "contentSha256": "f42a1f5bcb981a0a2620deb6d512b0d9efd536d930fc85af8ec6254d22c99d2e",
           "status": "verified"
         },
         {
@@ -88,7 +88,7 @@
           "kind": "source-native-indexer",
           "source": "https://api.tzkt.io/v1/protocols",
           "observed": "21 named upgrades",
-          "contentSha256": "bf262661b6ced00102045781b053cab7e3b6500edf1d5ffa23ccbbe9096b05ea",
+          "contentSha256": "f30804dc49eb29d5f57b32414a209cb0c064ce0ee1f3fe473e24d17faeffaa2e",
           "status": "verified"
         }
       ],
@@ -107,7 +107,7 @@
           "kind": "official-documentation",
           "source": "https://ethereum.org/developers/docs/blocks/",
           "observed": "12 seconds",
-          "contentSha256": "ae0fa6e61c0a769f0a1b616818ca3df87fb14d3becd9ce982f14f2ec7f5b1612",
+          "contentSha256": "4aa6e1b0d4064df8531c931c06dab178143f596e5b78333c4d1b659ea543c8a6",
           "status": "verified"
         },
         {
@@ -115,7 +115,7 @@
           "kind": "official-documentation",
           "source": "https://ethereum.org/developers/docs/consensus-mechanisms/pos/",
           "observed": "12 seconds",
-          "contentSha256": "b1489c66da72f2e15cac62c011617fcc35e983b17d773cc81a985321e57d2076",
+          "contentSha256": "b09fac23cc23c36b5cd40262b28577900be22c5ef9e4a5c054c18a112b21d033",
           "status": "verified"
         }
       ],
@@ -134,7 +134,7 @@
           "kind": "official-documentation",
           "source": "https://ethereum.org/roadmap/single-slot-finality/",
           "observed": "15 minutes",
-          "contentSha256": "224a3808ad74f126201bc1d44f3de73071084a4f5f92337843aeb78a1f8acb68",
+          "contentSha256": "9febfa5ee3d6fa0e3618d628fcb6921a32deb4926ff0d41c8a48cc37fa466bea",
           "status": "verified"
         },
         {
@@ -142,7 +142,7 @@
           "kind": "official-documentation",
           "source": "https://ethereum.org/ethereum-vs-bitcoin/",
           "observed": "15 minutes",
-          "contentSha256": "7ccbaf070b3d9a0d9b19ce488912e2959bd8944fc08cf39aa8f6fe7654c1b648",
+          "contentSha256": "07adbbba7437db1d828888ba8563855d205849e5486caf340dd567fe30a7f6e1",
           "status": "verified"
         }
       ],
@@ -152,24 +152,24 @@
       "id": "solana.blockTime",
       "chain": "solana",
       "metric": "blockTime",
-      "displayValue": "~0.4s",
-      "canonicalValue": 0.4,
+      "displayValue": "~0.2s",
+      "canonicalValue": 0.2,
       "unit": "seconds",
       "checks": [
         {
           "label": "Solana target slot duration",
           "kind": "official-documentation",
-          "source": "https://solana.com/developers/guides/advanced/confirmation",
-          "observed": "400 milliseconds",
-          "contentSha256": "138699b5b6b9c1712a98ba75a8498154a1aa5b7666833c08a879fa99f310bb2d",
+          "source": "https://raw.githubusercontent.com/solana-foundation/solana-com/main/apps/docs/content/docs/en/defi/finality.mdx",
+          "observed": "200 milliseconds",
+          "contentSha256": "bff4c09c0317865f7b7c571579add1ec500a0b30b0dfe8bbbfd66ddf62557881",
           "status": "verified"
         },
         {
-          "label": "Current TowerBFT status before Alpenglow activation",
+          "label": "SIMD-0525 rollout announcement",
           "kind": "official-documentation",
-          "source": "https://solana.com/upgrades/alpenglow",
-          "observed": "400 milliseconds",
-          "contentSha256": "dd38aedf950981c18d4240525816aabd0b72c4e34cc67bffcb7022b9c3399cd1",
+          "source": "https://raw.githubusercontent.com/solana-foundation/solana-com/main/apps/media/content/links/200ms-slot-targets-went-live-completing-anza-s-simd-0525-rollout.mdx",
+          "observed": "200 milliseconds",
+          "contentSha256": "7df5c836f18cd17183f8d80315788c82ab44444fba8d8ed6fe8262cab365a6e7",
           "status": "verified"
         }
       ],
@@ -179,24 +179,24 @@
       "id": "solana.finality",
       "chain": "solana",
       "metric": "finality",
-      "displayValue": "~12.8s",
-      "canonicalValue": 12.8,
+      "displayValue": "~0.15s",
+      "canonicalValue": 0.15,
       "unit": "seconds",
       "checks": [
         {
-          "label": "Current TowerBFT finality status",
+          "label": "Alpenglow mainnet finality target",
           "kind": "official-documentation",
-          "source": "https://solana.com/upgrades/alpenglow",
-          "observed": "12.8 seconds",
-          "contentSha256": "dd38aedf950981c18d4240525816aabd0b72c4e34cc67bffcb7022b9c3399cd1",
+          "source": "https://raw.githubusercontent.com/solana-foundation/solana-com/main/apps/media/content/upgrades/alpenglow.mdx",
+          "observed": "0.15 seconds",
+          "contentSha256": "05d4e674e6aafd046d4fda22011e44761a720702c101d160f3a529be57f9fad4",
           "status": "verified"
         },
         {
-          "label": "Finalized lag derived from documented slots",
+          "label": "Documented mainnet finalization",
           "kind": "official-documentation",
-          "source": "https://solana.com/developers/guides/advanced/confirmation",
-          "observed": "32 slots × 400 milliseconds",
-          "contentSha256": "138699b5b6b9c1712a98ba75a8498154a1aa5b7666833c08a879fa99f310bb2d",
+          "source": "https://raw.githubusercontent.com/solana-foundation/solana-com/main/apps/docs/content/docs/en/defi/finality.mdx",
+          "observed": "0.15 seconds",
+          "contentSha256": "bff4c09c0317865f7b7c571579add1ec500a0b30b0dfe8bbbfd66ddf62557881",
           "status": "verified"
         }
       ],
@@ -215,7 +215,7 @@
           "kind": "official-documentation",
           "source": "https://docs.cardano.org/about-cardano/explore-more/cardano-network",
           "observed": "20 seconds",
-          "contentSha256": "d58396f2ffe0621999086d82761612ed8c0acb35001f3e34e67d19a10c4b4678",
+          "contentSha256": "6dd5263d573d6751ded22ca4cbaab05b0a536335ea02691c587623910809f475",
           "status": "verified"
         },
         {
@@ -223,7 +223,7 @@
           "kind": "official-documentation",
           "source": "https://docs.cardano.org/about-cardano/explore-more/time",
           "observed": "20 seconds",
-          "contentSha256": "90213b74d45b454b901c502f36630f441aeb0becc154b201017d5bdf4cfa976d",
+          "contentSha256": "929cc36116807d6ced4742bde5051645cba0ade0971e059e77fb4b9165344aeb",
           "status": "verified"
         }
       ],
@@ -242,20 +242,20 @@
           "kind": "official-documentation",
           "source": "https://dev.algorand.co/concepts/transactions/blocks/",
           "observed": "2.82 seconds average",
-          "contentSha256": "4a8ce537afbf1a546c4d0e1337f4652f5aa80552bc5ebda9d27fcbaf95af6118",
+          "contentSha256": "29b8a1fcb6b2886e65d6e70c2cd6cb546d137d5e74117113acd3a0b270af577a",
           "status": "verified"
         },
         {
           "label": "Recent Algorand mainnet timestamp window",
           "kind": "source-native-on-chain-sample",
-          "source": "https://mainnet-api.algonode.cloud/v2/blocks/65601316",
-          "observed": "2.758 seconds across rounds 65601196–65601316",
-          "contentSha256": "5a2fc8cf1c2c72ed0842cd12597bc8f928e343ea3241e98e346d523296481b38",
+          "source": "https://mainnet-api.algonode.cloud/v2/blocks/68078517",
+          "observed": "2.842 seconds across rounds 68078397–68078517",
+          "contentSha256": "95848b65fbe81b2186352716ec0201c3665e5e9e1320fd256b3a8d10bc18bbd1",
           "status": "verified",
           "evidenceSources": [
             "https://mainnet-api.algonode.cloud/v2/status",
-            "https://mainnet-api.algonode.cloud/v2/blocks/65601196",
-            "https://mainnet-api.algonode.cloud/v2/blocks/65601316"
+            "https://mainnet-api.algonode.cloud/v2/blocks/68078397",
+            "https://mainnet-api.algonode.cloud/v2/blocks/68078517"
           ]
         }
       ],
@@ -274,20 +274,20 @@
           "kind": "official-documentation",
           "source": "https://dev.algorand.co/concepts/transactions/blocks/",
           "observed": "2.82 seconds average block finality",
-          "contentSha256": "4a8ce537afbf1a546c4d0e1337f4652f5aa80552bc5ebda9d27fcbaf95af6118",
+          "contentSha256": "29b8a1fcb6b2886e65d6e70c2cd6cb546d137d5e74117113acd3a0b270af577a",
           "status": "verified"
         },
         {
           "label": "Recent finalized mainnet timestamp window",
           "kind": "source-native-on-chain-sample",
-          "source": "https://mainnet-api.algonode.cloud/v2/blocks/65601316",
-          "observed": "2.758 seconds across rounds 65601196–65601316",
-          "contentSha256": "5a2fc8cf1c2c72ed0842cd12597bc8f928e343ea3241e98e346d523296481b38",
+          "source": "https://mainnet-api.algonode.cloud/v2/blocks/68078517",
+          "observed": "2.842 seconds across rounds 68078397–68078517",
+          "contentSha256": "95848b65fbe81b2186352716ec0201c3665e5e9e1320fd256b3a8d10bc18bbd1",
           "status": "verified",
           "evidenceSources": [
             "https://mainnet-api.algonode.cloud/v2/status",
-            "https://mainnet-api.algonode.cloud/v2/blocks/65601196",
-            "https://mainnet-api.algonode.cloud/v2/blocks/65601316"
+            "https://mainnet-api.algonode.cloud/v2/blocks/68078397",
+            "https://mainnet-api.algonode.cloud/v2/blocks/68078517"
           ]
         }
       ],

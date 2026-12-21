@@ -438,7 +438,8 @@ function renderChart(series, label) {
 }
 
 function priceHistoryModel(rows, rangeId) {
-    const points = downsample(pointsForRange(rows, 'value', rangeId), 240);
+    // The history is already bounded to daily closes. Draw every close, including single-day extrema.
+    const points = pointsForRange(rows, 'value', rangeId);
     if (points.length < 2) return null;
     const values = points.map((point) => point.value);
     const first = points[0];
@@ -861,7 +862,7 @@ function renderSystem(snapshot) {
                 ${panel('Etherlink average gas price', 'Gas market', l2GasChart, `${range} · gwei per unit of gas`)}
             </div>
             <div class="capital-proof-grid" style="margin-top:12px">
-                <article class="capital-proof-card"><h4>Live Etherlink gas oracle</h4><dl><dt>Slow</dt><dd>${escapeHtml(formatGwei(gasPrices.slow))}</dd><dt>Average</dt><dd>${escapeHtml(formatGwei(gasPrices.average))}</dd><dt>Fast</dt><dd>${escapeHtml(formatGwei(gasPrices.fast))}</dd></dl><p>Current Blockscout tiers; the historical chart uses completed daily averages.</p></article>
+                <article class="capital-proof-card"><h4>Etherlink gas oracle</h4><dl><dt>Slow</dt><dd>${escapeHtml(formatGwei(gasPrices.slow))}</dd><dt>Average</dt><dd>${escapeHtml(formatGwei(gasPrices.average))}</dd><dt>Fast</dt><dd>${escapeHtml(formatGwei(gasPrices.fast))}</dd></dl><p>Blockscout tiers observed ${escapeHtml(formatTimestamp(l2Counters.observedAt))}. The chart uses completed daily averages.</p></article>
                 <article class="capital-proof-card"><h4>No fictional combined total</h4><p>L1 totals are fees gathered into indexed blocks. L2 totals are XTZ spent on EVM gas. The Chamber aligns their clocks and units without adding them into a synthetic one-system number.</p></article>
                 <article class="capital-proof-card"><h4>Coverage follows the receipts</h4><p>L1 history is intentionally bounded to ${escapeHtml(String(tzFees.coverage?.days || 0))} completed UTC days. Etherlink’s public stats service supplies the longer daily fee and gas series selected by the room range.</p></article>
             </div>
@@ -1067,7 +1068,7 @@ function freshnessPresentation(snapshot) {
 }
 
 function syncCapitalFreshness(snapshot) {
-    setChamberReadingState(document.getElementById('capital-chamber-body'), lastRefreshError || freshnessPresentation(snapshot).stale ? 'watch' : 'snapshot');
+    setChamberReadingState(document.getElementById('capital-chamber-body'), capitalState(snapshot));
     syncSnapshotStatus(document.getElementById('capital-chamber-body'), savedSnapshot, lastRefreshError);
     const presentation = freshnessPresentation(snapshot);
     const freshness = document.getElementById('capital-freshness');
@@ -1080,19 +1081,51 @@ function syncCapitalFreshness(snapshot) {
     if (entrySource && entrySource.textContent !== entryLabel) entrySource.textContent = entryLabel;
 }
 
+function capitalState(snapshot) {
+    const primary = { markets: 'coingecko', assets: 'defillama', art: 'objkt', system: 'defillama' }[currentView];
+    return freshnessPresentation(snapshot).stale || snapshot.sources?.[primary]?.status !== 'ok' ? 'watch' : 'snapshot';
+}
+
 function capitalHeaderMeta(snapshot) {
+    if (currentView === 'markets') return 'XTZ · CoinGecko daily closes and exchange tickers';
+    if (currentView === 'assets') return 'Protocol coverage by layer · Etherlink asset registries';
+    if (currentView === 'art') return 'Tezos L1 · OBJKT marketplace activity';
     const tezos = chain(snapshot, 'tezos');
     const etherlink = chain(snapshot, 'etherlink');
     return `L1 DeFi TVL ${formatUsd(tezos.tvl?.currentUsd)} · L2 DeFi TVL ${formatUsd(etherlink.tvl?.currentUsd)} · generated proofbook`;
 }
 
 function capitalReading(snapshot) {
+    const view = { key: 'capital', state: capitalState(snapshot) };
+    if (currentView === 'markets') {
+        const coin = snapshot.markets?.xtz?.coin || {};
+        return renderChamberVerdict({ ...view,
+            sentence: `XTZ · ${formatUsd(coin.currentPriceUsd, false)} · ${formatPct(coin.change24hPct, { signed: true })} over 24 hours`,
+            note: priceFreshnessLabel(snapshot)
+        });
+    }
+    if (currentView === 'assets') {
+        return renderChamberVerdict({ ...view,
+            sentence: `${formatNumber(protocolRows(snapshot).length)} protocol listings across Tezos L1 and Etherlink.`,
+            note: 'A protocol can appear on both layers. Asset registry entries are separate from issuer evidence.',
+            receipts: [['Tezos L1', formatNumber(chain(snapshot, 'tezos').protocols?.length)], ['Etherlink', formatNumber(chain(snapshot, 'etherlink').protocols?.length)]]
+        });
+    }
+    if (currentView === 'art') {
+        const markets = snapshot.art?.marketplaces || [];
+        const total = key => sum(markets.map(row => row[key]), { requireAll: true });
+        return renderChamberVerdict({ ...view,
+            sentence: `Tezos art · ${snapshot.art?.windowDays || 30} days across ${markets.length} indexed marketplace groups.`,
+            note: 'Gross sales can count the same participant more than once.',
+            receipts: [['Gross volume', formatXtz(total('volumeXtz'))], ['Sales', formatNumber(total('salesCount'))]]
+        });
+    }
     const tezos = chain(snapshot, 'tezos');
     const etherlink = chain(snapshot, 'etherlink');
-    const l1 = Number(tezos.tvl?.currentUsd);
-    const l2 = Number(etherlink.tvl?.currentUsd);
+    const l1 = numeric(tezos.tvl?.currentUsd);
+    const l2 = numeric(etherlink.tvl?.currentUsd);
     const both = Number.isFinite(l1) && Number.isFinite(l2);
-    return renderChamberVerdict({ key: 'capital', state: lastRefreshError || freshnessPresentation(snapshot).stale ? 'watch' : 'snapshot',
+    return renderChamberVerdict({ ...view,
         sentence: both
             ? `${formatUsd(l1 + l2)} sits in tracked DeFi across Tezos L1 (${formatUsd(l1)}) and Etherlink (${formatUsd(l2)}).`
             : 'Tezos L1 and Etherlink DeFi value is shown side by side as each source returns it.',
@@ -1113,12 +1146,9 @@ function renderChamber(snapshot) {
                 title: 'Capital Chamber',
                 titleId: 'capital-title',
                 chips: `${renderChamberChip(freshness.stale ? 'Stale proofbook' : 'Proofbook', { tone: freshness.stale ? 'historical' : 'live' })}<span class="capital-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="capital-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
-                summary: 'Tezos L1 and Etherlink capital, kept semantically separate',
                 meta: escapeHtml(capitalHeaderMeta(snapshot)),
                 className: 'chamber-anim-fade'
             })}
-            ${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}
-
         </div><div class="capital-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Capital Chamber views">
                 ${VIEWS.map((item) => `<button class="capital-tab market-room-tab chamber-tab" id="capital-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="capital-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-capital-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}
             </div>
@@ -1130,6 +1160,7 @@ function renderChamber(snapshot) {
             </div>
             <div class="market-room-view-content" id="capital-view-content" data-quiet-key="capital-view-content">${renderView(snapshot)}</div>
         </section>
+        ${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}
         ${renderChamberGuide('capital')}
     `;
 }

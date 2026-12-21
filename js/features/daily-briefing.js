@@ -8,6 +8,7 @@ import { API_URLS, MAINNET_LAUNCH } from '../core/config.js';
 import { fetchNftPulse } from '../core/objkt-sales.mjs';
 import { loadDataAsset } from '../core/data-assets.js';
 import { getTezosUptimeAnniversary } from '../core/anniversary.js';
+import { proposalInfo } from '../core/proposal-race.mjs';
 import { CANONICAL_UPGRADE_COUNT } from '../core/protocol-count.js';
 import { escapeHtml } from '../core/utils.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
@@ -2125,7 +2126,9 @@ function governancePeriodSignal(stats = {}) {
     adoption: 'Adoption'
   };
   const period = periodLabels[kind] || String(stats.votingPeriod || 'Governance');
-  const proposal = String(stats.govProposalName || (hasActiveProposalLabel(stats.proposal) ? stats.proposal : latest?.proposal) || '').trim();
+  const rawProposal = String(stats.govProposalName || (hasActiveProposalLabel(stats.proposal) ? stats.proposal : latest?.proposal) || '').trim();
+  const proposal = proposalInfo(rawProposal)?.name ||
+    (/^P[1-9A-HJ-NP-Za-km-z]{50}$/.test(rawProposal) ? rawProposal.slice(0, 10) + '…' : rawProposal);
   const historyDaysLeft = Math.max(0, Math.ceil((Date.parse(latest?.period_end || '') - Date.now()) / DAY_MS));
   const daysLeft = Number.isFinite(historyDaysLeft)
     ? historyDaysLeft

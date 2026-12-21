@@ -381,14 +381,35 @@ export function createToolsSmokeSuites({
     assert(bakerBreakdownText.includes('External-staker edge (0% kept)') && bakerBreakdownText.includes('Delegation (keep 100% of rewards)'), `feature workflows calculator should preserve valid 0% assumptions: ${bakerBreakdownText}`);
     log('ok - feature workflow: calculator modes');
 
-    await clickFeatureLauncher(page, '#price-intel-toggle');
+    // A same-document navigation can deliver two route events before the lazy module loads.
+    await page.evaluate(() => { location.hash = 'price'; });
     await page.locator('#price-intelligence').waitFor({ state: 'visible', timeout: 10000 });
     await expectCount(page, '#price-intelligence .pi-card', 1, 'feature workflows price intelligence card');
+    await page.locator('#pi-btn-higher').waitFor();
+    const marketStats = await page.locator('.pi-stats-row').innerText();
+    assert(marketStats.includes('27.6%') && marketStats.includes('12.7%'), 'price must reuse the available dashboard rates');
+    await clickFeatureLauncher(page, '#price-intel-toggle');
+    await page.locator('#price-intelligence').waitFor({ state: 'hidden' });
+    await clickFeatureLauncher(page, '#price-intel-toggle');
+    await page.locator('#pi-btn-higher').waitFor();
+    const current = await page.evaluate(async () => {
+      const { updatePriceIntelligence } = await import('/js/features/price-intelligence.js');
+      updatePriceIntelligence({cycle: 1201}, 0.45);
+      updatePriceIntelligence({cycle: 1202}, 1.125);
+      return document.querySelector('.pi-narrative').textContent;
+    });
+    assert(current.includes('1.125') && !/248 bakers|99.0%|27.8%/.test(current), 'quote and narrative agree without made-up network context');
     await page.locator('#pi-btn-higher').click();
     await expectClassContains(page.locator('#pi-btn-higher'), 'active-higher', 'feature workflows price prediction');
     await page.locator('#pi-alert-price').fill('0.90');
     await page.locator('#pi-alert-set').click();
     await page.waitForFunction(() => document.querySelector('.pi-alert-count')?.textContent?.trim() === '1/5 active', null, { timeout: 5000 });
+    const saved = await page.evaluate(() => [
+      JSON.parse(localStorage.getItem('tezos-systems-predictions')).at(-1),
+      JSON.parse(localStorage.getItem('tezos-systems-price-alerts')).at(-1)
+    ]);
+    assert(saved[0].priceAt === 1.125 && saved[0].cycle === 1202 && saved[1].direction === 'below',
+      'prediction and alert must use the newest price and cycle');
     log('ok - feature workflow: price intelligence');
 
     await clickFeatureLauncher(page, '#comparison-toggle');
@@ -407,9 +428,6 @@ export function createToolsSmokeSuites({
     await page.locator('#whale-watch-modal .chamber-close').click();
     log('ok - feature workflow: Whale Watch Chamber');
 
-    await page.evaluate(() => {
-      window.__featureWorkflowCycleOpenCue = document.querySelector('#cycle-history-entry-card [aria-label="Open Cycle History Chamber"]');
-    });
     await clickFeatureLauncher(page, '#history-btn');
     await page.locator('#history-modal[aria-hidden="false"]').waitFor({ state: 'attached', timeout: 10000 });
     await expectCount(page, '#history-modal .time-range-btn', 4, 'feature workflows history ranges');
@@ -437,28 +455,14 @@ export function createToolsSmokeSuites({
     await expectShareModal(page, 'feature workflows historical data share', issues);
     await page.keyboard.press('Escape');
     await page.locator('#history-modal[aria-hidden="true"]').waitFor({ state: 'attached', timeout: 5000 });
-    await page.waitForFunction(() => document.activeElement === window.__featureWorkflowCycleOpenCue, null, { timeout: 2000 });
-    const historyFocusState = await page.evaluate(() => {
-      const active = document.activeElement;
-      const rect = active?.getBoundingClientRect?.();
-      return {
-        ariaLabel: active?.getAttribute?.('aria-label') || '',
-        connected: Boolean(active?.isConnected),
-        exactLauncher: active === window.__featureWorkflowCycleOpenCue,
-        id: active?.id || '',
-        tag: active?.tagName || '',
-        className: typeof active?.className === 'string' ? active.className : '',
-        visible: Boolean(rect && rect.width > 0 && rect.height > 0)
-      };
-    });
-    assert(
-      historyFocusState.exactLauncher
-        && historyFocusState.connected
-        && historyFocusState.tag === 'BUTTON'
-        && historyFocusState.ariaLabel === 'Open Cycle History Chamber'
-        && historyFocusState.visible,
-      `feature workflows history Escape should restore focus to the exact connected Open button ${JSON.stringify(historyFocusState)}`
-    );
+    // This journey opened History from Explore. The tile can be created lazily
+    // or hidden in a collapsed category. The dedicated keyboard journey in
+    // activity.mjs checks exact node identity when the tile itself was used.
+    await page.locator([
+      '#history-btn:focus',
+      '#features-gear:focus',
+      '#cycle-history-entry-card button[aria-label="Open Cycle History Chamber"]:focus'
+    ].join(', ')).waitFor({ state: 'visible', timeout: 2000 });
     log('ok - feature workflow: Cycle History Chamber');
 
     await page.evaluate(() => {

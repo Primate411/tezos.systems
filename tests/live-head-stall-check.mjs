@@ -43,9 +43,13 @@ function createDetector() {
         'liveHeadStallLatchedLevel', 'liveHeadResumePendingLevel'].map(extract).join('\n')}
         ${formatter}
         ${functionSource('confirmLiveHeadObservation')}
+        ${functionSource('headObservationState')}
         ${functionSource('updateLiveHeadStallAlert')}
-        ({ confirm: confirmLiveHeadObservation, update: updateLiveHeadStallAlert })
-    `, { Date: Clock, document: { getElementById: node }, formatCount: String, openNetworkHealthChamber() {} });
+        const chamberReadDelayed = false;
+        ${functionSource('chamberStatus')}
+        ${functionSource('healthVerdict')}
+        ({ confirm: confirmLiveHeadObservation, update: updateLiveHeadStallAlert, verdict: healthVerdict })
+    `, { Date: Clock, document: { getElementById: node }, formatCount: String, formatSeconds: String, openNetworkHealthChamber() {} });
     return {
         ...detector, node,
         advance(milliseconds) { now += milliseconds; },
@@ -57,7 +61,10 @@ function createDetector() {
 for (const [age, expected] of [[0, 'live'], [17999, 'live'], [18000, 'delayed'], [23999, 'delayed'], [24000, 'stalled']]) {
     const detector = createDetector();
     const head = detector.head(age);
+    Object.assign(head, { timing: { avgSeconds: 6, maxRound: 0 }, summary: { score: 99.99 }, missedBlocks: [] });
+    assert.equal(detector.verdict(head).label, 'Source delayed', 'A cached sample cannot establish current health');
     detector.confirm(head);
+    assert.equal(detector.verdict(head).label, { live: 'Healthy', delayed: 'Delayed', stalled: 'Stalled' }[expected]);
     detector.update(head);
     assert.equal(detector.state(), expected, `confirmed head age ${age}ms`);
     assert.equal(detector.node('[data-live-head-alert-label]').textContent === 'CHAIN STALLED', expected === 'stalled');

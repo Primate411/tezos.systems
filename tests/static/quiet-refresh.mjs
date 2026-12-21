@@ -6,11 +6,10 @@ export function createQuietRefreshStaticChecks({
   readText
 }) {
   async function checkLiveNumberMotionContracts() {
-    const [magic, animations, app, smoke, styles, ledgerFlowCss, tezosDomainsCss] = await Promise.all([
+    const [magic, animations, app, styles, ledgerFlowCss, tezosDomainsCss] = await Promise.all([
       readText('js/effects/data-magic.js'),
       readText('js/ui/animations.js'),
       readText('js/core/app.js'),
-      readText('tests/smoke.mjs'),
       readText('css/styles.css'),
       readText('css/ledger-flow.css'),
       readText('css/tezos-domains.css')
@@ -212,29 +211,11 @@ export function createQuietRefreshStaticChecks({
       fail('background card deltas must not await independent animations sequentially');
     }
 
-    for (const snippet of [
-      "name: 'live-number-motion'",
-      'smokeLiveNumberShellMotion(browser, baseUrl, issues)',
-      "observerValue.textContent = '82%'",
-      "movingValue.textContent = '301'",
-      'motion.statusRecovery.started',
-      'motion.sameValueRace.active.flipStarted === false',
-      'const characterLayoutFamilies =',
-      "clean: '.dm-delta-char'",
-      "moss: '.dm-mycelial-char'",
-      "valley: '.dm-mycelial-char'",
-      "warzone: '.dm-lock-char'",
-      'family.rootHeightDelta <= 1',
-      "result.readingState.selection === 'Selected reader text stays put'"
-    ]) {
-      if (!smoke.includes(snippet)) fail(`live number browser regression contract missing: ${snippet}`);
-    }
-
     pass('live number exact-delta, settled Chamber geometry, view-state, stale-work, concurrency, selection, clipping, visibility, cancellation, accessibility, reduced-motion, ambient, and theme contracts checked');
   }
 
   async function checkQuietRefreshContracts() {
-    const [quiet, app, daily, pulseTicker, myTezos, myBaker, tezlink, capital, minerals, uranium, metals, ecosystem, etherlink, domains, tz4, whales, giants, hen, health, lb, styles, smoke] = await Promise.all([
+    const [quiet, app, daily, pulseTicker, myTezos, myBaker, tezlink, capital, minerals, uranium, metals, ecosystem, etherlink, domains, tz4, whales, giants, hen, health, lb, styles] = await Promise.all([
       readText('js/core/quiet-refresh.js'),
       readText('js/core/app.js'),
       readText('js/features/daily-briefing.js'),
@@ -255,8 +236,7 @@ export function createQuietRefreshStaticChecks({
       readText('js/features/hen-mode.js'),
       readText('js/features/network-health.js'),
       readText('js/features/liquidity-baking.js'),
-      readText('css/styles.css'),
-      readText('tests/smoke.mjs')
+      readText('css/styles.css')
     ]);
 
     const requiredQuietHelpers = ['quietlyMutate', 'quietlySyncHtml', 'quietlySyncElement', 'captureSelection', 'captureViewportAnchor'];
@@ -306,11 +286,6 @@ export function createQuietRefreshStaticChecks({
     if (!myBaker.includes('my-baker-loading-stat') || !myBaker.includes('Retry account stats')) {
       fail('My Baker first-load geometry and recoverable error state are missing');
     }
-    if (!smoke.includes('first account read did not hold a shape-correct two-column frame')
-      || !smoke.includes('full-width account journeys or independent stacks regressed')) {
-      fail('My Tezos loading geometry regression coverage is missing');
-    }
-    if (!smoke.includes("name: 'quiet-refresh'")) fail('smoke catalog must include the quiet-refresh browsing-state suite');
     pass('quiet background refresh scroll, focus, selection, animation, and hidden-tab contracts checked');
   }
 

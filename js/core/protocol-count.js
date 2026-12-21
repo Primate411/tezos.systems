@@ -18,10 +18,10 @@ function protocolCode(protocol) {
     return Number.isFinite(parsed) ? parsed : null;
 }
 
-function isParisCFollowUp(protocol) {
+function isFollowUp(protocol) {
     const name = protocolName(protocol).toLowerCase();
     const hash = protocolHash(protocol);
-    return PARIS_C_NAMES.has(name) || PARIS_C_HASH_PREFIXES.some((prefix) => hash.startsWith(prefix));
+    return name === 'ushuaia2' || hash.startsWith('PtUSHuaiA2') || PARIS_C_NAMES.has(name) || PARIS_C_HASH_PREFIXES.some((prefix) => hash.startsWith(prefix));
 }
 
 function sameProtocol(left, right) {
@@ -45,7 +45,7 @@ export function countsAsProtocolUpgrade(protocol) {
     if (!protocol) return false;
     if (protocol.countsAsUpgrade === false) return false;
     if (protocol.countsAsSelfAmendment === false) return false;
-    if (isParisCFollowUp(protocol)) return false;
+    if (isFollowUp(protocol)) return false;
 
     const code = protocolCode(protocol);
     if (code !== null && code < 4) return false;
@@ -77,8 +77,8 @@ export function getProtocolUpgradeOrdinal(protocol, protocols = []) {
 
     const code = protocolCode(protocol);
     if (code === null || code < 4) return null;
-    const parisCAdjustment = code > PARIS_C_PROTOCOL_NUMBER ? 1 : 0;
-    return Math.max(1, code - 3 - parisCAdjustment);
+    const followUps = Number(code > PARIS_C_PROTOCOL_NUMBER) + Number(code > 26);
+    return Math.max(1, code - 3 - followUps);
 }
 
 export function formatProtocolUpgradeOrdinal(protocol, protocols = []) {

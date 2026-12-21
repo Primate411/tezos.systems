@@ -107,7 +107,7 @@ async function fetchData() {
     periodEl.classList.remove('loading');
     progressEl.style.width = pct.toFixed(1) + '%';
     setWidgetText(progStartEl, pct.toFixed(0) + '%');
-    setWidgetText(progEndEl, 'Ends Epoch ' + epoch);
+    setWidgetText(progEndEl, (last - level).toLocaleString('en-US') + ' blocks left');
     setWidgetText(cycleInfoEl, 'Epoch ' + epoch + ' · Period ' + index);
   };
 }

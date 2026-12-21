@@ -5,6 +5,7 @@ import { requestChamberClose, bindChamberVisibility } from '../ui/chamber-access
  * Atomic L2 rollup surface backed by current mainnet L2 data sources.
  */
 
+import { ETHERLINK_ROLLUP_ADDRESS } from '../core/block-story.mjs';
 import { API_URLS } from '../core/config.js';
 import { escapeHtml, formatFreshnessStamp, setDataFreshnessState } from '../core/utils.js';
 import { fetchWithRetry } from '../core/api.js';
@@ -51,6 +52,7 @@ async function rpcCall(method, params = []) {
 }
 
 function toNumber(value) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
     const number = Number(value);
     return Number.isFinite(number) ? number : null;
 }
@@ -246,7 +248,7 @@ function normalizeStats(stats, txPayload, rpcResults, chainTvls, protocols) {
         updatedAt: Date.now(),
         tvl: chainTvls.l2Tvl ?? toNumber(stats?.tvl),
         tezosTvl: chainTvls.l1Tvl,
-        tvlShare: chainTvls.l2Tvl && chainTvls.l1Tvl ? (chainTvls.l2Tvl / (chainTvls.l2Tvl + chainTvls.l1Tvl)) * 100 : null,
+        tvlShare: Number.isFinite(chainTvls.l2Tvl) && Number.isFinite(chainTvls.l1Tvl) && chainTvls.l2Tvl + chainTvls.l1Tvl > 0 ? (chainTvls.l2Tvl / (chainTvls.l2Tvl + chainTvls.l1Tvl)) * 100 : null,
         transactionsToday: toNumber(stats?.transactions_today),
         totalTransactions: toNumber(stats?.total_transactions),
         totalAddresses: toNumber(stats?.total_addresses),
@@ -278,10 +280,12 @@ function normalizeChartRows(payload, valueKeys = ['value', 'transactions', 'coun
             const valueKey = valueKeys.find((key) => row[key] !== undefined);
             return {
                 date: row.date || row.timestamp || row.day,
+                approximate: row.is_approximate === true,
                 value: valueKey ? toNumber(row[valueKey]) : null
             };
         })
         .filter((row) => row.date && row.value !== null)
+        .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
         .slice(-30);
 }
 
@@ -301,24 +305,27 @@ function normalizeTokens(payload) {
 
 function normalizeAnchor(payload) {
     const rows = Array.isArray(payload) ? payload : Array.isArray(payload?.items) ? payload.items : [];
-    const anchor = rows[0] || payload || null;
-    if (!anchor || Array.isArray(anchor)) return null;
+    const anchor = rows.find((row) => row?.address === ETHERLINK_ROLLUP_ADDRESS);
+    if (!anchor) return null;
     return {
-        address: anchor.address || anchor.hash || anchor.rollup || anchor.smart_rollup || '',
-        level: toNumber(anchor.lastCommitmentLevel ?? anchor.last_commitment_level ?? anchor.lastActivity ?? anchor.lastLevel),
+        address: anchor.address,
+        commitment: typeof anchor.lastCommitment === 'string' ? anchor.lastCommitment : null,
+        level: toNumber(anchor.lastCommitmentLevel ?? anchor.last_commitment_level),
         inboxLevel: toNumber(anchor.inboxLevel ?? anchor.inbox_level),
         updatedAt: anchor.lastActivityTime || anchor.timestamp || anchor.updatedAt || null
     };
 }
 
 function trendDelta(rows, key = 'value') {
-    if (!rows?.length) return null;
+    if (!rows || rows.length < 2) return null;
     const first = rows[0]?.[key];
     const last = rows[rows.length - 1]?.[key];
     if (!Number.isFinite(first) || !Number.isFinite(last)) return null;
     return {
         first,
         last,
+        observations: rows.length,
+        approximate: Boolean(rows[0].approximate || rows.at(-1).approximate),
         absolute: last - first,
         pct: first ? ((last - first) / first) * 100 : null
     };
@@ -326,7 +333,7 @@ function trendDelta(rows, key = 'value') {
 
 function formatDirectionDelta(delta, fallback = 'tracking') {
     if (!Number.isFinite(delta?.pct)) return fallback;
-    return `${delta.pct >= 0 ? '+' : ''}${delta.pct.toFixed(1)}%`;
+    return `${delta.approximate ? '≈' : ''}${delta.pct >= 0 ? '+' : ''}${delta.pct.toFixed(1)}%`;
 }
 
 function renderTrendMetric(label, delta, fallback) {
@@ -337,6 +344,11 @@ function renderTrendMetric(label, delta, fallback) {
             <strong${hasDelta ? '' : ' class="muted"'}>${escapeHtml(formatDirectionDelta(delta, fallback))}</strong>
         </div>
     `;
+}
+
+function activeAccountsUrl(now = Date.now()) {
+    const day = (daysAgo) => new Date(now - daysAgo * 86400000).toISOString().slice(0, 10);
+    return new URL(`/stats-service/api/v1/lines/activeAccounts?resolution=DAY&from=${day(30)}&to=${day(1)}`, EXPLORER).href;
 }
 
 async function fetchTezlinkData({ force = false } = {}) {
@@ -351,9 +363,9 @@ async function fetchTezlinkData({ force = false } = {}) {
         rpcCall('eth_gasPrice'),
         fetchJson(`${DEFILLAMA}/v2/historicalChainTvl/${CHAIN_NAME}`),
         fetchJson(`${EXPLORER}/stats/charts/transactions`),
-        fetchJson(`${EXPLORER}/stats/charts/active-accounts`),
+        fetchJson(activeAccountsUrl()),
         fetchJson(`${EXPLORER}/tokens?type=ERC-20&sort=holders_count&order=desc`),
-        fetchJson(`${TZKT}/smart_rollups?limit=5&sort.desc=lastActivity`)
+        fetchJson(`${TZKT}/smart_rollups?address=${ETHERLINK_ROLLUP_ADDRESS}&limit=1`)
     ]);
 
     const chains = chainsResult.status === 'fulfilled' ? chainsResult.value : [];
@@ -368,15 +380,15 @@ async function fetchTezlinkData({ force = false } = {}) {
         gasPrice: gasResult.status === 'fulfilled' ? gasResult.value : null
     }, chainTvls, protocols);
     data.tvlHistory = tvlHistoryResult.status === 'fulfilled' ? normalizeTvlHistory(tvlHistoryResult.value) : [];
-    data.txHistory = txChartResult.status === 'fulfilled' ? normalizeChartRows(txChartResult.value, ['transactions', 'value', 'count']) : [];
-    data.activeAccountsHistory = activeAccountsResult.status === 'fulfilled'
-        ? normalizeChartRows(activeAccountsResult.value, ['active_accounts', 'accounts', 'value', 'count'])
+    data.txHistory = txChartResult.status === 'fulfilled' ? normalizeChartRows(txChartResult.value, ['transactions_count', 'transactions', 'value', 'count']) : [];
+    data.activeAccountsHistory = activeAccountsResult.status === 'fulfilled' && activeAccountsResult.value?.info?.id === 'activeAccounts'
+        ? normalizeChartRows(activeAccountsResult.value.chart, ['value'])
         : [];
     data.tokens = tokensResult.status === 'fulfilled' ? normalizeTokens(tokensResult.value) : [];
     data.anchor = anchorResult.status === 'fulfilled' ? normalizeAnchor(anchorResult.value) : null;
     data.gasPrices = stats?.gas_prices || {};
 
-    if (!data.tvl && !data.transactionsToday && !data.totalTransactions && !data.totalAddresses && !data.txs.length) {
+    if (![data.tvl, data.transactionsToday, data.totalTransactions, data.totalAddresses, data.rpcHead].some(Number.isFinite) && !data.txs.length) {
         throw new Error('Tezos X data unavailable');
     }
 
@@ -399,7 +411,7 @@ function renderEntryTape(txs) {
 function renderEntryMetrics(data) {
     return `
         <div class="tezlink-entry-metric">
-            <span>24h tx</span>
+            <span>Tx today</span>
             <strong>${compactNumber(data.transactionsToday)}</strong>
         </div>
         <div class="tezlink-entry-metric">
@@ -428,14 +440,14 @@ function renderEntryCard(data) {
     if (value) value.textContent = formatUsd(data.tvl);
     if (description) {
         const tvlDelta = trendDelta(data.tvlHistory, 'tvl');
-        const tvlDirection = Number.isFinite(tvlDelta?.pct) ? `TVL ${formatDirectionDelta(tvlDelta)} / 30d` : 'TVL tracking';
+        const tvlDirection = Number.isFinite(tvlDelta?.pct) ? `TVL ${formatDirectionDelta(tvlDelta)} / ${tvlDelta.observations}d` : 'TVL tracking';
         description.textContent = `Atomic L2 · ${tvlDirection}`;
     }
-    if (metrics) metrics.innerHTML = renderEntryMetrics(data);
-    if (tape) tape.innerHTML = renderEntryTape(data.txs);
+    if (metrics) quietlySyncHtml(metrics, renderEntryMetrics(data));
+    if (tape) quietlySyncHtml(tape, renderEntryTape(data.txs));
     if (mini) {
-        const head = data.rpcHead || data.explorerHead;
-        mini.textContent = head ? `Head ${compactNumber(head)} · live L2 feed` : 'Live L2 feed';
+        const head = data.rpcHead;
+        mini.textContent = head ? `Head ${compactNumber(head)} · live L2 feed` : 'RPC head unavailable';
     }
     if (card) {
         const updatedAt = data.updatedAt || Date.now();
@@ -448,6 +460,10 @@ function renderEntryError() {
     const value = document.getElementById('tezlink-entry-tvl');
     const description = document.getElementById('tezlink-entry-description');
     const mini = document.getElementById('tezlink-entry-mini');
+    if (cachedData) {
+        if (mini) mini.textContent = `Refresh delayed · last read ${new Date(cachedData.updatedAt).toISOString().slice(11, 19)} UTC`;
+        return;
+    }
     if (value) value.textContent = '--';
     if (description) description.textContent = 'L2 data unavailable';
     if (mini) mini.textContent = 'Retrying Tezos X sources';
@@ -486,7 +502,7 @@ function renderPulsePanel(data) {
             <div class="tezlink-hero-number">${formatUsd(data.tvl)}</div>
             <div class="health-hero-copy">DefiLlama chain TVL for the Tezos X L2 surface, sourced from current mainnet rollup data.</div>
             <div class="lb-metric-grid health-metric-grid">
-                <div><span>24h tx</span><strong>${compactNumber(data.transactionsToday)}</strong></div>
+                <div><span>Tx today</span><strong>${compactNumber(data.transactionsToday)}</strong></div>
                 <div><span>Addresses</span><strong>${compactNumber(data.totalAddresses)}</strong></div>
                 <div><span>Tezos share</span><strong>${data.tvlShare === null ? '--' : `${data.tvlShare.toFixed(1)}%`}</strong></div>
             </div>
@@ -502,7 +518,7 @@ function renderThroughputPanel(data) {
                 <div><span>Gas</span><strong>${formatGas(data.gasGwei)}</strong></div>
                 <div><span>Block time</span><strong>${formatMs(data.averageBlockTime)}</strong></div>
                 <div><span>Total tx</span><strong>${compactNumber(data.totalTransactions)}</strong></div>
-                <div><span>RPC head</span><strong>${compactNumber(data.rpcHead || data.explorerHead)}</strong></div>
+                <div><span>RPC head</span><strong>${compactNumber(data.rpcHead)}</strong></div>
             </div>
             <div class="health-timing-note">Explorer stats plus JSON-RPC head and gas price.</div>
         </section>
@@ -562,7 +578,7 @@ function renderTrendPanel(data) {
                 ${renderTrendMetric('Active accounts', activeDelta, 'unavailable')}
             </div>
             ${renderMiniSparkline(data.tvlHistory, 'tvl')}
-            <div class="health-timing-note">Active-account direction uses the dedicated Blockscout chart and stays unavailable when that history is absent.</div>
+            <div class="health-timing-note">Daily readings in each trend · TVL ${data.tvlHistory.length} · transactions ${data.txHistory.length} · active accounts ${data.activeAccountsHistory.length}. Active accounts use completed UTC days from Blockscout.${activeDelta?.approximate ? ' The latest estimate may change.' : ''}</div>
         </section>
     `;
 }
@@ -574,10 +590,10 @@ function renderAnchorPanel(data) {
             <div class="lb-panel-title">L1 Anchor</div>
             <div class="lb-metric-grid health-metric-grid">
                 <div><span>Rollup</span><strong>${anchor?.address ? escapeHtml(shortHash(anchor.address)) : '--'}</strong></div>
-                <div><span>Commit level</span><strong>${anchor?.level ? compactNumber(anchor.level) : '--'}</strong></div>
-                <div><span>Inbox level</span><strong>${anchor?.inboxLevel ? compactNumber(anchor.inboxLevel) : '--'}</strong></div>
+                <div><span>${anchor?.commitment ? 'Last commitment' : 'Commit level'}</span><strong>${anchor?.commitment ? escapeHtml(shortHash(anchor.commitment)) : compactNumber(anchor?.level)}</strong></div>
+                <div><span>Inbox level</span><strong>${compactNumber(anchor?.inboxLevel)}</strong></div>
             </div>
-            <div class="health-timing-note">${anchor?.updatedAt ? `TzKT rollup activity ${escapeHtml(formatAge(anchor.updatedAt))} ago.` : 'Rollup anchor metadata is best-effort from TzKT smart-rollup rows.'}</div>
+            <div class="health-timing-note">${anchor?.updatedAt ? `TzKT rollup activity ${escapeHtml(formatAge(anchor.updatedAt))} ago.` : 'Etherlink rollup activity time unavailable.'}</div>
         </section>
     `;
 }
@@ -621,7 +637,8 @@ function renderTokensPanel(data) {
 }
 
 function renderTezlinkChamber(data, container, { quiet = false } = {}) {
-    const head = data.rpcHead || data.explorerHead;
+    const head = data.rpcHead;
+    const partial = [head, data.transactionsToday, data.tvl, data.gasGwei].some((value) => !Number.isFinite(value));
     const html = `
         <div class="chamber-header lb-header tezlink-header chamber-anim-fade">
             <div class="lb-system-strip">
@@ -631,15 +648,15 @@ function renderTezlinkChamber(data, container, { quiet = false } = {}) {
             </div>
             <div class="chamber-title-row">
                 <h2 class="chamber-title" id="tezlink-title">Tezos X Chamber</h2>
-                <span class="chamber-badge live">Live L2</span>
+                <span class="chamber-badge ${partial ? 'current' : 'live'}">${partial ? 'Partial L2' : 'Live L2'}</span>
                 <span class="lb-live-pill lb-refresh-pill" id="tezlink-refresh-state">auto-refresh ${Math.round(getChamberRefreshMs() / 1000)}s</span>
             </div>
             <div class="chamber-proposal-info">
-                <div class="proposal-name">Single atomic L2 rollup surface</div>
+                <div class="proposal-name">${window.location.pathname === '/tezlink/' ? 'Tezlink now opens Tezos X' : 'Etherlink mainnet'}</div>
                 <div class="proposal-hash">${head ? `Head ${compactNumber(head)} · ${formatUsd(data.tvl)} TVL · ${compactNumber(data.transactionsToday)} tx today` : 'DefiLlama + Blockscout + JSON-RPC'}</div>
             </div>
         </div>
-        ${renderChamberVerdict({ key: 'tezosx', state: head ? 'observed' : 'unavailable', sentence: head ? `Tezos X is producing blocks at head ${compactNumber(head)} with ${formatUsd(data.tvl)} in tracked TVL.` : 'An L2 head has not been returned yet.', note: head ? 'Activity, TVL, and gas keep their separate source scopes.' : 'Missing telemetry is not evidence of a stopped chain.', receipts: [['Head', head ? compactNumber(head) : 'Unavailable'], ['TVL', formatUsd(data.tvl)]] })}
+        ${renderChamberVerdict({ key: 'tezosx', state: partial ? 'partial' : 'observed', sentence: head ? `Latest reported L2 head ${compactNumber(head)}${data.tvl === null ? ' · TVL unavailable' : ` · ${formatUsd(data.tvl)} in tracked TVL`}.` : 'An L2 head has not been returned yet.', note: head ? 'Activity, TVL, and gas keep their separate source scopes.' : 'Missing telemetry is not evidence of a stopped chain.', receipts: [['Head', head ? compactNumber(head) : 'Unavailable'], ['TVL', formatUsd(data.tvl)]] })}
         <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="tezosx-guide"><summary>About the L2 execution surface</summary><div class="chamber-disclosure-content"><section class="lb-explainer tezlink-explainer chamber-anim-fade">
             <div class="lb-explainer-main">
                 <div class="lb-explainer-kicker">Right now</div>
@@ -647,7 +664,7 @@ function renderTezlinkChamber(data, container, { quiet = false } = {}) {
             </div>
             <div class="lb-explainer-facts" aria-label="Tezos X quick facts">
                 <span><strong>TVL</strong> ${formatUsd(data.tvl)}</span>
-                <span><strong>24h tx</strong> ${compactNumber(data.transactionsToday)}</span>
+                <span><strong>Tx today</strong> ${compactNumber(data.transactionsToday)}</span>
                 <span><strong>Gas</strong> ${formatGas(data.gasGwei)}</span>
             </div>
         </section></div></details>
@@ -702,14 +719,16 @@ async function refreshTezlinkChamber({ force = false } = {}) {
     if (!body) return;
 
     chamberInFlight = true;
-    if (state) state.textContent = 'refreshing...';
     try {
         const data = await fetchTezlinkData({ force });
         renderEntryCard(data);
         renderTezlinkChamber(data, body, { quiet: body.dataset.rendered === 'true' });
+        body.dataset.rendered = 'true';
+        body.dataset.lastRead = new Date(data.updatedAt).toISOString().slice(11, 19);
         dispatchTezlinkHotSignals(data);
     } catch (error) {
         console.warn('Tezlink chamber refresh failed:', error);
+        if (state && body.dataset.rendered) state.textContent = `Refresh delayed · last read ${body.dataset.lastRead} UTC`;
         if (!body.dataset.rendered) {
             body.innerHTML = `
                 <div class="lb-error">
@@ -721,9 +740,6 @@ async function refreshTezlinkChamber({ force = false } = {}) {
         }
     } finally {
         chamberInFlight = false;
-        body.dataset.rendered = 'true';
-        const refreshed = document.getElementById('tezlink-refresh-state');
-        if (refreshed) refreshed.textContent = `auto-refresh ${Math.round(getChamberRefreshMs() / 1000)}s`;
     }
 }
 

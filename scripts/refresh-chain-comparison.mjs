@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readSolanaTowerReceipt } from './lib/solana-comparison-receipt.mjs';
+import { readSolanaTiming } from './lib/solana-comparison-receipt.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG_FILE = path.join(ROOT, 'js', 'core', 'config.js');
@@ -22,8 +22,9 @@ const SOURCES = {
   ethereumPos: 'https://ethereum.org/developers/docs/consensus-mechanisms/pos/',
   ethereumFinality: 'https://ethereum.org/roadmap/single-slot-finality/',
   ethereumOverview: 'https://ethereum.org/ethereum-vs-bitcoin/',
-  solanaConfirmation: 'https://solana.com/developers/guides/advanced/confirmation',
-  solanaAlpenglow: 'https://solana.com/upgrades/alpenglow',
+  solanaConfirmation: 'https://raw.githubusercontent.com/solana-foundation/solana-com/main/apps/docs/content/docs/en/defi/finality.mdx',
+  solanaAlpenglow: 'https://raw.githubusercontent.com/solana-foundation/solana-com/main/apps/media/content/upgrades/alpenglow.mdx',
+  solanaSlots: 'https://raw.githubusercontent.com/solana-foundation/solana-com/main/apps/media/content/links/200ms-slot-targets-went-live-completing-anza-s-simd-0525-rollout.mdx',
   cardanoNetwork: 'https://docs.cardano.org/about-cardano/explore-more/cardano-network',
   cardanoTime: 'https://docs.cardano.org/about-cardano/explore-more/time',
   algorandBlocks: 'https://dev.algorand.co/concepts/transactions/blocks/',
@@ -112,17 +113,9 @@ function secondsDisplay(value) {
   return `~${formatNumber(value)}s`;
 }
 
-function countsAsProtocolUpgrade(protocol) {
-  if (!protocol || protocol.countsAsUpgrade === false || protocol.countsAsSelfAmendment === false) return false;
-  const name = String(protocol.name || protocol.alias || protocol.extras?.alias || protocol.metadata?.alias || '').trim().toLowerCase();
-  const hash = String(protocol.hash || protocol.protocol || '');
-  if (name === 'paris c' || hash.startsWith('PsParisC') || hash.startsWith('PsParisc')) return false;
-  const code = Number(protocol.code ?? protocol.number);
-  if (Number.isFinite(code) && code < 4) return false;
-  const firstLevel = Number(protocol.firstLevel);
-  if (Object.prototype.hasOwnProperty.call(protocol, 'firstLevel') && Number.isFinite(firstLevel) && firstLevel <= 0) return false;
-  return true;
-}
+// Use the browser policy for raw indexer rows and curated chapters alike.
+const { countsAsProtocolUpgrade } = await import('data:text/javascript;base64,' +
+  (await fs.readFile(path.join(ROOT, 'js/core/protocol-count.js'))).toString('base64'));
 
 function countProtocolUpgrades(protocols) {
   if (!Array.isArray(protocols)) throw new Error('Protocol source did not return an array');
@@ -240,6 +233,7 @@ async function buildClaims() {
     SOURCES.ethereumOverview,
     SOURCES.solanaConfirmation,
     SOURCES.solanaAlpenglow,
+    SOURCES.solanaSlots,
     SOURCES.cardanoNetwork,
     SOURCES.cardanoTime,
     SOURCES.algorandBlocks,
@@ -260,6 +254,7 @@ async function buildClaims() {
     ethereumOverview,
     solanaConfirmation,
     solanaAlpenglow,
+    solanaSlots,
     cardanoNetwork,
     cardanoTime,
     algorandBlocks,
@@ -308,23 +303,8 @@ async function buildClaims() {
   );
   assertNear(ethereumFinalityMinutes, ethereumOverviewMinutes, 0, 'Ethereum finality');
 
-  // The source has used both Under Development and In Development badges.
-  const solanaTower = readSolanaTowerReceipt(solanaAlpenglow.text);
-  const solanaGuideSlotMs = extractNumber(
-    solanaConfirmation.text,
-    /configured to last about\s+([\d.]+)ms/i,
-    'Solana target slot time'
-  );
-  const solanaStatusSlotMs = solanaTower.slotMs;
-  assertNear(solanaGuideSlotMs, solanaStatusSlotMs, 0, 'Solana slot time');
-  const solanaFinalitySeconds = solanaTower.finalitySeconds;
-  const solanaFinalizedSlots = extractNumber(
-    solanaConfirmation.text,
-    /at least a\s+([\d.]+)\s+slot difference between the most recent confirmed block and the most recent finalized block/i,
-    'Solana finalized slot lag'
-  );
-  const solanaDerivedFinality = solanaFinalizedSlots * solanaGuideSlotMs / 1000;
-  assertNear(solanaFinalitySeconds, solanaDerivedFinality, 0.05, 'Solana finalized timing');
+  const { slotMs: solanaGuideSlotMs, finalitySeconds: solanaFinalitySeconds } =
+    readSolanaTiming(solanaConfirmation.raw, solanaAlpenglow.raw, solanaSlots.raw);
 
   const cardanoNetworkBlock = extractNumber(
     cardanoNetwork.text,
@@ -418,7 +398,7 @@ async function buildClaims() {
       unit: 'seconds',
       checks: [
         checkReceipt('Solana target slot duration', SOURCES.solanaConfirmation, `${formatNumber(solanaGuideSlotMs)} milliseconds`, solanaConfirmation.sha256),
-        checkReceipt('Current TowerBFT status before Alpenglow activation', SOURCES.solanaAlpenglow, `${formatNumber(solanaStatusSlotMs)} milliseconds`, solanaAlpenglow.sha256),
+        checkReceipt('SIMD-0525 rollout announcement', SOURCES.solanaSlots, `${formatNumber(solanaGuideSlotMs)} milliseconds`, solanaSlots.sha256),
       ],
     },
     {
@@ -429,8 +409,8 @@ async function buildClaims() {
       canonicalValue: solanaFinalitySeconds,
       unit: 'seconds',
       checks: [
-        checkReceipt('Current TowerBFT finality status', SOURCES.solanaAlpenglow, `${formatNumber(solanaFinalitySeconds)} seconds`, solanaAlpenglow.sha256),
-        checkReceipt('Finalized lag derived from documented slots', SOURCES.solanaConfirmation, `${formatNumber(solanaFinalizedSlots)} slots × ${formatNumber(solanaGuideSlotMs)} milliseconds`, solanaConfirmation.sha256),
+        checkReceipt('Alpenglow mainnet finality target', SOURCES.solanaAlpenglow, `${formatNumber(solanaFinalitySeconds)} seconds`, solanaAlpenglow.sha256),
+        checkReceipt('Documented mainnet finalization', SOURCES.solanaConfirmation, `${formatNumber(solanaFinalitySeconds)} seconds`, solanaConfirmation.sha256),
       ],
     },
     {
@@ -477,7 +457,7 @@ async function buildClaims() {
     },
   ];
 
-  return { claims, solanaFinalizedSlots };
+  return { claims };
 }
 
 async function loadComparisonData(source = null) {
@@ -515,7 +495,7 @@ function replaceChainField(source, chainKey, field, value) {
   return source.slice(0, range.start) + updated + source.slice(range.end);
 }
 
-function syncConfig(source, claims, solanaFinalizedSlots, verifiedDate) {
+function syncConfig(source, claims, verifiedDate) {
   let next = source.replace(
     /(\n\s{4}lastUpdated:\s*)'[^']*'/,
     `$1'${verifiedDate}'`
@@ -534,7 +514,7 @@ function syncConfig(source, claims, solanaFinalizedSlots, verifiedDate) {
     if (!target) throw new Error(`No config target registered for ${claim.id}`);
     next = replaceChainField(next, target[2], target[3], claim.displayValue);
   }
-  next = replaceChainField(next, 'solana', 'finalityNote', `about ${formatNumber(solanaFinalizedSlots)} slots behind confirmed`);
+  next = replaceChainField(next, 'solana', 'finalityNote', 'Alpenglow approximate finality');
   return next;
 }
 
@@ -623,7 +603,7 @@ async function validateReport() {
 async function refresh() {
   const checkedAt = new Date().toISOString();
   const verifiedDate = checkedAt.slice(0, 10);
-  const { claims, solanaFinalizedSlots } = await buildClaims();
+  const { claims } = await buildClaims();
 
   for (const claim of claims) {
     if (claim.checks.length < REQUIRED_CHECKS_PER_CLAIM) {
@@ -633,7 +613,7 @@ async function refresh() {
   }
 
   const source = await fs.readFile(CONFIG_FILE, 'utf8');
-  const updatedSource = syncConfig(source, claims, solanaFinalizedSlots, verifiedDate);
+  const updatedSource = syncConfig(source, claims, verifiedDate);
   const comparison = await loadComparisonData(updatedSource);
   const unhandled = findUnhandledNumericMetricFields(comparison, claims);
   if (unhandled.length) {

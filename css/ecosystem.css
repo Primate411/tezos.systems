@@ -354,6 +354,17 @@
   border: 1px solid var(--ecosystem-line);
 }
 
+/* Keep a selected app within the visible portion of the horizontally scrolling ranking. */
+.ecosystem-ranking { container-type: inline-size; }
+.ecosystem-ranking td.ecosystem-app-detail { padding: 0; white-space: normal; }
+.ecosystem-app-detail > .ecosystem-history-panel {
+  position: sticky;
+  left: 0;
+  width: min(100%, 100cqw);
+  box-sizing: border-box;
+}
+.ecosystem-directory > .ecosystem-history-panel { grid-column: 1 / -1; }
+
 .ecosystem-table-wrap {
   overflow: auto;
   border: 1px solid rgba(118, 210, 195, .12);
@@ -917,11 +928,26 @@
   .ecosystem-toolbar {
     align-items: flex-start;
     flex-direction: column;
+    gap: 6px;
+    margin: 8px 0;
   }
 
   .ecosystem-category-wrap {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
   }
+
+  .ecosystem-categories {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .ecosystem-categories button { padding-inline: 7px; }
+
+  .ecosystem-detail-actions :is(button, a) { min-height: 44px; }
+  .ecosystem-history-panel .ecosystem-detail-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   .ecosystem-kpis,
   .ecosystem-chart-grid,

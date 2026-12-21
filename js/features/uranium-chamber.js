@@ -1057,6 +1057,16 @@ function launcherPicture(className = '') {
     `;
 }
 
+// The generated spread uses the snapshot quote, even when Kraken's live ticker has advanced.
+function basisDates(snapshot, physical) {
+    const inputs = snapshot.physical?.derived?.inputs || {};
+    const quote = inputs.tokenQuoteObservedAt || coinModel(snapshot).updatedAt;
+    const oracle = inputs.oracleObservedAt || physical.oracleUpdatedAt;
+    const statement = inputs.proofStatementAsOf || physical.statementDate;
+    const oracleStatus = sourceStatus(snapshot, 'uraniumOracle');
+    return `<p class="uranium-basis-dates">Token quote ${escapeHtml(formatDate(quote))} · Oracle ${escapeHtml(formatDate(oracle))} (${escapeHtml(oracleStatus)}) · Statement ${escapeHtml(formatDate(statement))}</p>`;
+}
+
 function renderOverview(snapshot) {
     const coin = coinModel(snapshot);
     const physical = physicalModel(snapshot);
@@ -1080,16 +1090,17 @@ function renderOverview(snapshot) {
             ${heroPicture('is-room')}
         </section>
         <section class="uranium-metric-grid chamber-stats">
-            ${renderMetric('Indicative uranium', formatUsd(physical.oraclePrice, { digits: 2 }), 'USD/lb · non-executable')}
+            ${renderMetric('Indicative uranium', formatUsd(physical.oraclePrice, { digits: 2 }), `USD/lb · ${sourceStatus(snapshot, 'uraniumOracle')} oracle · ${formatDate(physical.oracleUpdatedAt)}`)}
             ${renderMetric('Derived representation', physical.ouncesPerToken === null ? 'Unavailable' : `${formatNumber(physical.ouncesPerToken, 4)} oz`, `per token · statement ${formatDate(physical.statementDate)}`)}
             ${renderMetric('Indexed supply', chain.supply === null ? 'Unavailable' : `${formatCompact(chain.supply, 3)} xU3O8`, 'Etherlink observation')}
-            ${renderMetric('Uranium.io TVL', formatUsd(protocol.tvl, { compact: true }), 'DefiLlama protocol context')}
+            ${renderMetric('Uranium.io TVL', formatUsd(protocol.tvl, { compact: true }), `DefiLlama · ${sourceStatus(snapshot, 'defiLlama')} · ${formatDate(protocol.observedAt)}`)}
         </section>
         <section class="uranium-grid uranium-overview-grid">
             <article class="uranium-panel uranium-basis-panel">
                 <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Cross-source arithmetic</span><h4>Market versus reference</h4></div><span class="uranium-status is-neutral">Not a peg</span></div>
-                <div class="uranium-basis-orbit"><strong>${escapeHtml(formatPct(physical.basisPct, { signed: true }))}</strong><span>premium / discount</span></div>
-                <p>The indicative token reference is the uranium oracle in USD/lb multiplied by the dated derived ounces represented per token, divided by 16. It is not executable and does not establish an arbitrage or redemption path.</p>
+                <div class="uranium-basis-orbit"><strong>${escapeHtml(formatPct(physical.basisPct, { signed: true }))}</strong><span>dated premium / discount</span></div>
+                ${basisDates(snapshot, physical)}
+                <p>The reference uses ${escapeHtml(formatNumber(physical.supplyUsed, 4))} indexed tokens. It is the uranium oracle in USD/lb multiplied by the dated derived ounces represented per token, divided by 16. It is not executable and does not establish an arbitrage or redemption path.</p>
                 <div class="uranium-equation"><span>${escapeHtml(formatUsd(physical.oraclePrice))}/lb</span><i>×</i><span>${escapeHtml(formatNumber(physical.ouncesPerToken, 4))} oz</span><i>÷</i><span>16</span><i>=</i><strong>${escapeHtml(formatUsd(physical.referenceValue))}</strong></div>
             </article>
             <article class="uranium-panel uranium-proof-flash">
@@ -1185,7 +1196,7 @@ function renderMarkets(snapshot) {
             ${renderMetric('Spread', formatPct(kraken.spreadPct), 'Observed, not guaranteed')}
             ${renderMetric('Kraken 24h volume', kraken.volume24h !== null ? formatUsd(kraken.volume24h, { compact: true }) : `${formatCompact(kraken.volume24hTokens, 2)} xU3O8`, kraken.trades24h === null ? 'Public ticker' : `${formatNumber(kraken.trades24h)} trades`)}
             ${renderMetric('Global 24h volume', formatUsd(coin.volume24h, { compact: true }), 'CoinGecko attributed aggregate')}
-            ${renderMetric('Market cap', formatUsd(coin.marketCap, { compact: true }), 'Token market, not reserve value')}
+            ${renderMetric('Market cap', formatUsd(coin.marketCap, { compact: true }), `CoinGecko · ${formatNumber(snapshot.market?.coin?.circulatingSupply)} circulating tokens`)}
         </section>
         <section class="uranium-panel uranium-price-panel">
             <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Token price · source-separated history</span><h4>xU3O8 / USD</h4></div>${renderRangeControl()}</div>
@@ -1201,7 +1212,7 @@ function renderMarkets(snapshot) {
                 <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Physical reference</span><h4>${escapeHtml(formatUsd(physical.oraclePrice))} / lb</h4></div><span class="uranium-status is-warn">Indicative</span></div>
                 <p>Uranium.io publishes a proprietary fair-value estimate between official industry prints. It updates separately from token venues and is explicitly non-executable.</p>
                 <div class="uranium-basis-readout"><span>Derived token reference</span><strong>${escapeHtml(formatUsd(physical.referenceValue))}</strong><small>${escapeHtml(formatNumber(physical.ouncesPerToken, 4))} oz/token · ${escapeHtml(formatTimestamp(physical.oracleUpdatedAt))}</small></div>
-                <div class="uranium-basis-readout"><span>Token market basis</span><strong class="${directionClass(physical.basisPct)}">${escapeHtml(formatPct(physical.basisPct, { signed: true }))}</strong><small>premium / discount · not a peg</small></div>
+                <div class="uranium-basis-readout"><span>Token market basis · dated comparison</span><strong class="${directionClass(physical.basisPct)}">${escapeHtml(formatPct(physical.basisPct, { signed: true }))}</strong>${basisDates(snapshot, physical)}</div>
             </article>
         </section>
         <section class="uranium-panel">
@@ -1521,7 +1532,7 @@ function entryMarkup(snapshot) {
         </div>
         <div class="uranium-entry-art">${launcherPicture('is-entry')}</div>
         <div class="uranium-entry-kpis">
-            <span><small>U₃O₈ oracle</small><strong>${escapeHtml(formatUsd(physical.oraclePrice))}/lb</strong></span>
+            <span><small>U₃O₈ oracle${sourceStatus(snapshot, 'uraniumOracle') === 'stale' ? ' · stale' : ''}</small><strong>${escapeHtml(formatUsd(physical.oraclePrice))}/lb</strong></span>
             <span><small>Dated ratio</small><strong>${escapeHtml(formatNumber(physical.ouncesPerToken, 3))} oz/token</strong></span>
             <span><small>Holders</small><strong>${escapeHtml(formatNumber(chain.holders))}</strong></span>
         </div>

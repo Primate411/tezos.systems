@@ -29,7 +29,7 @@ function getCachedPrice() {
         const cached = JSON.parse(raw);
         if (cached.schema === CACHE_SCHEMA && Number.isFinite(cached.timestamp) && cached.timestamp > 0
             && cached.timestamp <= Date.now() && Date.now() - cached.timestamp < CACHE_TTL) {
-            return validatePriceData(cached.data);
+            return { ...validatePriceData(cached.data), observedAt: cached.timestamp };
         }
         sessionStorage.removeItem(CACHE_KEY);
     } catch (e) {
@@ -45,7 +45,7 @@ function setCachedPrice(data) {
     try {
         sessionStorage.setItem(CACHE_KEY, JSON.stringify({
             schema: CACHE_SCHEMA,
-            timestamp: Date.now(),
+            timestamp: data.observedAt,
             data
         }));
     } catch (e) {
@@ -81,6 +81,7 @@ async function fetchPrice() {
         }
         const priceData = {
             ...(spot || {}),
+            observedAt: Date.now(),
             usd: spot?.usd ?? horizons?.current_price ?? null,
             usd_24h_change: spot?.usd_24h_change
                 ?? horizons?.price_change_percentage_24h_in_currency
@@ -220,7 +221,9 @@ async function refreshPrice() {
         const bar = document.getElementById('price-bar');
         if (bar?.classList.contains('visible')) quietlyMutate(bar, () => updatePriceBar(data));
         else updatePriceBar(data);
+        document.dispatchEvent(new CustomEvent('tezos-price-reading', { detail: data }));
     } else if (!data && document.visibilityState === 'visible') {
+        document.dispatchEvent(new CustomEvent('tezos-price-reading', { detail: null }));
         const bar = document.getElementById('price-bar');
         setPendingFields(bar, '[data-text-pending]', false);
         if (bar?.dataset.priceState === 'loading') bar.dataset.priceState = 'unavailable';

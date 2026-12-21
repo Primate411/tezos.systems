@@ -433,6 +433,7 @@
         <h1>Tezos Systems</h1>
         <p class="hero-sub">Live Tezos dashboard for governance, staking, bakers, price, and network health.</p>
         <a href="/" class="enter-btn" id="enter-top">Enter Dashboard →</a>
+        <p id="landing-head" style="min-height:1.5em;margin-top:1rem;font-size:.875rem">Checking the latest block…</p>
         <div class="scroll-hint">↓ See what's inside</div>
     </section>
 
@@ -638,8 +639,18 @@
             });
         }
 
+        const headRequest = fetchJson('https://api.tzkt.io/v1/head');
+        headRequest.then(function(block) {
+            const time = Date.parse(block?.timestamp);
+            if (!Number.isSafeInteger(block?.level) || !Number.isFinite(time)) throw new Error('Missing block');
+            document.getElementById('landing-head').textContent = 'Block ' + block.level.toLocaleString('en-US')
+                + ' · ' + new Date(time).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
+        }).catch(function() {
+            document.getElementById('landing-head').textContent = 'Latest block unavailable';
+        });
+
         Promise.allSettled([
-            fetchJson('https://api.tzkt.io/v1/head'),
+            headRequest,
             fetchJson('https://api.coingecko.com/api/v3/simple/price?ids=tezos&vs_currencies=usd'),
             fetchJson('https://api.tzkt.io/v1/statistics/current'),
             fetchJson('https://api.tzkt.io/v1/delegates?active=true&select=address,bakingPower&limit=10000'),

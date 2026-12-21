@@ -6,7 +6,7 @@ export async function assertMetalsHeadingWords(page) {
     for (const width of [1440, 1280, 1024, 900, 768, 720, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.evaluate(() => document.fonts.ready);
-      const words = await page.locator('.metals-hero-copy h3').evaluate(heading => {
+      const words = await page.locator('.metals-assay-grid h3').evaluate(heading => {
         const node = heading.firstChild;
         const bounds = heading.getBoundingClientRect();
         return [...node.textContent.matchAll(/\S+/g)].map(match => {
@@ -20,7 +20,7 @@ export async function assertMetalsHeadingWords(page) {
           };
         });
       });
-      assert.deepEqual(words.map(({ word }) => word), ['Every', 'precious', 'metal.', 'No', 'synthetic', 'completeness.'], `${width}: populated Metals headline`);
+      assert.match(words.map(({ word }) => word).join(' '), /USD per troy ounce/i, `${width}: assay unit heading`);
       assert.ok(words.every(word => word.lines === 1 && word.contained), `${width}: Metals headline splits or clips a word: ${JSON.stringify(words)}`);
       const captions = await page.locator('.metals-hero-metrics small').evaluateAll(labels => labels.map(label => {
         const bounds = label.parentElement.getBoundingClientRect();

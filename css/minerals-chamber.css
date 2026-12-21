@@ -375,12 +375,8 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 7px;
-    max-height: min(720px, calc(100dvh - 270px));
     min-height: 160px;
     padding: 10px;
-    overflow: auto;
-    overscroll-behavior: contain;
-    scrollbar-color: rgba(104, 217, 220, .34) transparent;
 }
 
 .minerals-atlas-card { display: grid; grid-template-columns: 55px 1fr; gap: 10px; min-width: 0; padding: 11px; border: 1px solid rgba(104, 220, 221, .11); border-radius: 10px; background: linear-gradient(145deg, rgba(16, 35, 37, .75), rgba(7, 14, 16, .86)); }
@@ -493,6 +489,8 @@
 .minerals-token-details summary:focus-visible { outline: 2px solid var(--minerals-cyan); outline-offset: 2px; }
 .minerals-token-details[open] { padding-bottom: 10px; }
 .minerals-token-details[open] summary { border-bottom: 1px solid rgba(104, 220, 221, .08); }
+.minerals-issuer-review { margin: 12px 0 6px; color: #a5bfbe; font-size: .8rem; line-height: 1.5; }
+.minerals-issuer-review.is-stale { color: #f4b689; }
 .minerals-claim-clock { display: flex; justify-content: space-between; gap: 8px; padding: 9px 10px 3px; color: #749091; font: 600 7px/1.3 var(--font-data, "JetBrains Mono"), monospace; text-transform: uppercase; }
 .minerals-claim-clock b { color: #be8e72; text-align: right; }
 .minerals-claim-row,
@@ -639,7 +637,7 @@
     .minerals-proof-hero h3 { font-size: clamp(1.85rem, 10vw, 3.1rem); }
     .minerals-hero-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .minerals-core-stage { min-height: 290px; }
-    .minerals-atlas-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; }
+    .minerals-atlas-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .minerals-market-controls { grid-template-columns: 1fr; }
     .minerals-range-rail { justify-content: flex-start; }
     .minerals-market-clock { grid-template-columns: 1fr; }

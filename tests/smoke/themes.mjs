@@ -1274,7 +1274,7 @@ export function createThemesSmokeSuites({
       });
       assert(
         milestoneState.centerDelta <= 2
-          && /Zero outages/i.test(milestoneState.subline)
+          && /Mainnet age/i.test(milestoneState.subline)
           && milestoneState.outlineVisible
           && milestoneState.outlineWrapsRuntime
           && milestoneState.outlineTightToRuntime

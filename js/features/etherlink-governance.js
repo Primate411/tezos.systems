@@ -117,7 +117,8 @@ async function fetchAllRows(url) {
     let offset = 0;
     while (true) {
         const page = await fetchJson(`${url}${separator}limit=${TZKT_PAGE_LIMIT}&offset=${offset}`);
-        if (!Array.isArray(page) || !page.length) break;
+        if (!Array.isArray(page)) throw new Error('Missing governance receipt page');
+        if (!page.length) break;
         rows.push(...page);
         if (page.length < TZKT_PAGE_LIMIT) break;
         offset += page.length;
@@ -235,22 +236,40 @@ function normalizePeriod(track, storage, headLevel) {
     };
 }
 
-async function currentVotingStorage(track, storage, period, headLevel) {
-    if (!storage.voting_context || period.storageIndex === period.index) return storage;
-    // Storage only advances on a contract call. Its old ballot must never be
-    // attached to a freshly computed window. The view also catches a proposal
-    // that has entered Promotion before the first ballot updates storage.
-    const rpc = API_URLS.octez;
-    const result = await fetchWithRetry(`${rpc}/chains/main/blocks/${headLevel}/helpers/scripts/run_script_view`, {
-        method: 'POST', cache: 'no-store', memoryCache: false,
+// A dormant track keeps its old ballot in storage. Prefer an explicit block.
+// For providers that only expose the live view, the returned period and blocks
+// remaining must independently identify the exact same indexed level.
+async function currentVotingPhase(track, period, headLevel) {
+    const options = {
+        method: 'POST', cache: 'no-store', memoryCache: false, timeoutMs: 6000,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contract: track.contract, view: 'get_voting_state', input: { prim: 'Unit' },
             chain_id: 'NetXdQprcVkpaWU', unparsing_mode: 'Readable' })
-    }, 1);
-    const [index, phase] = result?.data?.args || [];
-    if (Number(index?.int) !== period.index || !['Left', 'Right'].includes(phase?.prim)) {
-        throw new Error('Current governance view does not match the observed block');
+    };
+    let failure;
+    for (const [rpc, block] of [[API_URLS.octezMainnet, headLevel], [API_URLS.tzktArchive, 'head'], [API_URLS.octezMainnet, 'head']]) {
+        let result;
+        try {
+            result = await fetchWithRetry(`${rpc}/chains/main/blocks/${block}/helpers/scripts/run_script_view`, options, 1);
+        } catch (error) {
+            failure = error;
+            continue;
+        }
+        const [index, phase, remaining] = result?.data?.args || [];
+        // get_voting_state includes the current block in the remaining count.
+        const viewLevel = period.endLevel + 1 - Number(remaining?.int);
+        if (Number(index?.int) !== period.index || !['Left', 'Right'].includes(phase?.prim)
+            || viewLevel !== headLevel || viewLevel < period.startLevel || viewLevel > period.endLevel) {
+            throw new Error('Voting view and indexed period are out of sync');
+        }
+        return { phase, rpc };
     }
+    throw failure;
+}
+
+async function currentVotingStorage(track, storage, period, headLevel) {
+    if (!storage.voting_context || period.storageIndex === period.index) return storage;
+    const { phase, rpc } = await currentVotingPhase(track, period, headLevel);
     if (phase.prim === 'Left') return { ...storage, voting_context: null };
     const proposal = storage.voting_context.period?.proposal;
     if (period.index !== period.storageIndex + 1 || !proposal?.winner_candidate) {
@@ -259,7 +278,7 @@ async function currentVotingStorage(track, storage, period, headLevel) {
     const total = await fetchJson(`${rpc}/chains/main/blocks/${headLevel}/votes/total_voting_power`);
     if (!/^\d+$/.test(String(total)) || toBigInt(total) <= 0n) throw new Error('Current voting power is unavailable');
     return { ...storage, voting_context: { period_index: String(period.index), period: { promotion: {
-        winner_candidate: proposal.winner_candidate, total_voting_power: String(total),
+        winner_candidate: proposal.winner_candidate, total_voting_power: String(total), verifiedEmpty: true,
         yea_voting_power: '0', nay_voting_power: '0', pass_voting_power: '0'
     } } } };
 }
@@ -286,9 +305,9 @@ function classifyTrackKey(storage) {
     return classifyEtherlinkGovernanceTrack(storage?.config || {});
 }
 
-async function discoverGovernanceTracks() {
+async function discoverGovernanceTracks(templates = TRACK_TEMPLATES) {
     const byTrack = new Map();
-    const currentContracts = TRACK_TEMPLATES.map((template) => ({
+    const currentContracts = templates.map((template) => ({
         address: GOVERNANCE_CURRENT_CONTRACTS[template.key],
         expectedTrack: template.key
     }));
@@ -309,7 +328,7 @@ async function discoverGovernanceTracks() {
         byTrack.set(found.key, found);
     }
 
-    return TRACK_TEMPLATES.map((template) => {
+    return templates.map((template) => {
         const found = byTrack.get(template.key);
         return {
             ...template,
@@ -516,7 +535,7 @@ async function hydrateHistoricalProposals(data, { force = false } = {}) {
     try {
         const history = await loadHistoricalProposalMap({ force });
         const enriched = attachHistoricalProposals(data, history);
-        if (cachedData?.updatedAt === data?.updatedAt) cachedData = enriched;
+        if (cachedData && cachedData.updatedAt === data?.updatedAt) cachedData = attachHistoricalProposals(cachedData, history);
         return enriched;
     } catch (_) {
         return data;
@@ -533,7 +552,8 @@ async function enrichUpvoters(keys) {
     }))
         .filter((row) => row.address)
         .sort((a, b) => Number(a.firstLevel || 0) - Number(b.firstLevel || 0) || Number(a.id || 0) - Number(b.id || 0));
-    const aliases = await fetchAccounts(rows.map((row) => row.address));
+    if (rows.length !== keys.length || rows.some((row) => typeof row.address !== 'string')) throw new Error('Incomplete upvoter list');
+    const aliases = await fetchAccounts(rows.map((row) => row.address)).catch(() => new Map());
     return rows.map((row) => ({
         ...row,
         alias: aliases.get(row.address) || ''
@@ -547,8 +567,11 @@ async function buildProposalState(storage) {
         fetchBigmapKeys(proposal.proposals),
         fetchAllBigmapKeys(proposal.upvoters_proposals, 'sort.asc=firstLevel')
     ]);
-    const proposals = proposalsResult.status === 'fulfilled' ? proposalsResult.value : [];
-    const upvoterKeys = upvotersResult.status === 'fulfilled' ? upvotersResult.value : [];
+    if (!proposal.proposals || proposalsResult.status !== 'fulfilled' || !Array.isArray(proposalsResult.value)) {
+        throw new Error('Proposal list unavailable');
+    }
+    const proposals = proposalsResult.value;
+    const upvoterKeys = proposal.upvoters_proposals && upvotersResult.status === 'fulfilled' ? upvotersResult.value : null;
     const winner = proposal.winner_candidate || proposals[0]?.key || null;
     const proposalRows = proposals
         .map((row) => ({
@@ -568,8 +591,9 @@ async function buildProposalState(storage) {
             lastLevel: null
         });
     }
-    const upvoters = await enrichUpvoters(upvoterKeys).catch(() => []);
+    const upvoters = upvoterKeys ? await enrichUpvoters(upvoterKeys).catch(() => null) : null;
     const maxUpvotes = proposal.max_upvotes_voting_power || proposalRows[0]?.upvotes || '0';
+    if (!winner && !proposalRows.length && upvoters === null) throw new Error('Proposal activity unavailable');
     if (!winner && !proposalRows.length && !upvoters.length && toBigInt(maxUpvotes) <= 0n) {
         return null;
     }
@@ -580,7 +604,8 @@ async function buildProposalState(storage) {
         totalVotingPower: proposal.total_voting_power || storage?.voting_context?.total_voting_power || '0',
         maxUpvotes,
         proposalRows,
-        upvoters
+        upvotersAvailable: Boolean(upvoters && (upvoters.length || toBigInt(maxUpvotes) === 0n)),
+        upvoters: upvoters || []
     };
 }
 
@@ -607,6 +632,7 @@ function buildPromotionState(storage) {
         totalVotingPower,
         totalCast,
         votersPtr: promotion.voters || null,
+        verifiedEmpty: promotion.verifiedEmpty === true && totalCast === 0n,
         participation: bigPercent(totalCast, totalVotingPower),
         supermajority
     };
@@ -658,6 +684,7 @@ function receiptOperation(track, receipt, operations = track.activity || []) {
 }
 
 function proposalReceipts(track) {
+    if (!track.proposal?.upvotersAvailable) throw new Error('Upvoters unavailable');
     return (track.proposal?.upvoters || []).map((voter) => ({
         id: voter.id || 0,
         address: voter.address,
@@ -668,8 +695,14 @@ function proposalReceipts(track) {
 }
 
 async function promotionReceipts(track) {
-    if (!track.promotion?.votersPtr) return [];
+    if (!track.promotion?.votersPtr) {
+        if (track.promotion?.verifiedEmpty) return [];
+        throw new Error('Promotion voters unavailable');
+    }
     const rows = await fetchAllBigmapKeys(track.promotion.votersPtr, 'sort.asc=lastLevel');
+    if ((!rows.length && track.promotion.totalCast > 0n) || rows.some((row) => !(typeof row?.key === 'string' ? row.key : row?.key?.key_hash))) {
+        throw new Error('Incomplete promotion voter list');
+    }
     return rows.map((row) => ({
         id: row.id || 0,
         address: typeof row.key === 'string' ? row.key : row.key?.key_hash || '',
@@ -726,6 +759,7 @@ async function enrichBakerVoteLedger(track, votingPowerSnapshot) {
         bakerVoteCount: receipts.length,
         bakerVoteThresholdPower: thresholdVotingPower.toString(),
         bakerVoteSnapshotMatched: snapshotMatches,
+        bakerVotesReadAt: Date.now(),
         bakerVotesReady: true
     };
 }
@@ -746,22 +780,21 @@ async function hydrateBakerVoteLedgers(data, { force = false } = {}) {
         try {
             return await enrichBakerVoteLedger(track, votingPowerSnapshot);
         } catch (_) {
+            const previous = lastRenderedChamberData?.tracks.find((item) => item.key === track.key
+                && item.contract === track.contract && item.phase === track.phase
+                && item.period?.index === track.period?.index && item.bakerVotesReadAt);
             return {
                 ...track,
-                bakerVotes: [],
-                bakerVoteCount: 0,
-                bakerVoteThresholdPower: requiredVotingPower(
-                    track.phase === 'promotion' ? track.promotion?.totalVotingPower : track.proposal?.totalVotingPower,
-                    track.phase === 'promotion' ? track.promotionRequired : track.proposalRequired
-                ).toString(),
-                bakerVoteSnapshotMatched: false,
-                bakerVotesReady: true
+                bakerVotes: previous?.bakerVotes ?? null,
+                bakerVoteCount: previous?.bakerVoteCount ?? null,
+                bakerVotesReadAt: previous?.bakerVotesReadAt ?? null,
+                bakerVotesReady: false
             };
         }
     }));
 
     const enriched = { ...data, tracks };
-    if (cachedData?.updatedAt === data.updatedAt) cachedData = enriched;
+    if (cachedData && cachedData.updatedAt === data.updatedAt) cachedData = enriched;
     return enriched;
 }
 
@@ -776,7 +809,8 @@ async function fetchTrack(track, headLevel, historicalProposals = []) {
         fetchActivity(track, period)
     ]);
     const promotion = buildPromotionState(currentStorage);
-    const proposal = proposalResult.status === 'fulfilled' ? proposalResult.value : null;
+    if (proposalResult.status === 'rejected') throw proposalResult.reason;
+    const proposal = proposalResult.value;
     const activity = activityResult.status === 'fulfilled' ? activityResult.value : [];
     const config = storage.config || {};
     const proposalRequired = Number(config.proposal_quorum ?? 0);
@@ -786,6 +820,9 @@ async function fetchTrack(track, headLevel, historicalProposals = []) {
 
     return {
         ...track,
+        lastSuccessAt: Date.now(),
+        headLevel,
+        activityDelayed: activityResult.status !== 'fulfilled',
         config,
         period,
         phase,
@@ -802,7 +839,10 @@ async function fetchTrack(track, headLevel, historicalProposals = []) {
 }
 
 function fallbackTrack(track, error) {
+    const previous = cachedData?.tracks.find((item) => item.key === track.key)
+        || lastRenderedChamberData?.tracks.find((item) => item.key === track.key);
     return {
+        lastSuccessAt: previous?.lastSuccessAt ?? null,
         ...track,
         phase: 'error',
         period: null,
@@ -811,7 +851,7 @@ function fallbackTrack(track, error) {
         activity: [],
         historicalProposals: [],
         historyReady: Boolean(historicalProposalCache),
-        error: error?.message || 'unavailable'
+        error: error?.message || 'Current state unavailable'
     };
 }
 
@@ -1016,14 +1056,19 @@ function currentActionRows(track) {
 
 function renderBakerVoteLedger(track) {
     if (!hasActiveTrackPayload(track)) return '';
+    if (!track.bakerVotesReady && !track.bakerVotesReadAt) {
+        return '<section class="etherlink-gov-recent-bakers" id="etherlink-governance-recent-bakers"><p class="lb-empty" role="status">Baker receipts unavailable. Retry this track to check participation.</p></section>';
+    }
     const votes = track.bakerVotes || [];
     const phaseLabel = track.phase === 'promotion' ? 'Promotion vote' : 'proposal window';
     const actionLabel = track.phase === 'promotion' ? 'Ballot' : 'Action';
     const requiredPercent = track.phase === 'promotion' ? track.promotionRequired : track.proposalRequired;
     const thresholdPower = toBigInt(track.bakerVoteThresholdPower);
     const voteCount = Number(track.bakerVoteCount || votes.length);
-    const countLabel = `${voteCount} baker receipt${voteCount === 1 ? '' : 's'} · complete`;
-    const rowTitle = votes.length
+    const countLabel = track.bakerVotesReady
+        ? `${voteCount} baker receipt${voteCount === 1 ? '' : 's'} · complete`
+        : `Refresh delayed · last read ${formatDate(track.bakerVotesReadAt)}`;
+    const rowTitle = !track.bakerVotesReady ? 'Last known baker receipts' : votes.length
         ? `Full ${phaseLabel} ledger · first to latest`
         : `No baker receipts in this ${phaseLabel}`;
     const rows = votes.map((vote, index) => {
@@ -1062,7 +1107,9 @@ function renderBakerVoteLedger(track) {
         `;
     }).join('');
 
-    const snapshotNote = track.bakerVoteSnapshotMatched
+    const snapshotNote = !track.bakerVotesReady
+        ? 'Showing the last successful receipt list for this voting period.'
+        : track.bakerVoteSnapshotMatched
         ? `Rows run from the first receipt to the latest. Each + value is that baker's share of the ${formatPercent(requiredPercent, 0)} quorum (${formatXTZ(thresholdPower)}); the bar traces cumulative receipts and marks where quorum was reached.`
         : 'Baker receipts are current, but the matching L1 voting-power snapshot is delayed, so contribution sizes are temporarily unavailable.';
 
@@ -1079,7 +1126,7 @@ function renderBakerVoteLedger(track) {
                 <span>Baker · received UTC</span><span>${escapeHtml(actionLabel)}</span><span>Voting power</span><span>Quorum recount</span><span></span>
             </div>
             <div class="etherlink-gov-baker-vote-list" role="list">
-                ${rows || '<div class="lb-empty">No current-period baker receipts are indexed yet.</div>'}
+                ${rows || (track.bakerVotesReady ? '<div class="lb-empty">No current-period baker receipts are indexed yet.</div>' : '<div class="lb-empty">No receipts in the last successful reading.</div>')}
             </div>
             <p class="etherlink-gov-baker-vote-note">${escapeHtml(snapshotNote)} Voting-key calls are expanded into the represented L1 baker accounts.</p>
         </section>
@@ -1110,7 +1157,7 @@ function trackNowSummary(track) {
     if (track.phase === 'adoption') {
         return 'The vote has passed and the track is in its cooldown runway. Ballots are closed; an Etherlink user can trigger the approved change after cooldown.';
     }
-    return `${track.label} has no active proposal or Promotion ballot in the current storage read. The track is quiet, not broken; its rules and recent proposal memory remain available below.`;
+    return `${track.label} has no active proposal or Promotion ballot this period. Review its rules and recent proposals below.`;
 }
 
 function trackWatchItems(track) {
@@ -1185,12 +1232,12 @@ function renderL2GovernanceNow(track) {
     let cards = [
         { label: 'Current state', value: trackPhaseLabel(track), detail: track.description },
         { label: 'Period', value: `#${track.period?.index ?? '--'}`, detail: `${trackCountdown(track)} · estimated ${endTime}` },
-        { label: 'Recent action', value: actions.length ? `${actions.length} shown` : 'None indexed', detail: latestActivity ? formatAge(latestActivity.time) : 'No current-period calls' }
+        { label: 'Recent action', value: actions.length ? `${actions.length} shown` : track.activityDelayed ? 'Unavailable' : 'None indexed', detail: track.activityDelayed ? 'Activity read delayed' : latestActivity ? formatAge(latestActivity.time) : 'No current-period calls' }
     ];
     if (track.phase === 'proposal' && track.proposal) {
         cards = [
             { label: 'Proposal support', value: formatPercent(track.proposalProgress), detail: `${formatXTZ(track.proposal.maxUpvotes)} · ${formatPercent(track.proposalRequired, 0)} required` },
-            { label: 'Bakers indexed', value: String(track.proposal.upvoters.length), detail: 'Proposal submitter counts as an upvote' },
+            { label: 'Bakers indexed', value: track.proposal.upvotersAvailable ? String(track.proposal.upvoters.length) : 'Unavailable', detail: 'Proposal submitter counts as an upvote' },
             { label: 'Window closes', value: trackCountdown(track), detail: endTime }
         ];
     } else if (track.phase === 'promotion' && track.promotion) {
@@ -1239,7 +1286,7 @@ function renderL2GovernanceNow(track) {
                         : `<span>Latest baker actions</span>
                             ${actions.length
                                 ? actions.map((action) => `<p>${escapeHtml(action)}</p>`).join('')
-                                : '<p>No current-period proposal, upvote, or ballot operations are indexed yet.</p>'}`}
+                                : track.activityDelayed ? '<p>Activity unavailable.</p>' : '<p>No current-period proposal, upvote, or ballot operations are indexed yet.</p>'}`}
                 </div>
             </div>
             <div class="etherlink-governance-source-links">
@@ -1340,7 +1387,7 @@ function renderEntryCard(data) {
     if (metricsEl) {
         metricsEl.hidden = false;
         metricsEl.classList.toggle('etherlink-gov-idle-preview', quiet);
-        metricsEl.innerHTML = renderEntryMetrics(data);
+        quietlySyncHtml(metricsEl, renderEntryMetrics(data));
     }
     const updatedAt = data.updatedAt || Date.now();
     card.dataset.updatedLabel = formatFreshnessStamp(updatedAt, { source: 'TzKT' });
@@ -1425,7 +1472,7 @@ function renderProposalPanel(track) {
                 <div class="lb-table-head etherlink-gov-voter-row">
                     <span>Recent upvoter</span><span>Address</span><span>Level</span>
                 </div>
-                <div>${upvoters || '<div class="lb-empty">No upvoters indexed yet.</div>'}</div>
+                <div>${upvoters || (proposal.upvotersAvailable ? '<div class="lb-empty">No upvoters indexed yet.</div>' : '<div class="lb-empty">Upvoter list unavailable.</div>')}</div>
             </div>
         </section>
     `;
@@ -1658,12 +1705,24 @@ function renderChamber(data, container, { quiet = false } = {}) {
             </div>
             <div class="chamber-proposal-info">
                 <div class="proposal-name">${escapeHtml(track.label)} #${escapeHtml(String(track.period?.index ?? '--'))}</div>
-                <div class="proposal-hash">Contract ${escapeHtml(track.contract || 'discovery unavailable')} · head ${escapeHtml(String(data.headLevel || '--'))} · updated ${escapeHtml(formatDate(data.updatedAt))}</div>
+                <div class="proposal-hash">Contract ${escapeHtml(track.contract || 'discovery unavailable')} · head ${escapeHtml(String(track.headLevel || '--'))}</div>
             </div>
         </div>
-        ${renderChamberVerdict({ key: 'l2-governance', state: track.contract ? 'observed' : 'unavailable', sentence: `${track.label}: ${status.label}${track.period?.index !== undefined && track.period?.index !== null ? ` in period ${track.period.index}` : ''}.`, note: 'Each track runs on its own governance clock; the three tracks must not be combined into one vote.', receipts: [['Track state', status.label], ['Period', track.period?.index ?? 'Unavailable']], timestamp: data.updatedAt, clockLabel: 'Read' })}
+        ${renderChamberVerdict({
+            key: 'l2-governance',
+            state: track.phase === 'error' ? 'unavailable' : track.bakerVotesReady === false || track.activityDelayed ? 'partial' : 'observed',
+            sentence: `${track.label} · ${status.label}${track.period ? ` in period ${track.period.index}` : ''}.`,
+            note: track.bakerVotesReady === false ? 'Baker receipt refresh delayed. Participation by individual bakers is unconfirmed.' : 'FAST, SLOW and Sequencer have independent voting periods.',
+            receipts: [['Track state', status.label], ['Period', track.period?.index ?? 'Unavailable']],
+            timestamp: track.lastSuccessAt || null, clockLabel: 'Last successful read'
+        })}
         <div class="etherlink-gov-tabs" role="tablist" aria-label="Tezos X governance tracks">
             ${data.tracks.map(renderTab).join('')}
+        </div>
+        <div class="etherlink-governance-source-links">
+            <span>${escapeHtml(track.label)} · ${track.lastSuccessAt ? `last read ${escapeHtml(formatDate(track.lastSuccessAt))}` : 'No successful read yet'}</span>
+            <a href="https://tzkt.io/${escapeHtml(GOVERNANCE_CURRENT_CONTRACTS[track.key])}/storage/" target="_blank" rel="noopener">Contract storage ↗</a>
+            <button type="button" class="chamber-retry-btn" data-track-retry="${escapeHtml(track.key)}">Retry ${escapeHtml(track.label)}</button>
         </div>
         ${renderTrackPanel(track)}
         <div class="chamber-footer chamber-anim-fade" style="animation-delay:220ms">
@@ -1679,6 +1738,12 @@ function renderChamber(data, container, { quiet = false } = {}) {
     if (container.dataset.etherlinkChamberWired !== 'true') {
         container.dataset.etherlinkChamberWired = 'true';
         container.addEventListener('click', (event) => {
+            const retry = event.target.closest('[data-track-retry]');
+            if (retry && !chamberInFlight) {
+                retry.textContent = 'Retrying…';
+                void refreshChamber({ force: true, retryKey: retry.dataset.trackRetry });
+                return;
+            }
             const button = event.target.closest('[data-etherlink-track]');
             if (button && container.contains(button)) {
                 activeTrackKey = button.dataset.etherlinkTrack || 'fast';
@@ -1778,28 +1843,40 @@ function stopChamberRefresh() {
     }
 }
 
-async function refreshChamber({ force = false } = {}) {
+async function retryGovernanceTrack(key) {
+    const previous = lastRenderedChamberData;
+    const template = TRACK_TEMPLATES.find((item) => item.key === key);
+    const [head] = await fetchJson(`${TZKT}/blocks?limit=1&sort.desc=level`);
+    if (!head?.level || !template || !previous) throw new Error('Current governance block is unavailable');
+    const [track] = await discoverGovernanceTracks([template]);
+    const next = await fetchTrack(track, Number(head.level), historicalProposalCache?.get(key) || [])
+        .catch((error) => fallbackTrack(track, error));
+    const result = await hydrateBakerVoteLedgers({ tracks: [next] }, { force: true });
+    return { ...previous, updatedAt: Date.now(), tracks: previous.tracks.map((item) => item.key === key ? result.tracks[0] : item) };
+}
+
+async function refreshChamber({ force = false, retryKey = '' } = {}) {
     const overlay = document.getElementById('etherlink-governance-modal');
     const body = document.getElementById('etherlink-governance-body');
     if (!overlay?.classList.contains('active') || !body || chamberInFlight) return;
     chamberInFlight = true;
     try {
-        let data = await fetchEtherlinkGovernanceData({ force });
-        data = await hydrateBakerVoteLedgers(data, { force });
-        const selectedTrack = data.tracks.find((track) => track.key === activeTrackKey);
-        if (
-            selectActiveTrackOnNextRender
-            || (!hasActiveTrackPayload(selectedTrack) && hasActiveProposalTrack(data))
-        ) {
+        const data = retryKey
+            ? await retryGovernanceTrack(retryKey)
+            : await hydrateBakerVoteLedgers(await fetchEtherlinkGovernanceData({ force }), { force });
+        if (selectActiveTrackOnNextRender) {
             activeTrackKey = topTrack(data)?.key || activeTrackKey;
             selectActiveTrackOnNextRender = false;
         }
-        if (overlay.classList.contains('active')) renderChamber(data, body, { quiet: body.dataset.rendered === 'true' });
+        if (!overlay.classList.contains('active')) return;
+        renderChamber(data, body, { quiet: body.dataset.rendered === 'true' });
+        body.dataset.rendered = 'true';
         dispatchEtherlinkGovernanceHotSignal(data);
         const currentUpdatedAt = data.updatedAt;
         void hydrateHistoricalProposals(data).then((enriched) => {
             if (
                 enriched?.historyReady
+                && lastRenderedChamberData === data
                 && enriched.updatedAt === currentUpdatedAt
                 && overlay.classList.contains('active')
             ) {
@@ -1808,7 +1885,12 @@ async function refreshChamber({ force = false } = {}) {
         });
     } catch (error) {
         console.warn('Tezos X governance chamber refresh failed:', error);
-        if (!body.dataset.rendered) {
+        if (body.dataset.rendered) {
+            const state = document.getElementById('etherlink-governance-refresh-state');
+            if (state) state.textContent = 'Refresh delayed · showing last read';
+            const retry = body.querySelector('[data-track-retry]');
+            if (retry) retry.textContent = `Retry ${retry.dataset.trackRetry.toUpperCase()}`;
+        } else {
             body.innerHTML = `
                 <div class="chamber-error">
                     <div class="error-icon">!</div>
@@ -1829,10 +1911,7 @@ async function refreshChamber({ force = false } = {}) {
             });
         }
     } finally {
-        body.dataset.rendered = 'true';
         chamberInFlight = false;
-        const state = document.getElementById('etherlink-governance-refresh-state');
-        if (state) state.textContent = `auto-refresh ${Math.round(getChamberRefreshMs() / 1000)}s`;
     }
 }
 

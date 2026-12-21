@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CHAMBER_ROUTES, routeUrl } from '../scripts/lib/chamber-routes.mjs';
+import { CHAMBER_ROUTES, routeImage, routeUrl } from '../scripts/lib/chamber-routes.mjs';
 import { CHAMBER_FEATURES, standaloneFeatureForRoute } from '../js/core/chamber-features.mjs';
 import {
   MILESTONE_BASE_THRESHOLDS,
@@ -145,7 +145,6 @@ import { createChambersStaticChecks } from './static/chambers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const failures = [];
-const warnings = [];
 const passes = [];
 
 function pass(message) {
@@ -154,10 +153,6 @@ function pass(message) {
 
 function fail(message) {
   failures.push(message);
-}
-
-function warn(message) {
-  warnings.push(message);
 }
 
 // This process only reads repository sources; share reads across contracts.
@@ -287,7 +282,7 @@ function collectCssRefs(file, css) {
 function collectJsImports(file, js) {
   const refs = [];
   const patterns = [
-    /\bimport\s+(?:[^'"]+\s+from\s+)?["']([^"']+)["']/g,
+    /\b(?:import|export)\s+(?:[^'"]+\s+from\s+)?["']([^"']+)["']/g,
     /\bimport\(["']([^"']+)["']\)/g
   ];
   for (const pattern of patterns) {
@@ -351,15 +346,14 @@ async function main() {
     await checkReadmeContracts();
 
     for (const message of passes) console.log(`ok - ${message}`);
-    for (const message of warnings) console.warn(`warn - ${message}`);
     for (const message of failures) console.error(`fail - ${message}`);
 
-    console.log(`\nREADME checks: ${passes.length} passed, ${warnings.length} warnings, ${failures.length} failed`);
+    console.log(`\nREADME checks: ${passes.length} passed, ${failures.length} failed`);
     if (failures.length) process.exit(1);
     return;
   }
 
-  await checkRequiredFiles();
+  await checkPublicAssets();
   await checkHomeLayoutContracts();
   checkLiveHeadPureContracts();
   await checkJsonFiles();
@@ -379,11 +373,10 @@ async function main() {
   await checkChamberFirstPaintContracts();
   await checkChamberReadingContracts();
   await checkLauncherProjectionContracts();
-  await checkModuleImportVersions();
   await checkHistoricalPagination();
   await checkLiquidityBakingIssuanceState();
   await checkTruthSurfaceContracts();
-  await checkStylesheetFreshness();
+  await checkStylesheetContracts();
   await checkAuroraDesktopTitleTreatment();
   await checkValleyThemeContracts();
   await checkPortableTooling();
@@ -408,10 +401,9 @@ async function main() {
   await checkReadmeContracts();
 
   for (const message of passes) console.log(`ok - ${message}`);
-  for (const message of warnings) console.warn(`warn - ${message}`);
   for (const message of failures) console.error(`fail - ${message}`);
 
-  console.log(`\nStatic checks: ${passes.length} passed, ${warnings.length} warnings, ${failures.length} failed`);
+  console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
   if (failures.length) process.exit(1);
 }
 
@@ -467,7 +459,7 @@ const { checkMyTezosPortfolioContracts } = createMyTezosStaticChecks({
   vm
 });
 
-const { checkRequiredFiles, checkJsonFiles, checkLocalReferences, checkModuleImportVersions, checkPortableTooling, checkRepositoryLicense, checkReadmeContracts } = createRepositoryStaticChecks({
+const { checkPublicAssets, checkJsonFiles, checkLocalReferences, checkPortableTooling, checkRepositoryLicense, checkReadmeContracts } = createRepositoryStaticChecks({
   CHAMBER_ROUTES,
   collectCssRefs,
   collectHtmlRefs,
@@ -477,6 +469,7 @@ const { checkRequiredFiles, checkJsonFiles, checkLocalReferences, checkModuleImp
   pass,
   pathExists,
   readText,
+  routeImage,
   statOrNull,
   walk
 });
@@ -530,7 +523,6 @@ const { checkInitialLoadMeasurementContracts, checkChamberEfficiencyContracts, c
 });
 
 const { checkGovernanceVotes, checkHistoricalPagination, checkLiquidityBakingIssuanceState, checkTruthSurfaceContracts } = createDataStaticChecks({
-  STATIC_CHECKS,
   countProtocolUpgrades,
   fail,
   hoursSince,
@@ -539,16 +531,13 @@ const { checkGovernanceVotes, checkHistoricalPagination, checkLiquidityBakingIss
   readText
 });
 
-const { checkStylesheetFreshness, checkAuroraDesktopTitleTreatment, checkValleyThemeContracts } = createThemesStaticChecks({
+const { checkStylesheetContracts, checkAuroraDesktopTitleTreatment, checkValleyThemeContracts } = createThemesStaticChecks({
   CSS_TARGETS,
   CSS_THEMES,
   LAZY_SURFACE_STYLES,
   fail,
   pass,
-  readText,
-  statOrNull,
-  walk,
-  warn
+  readText
 });
 
 const { checkSmokeSuiteCatalogContracts } = createHarnessStaticChecks({
@@ -650,6 +639,7 @@ const { checkLiveNumberMotionContracts, checkQuietRefreshContracts } = createQui
 });
 
 const { checkMetalsIntegrationContracts, checkCapitalContracts, checkEcosystemActivityContracts, checkChamberCategoryContracts, checkPromotedChamberContracts } = createChambersStaticChecks({
+  CHAMBER_FEATURES,
   CHAMBER_ROUTES,
   assert,
   fail,

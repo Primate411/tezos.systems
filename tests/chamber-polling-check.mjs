@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { ETHERLINK_ROLLUP_ADDRESS } from '../js/core/block-story.mjs';
 import { ballotProposal, proposalRace, proposalSupporters, supportPercent } from '../js/core/proposal-race.mjs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -289,6 +290,38 @@ async function checkLiquidityBakingCoalescesWindowRequests() {
   const [firstResult, secondResult] = await Promise.all([first, second]);
   assert.equal(firstResult, secondResult, 'coalesced LB window readers should receive the same summary object');
   assert.equal(firstResult.blocks.length, 2500);
+}
+
+async function checkMissingChamberSignals() {
+  const { api: lb } = await loadBrowserModule('js/features/liquidity-baking.js',
+    'summarizeBlocks, liquidityReading, emaDisplay, calculateEmaDrift, renderBakerRows');
+  const missing = { ...block(101), lbToggleEma: null };
+  const unknown = lb.summarizeBlocks([missing, block(100)]);
+  assert.equal(unknown.emaPct, null);
+  assert.equal(unknown.disabled, null);
+  assert.equal(lb.liquidityReading(unknown).state, 'unavailable');
+  assert.equal(lb.emaDisplay(unknown).tone, 'unknown');
+  assert.equal(lb.calculateEmaDrift(unknown.blocks), null, 'a missing EMA cannot contribute a zero to the drift');
+  for (const [value, disabled] of [[0, false], [1_000_000_000, true]]) {
+    assert.equal(lb.summarizeBlocks([{ ...missing, lbToggleEma: value }]).disabled, disabled);
+  }
+  const sample = lb.summarizeBlocks(Array.from({ length: 65 }, (_, n) =>
+    ({ ...block(100 - n), producer: { address: `tz1Baker${n}` } })));
+  const markup = lb.renderBakerRows(sample.bakerSummary.bakers);
+  assert.equal((markup.match(/data-lb-baker=/g) || []).length, 60);
+  assert.match(markup, /60 of 65/);
+
+  const { api: tz4 } = await loadBrowserModule('js/features/tz4-adoption.js',
+    'enrichBakers, summarize, renderPendingQueueRows');
+  const bakers = [{ address: 'tz1Baker', bakingPower: 10 }];
+  const ops = [{ sender: { address: 'tz1Baker' }, activationCycle: 124 }];
+  const unreadable = tz4.summarize(tz4.enrichBakers(bakers, ops, null), null);
+  assert.equal(unreadable.pendingCount, null);
+  assert.equal(unreadable.notYetCount, null);
+  assert.match(tz4.renderPendingQueueRows(unreadable.pendingQueue, unreadable.pendingCount), /unknown/i);
+  const known = tz4.summarize(tz4.enrichBakers(bakers, ops, 123), 123);
+  assert.equal(known.pendingCount, 1);
+  assert.equal(known.notYetCount, 0);
 }
 
 async function checkLiquidityBakingRecentSwitcherSummary() {
@@ -692,6 +725,149 @@ async function checkL1ProposalRace() {
   assert.match(view, /document\.removeEventListener\('visibilitychange', onVisibility\)/);
 }
 
+async function checkBallotCoverage() {
+  const calls = [];
+  const roster = Array.from({ length: 251 }, (_, i) => ({
+    delegate: { address: `tz1-${i}` }, status: i < 250 ? 'none' : 'voted_nay', votingPower: 1
+  }));
+  const period = { epoch: 10, totalBakers: 251, totalVotingPower: 251, ballotsQuorum: 40, yayBallots: 0, nayBallots: 1, passBallots: 0, yayVotingPower: 0, nayVotingPower: 1, passVotingPower: 0 };
+  const periods = [{ ...period, index: 11, kind: 'exploration' }, { ...period, index: 13, kind: 'promotion' }];
+  let fail = '';
+  const { api } = await loadBrowserModule('js/features/chamber.js',
+    'fetchEpochData, renderQuorumBar, calcSupermajority, summarizeStageDelta', {
+      ballotProposal,
+      fetch: async (url) => {
+        const { pathname, searchParams } = new URL(url);
+        if (pathname.endsWith('/epochs/10')) return { ok: true, json: () => ({ index: 10, periods }) };
+        const offset = Number(searchParams.get('offset'));
+        const index = pathname.split('/').at(-2);
+        calls.push(`${index}/${offset}`);
+        if (offset && fail === index) throw new Error('second page missing');
+        const start = fail === 'duplicate' ? 0 : offset;
+        return { ok: true, json: () => roster.slice(start, start + Math.min(251 - offset, 250)) };
+      }
+    });
+  const full = await api.fetchEpochData(10);
+  assert.equal(full.voters.length, 251);
+  assert.equal(full.previousVotePeriod.index, periods[0].index, 'Promotion must compare with Exploration from its own epoch');
+  assert.equal(full.previousVoters.length, 251);
+  assert.deepEqual(calls.sort(), ['11/0', '11/250', '13/0', '13/250']);
+  assert.equal(api.calcSupermajority(full.votePeriod), 0);
+  assert.equal((await api.fetchEpochData(10, null, 11)).votePeriod.index, 11);
+  for (fail of ['11', '13', 'duplicate']) {
+    const partial = await api.fetchEpochData(10);
+    assert.equal(api.summarizeStageDelta(partial), null);
+    assert.equal(fail === '11' ? partial.previousVoters : partial.voters, null);
+  }
+  const archive = JSON.parse(await fs.readFile(new URL('data/governance-votes.json', ROOT)));
+  const bar = api.renderQuorumBar(archive.periodVotes.find((vote) => vote.period === 13));
+  assert.match(bar, /216 of 466 bakers voted/);
+  assert.match(bar, /84\.35%/);
+}
+
+async function checkVoterAvailability() {
+  let status;
+  const period = { kind: 'proposal', proposalsCount: 1 };
+  const { api: my } = await loadBrowserModule('js/features/my-tezos.js', 'fetchBakerVoteStatus', {
+    fetchVotingStatus: async () => period,
+    fetchWithRetry: async () => {
+      if (!status) throw new Error('Unavailable');
+      return { status };
+    }
+  });
+  for (const kind of ['proposal', 'promotion', 'exploration']) {
+    period.kind = kind;
+    for (status of [undefined, 'unrecognized', 'none', kind === 'proposal' ? 'upvoted' : 'voted_pass']) {
+      const vote = await my.fetchBakerVoteStatus('tz1-test');
+      if (!status || status === 'unrecognized') assert.equal(vote, null, 'Unknown reads cannot establish a non-vote');
+      else assert.equal(vote.voted, status !== 'none');
+    }
+  }
+
+  let keys = null;
+  let view = [{ int: '977' }, { prim: 'Left', args: [{ prim: 'Unit' }] }, { int: '15' }];
+  const { api: l2 } = await loadBrowserModule('js/features/etherlink-governance.js',
+    'hydrateBakerVoteLedgers, renderBakerVoteLedger, buildProposalState, currentVotingStorage', {
+      API_URLS: { tzkt: 'https://example.test', octezMainnet: 'https://busy.test', tzktArchive: 'https://rpc.test' },
+      fetchWithRetry: async (url, options) => {
+        if (url.startsWith('https://rpc.test/')) {
+          assert.equal(JSON.parse(options.body).view, 'get_voting_state');
+          return { data: { args: view } };
+        }
+        if (url.includes('/bigmaps/1/keys')) return [{ key: 'candidate' }];
+        if (url.includes('/bigmaps/2/keys') && keys) return keys;
+        throw new Error('Unavailable');
+      }
+    });
+  const oldStorage = { voting_context: { period_index: '966', period: { promotion: {} } } };
+  const current = () => l2.currentVotingStorage({ contract: 'fast' }, oldStorage,
+    { index: 977, storageIndex: 966, startLevel: 1000, endLevel: 1999 }, 1985);
+  assert.equal((await current()).voting_context, null, 'a verified new proposal period supersedes dormant storage');
+  view[0].int = '976';
+  await assert.rejects(current(), /out of sync/, 'an old vote must stay delayed');
+  view[0].int = '977';
+  view[2].int = '140';
+  await assert.rejects(current(), /out of sync/, 'a distant head inside the same period is insufficient');
+  const proposal = { proposals: 1, upvoters_proposals: 2, max_upvotes_voting_power: '10' };
+  const read = () => l2.buildProposalState({ voting_context: { period: { proposal } } });
+  const track = { phase: 'promotion', promotion: { votersPtr: 2, totalCast: 0n } };
+  const ledger = async (item) => (await l2.hydrateBakerVoteLedgers({ tracks: [item], updatedAt: 10 })).tracks[0];
+  for (const item of [track, { phase: 'proposal', proposal: await read() }]) {
+    const unknown = await ledger(item);
+    assert.equal(unknown.bakerVoteCount, null);
+    assert.match(l2.renderBakerVoteLedger(unknown), /receipts unavailable/i);
+    assert.doesNotMatch(l2.renderBakerVoteLedger(unknown), /complete|0 baker receipts/i);
+  }
+  keys = [];
+  assert.match(l2.renderBakerVoteLedger(await ledger(track)), /0 baker receipts · complete/);
+  keys = [{ key: { key_hash: 'tz1-test' }, firstLevel: 10 }];
+  assert.equal((await read()).upvoters[0].address, 'tz1-test', 'Alias failure must preserve raw voter addresses');
+}
+
+async function checkPulseReadings() {
+  let source = { status: 'available', rows: [{ period_kind: 'cooldown', timestamp: new Date().toISOString() }] };
+  const { api } = await loadBrowserModule('js/features/network-pulse.js', 'getDomainHistoryRows, metricPresentation, METRIC_BY_KEY, renderDeltaChip', {
+    DOMAIN_HISTORY_TABLES: {}, HISTORY_FRESHNESS_LIMITS: {}, versionedAsset: String,
+    getPulseDomainReceipt: async () => ({ sources: { governance: source } })
+  });
+  const value = (key) => api.metricPresentation(api.METRIC_BY_KEY.get(key)).value;
+  await api.getDomainHistoryRows();
+  assert.equal(value('ballotSplit'), 'Quiet');
+  source = { status: 'unavailable', rows: [] };
+  assert.equal((await api.getDomainHistoryRows()).governance.length, 1, 'Retain prior source on failure');
+  assert.equal(value('ballotSplit'), 'Unavailable', 'Retained idle state is not current evidence');
+  source = { status: 'available', rows: [{ period_kind: 'promotion', supermajority_pct: null, timestamp: new Date().toISOString() }] };
+  await api.getDomainHistoryRows();
+  assert.equal(value('ballotSplit'), 'Unavailable');
+  assert.equal(value('governanceVoters'), 'Unavailable');
+  const rows = [1, 0].map((days) => ({ timestamp: new Date(Date.now() - days * 86400000).toISOString(), staking_ratio: 50 }));
+  assert.match(api.renderDeltaChip(api.METRIC_BY_KEY.get('stakingRatio'), { stakingRatio: 51 }, rows), /\+1\.0 pp/);
+}
+
+async function checkRollupReadings() {
+  const { api } = await loadBrowserModule('js/features/tezlink.js',
+    'normalizeAnchor, normalizeChartRows, formatUsd, formatMs, formatGas, trendDelta, activeAccountsUrl', {
+      ETHERLINK_ROLLUP_ADDRESS, URL, API_URLS: { tezlinkExplorer: 'https://explorer.etherlink.com/api/v2' }
+    });
+  for (const render of [api.formatGas, api.formatMs, api.formatUsd]) {
+    for (const missing of [null, undefined, ' ', false]) assert.equal(render(missing), '--');
+    assert.notEqual(render(0), '--');
+  }
+  const wrong = { address: 'sr1-other', lastCommitmentLevel: 200 };
+  assert.equal(api.normalizeAnchor([wrong]), null);
+  const row = api.normalizeAnchor([wrong, { address: ETHERLINK_ROLLUP_ADDRESS, lastActivity: 205, inboxLevel: 190 }]);
+  assert.equal(row.level, null);
+  assert.equal(row.inboxLevel, 190);
+  assert.equal(api.activeAccountsUrl(Date.parse('2026-12-21T00:30Z')),
+    'https://explorer.etherlink.com/stats-service/api/v1/lines/activeAccounts?resolution=DAY&from=2026-11-21&to=2026-12-20');
+  const descending = [{ date: '2026-12-20', value: 110 }, { date: '2026-12-19', value: 100 }];
+  assert.equal(api.trendDelta(api.normalizeChartRows(descending)).pct, 10);
+}
+
+await checkBallotCoverage();
+await checkVoterAvailability();
+await checkPulseReadings();
+await checkRollupReadings();
 await checkL1ProposalRace();
 await checkSharedOctezReceipts();
 await checkWhaleForcedRefreshCoalescing();
@@ -703,6 +879,7 @@ await checkLiquidityBakingRetriesExactIncrementalWindow();
 await checkLiquidityBakingRetainsLastGoodAfterRetryExhaustion();
 await checkLiquidityBakingCoalescesWindowRequests();
 await checkLiquidityBakingRecentSwitcherSummary();
+await checkMissingChamberSignals();
 await checkTz4PagedAndIncrementalHistory();
 await checkSnapshotProjectionReceiptBinding();
 console.log('chamber polling checks passed');

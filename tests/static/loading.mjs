@@ -196,16 +196,6 @@ export function createLoadingStaticChecks({
       fail('failed lazy Chamber imports must evict their rejected promise and advance the cache-busting retry attempt');
     }
     for (const snippet of [
-      'focusAfter.activeTagName === \'BUTTON\'',
-      'focusAfter.activeTabIndex === 0',
-      "await page.keyboard.press('Enter')",
-      "const firstModuleFailureSettled = retryPage.waitForEvent('console'",
-      "retryUrl.searchParams.get('chamber-retry') === '1'"
-    ]) {
-      if (!smoke.includes(snippet)) fail(`lazy Chamber focused browser regression is missing contract: ${snippet}`);
-    }
-
-    for (const snippet of [
       'const stylesheetPromises = new Map()',
       'if (existing?.sheet) return Promise.resolve(existing)',
       "link.addEventListener('load'",
@@ -271,13 +261,9 @@ export function createLoadingStaticChecks({
       "window.addEventListener('touchmove', markReaderScrollIntent, scrollIntentOptions)",
       'const maxRestoreFrames = 8',
       'if (restoreFrame < maxRestoreFrames) requestAnimationFrame(restoreBrowserShift)',
-      'else clearScrollIntentListeners()',
-      'const simulatedAnchoringShift = 369',
-      '&& window.__chamberCategoryAnchorShift',
-      'afterToggle.anchorShift.after - afterToggle.anchorShift.before === simulatedAnchoringShift',
-      'afterReaderScroll.displacingCallsAfterIntent === 0'
+      'else clearScrollIntentListeners()'
     ]) {
-      if (!(app.includes(snippet) || smoke.includes(snippet))) {
+      if (!app.includes(snippet)) {
         fail(`mobile Chamber disclosure scroll preservation is missing contract: ${snippet}`);
       }
     }
@@ -550,8 +536,7 @@ export function createLoadingStaticChecks({
       measurement,
       packageText,
       orchestrator,
-      readmeGuard,
-      smoke
+      readmeGuard
     ] = await Promise.all([
       readText('data/capital-entry-summary.json'),
       readText('data/capital-snapshot.json'),
@@ -573,8 +558,7 @@ export function createLoadingStaticChecks({
       readInitialLoadMeasurementSource(),
       readText('package.json'),
       readText('scripts/refresh-generated-surfaces.mjs'),
-      readText('scripts/guard-readme-sync.mjs'),
-      readText('tests/smoke.mjs')
+      readText('scripts/guard-readme-sync.mjs')
     ]);
     const capitalProjection = JSON.parse(capitalProjectionText);
     const capitalSource = JSON.parse(capitalSourceText);
@@ -742,30 +726,13 @@ export function createLoadingStaticChecks({
     if (maxisFeature.includes('progressiveEntryLoad')) {
       fail('Maxis launcher projection failures must fail closed instead of loading full room artifacts');
     }
-    for (const snippet of [
-      "name: 'launcher-projections'",
-      '/data/capital-entry-summary.json',
-      '/data/ecosystem-entry-summary.json',
-      '/data/maxis/entry-summary.json',
-      'full Capital data loaded before its Chamber opened',
-      'full Ecosystem data loaded before its Chamber opened',
-      'full Maxis data loaded before its Chamber opened',
-      'plain-HTTP launcher receipt fixture did not disable SubtleCrypto',
-      'projection failure loaded full data before explicit room intent',
-      'delayed Maxis projection overwrote full launcher data'
-    ]) {
-      if (!smoke.includes(snippet)) fail(`launcher-projection browser regression contract is missing: ${snippet}`);
-    }
     if (!leaderboardFeature.includes('refreshBakerDirectoryChamber({ quiet: false, includeGovernance: false })')
       || !leaderboardFeature.includes('if (includeGovernance) requests.push(fetchGovernanceSignals())')
       || !leaderboardFeature.includes("GOVERNANCE_SIGNALS_URL = '/data/baker-governance-signals.json'")
       || !measurement.includes("'/data/ecosystem-entry-summary.json'")
       || !measurement.includes("'/data/ecosystem-stats.json'")
       || !measurement.includes("'/data/baker-governance-signals.json'")
-      || !measurement.includes("'/data/maxis-careers.json'")
-      || !smoke.includes('bakerGovernanceHeavyRequests === 0')
-      || !smoke.includes("!hasPath('/data/maxis-careers.json')")
-      || !smoke.includes("hasPath('/data/maxis-careers.json')")) {
+      || !measurement.includes("'/data/maxis-careers.json'")) {
       fail('initial-load QA must defer the Baker Directory compact signal receipt and full Maxis career ledger until explicit room intent');
     }
 

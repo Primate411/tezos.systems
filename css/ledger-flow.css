@@ -474,6 +474,11 @@
     background: linear-gradient(90deg, rgba(77, 212, 255, 0.48), rgba(255, 94, 156, 0.34), rgba(245, 214, 91, 0.22), transparent);
 }
 
+.ledger-flow-explainer > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .ledger-flow-search,
 .ledger-flow-controls {
     grid-column: 1 / -1;
@@ -1931,7 +1936,7 @@
 @media (max-width: 920px) {
     .ledger-flow-controls,
     .ledger-flow-examples {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -1952,9 +1957,10 @@
         min-height: inherit;
     }
 
+    .lb-explainer.ledger-flow-explainer,
     .ledger-flow-search,
     .ledger-flow-threshold {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .ledger-flow-entry-live {
@@ -2132,6 +2138,7 @@
     }
 
     .ledger-flow-threshold input {
+        margin-inline: 0;
         min-height: 44px;
     }
 

@@ -13,6 +13,7 @@ import { fetchAllStats, fetchHeroStats, fetchHistoricalDataReceipt, checkApiHeal
 import {
     CHAMBER_CATEGORY_META,
     SITE_MAP,
+    searchSiteMap,
     findCurrentSiteMapContext,
     findCurrentSiteMapEntry,
     findSiteMapEntry,
@@ -185,7 +186,7 @@ const OPTIONAL_APP_FEATURES = new Set([
     'moments'
 ]);
 const initializedOptionalFeatures = new Set();
-let latestComparisonStats = {};
+let latestToolStats = {};
 
 function importAppFeatureModule(id, path) {
     const attempt = appFeatureAttempts.get(id) || 0;
@@ -207,8 +208,8 @@ function ensureAppFeature(id) {
     return appFeaturePromises.get(id);
 }
 
-function publishComparisonStats(stats) {
-    latestComparisonStats = stats;
+function publishToolStats(stats) {
+    latestToolStats = stats;
     if (initializedOptionalFeatures.has('comparison') && document.getElementById('comparison-section')?.classList.contains('visible')) {
         updateComparison(stats);
     }
@@ -267,7 +268,7 @@ function initOptionalAppLaunchers() {
     wireDeferredAppFeature('calculator', '#calc-toggle', () => initCalculator(), {
         restore: localStorage.getItem('tezos-systems-calc-visible') === 'true'
     });
-    wireDeferredAppFeature('comparison', '#comparison-toggle', () => initComparison(latestComparisonStats), {
+    wireDeferredAppFeature('comparison', '#comparison-toggle', () => initComparison(latestToolStats), {
         restore: localStorage.getItem('tezos-systems-comparison-visible') === 'true'
     });
     wireDeferredAppFeature('state-of-tezos', '#state-of-tezos-btn', () => initStateOfTezos());
@@ -821,13 +822,13 @@ async function refreshInBackground({ includeHeavy = true, forceNetworkHealth = t
             cycleTimeRemaining: heroStats.cycleTimeRemaining ?? state.currentStats?.cycleTimeRemaining,
             _quality: qualityStats?._quality ?? heroStats._quality ?? state.currentStats?._quality,
         };
-        publishComparisonStats(comparisonStats);
+        publishToolStats(comparisonStats);
         updateCyclePulse(comparisonStats);
         const bgXtzPrice = parseFloat(document.querySelector(".price-value")?.textContent?.replace(/[^0-9.]/g, "")) || 0;
         updateDailyBriefing(comparisonStats, bgXtzPrice);
         updateHotTodayIsland(comparisonStats, bgXtzPrice);
         updateRewardsTracker?.(comparisonStats, bgXtzPrice);
-        updatePriceIntelligence?.(comparisonStats, bgXtzPrice);
+        updatePriceIntelligence?.(comparisonStats);
 
         if (!fullStatsPublished) {
             state.lastUpdate = statsObservationDate(heroStats);
@@ -890,16 +891,7 @@ async function refresh() {
         updateLastRefreshTime();
         await updateUpgradeClock(); // Update protocol + days live
 
-        if (isPriceIntelligenceSelected()) {
-            const piPrice = parseFloat(document.querySelector('.price-value')?.textContent?.replace(/[^0-9.]/g, '')) || 0;
-            try {
-                await ensureAppFeature('price-intelligence');
-                await initPriceIntelligence(state.currentStats, piPrice);
-            } catch (err) {
-                console.warn('[price-intel] failed to initialize:', err);
-            }
-            syncPriceIntelligenceVisibility();
-        }
+        if (isPriceIntelligenceSelected()) await loadSelectedPriceIntelligence();
         // resetCountdown();
         refreshMyBaker();
         callLoadedChamberFeature('leaderboard', 'refreshLeaderboard');
@@ -1226,7 +1218,8 @@ async function updateStats(newStats) {
     }
 
     // Update comparison section with live Tezos data
-    publishComparisonStats(state.currentStats);
+    publishToolStats(state.currentStats);
+    updatePriceIntelligence?.(state.currentStats);
 
     // Update new engagement features
     updateCyclePulse(state.currentStats);
@@ -2431,7 +2424,8 @@ const PROTOCOL_ENTRY_RECENT_FALLBACK = Object.freeze([
     { name: 'Rio', code: 22 },
     { name: 'Seoul', code: 23 },
     { name: 'Tallinn', code: 24 },
-    { name: 'Ushuaia', code: 25, isCurrent: true }
+    { name: 'Ushuaia', code: 25 },
+    { name: 'Ushuaia2', code: 26, countsAsUpgrade: false, isCurrent: true }
 ]);
 
 const PROTOCOL_ENTRY_CODE_HINTS = new Map(PROTOCOL_ENTRY_RECENT_FALLBACK.map((protocol) => [
@@ -2783,7 +2777,7 @@ async function renderProtocolAnthologyBoard(protocols, currentProtocol = null) {
                         <a href="${escapeHtml(protocolStoryPath(current))}" data-protocol-open="${escapeHtml(current?.name || '')}">Read today’s chapter <span aria-hidden="true">→</span></a>
                         <button type="button" data-anthology-jump>Browse every chapter</button>
                     </div>
-                    <p class="protocol-anthology-cover-meta"><strong>${chapterCount} adopted upgrades</strong> · ${ordered.length} chapters · ${escapeHtml(summarizeProtocolSpan(enriched))}</p>
+                    <p class="protocol-anthology-cover-meta"><strong>${chapterCount} adopted upgrades</strong> · ${ordered.length} chapters including follow-ups · ${escapeHtml(summarizeProtocolSpan(enriched))}</p>
                 </div>
                 <a class="protocol-anthology-current-cover" href="${escapeHtml(protocolStoryPath(current))}" data-protocol-open="${escapeHtml(current?.name || '')}" data-anthology-tone="violet">
                     <span class="protocol-anthology-current-spine"><small>Now running</small><b>${escapeHtml(String(getProtocolUpgradeOrdinal(current, enriched) || ''))}</b></span>
@@ -2899,7 +2893,7 @@ function updateProtocolHistoryEntryCard(protocols = getKnownProtocols()) {
     const list = Array.isArray(protocols) ? protocols : [];
     const currentProtocol = list.find((protocol) => protocol.isCurrent) || list[list.length - 1] || null;
     const count = Math.max(CANONICAL_UPGRADE_COUNT, countProtocolUpgrades(list, 0));
-    const currentName = currentProtocol?.name || document.getElementById('header-current-protocol')?.textContent?.trim() || 'Ushuaia';
+    const currentName = currentProtocol?.name || document.getElementById('header-current-protocol')?.textContent?.trim() || PROTOCOL_ENTRY_RECENT_FALLBACK.at(-1).name;
 
     const countEl = card.querySelector('#protocol-history-entry-count');
     if (countEl) countEl.textContent = String(count);
@@ -2933,17 +2927,17 @@ function ensureProtocolHistoryEntryCard() {
                     <h2 class="stat-label" id="protocol-history-entry-title">Protocol Anthology</h2>
                     <div class="protocol-history-entry-anthology">
                         <div class="protocol-history-entry-count">
-                            <span>Volume</span>
-                            <strong id="protocol-history-entry-count">21</strong>
-                            <em>chapters</em>
+                            <span>Adopted</span>
+                            <strong id="protocol-history-entry-count">${CANONICAL_UPGRADE_COUNT}</strong>
+                            <em>upgrades</em>
                         </div>
                         <div class="protocol-history-entry-core">
                             <div class="protocol-history-entry-current">
                                 <span>Current chapter</span>
-                                <strong id="protocol-history-entry-current">Ushuaia</strong>
+                                <strong id="protocol-history-entry-current">${PROTOCOL_ENTRY_RECENT_FALLBACK.at(-1).name}</strong>
                                 <small>Running now on Tezos</small>
                             </div>
-                            <p class="stat-description" id="protocol-history-entry-description">Start at Ushuaia, then unfold the amendment anthology backward through lore, impact views, disputes, and receipts.</p>
+                            <p class="stat-description" id="protocol-history-entry-description">Start at ${PROTOCOL_ENTRY_RECENT_FALLBACK.at(-1).name}, then unfold the amendment anthology backward through lore, impact views, disputes, and receipts.</p>
                             <div class="protocol-history-entry-facets" aria-label="Protocol anthology sections">
                                 <span><strong>Lore</strong><small>why it mattered</small></span>
                                 <span><strong>Impact</strong><small>what changed</small></span>
@@ -3428,7 +3422,7 @@ function initComparisonToggle() {
         const newState = !isVisible;
         localStorage.setItem(COMPARISON_VISIBLE_KEY, String(newState));
         updateVis(newState);
-        if (newState) publishComparisonStats(latestComparisonStats);
+        if (newState) publishToolStats(latestToolStats);
     });
 
     // Default OFF; restore only an explicitly saved comparison view.
@@ -3460,48 +3454,29 @@ function syncPriceIntelligenceVisibility(isVisible = isPriceIntelligenceSelected
     toggleBtn.title = `XTZ Market Watch: ${isVisible ? 'Showing' : 'Hidden'}`;
 }
 
+async function loadSelectedPriceIntelligence() {
+    if (!isPriceIntelligenceSelected()) return;
+    try {
+        await ensureAppFeature('price-intelligence');
+        if (isPriceIntelligenceSelected()) await initPriceIntelligence(latestToolStats);
+    } catch (err) {
+        console.warn('[price-intel] failed to initialize:', err);
+    }
+    syncPriceIntelligenceVisibility();
+}
+
+function setPriceIntelligenceVisible(visible) {
+    localStorage.setItem(PI_VISIBLE_KEY, String(visible));
+    syncPriceIntelligenceVisibility(visible);
+    if (visible) void loadSelectedPriceIntelligence();
+}
+
 function initPriceIntelToggle() {
     const toggleBtn = document.getElementById('price-intel-toggle');
     if (!toggleBtn) return;
-
-    let piInitialized = false;
-
-    toggleBtn.addEventListener('click', async () => {
-        const isVisible = isPriceIntelligenceSelected();
-        const newState = !isVisible;
-        localStorage.setItem(PI_VISIBLE_KEY, String(newState));
-        syncPriceIntelligenceVisibility(newState);
-
-        if (newState && !piInitialized) {
-            const piPrice = parseFloat(document.querySelector('.price-value')?.textContent?.replace(/[^0-9.]/g, '')) || 0;
-            try {
-                await ensureAppFeature('price-intelligence');
-                await initPriceIntelligence(state.currentStats || {}, piPrice);
-                piInitialized = true;
-            } catch (err) {
-                console.warn('[price-intel] failed to initialize:', err);
-            }
-        }
-        syncPriceIntelligenceVisibility();
-    });
-
-    // Default OFF — always call updateVis to set initial opacity
-    const isVisible = isPriceIntelligenceSelected();
-    syncPriceIntelligenceVisibility(isVisible);
-    if (isVisible) {
-        setTimeout(async () => {
-            if (!isPriceIntelligenceSelected()) return;
-            const piPrice = parseFloat(document.querySelector('.price-value')?.textContent?.replace(/[^0-9.]/g, '')) || 0;
-            try {
-                await ensureAppFeature('price-intelligence');
-                await initPriceIntelligence(state.currentStats || {}, piPrice);
-                piInitialized = true;
-            } catch (err) {
-                console.warn('[price-intel] failed to initialize:', err);
-            }
-            syncPriceIntelligenceVisibility();
-        }, 3000);
-    }
+    toggleBtn.addEventListener('click', () => setPriceIntelligenceVisible(!isPriceIntelligenceSelected()));
+    syncPriceIntelligenceVisibility();
+    if (isPriceIntelligenceSelected()) setTimeout(loadSelectedPriceIntelligence, 3000);
 }
 
 // ==========================================
@@ -5000,7 +4975,7 @@ function initUptimeClock() {
         topContinuityPanel?.classList.toggle('has-anniversary', active);
 
         if (topContinuityClaim) {
-            const claim = active ? anniversary.claimText : 'Zero outages';
+            const claim = active ? anniversary.claimText : 'Mainnet age';
             if (topContinuityClaim.textContent !== claim) topContinuityClaim.textContent = claim;
         }
         if (topContinuityArrow) {
@@ -5012,7 +4987,7 @@ function initUptimeClock() {
             .map(([value, unit]) => `${value} ${unit}${value === 1 ? '' : 's'}`).join(', ');
         const myth = active
             ? `${anniversary.message} ${upgradeCount} protocol upgrades adopted on-chain.`
-            : `${calendarAge} of Tezos mainnet history since 2018. Zero outages. ${upgradeCount} protocol upgrades adopted on-chain.`;
+            : `${calendarAge} of Tezos mainnet history since 2018. ${upgradeCount} protocol upgrades adopted on-chain.`;
         const milestoneLead = activeMilestone
             ? `${uptimeMilestoneStatus(activeMilestone) === 'crossed' ? 'Network milestone confirmed' : 'Network milestone approaching'}: ${describeUptimeMilestone(activeMilestone)}. `
             : '';
@@ -5482,7 +5457,7 @@ function renderProtocolTimeline(protocols) {
     if (countEl) countEl.textContent = upgradeCount;
     const aboutUpgrades = document.getElementById('about-upgrades');
     if (aboutUpgrades) aboutUpgrades.textContent = upgradeCount;
-    publishComparisonStats(state.currentStats);
+    publishToolStats({ ...latestToolStats, protocolCount: upgradeCount, upgradeCount, currentProtocolName });
 
     if (currentProtocol) {
         const headerProtocolEl = document.getElementById('header-current-protocol');
@@ -6149,9 +6124,11 @@ function showProtocolHistoryModal(history, protocolName, { opener = null, protoc
     const topics = protocolAnthologyTopics(record);
     const ordinal = getProtocolUpgradeOrdinal(record, records);
     const whySection = (history.sections || []).find((section) => /why (it )?matter/i.test(section.heading || ''));
+    const definingMove = record?.headline || history.subtitle || 'Protocol amendment';
     const whyItMatters = protocolBriefExcerpt(
-        String(whySection?.content || record?.headline || history.subtitle || '').split(/\n{2,}/)[0]
+        String(whySection?.content || '').split(/\n{2,}/)[0]
     );
+    const showWhy = Boolean(whyItMatters && whyItMatters !== definingMove);
     const nextStep = newerProtocol
         ? `${newerProtocol.name} followed with ${String(newerProtocol.headline || newerProtocol.changes?.[0] || 'the next amendment').replace(/\.$/, '')}.`
         : 'This is the current operating chapter of Tezos.';
@@ -6265,9 +6242,9 @@ function showProtocolHistoryModal(history, protocolName, { opener = null, protoc
                     <section class="protocol-story-brief" aria-labelledby="protocol-story-brief-title">
                         <div class="protocol-story-brief-head"><span class="feature-kicker">The fast take</span><h3 id="protocol-story-brief-title">60-second brief</h3></div>
                         <div>
-                            <article><span>01 · Defining move</span><p>${escapeHtml(record?.headline || history.subtitle || 'Protocol amendment')}</p></article>
-                            <article><span>02 · Why it mattered</span><p>${escapeHtml(whyItMatters || 'Open the chapter for the context behind this amendment.')}</p></article>
-                            <article><span>03 · What came next</span><p>${escapeHtml(nextStep)}</p></article>
+                            <article><span>01 · Defining move</span><p>${escapeHtml(definingMove)}</p></article>
+                            ${showWhy ? `<article><span>02 · Why it mattered</span><p>${escapeHtml(whyItMatters)}</p></article>` : ''}
+                            <article><span>${showWhy ? '03' : '02'} · What came next</span><p>${escapeHtml(nextStep)}</p></article>
                         </div>
                     </section>
                     ${keyMoves.length ? `
@@ -6746,16 +6723,62 @@ export async function openStandaloneDirectory({ isCurrent = () => true } = {}) {
     const navigation = document.createElement('nav');
     navigation.setAttribute('aria-label', 'Explore controls');
     navigation.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap';
-    navigation.append(homeLink, document.getElementById('customize-home-btn'));
+    const customize = document.getElementById('customize-home-btn');
+    customize.querySelector('[data-home-layout-count]')?.setAttribute('hidden', '');
+    navigation.append(homeLink, customize);
     const section = document.getElementById('chambers-section');
     main.className = 'main-content';
     main.removeAttribute('aria-live');
     main.replaceChildren(navigation, section);
     section.classList.add('active');
-    if (!section.querySelector('[data-chamber-verdict="chambers"]')) {
-        const reading = document.createElement('div');
-        reading.innerHTML = renderChamberVerdict({ key: 'chambers', state: 'guide', sentence: 'Choose the next question to explore.', receipts: [['Rooms', SITE_MAP.filter(entry => entry.chamberCategory).length]] });
-        section.prepend(reading.firstElementChild);
+    if (!section.querySelector('.directory-search')) {
+        const search = document.createElement('div');
+        search.className = 'directory-search';
+        search.innerHTML = `
+            <input type="search" aria-label="Search rooms" placeholder="Search rooms by name or question">
+            <div class="directory-topics" aria-label="Jump to a topic"></div>
+            <div class="directory-matches" aria-live="polite"></div>`;
+        section.querySelector('.section-header').after(search);
+        const input = search.querySelector('input');
+        const matches = search.querySelector('.directory-matches');
+        const topics = search.querySelector('.directory-topics');
+        const renderMatches = () => {
+            matches.replaceChildren();
+            if (!input.value.trim()) return;
+            for (const entry of searchSiteMap(input.value).filter(entry => entry.chamberCategory)) {
+                const link = document.createElement('a');
+                link.textContent = entry.title;
+                link.href = entry.href;
+                matches.append(link);
+            }
+            if (!matches.childElementCount) matches.textContent = 'No rooms match this search.';
+        };
+        input.addEventListener('input', renderMatches);
+        const updateTopics = () => {
+            const shown = CHAMBER_CATEGORY_META.filter(topic => topic.entryIds.some(isChamberRoomVisible));
+            const rooms = shown.flatMap(topic => topic.entryIds.filter(isChamberRoomVisible));
+            const count = document.createElement('span');
+            count.dataset.chamberVerdict = 'chambers';
+            count.dataset.state = 'guide';
+            const total = CHAMBER_CATEGORY_META.reduce((n, topic) => n + topic.entryIds.length, 0);
+            count.textContent = `${shown.length} topics · ${rooms.length} of ${total} rooms shown`;
+            topics.replaceChildren(count);
+            for (const topic of shown) {
+                const jump = document.createElement('button');
+                jump.type = 'button';
+                jump.textContent = topic.label;
+                jump.addEventListener('click', () => {
+                    const category = section.querySelector(`[data-chamber-category="${topic.key}"]`);
+                    setChamberCategoryExpanded(category, true);
+                    hydrateExpandedChamberCategory(category);
+                    category.querySelector('.chamber-category-toggle').focus({ preventScroll: true });
+                    category.scrollIntoView({ block: 'start' });
+                });
+                topics.append(jump);
+            }
+        };
+        updateTopics();
+        window.addEventListener('tezos:explore-layout-sync', updateTopics);
     }
     initHomeLayout();
     setHomeBlockVisible('explore', true, 'direct-route');
@@ -7471,7 +7494,12 @@ function applyDeepLink() {
             section.classList.contains('visible') ||
             (section.style.display !== 'none' && getComputedStyle(section).display !== 'none')
         );
-        if (toggle && !isVisible) toggle.click();
+        if (toggle && !isVisible) {
+            // A single hash navigation may fire both popstate and hashchange
+            // before the first asynchronous render has created the section.
+            if (options.open) options.open();
+            else toggle.click();
+        }
         setTimeout(() => {
             const target = document.getElementById(sectionId);
             if (target && options.scroll !== false) {
@@ -7842,7 +7870,7 @@ function applyDeepLink() {
 
     // #price
     if (params.has('price') || hash === 'price') {
-        showToggleSection('price-intel-toggle', 'price-intelligence', { delay: 800 });
+        showToggleSection('price-intel-toggle', 'price-intelligence', { delay: 800, open: () => setPriceIntelligenceVisible(true) });
     }
 
     // #chamber / #the-chamber

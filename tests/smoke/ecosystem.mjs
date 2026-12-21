@@ -44,6 +44,14 @@ export function createEcosystemSmokeSuites({
             snapshot.networkActivity.partialWeek.layers.etherlink.approximate = true;
           }
         }
+        // Keep the zero-only case independent of weekly data refreshes.
+        for (const app of snapshot.apps.filter(app => app.category === 'gaming')) {
+          for (const week of app.weekly.slice(-12)) {
+            for (const values of [week.all, week.layers.tezos]) {
+              Object.assign(values, { activeWallets: 0, interactions: 0, callsPerWallet: null, returningWalletRate: null });
+            }
+          }
+        }
         const morphoWeek = snapshot.apps?.find((app) => app.id === 'morpho-blue')?.weekly?.at(-1);
         if (morphoWeek?.all) {
           morphoWeek.all.activeWallets = Number(morphoWeek.all.activeWallets || 0) + revision;
@@ -365,6 +373,13 @@ export function createEcosystemSmokeSuites({
     const readerScrollPreserved = await page.evaluate(() => (
       Math.abs(document.querySelector('#ecosystem-chamber-body')?.closest('.chamber-room-scroll')?.scrollTop - window.__ecosystemReaderScroll) <= 1
     ));
+    await page.locator('[data-ecosystem-category="gaming"]').click();
+    await page.locator('[data-ecosystem-app="coinflip"]').first().click();
+    const captions = await page.locator('#ecosystem-history-detail figcaption span').allInnerTexts();
+    const verdict = await page.locator('[data-chamber-verdict="ecosystem"]').innerText();
+    assert(captions.length === 2 && captions.every(text => /0 latest · 0 peak/.test(text))
+      && /Gaming/.test(verdict) && !/ led |leader/i.test(verdict), `ecosystem zero-week facts: ${captions} · ${verdict}`);
+    assert(await page.locator('#ecosystem-history-detail').evaluate(node => node.closest('tr')?.previousElementSibling?.querySelector('[data-ecosystem-app]')?.dataset.ecosystemApp === 'coinflip'), 'selected app detail must follow its row');
     assert(readerScrollPreserved, 'ecosystem activity: delayed quiet restore overwrote an immediate reader scroll');
     await context.close();
 
@@ -520,6 +535,8 @@ export function createEcosystemSmokeSuites({
     const expectedPeopleCards = EXPECTED_CHAMBER_CATEGORIES.find(category => category.key === 'people').cards;
     assert(state.pairChildren === expectedPeopleCards.length && state.categoryOrder.join(',') === expectedPeopleCards.join(','), `tezos domains chamber: People & Accounts membership mismatch ${JSON.stringify(state)}`);
     assert(state.pairRect?.width >= state.gridRect?.width - 4 && state.cardRect?.width >= state.gridRect?.width - 4, `tezos domains chamber: dense categorized launcher must own a full row ${JSON.stringify({ pair: state.pairRect, card: state.cardRect, grid: state.gridRect })}`);
+    const auctionReading = await page.locator('[data-chamber-verdict="domains"]').innerText();
+    assert(/4 live auctions/i.test(auctionReading) && /2 of 4 live auctions/i.test(state.text), 'Domains must distinguish the auction total from its two preview rows');
     assert(/Tezos Domains Chamber/.test(state.title), `tezos domains chamber: title mismatch ${state.title}`);
     assert(/Name rush|Market live|Identity pulse/.test(state.badge), `tezos domains chamber: badge mismatch ${state.badge}`);
     assert(/noob\.tez/.test(state.header) && /renewal cliff|drops in/i.test(state.header), `tezos domains chamber: featured expiring name missing ${state.header}`);

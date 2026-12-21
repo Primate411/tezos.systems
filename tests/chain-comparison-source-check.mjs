@@ -1,24 +1,16 @@
 import assert from 'node:assert/strict';
-import { readSolanaTowerReceipt } from '../scripts/lib/solana-comparison-receipt.mjs';
+import { readSolanaTiming } from '../scripts/lib/solana-comparison-receipt.mjs';
 
-const legacy = 'Under Development; current roughly 400ms pre-confirmation latency; 12.8-second TowerBFT finality; future 150ms finality.';
-const revised = 'In Development. Today that job belongs to TowerBFT. The votes have stacked up over 32 slots, about 12.8 seconds. Slot time is being cut separately, from 400ms to 200ms. Target: 150ms.';
-const activationTable = 'Current feature gate activation status: Cluster Activation status Testnet Active Devnet Active Mainnet Not activated';
-const current = `In Development. Today that takes about 12.8 seconds. Alpenglow targets roughly 150 milliseconds. Solana's current consensus, TowerBFT, uses votes. Block time is being cut separately, by reduced slot times, from 400ms to 200ms in stages. ${activationTable}`;
-for (const source of [legacy, revised, current, current.replace("Solana's", 'Solana’s')]) assert.deepEqual(readSolanaTowerReceipt(source), { slotMs: 400, finalitySeconds: 12.8 });
-for (const source of [revised.replace('In Development', 'Live'), revised.replace('Today that job belongs to TowerBFT', 'Consensus activation status unavailable'), revised.replace('from 400ms to', 'from an unknown duration to'), 'In Development. Target: 150ms.']) {
-  assert.throws(() => readSolanaTowerReceipt(source), 'Unknown status or timing must not publish planned values as current');
+const guide = '(epoch 1064), Alpenglow replaced TowerBFT on mainnet. The target slot time on mainnet is 200ms. On mainnet this takes roughly 150 milliseconds.';
+const upgrade = 'stage: live\nAlpenglow is live on mainnet. Its first phase, Votor, replaced TowerBFT at epoch 1064, targeting roughly 150ms finality.';
+const slot = 'title: 200ms slot targets went live, completing Anza’s SIMD-0525 rollout';
+assert.deepEqual(readSolanaTiming(guide, upgrade, slot), { slotMs: 200, finalitySeconds: 0.15 });
+for (const variant of [upgrade.replace('live on mainnet', 'in development'), upgrade.replace('1064','1063'),
+  upgrade.replace('stage: live','stage: planned'), upgrade + ' Mainnet Not activated', upgrade + ' Mainnet Unknown',
+  upgrade.replace('150ms', '300ms'), 'Under Development. Current 400ms slots. 12.8-second TowerBFT finality.']) {
+  assert.throws(() => readSolanaTiming(guide, variant, slot));
 }
-for (const source of [
-  current.replace('In Development', 'Live'),
-  current.replace('current consensus', 'former consensus'),
-  current.replace(activationTable, ''),
-  current.replace('Mainnet Not activated', 'Mainnet Active'),
-  current.replace('Mainnet Not activated', 'Mainnet Unknown'),
-  current.replace('Mainnet Not activated', 'Mainnet'),
-  current.replace('Today that takes about 12.8 seconds.', ''),
-  current.replace('from 400ms to 200ms', 'to 200ms'),
-  `${legacy} ${activationTable.replace('Mainnet Not activated', 'Mainnet Active')}`,
-  `${revised} ${activationTable.replace('Mainnet Not activated', 'Mainnet Unknown')}`,
-]) assert.throws(() => readSolanaTowerReceipt(source), 'Planned timings and testnet/devnet activation cannot establish current mainnet timing');
-console.log('ok - Solana comparison source revisions preserve current TowerBFT timing and reject ambiguous activation');
+assert.throws(() => readSolanaTiming(guide.replace('200ms', '400ms'), upgrade, slot));
+assert.throws(() => readSolanaTiming(guide, upgrade, slot.replace('went live', 'proposed')));
+assert.throws(() => readSolanaTiming(guide.replace('150 milliseconds', '32 slots'), upgrade, slot));
+console.log('ok - independent Solana mainnet activation, slot and finality evidence');

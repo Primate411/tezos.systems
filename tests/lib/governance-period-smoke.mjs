@@ -20,13 +20,16 @@ export async function smokeGovernancePeriods(browser, baseUrl, { installFeatureM
     }));
     await context.route('**/helpers/scripts/run_script_view', route => {
         views += 1;
-        assert(route.request().url().includes(`/blocks/${head}/`), 'The view is pinned to the observed head');
+        const pinned = route.request().url().includes(`/blocks/${head}/`);
+        if (views === 1) assert(pinned, 'The first view must be pinned to the observed head');
+        if (pinned && scenario.startsWith('fallback')) return route.fulfill({ status: 503, body: '{}' });
+        if (!pinned) assert(route.request().url().includes('/blocks/head/'), 'Use only a verifiable head fallback');
         const body = route.request().postDataJSON();
         assert.equal(body.view, 'get_voting_state');
         assert.equal(body.contract, contract);
         if (scenario === 'view-unavailable') return route.fulfill({ status: 503, body: '{}' });
         return json(route, { data: { prim: 'Pair', args: [{ int: scenario === 'view-mismatch' ? '48' : '47' },
-            { prim: scenario === 'advanced-promotion' ? 'Right' : 'Left', args: [{ prim: 'Unit' }] }, { int: '67099' }] } });
+            { prim: scenario === 'advanced-promotion' ? 'Right' : 'Left', args: [{ prim: 'Unit' }] }, { int: scenario === 'fallback-old' ? '67101' : '67100' }] } });
     });
     await context.route('**/votes/total_voting_power', route => json(route, '200000000'));
     await context.addInitScript(() => {
@@ -39,7 +42,8 @@ export async function smokeGovernancePeriods(browser, baseUrl, { installFeatureM
         for (const [name, expected] of [
             ['expired-promotion', 'No Proposal'], ['expired-proposal', 'No Proposal'],
             ['advanced-promotion', 'NOT PASSING'], ['current-ballot', 'CANNOT PASS'],
-            ['view-unavailable', 'Data delayed'], ['view-mismatch', 'Data delayed']
+            ['view-unavailable', 'Data delayed'], ['view-mismatch', 'Data delayed'],
+            ['fallback-current', 'No Proposal'], ['fallback-old', 'Data delayed']
         ]) {
             scenario = name;
             views = 0;

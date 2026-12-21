@@ -931,7 +931,7 @@ export function createNetworkHealthSmokeSuites({
     assert(/Network Health Chamber/.test(healthState.title), `network health chamber: title mismatch: ${healthState.title}`);
     assert(healthState.modalRole === 'dialog' && healthState.modalAriaModal === 'true' && /Network Health Chamber/.test(healthState.modalAriaLabel), `network health chamber: dialog semantics missing: ${JSON.stringify(healthState)}`);
     assert(healthState.modalAriaHidden === 'false' && healthState.focusedClose, `network health chamber: open dialog state/focus mismatch: hidden=${healthState.modalAriaHidden} focusedClose=${healthState.focusedClose}`);
-    assert(/Healthy|Watch/.test(healthState.badge), `network health chamber: badge mismatch: ${healthState.badge}`);
+    assert(healthState.badge === 'Stalled' && healthState.badge === healthState.liveHeadStateText, `network health chamber: both surfaces must flag the 90s-old head: ${healthState.badge}`);
     assert(healthState.live === 'true', `network health chamber: live refresh should be active, saw ${healthState.live}`);
     assert(/auto-refresh 6s/.test(healthState.refreshState), `network health chamber: refresh label mismatch: ${healthState.refreshState}`);
     assert(/%/.test(healthState.hero), `network health chamber: hero score missing: ${healthState.hero}`);
@@ -1228,7 +1228,7 @@ export function createNetworkHealthSmokeSuites({
               && healthState.topProofMilestoneOutlineHidden
               && healthState.topProofMilestoneOutlineDisplay === 'none'
             : healthState.topProofMilestonePopoverDisplay !== 'none'
-              && healthState.topProofMilestoneClaim === 'Zero outages'
+              && healthState.topProofMilestoneClaim === 'Mainnet age'
               && !healthState.topProofMilestoneOutlineHidden
               && healthState.topProofMilestoneOutlineDisplay !== 'none'
               && (
@@ -1267,7 +1267,7 @@ export function createNetworkHealthSmokeSuites({
       })}`
     );
     assert(['total-bakers', 'finality', 'staking-ratio', 'issuance-rate'].every((key) => healthState.topProofPillCards.includes(key)) && healthState.topProofPillsWired, `network health chamber: continuity proof all-time pills missing or unwired: ${healthState.topProofPillCards.join(',')}/${healthState.topProofPillsWired}`);
-    assert(/\d+ years? \d+ months? \d+ days?/.test(healthState.topProofHistoryText) && /Zero outages/.test(healthState.topProofHistoryText), `network health chamber: header should show calendar years, months and days with its outage caption: ${healthState.topProofHistoryText}`);
+    assert(/\d+ years? \d+ months? \d+ days?/.test(healthState.topProofHistoryText) && /Mainnet age/.test(healthState.topProofHistoryText), `network health chamber: header should show calendar years, months and days with its age caption: ${healthState.topProofHistoryText}`);
     assert(healthState.topProofPairUnderTitle && healthState.topProofPairLeftAligned, `network health chamber: milestone/year pair should sit directly under Tezos Systems title: ${JSON.stringify({ under: healthState.topProofPairUnderTitle, aligned: healthState.topProofPairLeftAligned })}`);
     assert(healthState.topProofRuntimeVisualFontSize >= 18, `network health chamber: uptime numerals should remain legible without a detached event control: ${healthState.topProofRuntimeVisualFontSize}`);
     assert(healthState.topProofBadgeHeight > 0 && healthState.topProofPillHeight > 0 && healthState.topProofBadgeHeight <= healthState.topProofPillHeight * 1.5, `network health chamber: larger uptime proof should stay compact beside the right metric pills: ${healthState.topProofBadgeHeight}/${healthState.topProofPillHeight}`);

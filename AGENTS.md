@@ -82,7 +82,10 @@ the highest-risk gotchas.
   live-upstream canary; normal CI uses pinned hermetic fixtures for both. Keep
   `tests/smoke-harness-check.mjs` in the static gate when changing runner
   semantics. `npm test` uses the same isolated/aggregate/retry-classifying
-  profile through `test:smoke:ci`; keep it aligned with the workflow.
+  profile through `test:smoke:ci` and its `--gate` selection. Only suites marked
+  `extended: true` skip this gate. They still run in the full catalog twice
+  each night, `npm run test:smoke:full`, and applicable affected-file selections.
+  Keep the local and hosted release selections aligned.
 - `README.md` contains some stale guidance. Verify against code before relying
   on README claims.
 
@@ -164,6 +167,10 @@ the highest-risk gotchas.
     history and baking-power helper access before moving historical/Nakamoto
     reads from their existing providers; current-head success is insufficient.
 - Official Octez mainnet RPC: `https://tezos-mainnet.octez.io`
+  - L2 Governance reads only the current voting state on dormant tracks, with
+    the configured TzKT archive RPC as fallback. Validate the returned period
+    and remaining blocks against TzKT before using a head view. Delay the track
+    on a mismatch. An old storage ballot belongs to its own period.
   - current-cycle baking-power distribution for live one-third and two-thirds
     address-level Nakamoto coefficients
 - Teztale: `https://teztale-server-mainnet-ro-prd.octez.tech`

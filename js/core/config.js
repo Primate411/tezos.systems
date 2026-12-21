@@ -58,10 +58,11 @@ export const HISTORY_START = '2024-01-01';
 // from source by scripts/refresh-chain-comparison.mjs and must carry two checks
 // in data/chain-comparison-verification.json before this date can advance.
 export const CHAIN_COMPARISON = {
-    lastUpdated: '2026-10-02',
+    lastUpdated: '2026-12-21',
     verification: {
         numericClaims: 10,
         checksPerClaim: 2,
+        maxAgeDays: 45,
         report: '/data/chain-comparison-verification.json',
     },
     ethereum: {
@@ -95,17 +96,17 @@ export const CHAIN_COMPARISON = {
         name: 'Solana',
         symbol: 'SOL',
         references: [
-            ['Confirmation and slot timing', 'https://solana.com/developers/guides/advanced/confirmation'],
-            ['Current TowerBFT and Alpenglow status', 'https://solana.com/upgrades/alpenglow'],
+            ['Confirmation and slot timing', 'https://solana.com/developers/docs/defi/finality'],
+            ['Alpenglow mainnet activation', 'https://solana.com/upgrades/alpenglow'],
             ['September 2024 energy methodology', 'https://solana.com/news/energy-use-report-september-2024'],
         ],
         slashing: 'No',
         slashingNote: 'Delinquency only',
         slashingTooltip: 'No slashing implemented. Misbehaving validators become delinquent and stop earning rewards.',
-        blockTime: '~0.4s',
-        finality: '~12.8s',
-        finalityNote: 'about 32 slots behind confirmed',
-        finalityTooltip: 'The current TowerBFT comparison uses the official ~0.4s target slot and ~12.8s finalized timing. Alpenglow remains labeled separately until mainnet activation is source-confirmed.',
+        blockTime: '~0.2s',
+        finality: '~0.15s',
+        finalityNote: 'Alpenglow approximate finality',
+        finalityTooltip: 'Alpenglow uses validator certificates. Slot duration is a target. Actual finalization time varies with the network.',
         validators: 'See live sources',
         validatorsNote: 'stake concentration changes',
         stakingPct: 'Dynamic',
@@ -194,3 +195,11 @@ export const CHAIN_COMPARISON = {
         avgTxFeeNote: 'depends on operation type and network conditions',
     }
 };
+
+export function peerSnapshotLabel(now = Date.now()) {
+    const { lastUpdated, verification } = CHAIN_COMPARISON;
+    const age = now - Date.parse(lastUpdated + 'T00:00:00Z');
+    const days = Math.floor(age / 86400000);
+    const status = age > verification.maxAgeDays * 86400000 ? 'Review overdue · ' : '';
+    return status + 'Peers verified ' + lastUpdated + (days > 0 ? ' · ' + days + 'd ago' : '');
+}

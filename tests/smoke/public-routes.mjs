@@ -24,7 +24,13 @@ export function createPublicRoutesSmokeSuites({
 
     for (const route of browserRoutes) {
       const response = await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' });
-      assert((response?.status() || 0) < 500, `standalone links: route returned ${response?.status()}: ${route}`);
+      assert(response?.ok(), `standalone links: route returned ${response?.status()}: ${route}`);
+      if (route === '/hen/') {
+        await page.locator('#hen-overlay.active').waitFor({ state: 'visible', timeout: 15000 });
+        assert(await page.evaluate(() => location.pathname === '/hen/' && !new URLSearchParams(location.search).has('hen')), '/hen/ must remain the canonical live-feed URL');
+      }
+      const bodyText = (await page.locator('body').innerText({ timeout: 5000 })).trim();
+      assert(bodyText.length > 0, `route rendered empty body: ${route}`);
 
       const links = await page.evaluate(() => Array.from(document.querySelectorAll('a[href]'))
         .filter((anchor) => {
@@ -83,6 +89,73 @@ export function createPublicRoutesSmokeSuites({
       }
     }
 
+    // Loss of one RPC input cannot erase the independently reported stake.
+    const outage = await context.newPage();
+    outage.on('pageerror', error => issues.push(error.message));
+    let failedReads = 0;
+    await outage.route('**/context/issuance/current_yearly_rate', route => {
+      failedReads += 1;
+      return route.fulfill({ status: 503 });
+    });
+    await outage.goto(baseUrl + '/compare/tezos-vs-solana.html');
+    await outage.locator('.cp-table:not([data-baked-compare])').waitFor();
+    const comparison = await outage.evaluate(async () => {
+      const { peerSnapshotLabel, CHAIN_COMPARISON: data } = await import('/js/core/config.js');
+      const deadline = Date.parse(data.lastUpdated + 'T00:00:00Z') + data.verification.maxAgeDays * 86400000;
+      const tezos = label => Array.from(document.querySelectorAll('.cp-row')).find(row =>
+        row.querySelector('.cp-metric')?.textContent.includes(label))?.querySelector('.cp-val-main')?.textContent;
+      return { stake: tezos('Staking %'), issuance: tezos('Annual Issuance'),
+        onTime: peerSnapshotLabel(deadline), late: peerSnapshotLabel(deadline + 1) };
+    });
+    await outage.close();
+    assert(failedReads > 0, 'the outage must affect the live rate request');
+    assert(comparison.stake === '~27.6%' && comparison.issuance === 'Unavailable',
+      'independent comparison data after an issuance failure ' + JSON.stringify(comparison));
+    assert(!/overdue/i.test(comparison.onTime) && /overdue/i.test(comparison.late), 'comparison verification clock boundary');
+
+    // Check the actual title ink and close target at the width where wrapping
+    // used to leave a single line underneath the focus outline.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.setItem('tezos-systems-theme', 'clean'));
+    const defects = [];
+    for (const slug of ['metals', 'tezoscrp', 'anthology']) {
+      await page.goto(baseUrl + '/' + slug + '/');
+      const title = page.locator(slug === 'anthology' ? '.protocol-anthology-cover-actions a' : '.chamber-house-header .chamber-title').first();
+      await title.waitFor({ state: 'visible' });
+      const result = await title.evaluate(async node => {
+        await document.fonts.ready;
+        if (node.matches('a')) {
+          const { color, backgroundColor } = getComputedStyle(node);
+          const light = rgb => rgb.match(/\d+/g).slice(0, 3).map(value => Number(value) / 255)
+            .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
+            .reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
+          const [low, high] = [light(color), light(backgroundColor)].sort((a, b) => a - b);
+          return (high + .05) / (low + .05) < 4.5 ? 'primary link has low contrast' : '';
+        }
+        const rect = node.closest('.chamber-room-shell').querySelector('.chamber-close, .modal-close').getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return Array.from(range.getClientRects()).some(ink => ink.right > rect.left - 5 && ink.top < rect.bottom + 5
+          && ink.bottom > rect.top - 5 && ink.left < rect.right + 5) ? 'title under close button' : '';
+      });
+      if (result) defects.push(slug + ' ' + result);
+    }
+    const controls = page.locator('.protocol-history-chamber-actions button');
+    assert(await controls.count() === 2, 'Anthology share and copy actions');
+    for (const button of await controls.all()) {
+      await button.focus();
+      const reachable = await button.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return document.activeElement === node && node.contains(document.elementFromPoint(
+          box.left + box.width / 2, box.top + box.height / 2));
+      });
+      if (!reachable) defects.push('clipped Anthology keyboard action');
+    }
+    await page.goto(baseUrl + '/anthology/athens/');
+    await page.locator('.protocol-story-brief article').first().waitFor();
+    const facts = await page.locator('.protocol-story-brief article p').allTextContents();
+    if (facts.length < 2 || new Set(facts).size !== facts.length) defects.push('duplicate or missing chapter explanations');
+    assert(!defects.length, 'Clean phone reading controls and chapter brief: ' + defects.join(', '));
     await context.close();
     assert(failures.length === 0, `standalone links: first-party targets failed:\n${failures.join('\n')}`);
     assert(issues.length === 0, `standalone links browser issues:\n${issues.join('\n')}`);
@@ -323,33 +396,5 @@ export function createPublicRoutesSmokeSuites({
     assert(issues.length === 0, `route formatting browser issues:\n${issues.join('\n')}`);
   }
 
-  async function crawlRoutes(browser, baseUrl) {
-    const issues = [];
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 900 },
-      serviceWorkers: 'block'
-    });
-    await installFeatureMocks(context);
-    const page = await context.newPage();
-    attachIssueCollectors(page, 'route crawl', issues);
-
-    for (const route of browserRoutes) {
-      const url = `${baseUrl}${route}`;
-      const response = await page.goto(url, { waitUntil: 'domcontentloaded' });
-      assert(response?.status() !== 404, `route returned 404: ${route}`);
-      assert((response?.status() || 0) < 500, `route returned ${response?.status()}: ${route}`);
-      if (route === '/hen/') {
-        await page.locator('#hen-overlay.active').waitFor({ state: 'visible', timeout: 15000 });
-        assert(await page.evaluate(() => location.pathname === '/hen/' && !new URLSearchParams(location.search).has('hen')), '/hen/ must remain the canonical live-feed URL');
-      }
-      const bodyText = (await page.locator('body').innerText({ timeout: 5000 })).trim();
-      assert(bodyText.length > 0, `route rendered empty body: ${route}`);
-      log(`ok - route ${route} (${response?.status()})`);
-    }
-
-    await context.close();
-    assert(issues.length === 0, `route crawl browser issues:\n${issues.join('\n')}`);
-  }
-
-  return { smokeStandaloneLinks, smokeRouteFormatting, crawlRoutes };
+  return { smokeStandaloneLinks, smokeRouteFormatting };
 }

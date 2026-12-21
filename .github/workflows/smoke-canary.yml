@@ -66,8 +66,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  high-risk-repeat:
-    name: High-risk repeat (${{ matrix.shard }}/6)
+  full-repeat:
+    name: Full browser repeat (${{ matrix.shard }}/6)
     needs: smoke-costs
     runs-on: ubuntu-latest
     container:
@@ -101,11 +101,10 @@ jobs:
           name: nightly-smoke-costs
           path: .cache
 
-      - name: Repeat high-risk suites
+      - name: Run every suite twice
         run: >-
           node tests/smoke.mjs
-          --risk high
-          --repeat-each 5
+          --repeat-each 2
           --suite-costs .cache/smoke-suite-costs.json
           --shard ${{ matrix.shard }}/6
           --continue-on-failure

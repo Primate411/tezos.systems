@@ -82,6 +82,7 @@ let renderSeq = 0;
 let activeLoad = null;
 let thresholdReloadTimer = null;
 let whaleSeed = null;
+let initialSelection = null;
 let selectedEdgeId = '';
 let chamberOpenGeneration = 0;
 let whaleArtifactState = null;
@@ -1010,7 +1011,7 @@ function renderCoverage(model) {
         return `
             <div class="ledger-flow-coverage is-sample" role="note">
                 <strong>Largest-row sample</strong>
-                <span>${escapeHtml(formatCount(coverage.fetchedRows))} largest matching tez transaction rows of ${escapeHtml(formatCount(coverage.totalRows))} observed in ${escapeHtml(windowLabel)}. Every amount, rank, and counterparty count below describes this sample, not the complete account.${escapeHtml(selfDisclosure)}</span>
+                <span>${escapeHtml(formatCount(coverage.fetchedRows))} largest matching tez transaction rows of ${escapeHtml(formatCount(coverage.totalRows))} observed in ${escapeHtml(windowLabel)} at ${escapeHtml(THRESHOLDS[thresholdIndex].label)} or more per transfer. Every amount, rank, and counterparty count below describes this sample, not the complete account.${escapeHtml(selfDisclosure)}</span>
             </div>
         `;
     }
@@ -1102,7 +1103,8 @@ function renderLedgerFlow(data, options = {}) {
         </div>
         <section class="lb-explainer ledger-flow-explainer chamber-anim-fade">
             ${renderControls(model)}
-            ${renderChamberVerdict({ key: 'ledger-flow', state: model.coverage?.mode === 'sample' ? 'partial' : 'observed', sentence: `${identity} received ${formatCompactXTZ(model.totals.received)} and sent ${formatCompactXTZ(model.totals.sent)} in the ${windowLabel} window.`, note: model.coverage?.mode === 'sample' ? 'This account map is a bounded sample; its flows must not be read as complete account history.' : 'These are gross transfers in the selected window; counterparties do not establish common ownership.', receipts: [['Received', formatCompactXTZ(model.totals.received)], ['Sent', formatCompactXTZ(model.totals.sent)]] })}
+            ${initialSelection?.target === model.address ? `<p class="ledger-flow-filter-note">${escapeHtml(initialSelection.reason)}</p>` : ''}
+            ${renderChamberVerdict({ key: 'ledger-flow', state: model.coverage?.mode === 'sample' ? 'partial' : 'observed', sentence: `${identity} received ${formatCompactXTZ(model.totals.received)} and sent ${formatCompactXTZ(model.totals.sent)} in the ${windowLabel} ${model.coverage?.mode === 'sample' ? 'sample' : 'window'} (minimum ${THRESHOLDS[thresholdIndex].label}).`, note: model.coverage?.mode === 'sample' ? 'This account map is a bounded sample; its flows must not be read as complete account history.' : 'These are gross transfers in the selected window; counterparties do not establish common ownership.', receipts: [['Received', formatCompactXTZ(model.totals.received)], ['Sent', formatCompactXTZ(model.totals.sent)]] })}
             ${renderChamberGuide('ledger-flow')}
             ${renderCoverage(model)}
             ${renderStats(model)}
@@ -1613,12 +1615,18 @@ export async function openLedgerFlowChamber(target = '', { isCurrent = () => tru
     const content = overlay.querySelector('.ledger-flow-content');
     if (content) content.scrollTop = 0;
 
-    let nextTarget = String(target || '').trim() || defaultTarget();
+    const explicitTarget = String(target || '').trim();
+    let nextTarget = explicitTarget || defaultTarget();
+    initialSelection = explicitTarget ? null : {
+        target: nextTarget,
+        reason: readStorage(LAST_TARGET_KEY) ? 'Last account mapped on this device.' : 'Your saved My Tezos address.'
+    };
     if (!nextTarget) {
         renderLedgerFlow(null);
         const seed = await loadWhaleSeed();
         if (openGeneration !== chamberOpenGeneration || !overlay.classList.contains('active')) return;
         nextTarget = seed?.target || '';
+        initialSelection = { target: nextTarget, reason: 'Example account selected from the sender of Whale Watch’s largest archived 24-hour transfer.' };
     }
     if (nextTarget) {
         await loadLedgerFlow(nextTarget);

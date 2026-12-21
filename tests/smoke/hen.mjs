@@ -459,7 +459,18 @@ export function createHenSmokeSuites({
     assert(savedSort === 'cheapest', `HEN mode did not persist visible sort selection: ${savedSort}`);
     await page.locator('[data-hen-sort="newest"]').click();
 
+    const api = 'https://data.objkt.com/v3/graphql';
+    const failFeed = route => route.request().postDataJSON()?.query?.includes('_ilike')
+      ? route.fulfill({ json: { errors: [{ message: 'feed unavailable' }], data: { token: [] } } })
+      : route.fallback();
+    await page.route(api, failFeed);
     await page.locator('#hen-search-input').fill('OBJKT');
+    const retry = page.locator('[data-hen-empty-action="retry"]');
+    await retry.waitFor({ state: 'visible' });
+    await page.unroute(api, failFeed);
+    const expectedWarning = issues.findIndex(issue => issue.includes('[HEN] fetch error: Error: Objkt feed query failed'));
+    if (expectedWarning >= 0) issues.splice(expectedWarning, 1);
+    await retry.click();
     await page.waitForFunction(() => {
       const titles = Array.from(document.querySelectorAll('.hen-card-title')).map((el) => el.textContent || '');
       return titles.length > 0 && titles.every((title) => /OBJKT/.test(title));
@@ -468,8 +479,18 @@ export function createHenSmokeSuites({
     await page.locator('#hen-search-input').press('Enter');
     await page.waitForFunction(() => document.querySelectorAll('#hen-grid .hen-card').length >= 2, null, { timeout: 10000 });
 
+    const boundedDetails = route => route.request().postDataJSON()?.query?.includes('listings_active(')
+      ? route.fulfill({ json: { data: { token: [{
+        holders: Array.from({ length: 1000 }, (_, n) => ({ holder_address: `holder-${n}`, quantity: 1 })),
+        listings_active: Array.from({ length: 30 }, () => ({ amount_left: 2, price_xtz: 1000000 }))
+      }] } } })
+      : route.fallback();
+    await page.route(api, boundedDetails);
     await page.locator('#hen-grid .hen-card').first().click();
     await page.locator('#hen-expanded.active .hen-expanded-collect').waitFor({ state: 'visible', timeout: 10000 });
+    await page.unroute(api, boundedDetails);
+    const boundedMarket = await page.locator('.hen-expanded-market').innerText();
+    assert((boundedMarket.match(/partial/gi) || []).length === 2 && /60 available/i.test(boundedMarket), 'HEN must qualify both capped detail lists');
     const firstTitleBeforeModalKeys = await page.locator('#hen-grid .hen-card-title').first().innerText();
     const expandedState = await page.evaluate(() => ({
       collect: document.querySelector('.hen-expanded-collect')?.textContent || '',

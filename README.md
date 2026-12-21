@@ -769,11 +769,10 @@ inline modal styles in `js/core/app.js`.
   tucked inside the corner gift tray instead of appearing as a separate header
   action. My Tezos stays expanded with its emoji and label at narrow widths.
   The header presents mainnet age as a two-line statement:
-  `8 years 3 months 19 days` above `Zero outages`, with the full years, months, days and launch
+  `8 years 3 months 19 days` above `Mainnet age`, with the full years, months, days and launch
   origin in its hover and accessible description. The calendar age uses the
   exact Block 1 timestamp, accounts for month lengths and leap years, and
-  quietly updates at each completed day; the caption is editorial copy, not a
-  value calculated from an availability percentage or incident ledger. The
+  quietly updates at each completed day. The
   anniversary caption and milestone/history interactions remain available. Active baker
   count, finality, staked share, and issuance rate remain in theme-matched stat
   pills. Each pill's explanation keeps the all-time chart action beside a
@@ -1355,10 +1354,11 @@ inline modal styles in `js/core/app.js`.
   Chambers entry presents this as a Protocol Anthology: a current chapter,
   lore/impact/memory facets, and recent protocol spines that open into a
   current-first fold-out archive.
-  Human-facing upgrade totals use `js/core/protocol-count.js`: Paris C remains
-  visible as a protocol-history chapter and DAL follow-up, but it is not counted
-  as a separate self-amendment total, so public upgrade counts show 21 while the
-  archive still has 22 protocol records.
+  The archive includes 23 chapters and 21 adopted upgrades. The dashboard,
+  governance guide and Protocol widget share `js/core/protocol-count.js`.
+  Paris C and Ushuaia2 each have a chapter as follow-ups. The widget accepts
+  the genesis row at level zero and keeps the current protocol visible when
+  the history request fails.
 - The compact Tezos Loop Console near the bottom of the dashboard starts from
   a wallet, baker, contract, collectible, governance, or market intent without
   repeating those six recipes as a second card grid. Its primary destination
@@ -1697,7 +1697,7 @@ The governance SEO page also funnels high-intent searches into `/chamber/`,
 | Teztale `https://teztale-server-mainnet-ro-prd.octez.tech` | Consensus timing lens for Network Health, including earliest-observer, endorsing-power-weighted reception distributions, exact two-thirds and 90% arrival thresholds, validation-to-quorum phases, and observer count; Teztale is by Nomadic Labs |
 | `data/nakamoto-sources.json` | Same-origin dated ledger of Chainspect, Edinburgh EDI, CoinClear, and explicitly marked Chainspect-derived historical reports; scheduled server-side refresh avoids third-party browser CORS limits |
 | Official Tezos, Ethereum, Solana, Cardano, and Algorand documentation plus source-native RPC samples | Monthly chain-comparison refresh; each published static number requires two distinct checks |
-| `data/chain-comparison-verification.json` | Same-origin monthly receipt ledger with the displayed value, observed source values, source hashes, check type, and fail-closed policy for every static comparison number; Solana transition checks reject active or unknown mainnet status in the source activation table and never substitute planned timing targets |
+| `data/chain-comparison-verification.json` | Same-origin monthly receipt ledger with the displayed value, observed source values, source hashes, check type, and fail-closed policy for every static comparison number; Solana checks compare the published mainnet activation epoch, slot target and finality against the rollout announcements and reject contradictory timing |
 | CoinGecko | XTZ price, market cap, 24h change, volume, USD/BTC/ETH histories, exchange ticker snapshots, public RWA token mappings, and attributed xU3O8 and VNXAU token-market context; token quotes are not commodity benchmarks or backing receipts |
 | Tezos Domains GraphQL | Domain/reverse-record lookups plus live events, auctions, offers, buy offers, and 30-day expiration pressure |
 | OBJKT APIs | HEN mode's live Teia + OBJKT feed, My Tezos summary-first Collection holdings and profiles, Maxis 30-day buyer/artist ranks, and Capital's source-bounded art-economy history |
@@ -2243,20 +2243,22 @@ negative or inflated cadence estimate.
 `npm run test:affected` runs the static gate, maps files changed since
 `origin/main` to suite-declared `files`, `tags`, and `risk`, and repeats selected
 high-risk owners three times. Shared harness/runtime files or any unmapped
-product file conservatively fall back to the full browser catalog. This is a
-preflight optimization only; the push/release workflow always runs the full
-catalog. Direct fixed waits of one second or longer are forbidden unless they
-are named and justified in `tests/fixtures/smoke-intentional-waits.json`;
-long timer assertions use Playwright's controlled clock instead.
+product file conservatively fall back to the full browser catalog. This preflight
+can select extended tests that run nightly. The push workflow uses the stable
+release set regardless of the changed files. Document and justify direct waits
+of one second or longer in `tests/fixtures/smoke-intentional-waits.json`.
+Use Playwright's controlled clock for long timer assertions.
 `npm test` uses the same aggregate, retry-classifying, isolated-browser profile
 as CI so the standard local gate and the push gate do not exercise different
 runner semantics.
 
-`npm run measure:load:ci` checks the committed startup budgets across twelve
-profiles: desktop and phone, anonymous and saved wallet, each with a cold cache,
-warm cache, or installed service worker. Each profile records one unscored
-warm-up and three measured runs using populated, deterministic external-data
-fixtures. The runner starts and stops its own local static server when
+`npm run measure:load:ci` checks the committed startup budgets once for each of
+twelve profiles covering desktop and phone, anonymous and saved wallet, and
+cold cache, warm cache and installed service worker. Every profile uses populated,
+deterministic fixtures. Warm and installed-worker profiles first prime their
+own browser cache and verify real reuse. A single measurement cannot establish
+timing stability. For repeat diagnostics use `npm run measure:load:ci -- --runs 3 --warmup-runs 1`.
+The runner starts and stops its own local static server when
 `--base-url` is omitted. The full report and diagnostics are written to
 `test-artifacts/initial-load/`, including when a measured profile fails.
 
@@ -2386,6 +2388,7 @@ npm test
 npm run test:static
 npm run test:smoke
 npm run test:smoke:ci
+npm run test:smoke:full
 npm run test:affected
 npm run test:smoke:harness
 npm run test:smoke:list
@@ -2394,10 +2397,10 @@ npm run test:smoke:strict
 npm run test:smoke:live
 npm run test:smoke:costs:update -- test-artifacts/hosted
 npm run measure:load -- --base-url http://127.0.0.1:9000 --runs 5
-node tests/smoke.mjs --only app-shell,route-crawl
+node tests/smoke.mjs --only app-shell,standalone-links
 node tests/smoke.mjs --base-url http://127.0.0.1:9000 --only governance-lb-active
 node tests/smoke.mjs --only network-health --repeat-each 3 --isolate-suites
-node tests/smoke.mjs --shard 1/6 --continue-on-failure --retry-failures 1 --retry-infrastructure 1 --isolate-suites --hermetic --artifacts-dir test-artifacts/smoke-1
+node tests/smoke.mjs --gate --shard 1/6 --continue-on-failure --retry-failures 1 --retry-infrastructure 1 --isolate-suites --hermetic --artifacts-dir test-artifacts/smoke-1
 ```
 
 `QA.md` has the pre-deploy checklist and manual visual pass.
@@ -2448,7 +2451,7 @@ data. Mutable transports retain the service worker's network-only policy.
 cost; the compact representation saves bytes and adds some CPU work.
 
 The standalone `/tezoscrp/` pilot now covers all 26 generated Chamber routes and
-22 Anthology chapters. Each boots its own room, shared theme styles, selected
+23 Anthology chapters. Each boots its own room, shared theme styles, selected
 theme painter, wayfinder, and build/update lifecycle. They do not initialize dashboard
 telemetry on an idle timer. Closing the room or following its dashboard/search
 actions loads the canonical dashboard shell on intent, checks the asset version,
@@ -2570,15 +2573,20 @@ in-flight requests; ranges and source availability semantics are unchanged.
   continuity.
 - `npm run test:ecosystem`: focused Ecosystem manifest, completed-week,
   contract-receipt, projection, and content-hash reconciliation.
-- `npm run test:smoke:ci`: the full Playwright gate used by `npm test` and CI.
+- `npm run test:smoke:ci`: the release set used by `npm test` and CI (`--gate`).
   It runs against a throwaway local server with hermetic external I/O, isolates
   every suite, gathers all failures, retries failed assertions once for
   diagnosis, and rejects retry-only passes as flaky. Pre-test infrastructure
   recovery is reported separately and does not launder an assertion failure.
+- `npm run test:smoke:full` runs the entire catalog once with the same isolation
+  and failure rules. Nightly runs the entire catalog twice. Extra loading states,
+  theme variations and secondary account journeys live here. Each suite marked
+  `extended: true` remains eligible for `--only` and affected-file selection.
+  New suites default to release coverage.
 - `npm run test:affected`: conservative static-plus-owned-suite preflight with
   three repetitions for selected high-risk suites and full-suite fallback for
   shared or unmapped changes.
-- `npm run test:smoke`: the same browser catalog with fail-fast/shared-browser
+- `npm run test:smoke`: the full browser catalog with fail-fast/shared-browser
   defaults for quick focused `--only` development loops.
 - `npm run test:smoke:harness`: fast non-browser contracts for suite selection,
   stable sharding, affected-file ownership, aggregate failure collection,
@@ -2630,7 +2638,7 @@ checks that its artwork disclosure stays clear of hero text at nine widths. The 
 milestone test holds its exact receipt while another signal renders, then requires the verified milestone to
 appear without a new stats value.
 
-Current smoke suites:
+Selected checks from the full browser catalog
 
 - `tall-screen` (covers full-height narrow, standard, and wide Chambers plus
   whole-pixel health lines and unscaled margin pills at 1×/2× on desktop/mobile)
@@ -2753,9 +2761,9 @@ Current smoke suites:
 - `widget-builder`
 - `hen-mode`
 - `route-formatting`
-- `route-crawl`
+- `standalone-links` (includes HTTP success, nonempty bodies and canonical HEN routing)
 
-Run `npm run test:smoke:list` for the current suite descriptions.
+Run `npm run test:smoke:list` for the full descriptions or append `-- --gate` for the release set.
 
 ## Deployment, Hooks, And Versioning
 
@@ -2782,8 +2790,8 @@ image from the installed package; static validation and nightly planning pass it
 to their dependent jobs. Browser binaries, fonts, and system libraries are
 preinstalled, so repeated package-manager updates cannot consume the test budget.
 Container jobs retain bash and shared browser memory, and trust only their mounted
-checkout for shell Git reads. A scheduled high-risk five-repeat canary and a separate live pinned-dependency canary expose flakes and upstream
-drift without weakening the release gate.
+checkout for shell Git reads. The scheduled full run looks for intermittent
+failures. A separate live canary checks the two pinned upstream dependencies.
 Pages waits for its exact uploaded artifact ID to appear in the same official
 artifact client used by `actions/deploy-pages`, with at most twelve checks five
 seconds apart and a three-minute step deadline. Missing, ambiguous or empty
@@ -2804,9 +2812,9 @@ upstream actions declare the Node.js 24 runtime. Diagnostics, shard ledgers and
 shared timing snapshots retain their names, paths and retention periods.
 The nightly shards share one frozen copy of the latest successful CI timing
 ledger, with the committed fixture as the cold-cache fallback. Missing suites
-use their current fixture costs and join future timing updates; retired suites
-are removed from the learned ledger. This keeps five-repeat coverage balanced
-without reducing repetitions or extending the 60-minute job limit.
+use their current fixture costs. Successful release runs update observed costs.
+Extended suites retain their last estimate and retired suites drop out of the
+learned ledger. The nightly jobs keep their 60-minute limit.
 The SDK canary retains the dashboard CSP and real wallet loader while disabling
 analytics and the service-worker API blocked by the browser harness. Strict
 warning collection stays enabled, and an injected SDK import failure verifies

@@ -126,6 +126,8 @@ let lastBlockPulseAt = 0;
 let chamberTimer = null;
 let ageTimer = null;
 let chamberRefreshInFlight = false;
+let chamberHeadData = null;
+let chamberReadDelayed = false;
 let lastContestedRoundSignalAt = 0;
 let savedBodyOverflow = null;
 let savedHtmlOverflow = null;
@@ -337,6 +339,15 @@ function refreshHealthAgeLabels(root = document) {
     });
     refreshDataFreshnessStates(root);
     if (!pauseLiveHead) updateLiveHeadStallAlert(heartbeatData);
+    if (chamberHeadData && document.getElementById('network-health-modal')?.classList.contains('active')) {
+        const status = chamberStatus(chamberHeadData);
+        const badge = document.getElementById('health-header-badge');
+        if (badge && badge.textContent !== status.label) {
+            setTextIfChanged(badge, status.label, { pulse: false });
+            badge.className = `chamber-badge ${status.className}`;
+            updateHealthVerdictPanel(chamberHeadData);
+        }
+    }
 }
 
 function startHealthAgeTicker() {
@@ -380,29 +391,21 @@ function formatLiveHeadStallDuration(milliseconds) {
     return parts.join(' ');
 }
 
-function updateLiveHeadStallAlert(data, { error = false } = {}) {
-    const panel = document.getElementById('live-head');
-    const alert = document.getElementById('live-head-alert');
-    const stateBadge = panel?.querySelector('.live-head-state');
-    if (!panel || !alert) return;
-    if (!alert.dataset.liveHeadAlertWired) {
-        alert.dataset.liveHeadAlertWired = '1';
-        alert.querySelector('.live-head-alert-action')?.addEventListener('click', openNetworkHealthChamber);
-    }
-
+function headObservationState(data, error = false) {
     const latest = data?.blocks?.[0] || null;
     const level = Number(latest?.level);
     const timestampMs = new Date(latest?.timestamp || '').getTime();
     const now = Date.now();
     const ageMs = Number.isFinite(timestampMs) ? Math.max(0, now - timestampMs) : 0;
     const sourceConfirmed = !error
+        && Number.isFinite(timestampMs)
         && Number.isFinite(level)
         && liveHeadConfirmedLevel === level
         && now - liveHeadConfirmedAt <= LIVE_HEAD_CONFIRMATION_MAX_AGE;
-    const previousState = panel.dataset.chainState || 'warming';
     let state = error ? 'source-delayed' : 'warming';
 
-    if (liveHeadStallLatchedLevel > 0 && Number.isFinite(level) && level <= liveHeadStallLatchedLevel) {
+    if (liveHeadStallLatchedLevel > 0 && Number.isFinite(timestampMs)
+        && Number.isFinite(level) && level <= liveHeadStallLatchedLevel) {
         state = 'stalled';
     } else if (sourceConfirmed && ageMs >= LIVE_HEAD_STALLED_AFTER) {
         liveHeadStallLatchedLevel = level;
@@ -413,6 +416,21 @@ function updateLiveHeadStallAlert(data, { error = false } = {}) {
         state = 'live';
     }
 
+    return { level, ageMs, sourceConfirmed, state };
+}
+
+function updateLiveHeadStallAlert(data, { error = false } = {}) {
+    const panel = document.getElementById('live-head');
+    const alert = document.getElementById('live-head-alert');
+    const stateBadge = panel?.querySelector('.live-head-state');
+    if (!panel || !alert) return;
+    if (!alert.dataset.liveHeadAlertWired) {
+        alert.dataset.liveHeadAlertWired = '1';
+        alert.querySelector('.live-head-alert-action')?.addEventListener('click', openNetworkHealthChamber);
+    }
+
+    const previousState = panel.dataset.chainState || 'warming';
+    const { level, ageMs, sourceConfirmed, state } = headObservationState(data, error);
     panel.dataset.chainState = state;
     alert.dataset.chainState = state;
     const visible = state === 'stalled' || state === 'delayed';
@@ -4601,6 +4619,10 @@ function summarizeMissedAttesters(rights) {
 }
 
 function chamberStatus(data) {
+    const { state, sourceConfirmed } = headObservationState(data, chamberReadDelayed);
+    if (state === 'stalled') return { label: 'Stalled', className: 'historical', sourceConfirmed };
+    if (state === 'delayed') return { label: 'Delayed', className: 'current' };
+    if (!sourceConfirmed) return { label: 'Source delayed', className: 'current' };
     if (data.summary.score < 95 || data.timing.maxRound > 1 || (data.timing.avgSeconds || 0) > 12) {
         return { label: 'Degraded', className: 'historical' };
     }
@@ -4619,6 +4641,15 @@ function healthVerdict(data) {
     const head = data.blocks?.[0]?.level ? `head ${formatCount(data.blocks[0].level)}` : 'live head pending';
     const powerText = score ? `${score.toFixed(score >= 99.5 ? 2 : 1)}% attestation power` : 'attestation power warming up';
 
+    if (status.label === 'Source delayed' || status.label === 'Stalled' || status.label === 'Delayed') {
+        const stalled = status.label === 'Stalled';
+        const sentence = status.label === 'Source delayed'
+            ? 'Waiting for a fresh head observation. Recent block timing alone cannot confirm current production.'
+            : stalled
+                ? `Block production stalled at the last confirmed head.${status.sourceConfirmed ? '' : ' Source recheck delayed.'}`
+                : 'Blocks are delayed at the last confirmed head.';
+        return { ...status, tone: stalled ? 'red' : 'amber', sentence, meta: head };
+    }
     if (status.label === 'Healthy') {
         return {
             ...status,
@@ -4658,7 +4689,7 @@ function renderHealthVerdictPanel(data) {
             </div>
             <div class="health-verdict-copy">
                 <strong>${escapeHtml(verdict.sentence)}</strong>
-                <span>${escapeHtml(verdict.meta)}</span>
+                <span>${escapeHtml(verdict.meta)} · <span${healthAgeAttr(getHeadTimestamp(data))}>${escapeHtml(formatAge(getHeadTimestamp(data)))}</span></span>
             </div>
         </section>
     `;
@@ -4667,10 +4698,7 @@ function renderHealthVerdictPanel(data) {
 function updateHealthVerdictPanel(data) {
     const panel = document.getElementById('health-verdict-panel');
     if (!panel) return;
-    const wrapper = document.createElement('div');
-    wrapper.innerHTML = renderHealthVerdictPanel(data).trim();
-    const next = wrapper.firstElementChild;
-    if (next) panel.replaceWith(next);
+    quietlySyncElement(panel, renderHealthVerdictPanel(data));
 }
 
 async function fetchNetworkHealthChamberData() {
@@ -6402,6 +6430,7 @@ function unlockPageScroll() {
 
 function renderNetworkHealthLoading(body) {
     if (!body) return;
+    chamberHeadData = null;
     delete body.dataset.healthRendered;
     delete body.dataset.healthRefreshMode;
     body.innerHTML = `
@@ -6424,11 +6453,15 @@ async function refreshNetworkHealthChamber({ initial = false } = {}) {
         const data = await fetchNetworkHealthChamberData();
         confirmLiveHeadObservation(data);
         if (!overlay.classList.contains('active')) return;
+        chamberHeadData = data;
+        chamberReadDelayed = false;
         if (initial) renderNetworkHealthChamber(data, body);
         else updateNetworkHealthInPlace(data, body);
     } catch (error) {
         if (initial) throw error;
         console.warn('Network Health chamber refresh failed', error);
+        chamberReadDelayed = true;
+        if (chamberHeadData) refreshHealthAgeLabels(body);
         const state = document.getElementById('health-refresh-state');
         if (state) state.textContent = 'refresh delayed';
     } finally {

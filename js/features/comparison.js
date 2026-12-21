@@ -6,7 +6,7 @@ import { setTextPending } from '../ui/text-loading.js';
 
 const COMPARISON_CAPTURE_SCALE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ? 1 : 2;
 
-import { CHAIN_COMPARISON } from '../core/config.js';
+import { CHAIN_COMPARISON, peerSnapshotLabel } from '../core/config.js';
 import { escapeHtml } from '../core/utils.js';
 
 function displayedUpgradeCount() {
@@ -389,8 +389,7 @@ const METRICS = [
         icon: '✅',
         tezosLive: () => CHAIN_COMPARISON.tezosStatic.finality,
         tezosNote: () => CHAIN_COMPARISON.tezosStatic.finalityNote,
-        winner: 'algorand', // ~2.8s instant finality
-        winNote: 'Instant finality',
+        winner: null, // Different protocols use different settlement criteria.
     },
     {
         key: 'validators',
@@ -941,8 +940,7 @@ export function initComparison(stats) {
     // Update the lastUpdated display
     const updatedEl = document.getElementById('comparison-last-updated');
     if (updatedEl) {
-        const d = new Date(CHAIN_COMPARISON.lastUpdated + 'T00:00:00Z');
-        updatedEl.textContent = 'Comparison data as of ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) + ' · ';
+        updatedEl.textContent = peerSnapshotLabel() + ' · ';
         const receipt = document.createElement('a');
         receipt.href = CHAIN_COMPARISON.verification.report;
         receipt.textContent = `${CHAIN_COMPARISON.verification.numericClaims} double-checked static numbers`;

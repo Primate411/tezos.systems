@@ -675,7 +675,7 @@ assert(feature.includes('Polished translucent light-green mineral specimen with 
   'launcher artwork must describe an inanimate polished green specimen');
 assert(feature.includes("launcherPicture('is-entry')"),
   'compact Uranium launcher must use its own non-mascot art path');
-assert(feature.includes('<small>U₃O₈ oracle</small>')
+assert(feature.includes("<small>U₃O₈ oracle${sourceStatus(snapshot, 'uraniumOracle') === 'stale' ? ' · stale' : ''}</small>")
   && feature.includes('<small>Dated ratio</small>')
   && feature.includes('<small>Holders</small>'),
   'compact Uranium launcher must retain short, semantic mobile metric labels');

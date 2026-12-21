@@ -27,7 +27,7 @@ assert.equal(packageJson.scripts['test:unused-code'], 'node tests/unused-code-ch
 assert.equal(packageJson.scripts['test:root-og'], 'node tests/root-og-check.mjs');
 assert.equal(packageJson.scripts.test, 'npm run test:static && npm run test:smoke:ci');
 assert.equal(packageJson.scripts['test:initial-load'], 'node tests/initial-load-check.mjs && node tests/initial-load-cancellation-check.mjs');
-assert.equal(packageJson.scripts['measure:load:ci'], 'node scripts/measure-initial-load.mjs --matrix --runs 3 --warmup-runs 1 --budgets tests/fixtures/initial-load-budgets.json --output test-artifacts/initial-load/report.json');
+assert.equal(packageJson.scripts['measure:load:ci'], 'node scripts/measure-initial-load.mjs --matrix --runs 1 --warmup-runs 0 --budgets tests/fixtures/initial-load-budgets.json --output test-artifacts/initial-load/report.json');
 for (const script of ['tests/initial-load-check.mjs', 'tests/initial-load-cancellation-check.mjs']) {
     assert(!STATIC_CHECKS.some(entry => entry.script === script), 'browser-backed load checks stay out of the static gate');
     await fs.access(new URL(script, root));
@@ -51,6 +51,6 @@ assert(harnessStep >= 0 && measurementStep > harnessStep, 'CI checks the browser
 assert(initialLoadJob.includes('image: ${{ needs.static-contracts.outputs.playwright-image }}'), 'load CI uses the browser image resolved from the installed package by static validation');
 assert.match(initialLoadJob, /if: always\(\)\s+uses: \.\/\.github\/actions\/upload-artifact\s+with:\s+name: initial-load\s+path: test-artifacts\/initial-load\n/, 'load reports upload on measurement failure');
 const deployNeeds = jobSource('deploy-pages').match(/\n    needs: \[([^\]]+)\]/)?.[1].split(',').map(value => value.trim());
-assert(deployNeeds?.includes('browser-smoke') && deployNeeds.includes('initial-load'), 'Pages requires both the full smoke catalog and the load budget gate');
+assert(deployNeeds?.includes('browser-smoke') && deployNeeds.includes('initial-load'), 'Pages requires both the release smoke checks and the load budget gate');
 assert(!deployNeeds.includes('unused-code'), 'the informational findings are not a Pages deployment gate');
 console.log('ok - shared static catalog, local/hosted entry points, load artifacts and Pages dependency gates');

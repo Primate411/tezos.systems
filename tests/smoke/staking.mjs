@@ -231,10 +231,32 @@ export function createStakingSmokeSuites({
       }
     });
     const requestMarker = requests.length;
+    // A slow historical request must not block the latest independently hydrated rows.
+    let releaseArchive;
+    const held = new Promise(resolve => { releaseArchive = resolve; });
+    await page.route('**/operations/staking?**', async route => {
+      if (new URL(route.request().url()).searchParams.get('limit') === '10000') await held;
+      await route.fallback();
+    });
     const prettyResponse = await page.goto(`${baseUrl}/stake/`, { waitUntil: 'domcontentloaded' });
     assert(prettyResponse?.ok(), `${label}: /stake/ failed with HTTP ${prettyResponse?.status()}`);
     await page.locator('#staking-chamber-modal.active').waitFor({ state: 'visible', timeout: 15000 });
+    try {
+      await page.locator('#staking-latest .staking-latest-card [data-staking-mover]').first().waitFor({ timeout: 10000 });
+      const latest = await page.locator('#staking-latest').innerText();
+      assert(/25,500/.test(latest) && /32,000/.test(latest) && await page.locator('#staking-archive-progress').isVisible()
+        && !await page.locator('#staking-archive-count').count(), `${label}: latest receipts should precede the archive ${latest}`);
+      await page.evaluate(() => {
+        window.__earlyStake = document.querySelector('#staking-latest [data-staking-mover]');
+        window.__earlyStake.focus({ preventScroll: true });
+      });
+    } finally {
+      releaseArchive();
+    }
     await page.waitForFunction(() => /Showing 4 of 4 complete >10K moves/.test(document.querySelector('#staking-archive-count')?.textContent || ''), null, { timeout: 30000 });
+    assert(await page.evaluate(() => document.activeElement === window.__earlyStake && window.__earlyStake.isConnected),
+      `${label}: completing the scan displaced a reader of the first staking move`);
+    assert(/Observed .*UTC/.test(await page.locator('#staking-ratio-card').innerText()), `${label}: ratio observation time missing`);
     const prettyState = await page.evaluate(() => ({ guideOpen: document.querySelector('#staking-guide')?.open, hash: location.hash, pathname: location.pathname, search: location.search, title: document.querySelector('#staking-chamber-title')?.textContent?.trim() || '' }));
     assert(prettyState.pathname === '/stake/' && prettyState.search === '' && prettyState.hash === '' && prettyState.title === 'Staking Chamber' && prettyState.guideOpen === false, `${label}: pretty route should open the live room with its guide collapsed and no hash redirection ${JSON.stringify(prettyState)}`);
     const revisitArchiveRequests = requests.slice(requestMarker).filter((entry) => entry.limit === 10000 && !entry.staker);
@@ -429,6 +451,13 @@ export function createStakingSmokeSuites({
       `Baker Directory: Discover must disclose factual lexicographic ordering without a hidden score ${JSON.stringify(communityFit)}`
     );
 
+    const fits = Number(await page.locator('[data-bdc-match-count]').getAttribute('data-bdc-match-count'));
+    assert(fits > 6 && await page.locator('.baker-directory-match').count() === 6, 'Baker Directory should distinguish its six suggestions from the complete set');
+    await page.locator('[data-bdc-show-fits]').click();
+    await expectCount(page, '.baker-directory-table tbody tr', fits, 'All Discover matches');
+    await page.locator('[data-bdc-clear-fits]').click();
+    await expectCount(page, '.baker-directory-table tbody tr', 502, 'Clearing Discover filters restores directory');
+    await page.locator('#baker-directory-tab-discover').click();
     await page.locator('[data-fit-key="priority"][data-fit-value="capacity"]').click();
     await page.waitForFunction(() => document.querySelector('.baker-directory-match h3')?.textContent?.trim() === 'Paged Baker Capacity', null, { timeout: 5000 });
     const capacityFitNames = await page.locator('.baker-directory-match h3').allTextContents();

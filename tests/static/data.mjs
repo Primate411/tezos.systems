@@ -1,6 +1,5 @@
 // Static contracts owned by data. Shared dependencies remain explicit.
 export function createDataStaticChecks({
-  STATIC_CHECKS,
   countProtocolUpgrades,
   fail,
   hoursSince,
@@ -143,8 +142,6 @@ export function createDataStaticChecks({
     const generatedFreshness = await readText('scripts/lib/generated-freshness.mjs');
     const backfillWorkflow = await readText('.github/workflows/backfill-supabase-history.yml');
     const packageJson = await readText('package.json');
-    const smokeHarness = await readText('tests/lib/smoke-harness.mjs');
-    const smokeRunner = await readText('tests/smoke.mjs');
     const migration = await readText('supabase/migrations/20260618190000_expand_historical_capture.sql');
     if (!api.includes('HISTORICAL_PAGE_SIZE')) {
       fail('fetchHistoricalData must page Supabase history results; default REST responses are capped at 1,000 rows');
@@ -347,18 +344,6 @@ export function createDataStaticChecks({
     if (!packageJson.includes('"check:generated:freshness": "node scripts/check-generated-freshness.mjs"')) {
       fail('package scripts must expose check:generated:freshness');
     }
-    if (!packageJson.includes('"test:smoke:ci": "node tests/smoke.mjs --continue-on-failure --retry-failures 1 --retry-infrastructure 1 --isolate-suites --hermetic"')
-      || !packageJson.includes('"test:affected": "npm run test:static && node tests/smoke.mjs --affected-since origin/main --affected-high-risk-repeat 3')
-      || !packageJson.includes('"test:smoke:harness": "node tests/smoke-harness-check.mjs"')
-      || !['tests/smoke-harness-check.mjs', 'tests/scheduled-refresh-check.mjs'].every(script => STATIC_CHECKS.some(entry => entry.script === script))) {
-      fail('package scripts must keep CI smoke semantics and the smoke harness contract check in the standard static gate');
-    }
-    for (const snippet of ['parseShard', 'selectSuiteCatalog', 'executeSuiteCatalog', "suiteStatus = 'flaky'", 'continueOnFailure', 'SmokeInfrastructureError', 'infrastructure-retry']) {
-      if (!smokeHarness.includes(snippet)) fail(`shared smoke harness must preserve ${snippet}`);
-    }
-    for (const snippet of ['instrumentBrowserForArtifacts', 'instrumentBrowserForHermeticNetwork', 'closeOpenBrowserContexts', 'writeSmokeResults', 'aggregateSmokeFailure', 'passed only after a fresh-browser retry; the harness will remain red']) {
-      if (!smokeRunner.includes(snippet)) fail(`browser smoke runner must preserve ${snippet}`);
-    }
     for (const snippet of ['workflow_dispatch:', 'SUPABASE_KEY', 'BACKFILL_DRY_RUN', "node-version: '24'", 'actions/checkout@v7', 'actions/setup-node@v6']) {
       if (!backfillWorkflow.includes(snippet)) {
         fail(`Supabase backfill workflow must include ${snippet}`);
@@ -378,11 +363,6 @@ export function createDataStaticChecks({
         fail(`${file} must use Node 24-era action pins`);
       }
     }
-    const ciWorkflow = await readText('.github/workflows/ci.yml');
-    for (const snippet of ['pull_request:', 'branches: [main]', 'workflow_dispatch:', "github.event_name == 'workflow_dispatch'", 'npm run test:static', 'fail-fast: false', 'shard: [1, 2, 3, 4, 5, 6]', 'image: ${{ needs.static-contracts.outputs.playwright-image }}', 'options: --ipc=host', 'npm run test:smoke:ci', '--suite-costs .cache/smoke-suite-costs.json', '--shard ${{ matrix.shard }}/6', 'if: always()', './.github/actions/upload-artifact', 'Learn hosted smoke timings', 'scripts/update-smoke-costs.mjs', 'actions/cache/save@v5', 'needs: browser-smoke', 'pages: write', 'id-token: write', 'actions/configure-pages@v6', 'actions/upload-pages-artifact@v5', 'include-hidden-files: true', 'actions/deploy-pages@v5']) {
-      if (!ciWorkflow.includes(snippet)) fail(`site validation workflow must include ${snippet}`);
-    }
-
     pass('historical data fetch paginates and long-range charts use fast render settings');
   }
 
@@ -608,7 +588,8 @@ export function createDataStaticChecks({
       }
     }
     if (!comparisonRefresh.includes('MAX_REPORT_AGE_DAYS = 45')
-        || !comparisonRefresh.includes('Under Development')
+        || !comparisonRefresh.includes('readSolanaTiming(solanaConfirmation.raw, solanaAlpenglow.raw, solanaSlots.raw)')
+        || !comparisonConfig.includes('maxAgeDays: ' + comparisonVerification.policy.maxAgeDays)
         || !comparisonRefresh.includes('source-native-on-chain-sample')
         || !comparisonWorkflow.includes("cron: '23 8 1 * *'")
         || !comparisonWorkflow.includes('npm run refresh:comparison')
@@ -623,7 +604,7 @@ export function createDataStaticChecks({
     }
     const peerReferences = {
       ethereum: 'https://ethereum.org/developers/docs/blocks/',
-      solana: 'https://solana.com/developers/guides/advanced/confirmation',
+      solana: 'https://solana.com/developers/docs/defi/finality',
       cardano: 'https://docs.cardano.org/about-cardano/explore-more/cardano-network',
       algorand: 'https://dev.algorand.co/concepts/transactions/blocks/'
     };

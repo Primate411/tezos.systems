@@ -7,7 +7,7 @@
  */
 
 import '../core/tzkt-throttle.js';
-import { CHAIN_COMPARISON, API_URLS } from '../core/config.js';
+import { CHAIN_COMPARISON, API_URLS, peerSnapshotLabel } from '../core/config.js';
 import { escapeHtml } from '../core/utils.js';
 import { fetchWithDeadline, getTzktTotalStaked } from '../core/api.js';
 
@@ -57,45 +57,39 @@ function peerReferenceHtml(chainKey) {
 }
 
 async function fetchLiveTezosData() {
-  try {
-    const [stats, issuanceText, constants, lbBlocks] = await Promise.all([
-      fetchRequired(API_URLS.tzkt + '/statistics/current'),
-      fetchRequired(API_URLS.octez + '/chains/main/blocks/head/context/issuance/current_yearly_rate', 'text'),
-      fetchRequired(API_URLS.octez + '/chains/main/blocks/head/context/constants'),
-      fetchRequired(API_URLS.tzkt + '/blocks?sort.desc=level&limit=1&select=level,lbToggleEma'),
-    ]);
-    const supplyMutez = Number(stats.totalSupply || 0);
-    const stakedMutez = getTzktTotalStaked(stats);
-    const protocolIssuance = parseFloat(String(issuanceText).replace(/"/g, ''));
-    const latestLbBlock = Array.isArray(lbBlocks) ? lbBlocks[0] : null;
-    const lbEma = Number(latestLbBlock?.lbToggleEma);
-    const lbStateKnown = Number.isFinite(lbEma);
-    const lbDisabled = lbStateKnown && lbEma >= LB_EMA_DISABLE_THRESHOLD;
-    const lbIssuance = calculateLbIssuance(constants, supplyMutez, lbDisabled, lbStateKnown);
-    const totalIssuance = Number.isFinite(protocolIssuance) && Number.isFinite(lbIssuance)
-      ? protocolIssuance + lbIssuance
-      : NaN;
-    const stakePct = stakedMutez && supplyMutez ? ((stakedMutez / supplyMutez) * 100).toFixed(1) : null;
-    return {
-      stakingPct: stakePct ? '~' + stakePct + '%' : 'Unavailable',
-      annualIssuance: Number.isFinite(totalIssuance) ? '~' + totalIssuance.toFixed(2) + '%' : 'Unavailable',
-      annualIssuanceNote: !lbStateKnown
-        ? 'LB state unavailable; combined rate withheld'
-        : lbDisabled
-          ? 'Adaptive + LB 0% (disabled)'
-          : 'Adaptive + active LB',
-      blockTime: '~6s',
-      finality: '~12s',
-      slashing: 'Adaptive',
-      slashingNote: 'Scales with offense severity',
-    };
-  } catch(e) {
-    return {
-      stakingPct: 'Unavailable',
-      annualIssuance: 'Unavailable',
-      annualIssuanceNote: 'Live Tezos sources unavailable; combined rate withheld'
-    };
-  }
+  const [stats, issuanceText, constants, lbBlocks] = (await Promise.allSettled([
+    fetchRequired(API_URLS.tzkt + '/statistics/current'),
+    fetchRequired(API_URLS.octez + '/chains/main/blocks/head/context/issuance/current_yearly_rate', 'text'),
+    fetchRequired(API_URLS.octez + '/chains/main/blocks/head/context/constants'),
+    fetchRequired(API_URLS.tzkt + '/blocks?sort.desc=level&limit=1&select=level,lbToggleEma'),
+  ])).map(result => result.status === 'fulfilled' ? result.value : null);
+  const supplyMutez = Number(stats?.totalSupply);
+  const stakedMutez = getTzktTotalStaked(stats ?? {});
+  const issuanceRate = String(issuanceText ?? '').replace(/"/g, '').trim();
+  const protocolIssuance = issuanceRate ? Number(issuanceRate) : NaN;
+  const latestLbBlock = Array.isArray(lbBlocks) ? lbBlocks[0] : null;
+  const lbEma = latestLbBlock?.lbToggleEma;
+  const lbStateKnown = Number.isSafeInteger(lbEma) && lbEma >= 0;
+  const lbDisabled = lbStateKnown && lbEma >= LB_EMA_DISABLE_THRESHOLD;
+  const lbIssuance = calculateLbIssuance(constants, supplyMutez, lbDisabled, lbStateKnown);
+  const totalIssuance = Number.isFinite(protocolIssuance) && Number.isFinite(lbIssuance)
+    ? protocolIssuance + lbIssuance
+    : NaN;
+  const stakePct = stakedMutez >= 0 && stakedMutez <= supplyMutez && Number.isFinite(supplyMutez) && supplyMutez > 0 ? ((stakedMutez / supplyMutez) * 100).toFixed(1) : null;
+  return {
+    stakingPct: stakePct ? '~' + stakePct + '%' : 'Unavailable',
+    stakingPctNote: stakePct ? 'TzKT · current supply' : 'Supply or stake missing',
+    annualIssuance: Number.isFinite(totalIssuance) ? '~' + totalIssuance.toFixed(2) + '%' : 'Unavailable',
+    annualIssuanceNote: !Number.isFinite(totalIssuance)
+      ? 'Incomplete issuance inputs'
+      : lbDisabled
+        ? 'Adaptive + LB 0% (disabled)'
+        : 'Adaptive + active LB',
+    blockTime: '~6s',
+    finality: '~12s',
+    slashing: 'Adaptive',
+    slashingNote: 'Scales with offense severity',
+  };
 }
 
 function parseNumeric(val) {
@@ -140,6 +134,8 @@ export function initComparePage(chainKey) {
   var chain = CHAIN_COMPARISON[chainKey];
   if (!chain) { document.getElementById('compare-content').innerHTML = '<p>Chain not found.</p>'; return; }
 
+  const subtitle = document.querySelector('.cp-subtitle');
+  if (subtitle) subtitle.textContent = 'Live Tezos inputs · ' + peerSnapshotLabel();
   var tezos = CHAIN_COMPARISON.tezosStatic;
   var container = document.getElementById('compare-content');
 
@@ -168,13 +164,14 @@ export function initComparePage(chainKey) {
     });
 
     var narrative = generateNarrative(chain, tez);
+    if (subtitle) subtitle.textContent = 'Tezos network readings · ' + chain.name + ' snapshot';
 
     container.innerHTML =
       '<div class="cp-table">' +
         '<div class="cp-header">' +
           '<div class="cp-metric">Metric</div>' +
           '<div class="cp-val"><img src="/favicon-48.png" alt="Tezos" width="20" height="20"> Tezos</div>' +
-          '<div class="cp-val">' + escapeHtml(chain.name) + '</div>' +
+          '<div class="cp-val"><span>' + escapeHtml(chain.name) + '<small class="cp-val-note">' + peerSnapshotLabel() + '</small></span></div>' +
         '</div>' +
         rows.join('') +
       '</div>' +

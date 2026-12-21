@@ -16,7 +16,7 @@
 /* The shared Chamber header (js/ui/chamber-header.js) opens the room; the
    platform credits and attribution stay directly beneath it. */
 .funding-hero { padding: 0 0 20px; border-bottom: 1px solid var(--funding-line); text-align: center; }
-.chamber-content.funding-content .funding-hero > .chamber-house-header { padding: 32px 12px 8px; }
+.chamber-content.funding-content .funding-heading > .chamber-house-header { padding: 32px 12px 8px; }
 .funding-hero-foot { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 25px; color: var(--funding-muted); font-size: 11px; }
 .funding-hero-foot > span:first-child, .funding-hero-foot > span:nth-child(2) { color: var(--funding-green); }
 .funding-platforms { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 32px; margin-top: 10px; }
@@ -64,7 +64,9 @@
 .funding-card h3 { font-size: 20px; letter-spacing: -.025em; line-height: 1.25; margin: 15px 0 6px; overflow-wrap: anywhere; }
 .funding-builder { margin: 0 0 14px; color: var(--funding-muted); font-size: 11px; overflow-wrap: anywhere; }
 .funding-builder a, .funding-method a { color: var(--funding-green); text-decoration: none; }
-.funding-description, .funding-support-note { font-size: 12px; line-height: 1.7; color: var(--funding-muted); margin: 0 0 14px; overflow-wrap: anywhere; }
+.funding-narrative summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
+.funding-action + .funding-description { margin-top: 12px; }
+.funding-narrative, .funding-description, .funding-support-note { font-size: 12px; line-height: 1.7; color: var(--funding-muted); margin: 0 0 14px; overflow-wrap: anywhere; }
 .funding-support-note { padding-left: 10px; border-left: 2px solid var(--funding-line); }
 .funding-project-receipt { margin-top: auto; padding-top: 8px; }
 .funding-project-receipt p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: 10px; line-height: 1.5; margin: 6px 0; color: var(--funding-muted); }
@@ -144,7 +146,7 @@
     .funding-source-status { min-height: 54px; font-size: 9px; }
     #funding-refresh { font-size: 10px; padding-left: 4px; }
     .funding-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-    .funding-art { height: 170px; }
+    .funding-art { height: 108px; }
     .funding-panel-heading h2 { font-size: 17px; }
     .funding-panel-heading p { font-size: 11px; }
     .funding-empty { padding: 22px; }

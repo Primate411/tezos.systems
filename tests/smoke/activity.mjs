@@ -386,6 +386,9 @@ export function createActivitySmokeSuites({
     assert(sampleRequests.indexOf(sampleCountRequests[0]) < sampleRequests.indexOf(sampleTransferRequests[0]), `ledger flow chamber: sample rows started before the count ${JSON.stringify(sampleRequests)}`);
     assert(sampleTransferRequests[0].limit === 10000 && sampleTransferRequests[0].sort === 'amount' && !sampleTransferRequests[0].cursor, `ledger flow chamber: sample request is not a largest-row bound ${JSON.stringify(sampleTransferRequests)}`);
 
+    // An unbroken name can force the grid wider than its clipped phone panel.
+    await page.route(`https://api.tzkt.io/v1/accounts/${SAMPLE_CONTRACT}`, route =>
+      route.fulfill({ json: { address: SAMPLE_CONTRACT, alias: `Smoke Contract ${SAMPLE_CONTRACT}` } }));
     await page.locator('#ledger-flow-input').fill(SAMPLE_CONTRACT);
     await page.locator('#ledger-flow-search-form button[type="submit"]').click();
     await page.waitForFunction(() => {
@@ -447,6 +450,20 @@ export function createActivitySmokeSuites({
         contentOverflow: (content?.scrollWidth || 0) - (content?.clientWidth || 0)
       };
     });
+    await page.evaluate(() => { document.body.dataset.theme = 'clean'; });
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      const fit = await page.locator('.ledger-flow-explainer').evaluate((panel) => {
+        const { left, right } = panel.getBoundingClientRect();
+        const limit = Math.min(right, innerWidth);
+        const clipped = ['[data-ledger-window]:last-child', '#ledger-flow-threshold', '.ledger-flow-stats'].filter(selector => {
+          const box = panel.querySelector(selector).getBoundingClientRect();
+          return !box.width || box.right > limit + 1 || box.left < left - 1;
+        });
+        return { clipped, overflow: panel.scrollWidth - panel.clientWidth };
+      });
+      assert(!fit.clipped.length && fit.overflow <= 1, `Ledger Flow populated Clean controls clipped at ${width}px: ${JSON.stringify(fit)}`);
+    }
     assert(mobileState.visibleSvg === 0 && mobileState.mobileDisplay === 'grid', `ledger flow chamber: mobile still renders the downscaled SVG ${JSON.stringify(mobileState)}`);
     assert(mobileState.mobileWidth > 0 && mobileState.mobileWidth <= mobileState.contentWidth + 1, `ledger flow chamber: mobile flow list does not fit its panel ${JSON.stringify(mobileState)}`);
     assert(
@@ -495,6 +512,10 @@ export function createActivitySmokeSuites({
       return /6h schedule/.test(text) && /Window\s+.* → .* UTC/i.test(text);
     }, null, { timeout: 15000 });
     const sourceStripText = await page.locator('.whale-watch-header').innerText();
+    const verdict = page.locator('[data-chamber-verdict="whales"]');
+    const archive = await verdict.innerText();
+    assert(/24 hours ending .*UTC/i.test(archive) && /Distinct recipients/i.test(archive) && /Gross transfers/i.test(archive),
+      `Whale Watch: archive scope missing ${archive}`);
     assert(/6h schedule/.test(sourceStripText) && /Window\s+.* → .* UTC/i.test(sourceStripText), `Whale Watch: exact archived window and generator cadence missing: ${sourceStripText}`);
     assert(await page.locator('#chambers-grid').count() === 0, 'Whale Watch direct boot must not render hidden home launchers');
     // The remaining legacy checks compare room receipts with its home tile.
@@ -626,6 +647,9 @@ export function createActivitySmokeSuites({
       const rows = document.querySelectorAll('#whale-watch-live-tape .whale-watch-tape-row').length;
       return rows === 28 || rows === 29;
     }, null, { timeout: 5000 });
+    const liveSummary = await verdict.innerText();
+    assert(/Live Tape/i.test(liveSummary) && /matching operations/i.test(liveSummary) && !/24 hours ending/.test(liveSummary),
+      `Whale Watch: live summary should use the bounded live sample ${liveSummary}`);
     const acceptedWhaleTypes = await page.locator('#whale-watch-type option').evaluateAll((options) => options.map((option) => option.value));
     assert(acceptedWhaleTypes.join(',') === 'all,transaction,stake,unstake,delegation', `Whale Watch: route/filter types must not include an inferred exchange class ${JSON.stringify(acceptedWhaleTypes)}`);
     const search = page.locator('#whale-watch-search');
@@ -923,6 +947,32 @@ export function createActivitySmokeSuites({
       && directState.sourceCadences.filter((label) => label === 'Scheduled every 30m').length === 4
       && directState.sourceCoverage.some((label) => /observed median ~/.test(label)), `Cycle History: scheduled and observed cadence truth missing ${JSON.stringify(directState)}`);
     assert(!directState.launcherFreshness && !directState.launcherFooter, 'Cycle History direct boot must not build a hidden home launcher');
+
+    const historical = await page.evaluate(async () => {
+      const url = performance.getEntriesByType('resource').find(row => new URL(row.name).pathname === '/js/features/history.js')?.name;
+      const history = await import(url);
+      const metric = 'qa_marker';
+      const holder = document.createElement('div');
+      holder.dataset.historyMetric = metric;
+      holder.className = 'chart-section';
+      holder.innerHTML = '<canvas id="qa-history-marker"></canvas>';
+      document.body.append(holder);
+      const end = Date.now() - 60000;
+      const rows = [{ timestamp: end - 60000, [metric]: 1 }, { timestamp: end, [metric]: 2 }];
+      history.setLatestLiveMetric(metric, 5, new Date(end + 60000));
+      history.createFullChart('qa-history-marker', rows, metric, 'Price', ' USD');
+      const chart = Chart.getChart('qa-history-marker');
+      const sets = chart.data.datasets;
+      const snapshot = {
+        retained: sets[0].data.at(-1).y === 2 && sets[0].data.at(-1).x === end,
+        live: sets[1]?.data.length === 1 && sets[1].data[0].y === 5 && sets[1].showLine === false,
+        receipt: holder.querySelector('.history-metric-coverage')?.innerText || ''
+      };
+      chart.destroy();
+      holder.remove();
+      return snapshot;
+    });
+    assert(historical.retained && historical.live && /UTC.*Live/i.test(historical.receipt), `Cycle History: live marker lost the stored endpoint or its coverage ${JSON.stringify(historical)}`);
 
     // Clean rooms have dark surfaces. Test the actual painted text-fill against
     // sampled pixels from their gradient, including every semantic change state.

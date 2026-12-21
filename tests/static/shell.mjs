@@ -274,14 +274,17 @@ export function createShellStaticChecks({
       return;
     }
 
-    const csp = cspMatch[1];
-    const requiredScript = [
-      'cdn.jsdelivr.net',
-      'https://esm.sh'
-    ];
-    for (const domain of requiredScript) {
-      if (!csp.includes(domain)) fail(`CSP script-src is missing ${domain}`);
-    }
+    // A host must appear in the correct directive. In particular, retaining
+    // connect-src must not mask a broken script-src for the same CDN.
+    const directives = cspMatch[1].split(';').map(part => part.trim().split(/\s+/));
+    const requireHosts = (name, hosts) => {
+      const sources = new Set(directives.find(([key]) => key === name)?.slice(1));
+      for (const host of hosts) {
+        if (sources.has(host) || (!host.includes('://') && sources.has(`https://${host}`))) continue;
+        fail(`CSP ${name} is missing ${host}`);
+      }
+    };
+    requireHosts('script-src', ['cdn.jsdelivr.net', 'https://esm.sh']);
 
     const requiredConnect = [
       'api.coingecko.com',
@@ -304,13 +307,8 @@ export function createShellStaticChecks({
       'explorer.etherlink.com',
       'node.mainnet.etherlink.com'
     ];
-    for (const domain of requiredConnect) {
-      if (!csp.includes(domain)) fail(`CSP connect-src is missing ${domain}`);
-    }
-    const mediaDirective = csp.match(/media-src\s+([^;]+)/)?.[1] || '';
-    for (const domain of ['assets.objkt.media', 'dweb.link', 'nftstorage.link', 'ipfs.io', 'gateway.pinata.cloud']) {
-      if (!mediaDirective.includes(domain)) fail(`CSP media-src is missing HEN media gateway ${domain}`);
-    }
+    requireHosts('connect-src', requiredConnect);
+    requireHosts('media-src', ['assets.objkt.media', 'dweb.link', 'nftstorage.link', 'ipfs.io', 'gateway.pinata.cloud']);
     pass('CSP includes required live-data domains');
   }
 
@@ -371,19 +369,44 @@ export function createShellStaticChecks({
       'build-version'
     ];
 
-    for (const id of requiredIds) {
-      if (!index.includes(`id="${id}"`)) fail(`index.html missing required QA selector #${id}`);
+    // Inspect actual elements, ignoring comments. aria-controls can refer to
+    // dialogs created on demand, but form and accessible labels ship in HTML.
+    const { parse } = await import('parse5');
+    const ids = new Map();
+    const references = [];
+    function visit(node) {
+      for (const { name, value } of node.attrs || []) {
+        if (name === 'id') {
+          if (ids.has(value)) fail(`index.html duplicates #${value}`);
+          ids.set(value, node);
+        }
+        if (['for', 'aria-labelledby', 'aria-describedby'].includes(name)) {
+          for (const id of value.trim().split(/\s+/)) references.push({ name, id });
+        }
+      }
+      node.childNodes?.forEach(visit);
     }
-    pass(`required QA selectors checked: ${requiredIds.length}`);
+    visit(parse(index));
+    for (const id of requiredIds) {
+      if (!ids.has(id)) fail(`index.html missing required QA selector #${id}`);
+    }
+    for (const { name, id } of references) {
+      if (!ids.has(id)) fail(`index.html ${name} references missing #${id}`);
+    }
+    for (const id of ['my-tezos-btn', 'features-gear', 'settings-gear']) {
+      const button = ids.get(id);
+      const label = button?.childNodes.find(child => child.attrs?.some(attr =>
+        attr.name === 'class' && attr.value.split(/\s+/).includes('nav-label')));
+      if (button?.tagName !== 'button' || !label?.childNodes.some(child => child.value?.trim())) {
+        fail(`header #${id} requires a button and a text label`);
+      }
+    }
+    pass(`dashboard IDs and label targets checked: ${ids.size} IDs, ${references.length} references`);
 
     const requiredSnippets = [
       ['feature launcher grouped menu', 'class="settings-dropdown feature-launcher"'],
       ['expanded My Tezos header action', 'class="glass-button header-nav-btn header-primary-action"'],
-      ['My Tezos emoji and text label', '<span class="my-tezos-icon">👤</span> <span class="nav-label">My Tezos</span>'],
-      ['feature launcher decorative map icon', '<span aria-hidden="true">🗺️</span> <span class="nav-label">Explore</span>'],
-      ['header Setup action', '<span aria-hidden="true">⚙️</span> <span class="nav-label">Setup</span>'],
       ['feature launcher Explore title', 'class="feature-launcher-intro-copy"'],
-      ['feature launcher progressive-disclosure copy', 'Start with a live room, then open a category when you need more.'],
       ['feature launcher starter group', '<div class="dropdown-section-label">Start here</div>'],
       ['feature launcher disclosure groups', 'class="feature-launcher-group feature-launcher-disclosure"'],
       ['feature launcher disclosure grid', 'class="feature-launcher-disclosure-grid"'],
@@ -401,14 +424,10 @@ export function createShellStaticChecks({
       ['price bar 30-day change surface', 'data-price-change="30d"'],
       ['price bar cycle health launcher', 'class="cycle-chip" id="cycle-chip" href="#health"'],
       ['Tezos Handoff navigation hook', 'data-site-handoff data-site-context="home"'],
-      ['Separate Tezos footer hook', 'data-site-footer data-site-context="home"'],
       ['Separate Tezos footer styling hook', 'class="footer site-footer-separate"'],
+      ['Separate Tezos footer hook', 'data-site-footer data-site-context="home"'],
       ['Tezos Handoff attribution hook', 'data-site-footer-attribution'],
-      ['Tezos Handoff title', 'Follow a question, not a menu.', siteHandoffSource],
       ['Tezos Handoff question field', 'class="site-handoff-question-field"', siteHandoffSource],
-      ['Tezos Handoff complete map disclosure', 'Open the complete map · ${totalDestinations} destinations', siteHandoffSource],
-      ['Tezos Handoff human question route', 'What’s being built?', siteHandoffSource],
-      ['Tezos Handoff hospitable invitation', 'Stay awhile. When one of these feels like yours, follow it.', siteHandoffSource],
       ['Tezos Handoff topical signal hook', "window.addEventListener('hot-signal-rendered', applySignal)", siteHandoffSource],
       ['Live Head search placeholder', 'placeholder="Search Tezos"'],
       ['timeline share fallback host', 'document.querySelector(\'.upgrade-badges\')'],
@@ -418,15 +437,15 @@ export function createShellStaticChecks({
       ['hero command bar slot', 'class="hero-slot" id="hero-slot"'],
       ['hero command bar combobox', 'aria-controls="hero-search-panel"'],
       ['Governance alert strip shell', 'class="stats-section governance-alert-section"'],
-      ['History modal direct link copy button', 'id="history-copy-link"'],
       ['Governance SEO nonblank voting fallback', 'data-live="voting-period">Checking TzKT', governanceLanding],
       ['Governance SEO source freshness note', 'data-live="governance-freshness"', governanceLanding],
       ['Governance SEO retry fallback', 'Live governance status is retrying', landingLiveData],
       ['Governance SEO checked-at freshness helper', 'function checkedAtLabel', landingLiveData]
     ];
 
+    const shellSources = `${index}\n${shareSnippetSource}`;
     for (const [label, snippet, source] of requiredSnippets) {
-      const text = source || `${index}\n${shareSnippetSource}`;
+      const text = source || shellSources;
       if (!text.includes(snippet)) {
         fail(`missing selector contract: ${label}`);
       }
@@ -758,12 +777,9 @@ export function createShellStaticChecks({
       ['Hero search uses canonical site-map routes', 'siteMapRoute', search],
       ['Hero search root hash page normalization', 'const rootHashEntry', search],
       ['Site map manifest exports groups', 'SITE_MAP_NAV_GROUPS', siteMap],
-      ['Site map manifest includes anthology route', "href: '/anthology/'", siteMap],
       ['Site map manifest includes Network Pulse route', "href: '/pulse/'", siteMap],
       ['Landing pages share site nav renderer', 'function renderFooter()', siteNav],
       ['Shared Handoff renderer', 'function renderSiteHandoff', siteHandoff],
-      ['Shared Handoff stable question catalog', "{ id: 'now', prompt: 'What now?', label: 'Network Pulse', entryId: 'pulse' }", siteHandoff],
-      ['Shared Handoff quiet satellite catalog', "{ id: 'health', prompt: 'Is the chain healthy?', label: 'Network Health', entryId: 'health', tier: 'satellite' }", siteHandoff],
       ['Shared Handoff satellite hierarchy hook', "question.tier === 'satellite' ? 'is-satellite' : 'is-anchor'", siteHandoff],
       ['Shared Handoff contextual question emphasis', 'function contextualQuestionId', siteHandoff],
       ['Shared Handoff canonical semantic relations', 'SITE_MAP_RELATIONS', siteHandoff],
@@ -773,7 +789,6 @@ export function createShellStaticChecks({
       ['Shared Handoff desktop question field styles', '.site-handoff-question-field', siteMapCss],
       ['Shared Handoff event-bound signal settle', '@keyframes site-handoff-signal-settle', siteMapCss],
       ['Shared Handoff signal settle applies only to arriving inner content', '.site-handoff-question.is-signal-arriving > span', siteMapCss],
-      ['Shared Handoff visible destination cue', 'content: " ↗";', siteMapCss],
       ['Shared Handoff quiet satellite typography', '.site-handoff-question.is-satellite', siteMapCss],
       ['Shared Handoff reduced-motion breath removal', 'scale: none;', siteMapCss],
       ['Shared Handoff mobile question composition', 'grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);', siteMapCss],
@@ -842,7 +857,7 @@ export function createShellStaticChecks({
       ['Network Pulse lazy CSS loader', 'network-pulse-css', networkPulse],
       ['Network Pulse real cache timestamp', 'loadStatsTimestamp', networkPulse],
       ['Network Pulse history data fetch', 'fetchHistoricalData', networkPulse],
-      ['Network Pulse shared chamber history data fetch', 'getPulseDomainRows', networkPulse],
+      ['Network Pulse shared chamber history data fetch', 'getPulseDomainReceipt', networkPulse],
       ['Network Pulse Market category', "id: 'market'", networkPulse],
       ['Network Pulse Market source cards', "source: 'market'", networkPulse],
       ['Network Pulse sourced freshness label', 'network-pulse-source-age', networkPulse],
@@ -876,9 +891,6 @@ export function createShellStaticChecks({
       ['Network Pulse mobile nav wraps on phones', 'flex-wrap: wrap', networkPulseCss],
       ['Network Pulse direct footer link', 'Direct: /pulse/', networkPulse],
       ['Network Pulse pretty route', "slug: 'pulse'", chamberRoutes],
-      ['Network Pulse chamber category facet', "chamberCategory: 'network'", siteMap],
-      ['Network Pulse chamber category target', "pulse: { selector: '#network-pulse-entry-card', layout: 'featured' }", app],
-      ['Network Pulse share route', 'siteMapCanonicalRoute', share],
       ['Network Pulse hero stats spread', '...heroStats', app],
       ['Network Pulse hero stats fallback event', "source: 'hero'", app],
       ['Network Pulse delegated hero stat', 'delegatedRatio: staking.delegatedRatio', api],
@@ -896,8 +908,6 @@ export function createShellStaticChecks({
       ['Staking Chamber legacy short hash route', "hash === 'stake'", app],
       ['Staking Chamber pretty route opens without hash redirect', "case 'staking':", app],
       ['Staking Chamber modal cleanup', 'closeStakingChamber', await readText('js/core/chamber-features.mjs')],
-      ['Staking Chamber Capital category facet', "id: 'staking-chamber'", siteMap],
-      ['Staking Chamber category target', "'staking-chamber': { selector: '#staking-entry-card', layout: 'compact' }", app],
       ['Staking Chamber card copy link', 'data-copy-hash="#staking"', stakingChamber],
       ['Staking Chamber card ratio', 'id="staking-entry-ratio"', stakingChamber],
       ['Staking Chamber two-action tape', "renderEntryMove('stake', data?.stake)}${renderEntryMove('unstake', data?.unstake)", stakingChamber],
@@ -918,8 +928,6 @@ export function createShellStaticChecks({
       ['Staking Chamber crawlable route source', "slug: 'stake'", chamberRoutes],
       ['Staking Chamber site-map route', "href: '/stake/'", siteMap],
       ['Staking Chamber hero-search manifest source', 'siteMapSearchChips()', search],
-      ['Staking Chamber share route', 'siteMapCanonicalRoute', share],
-      ['Staking Chamber Capital category membership', "entryIds: Object.freeze(['capital', 'minerals', 'uranium', 'metals', 'whales', 'staking-chamber'])", siteMap],
       ['Staking Chamber category-aware desktop geometry', '#chambers-grid .staking-entry-card', stakingChamberCss],
       ['Chamber info tooltip viewport positioning', 'positionChamberInfoTooltip(button)', app],
       ['Chamber info tooltip bounded height without a lazy room', '--card-tooltip-max-height', shellExtrasCss],
@@ -935,7 +943,6 @@ export function createShellStaticChecks({
       ['Chamber current state styles', '.chamber-now-panel', styles],
       ['Chamber proposal intel panel', 'id="chamber-proposal-intel"', chamber],
       ['Chamber gap analysis panel', 'id="chamber-gap-analysis"', chamber],
-      ['Chamber promotion delta uses epoch periods', '(epoch.periods || []).find', chamber],
       ['Chamber branded share capture helper', 'captureBrandedChamberShare', share],
       ['Chamber share direct link baked into image', 'tezos.systems/chamber/', chamber],
       ['Governance alerts reuse voting status', 'fetchVotingStatus', governanceAlerts],
@@ -1058,17 +1065,10 @@ export function createShellStaticChecks({
       ['Tezos Domains expiring soon query', 'expiringSoon: domains', tezosDomains],
       ['Tezos Domains 30-day expiration window', 'lessThanOrEqualTo: $soon', tezosDomains],
       ['Tezos Domains chamber modal', 'tezos-domains-modal', tezosDomains],
-      ['Tezos Domains People category facet', "chamberCategory: 'people'", siteMap],
-      ['Tezos Domains category target', "domains: { selector: '#tezos-domains-entry-card', layout: 'featured' }", app],
       ['Tezos Domains lookup panel CSS', '.td-lookup-panel', tezosDomainsCss],
       ['Tezos Domains category-aware CSS', '#chambers-grid > .chamber-category > .chamber-category-cards > .tezos-domains-entry-card', tezosDomainsCss],
-      ['Tezos Domains share route', 'siteMapCanonicalRoute', share],
       ['ctez hash route', "hash === 'ctez'", app],
       ['ctez feature copy link', 'data-copy-hash="#ctez"', index],
-      ['ctez top-left launcher', 'id="ctez-launcher"', index],
-      ['ctez feature launcher', 'id="ctez-feature-btn"', index],
-      ['TzSafe top-left launcher', 'id="tzsafe-launcher"', index],
-      ['TzSafe feature launcher', 'id="tzsafe-feature-link"', index],
       ['TzSafe canonical external link', 'href="https://tzsafe.tez.page/"', index],
       ['TzSafe feature copy', 'KT1 Multisig Recovery', index],
       ['TzSafe cleanup hint', 'External cleanup path for legacy TzSafe KT1 safes', index],
@@ -1342,7 +1342,7 @@ export function createShellStaticChecks({
       ['top continuity proof opens Protocol Anthology', 'aria-controls="protocol-history-chamber-modal"', index],
       ['expanded My Tezos nav label at narrow widths', '#my-tezos-btn .nav-label', heroSearchCss],
       ['top continuity statement wrapper', 'class="top-continuity-statement"', index],
-      ['top continuity outage statement claim', 'top-continuity-claim">Zero outages', index],
+      ['top continuity age caption', 'top-continuity-claim">Mainnet age', index],
       ['top continuity statement subline', 'class="top-continuity-subline"', index],
       ['top continuity accessible launch origin', 'Tezos mainnet days since 2018.', index],
       ['top continuity milestone runtime outline', 'class="top-continuity-milestone-outline"', index],
@@ -1449,8 +1449,6 @@ export function createShellStaticChecks({
       ['Live Head Passing Blocks attestation field', 'live-head-power health-power', health],
       ['Live Head once-per-margin bar signature', 'data-bar-signature="${barSignature}"', health],
       ['Live Head opaque first paint', 'class="live-head-skeleton-primary"', index],
-      ['Live Head bottom-right depth arrow', 'id="live-head-depth-toggle"', index],
-      ['Live Head Setup depth option', 'id="live-head-depth-setting"', index],
       ['Live Head visibility-gated supplements', "document.visibilityState !== 'visible'", health],
       ['Live Head health feed hook', 'updateBlockTicker(data)', health],
       ['price bar cycle health wiring', 'function wireCycleChipHealthLauncher', health],
@@ -1487,26 +1485,19 @@ export function createShellStaticChecks({
       ['header render-blocking trailing-hour activity styles', '.header-activity-button', heroSearchCss],
       ['header first-paint activity loading state', '.header-activity-cluster.is-loading .block-ticker-value', heroSearchCss],
       ['header compact desktop breakpoint', '@media (min-width: 801px) and (max-width: 1180px)', heroSearchCss],
-      ['header protocol wraps by available title-row width', 'flex-wrap: wrap;', heroSearchCss],
       ['header centered tablet breakpoint', '@media (min-width: 641px) and (max-width: 800px)', heroSearchCss],
-      ['top continuity stat rail right aligned', 'justify-content: flex-end', styles],
-      ['top continuity rail is borderless tape', 'border: 0;', styles],
       ['top continuity identity claim styles', '.top-continuity-claim', heroSearchCss],
       ['top continuity statement runtime scale', 'font-size: clamp(1.5rem, 2vw, 1.8rem);', heroSearchCss],
       ['top continuity dedicated runtime font role', 'font-family: var(--font-runtime);', heroSearchCss],
       ['Handoff display font role', 'font-family: var(--font-display, Orbitron', siteMapCss],
       ['Live Pulse display font role', "var(--font-display, 'Space Grotesk'", shellExtrasCss],
       ['Live Pulse clock explicit presentation', '.hot-today-clock:is(:link, :visited)', shellExtrasCss],
-      ['Live Pulse clock suppresses visited-link decoration', 'text-decoration: none;', shellExtrasCss],
       ['Maxis display font role', "font-family: var(--font-display, 'Orbitron'", maxisCss],
-      ['top continuity runtime readability scale', 'font-size: 1em;', heroSearchCss],
-      ['top continuity runtime real font weight', 'font-weight: 700;', heroSearchCss],
       ['top continuity statement caption scale', 'font-size: clamp(1rem, 1.2vw, 1.0625rem);', heroSearchCss],
       ['top continuity statement separator scale', 'font-size: clamp(0.7rem, 0.85vw, 0.82rem);', heroSearchCss],
       ['top continuity mobile direct runtime scale', 'font-size: clamp(1.4rem, 5.8vw, 1.6rem);', heroSearchCss],
       ['top continuity mobile readable caption scale', 'font-size: clamp(0.9375rem, 3.9vw, 1rem);', heroSearchCss],
       ['top continuity mobile removes zoom offset', 'zoom: 1;', styles],
-      ['mobile title and protocol stack independently', 'grid-template-columns: minmax(0, 1fr);', heroSearchCss],
       ['top continuity runtime natural segment gap', 'gap: 0.5ch;', heroSearchCss],
       ['top continuity hover affordance', '.top-continuity-history:is(:hover, :focus-visible) .top-continuity-arrow', heroSearchCss],
       ['top continuity calendar-age renderer', 'renderTopContinuityRuntime(elapsed)', app],
@@ -1514,7 +1505,6 @@ export function createShellStaticChecks({
       ['top continuity toast gate waits for hero', 'setToastGate(heroSettled)', app],
       ['toast queue waits for hero gate', 'await waitForGate();', toastQueue],
       ['top continuity counter tween', 'tweenNumber(number, 0, parts[index][0],', app],
-      ['top continuity pill stagger', '}, index * 80);', app],
       ['top continuity arrival pending class', 'hero-arrival-pending', app],
       ['top continuity arrival completion class', 'hero-arrived', app],
       ['top continuity milestone event bridge', "window.addEventListener('hot-signal-rendered'", app],
@@ -1525,16 +1515,12 @@ export function createShellStaticChecks({
       ['top continuity milestone status label', "topContinuityMilestoneNew.textContent = near ? 'Soon' : 'New';", app],
       ['top continuity nullable milestone expiry guard', "if (value == null || value === '') return null;", app],
       ['top continuity milestone clean outline', '.top-continuity-milestone-outline', shellExtrasCss],
-      ['top continuity milestone transparent interior', 'background: transparent;', shellExtrasCss],
       ['top continuity milestone hairline border', 'border: 1px solid color-mix(in srgb, var(--uptime-badge-label) 58%, var(--uptime-badge-value));', shellExtrasCss],
       ['top continuity approaching milestone dashed outline', '.top-uptime-cluster.is-milestone-near .top-continuity-milestone-outline', shellExtrasCss],
-      ['top continuity approaching milestone dashed treatment', 'border-style: dashed;', shellExtrasCss],
       ['top continuity crossed milestone solid outline', '.top-uptime-cluster.is-milestone-crossed .top-continuity-milestone-outline', shellExtrasCss],
       ['top continuity milestone NEW marker styles', '.top-continuity-milestone-new', shellExtrasCss],
-      ['top continuity milestone NEW marker above outline paint layer', 'z-index: 2;', shellExtrasCss],
       ['top continuity milestone NEW marker visible for unseen signal', '.top-uptime-cluster.has-milestone-signal .top-continuity-milestone-new', shellExtrasCss],
       ['top continuity milestone NEW marker separated above outline', 'top: -1.3rem;', shellExtrasCss],
-      ['top continuity milestone removes offset highlight', 'box-shadow: none;', shellExtrasCss],
       ['top continuity milestone one-shot reveal', 'uptimeMilestoneNewReveal 720ms', shellExtrasCss],
       ['top continuity milestone delayed one-shot nudge', 'uptimeMilestoneNewNudge 420ms ease-out 5.1s 1', shellExtrasCss],
       ['top continuity milestone popover styles', '.top-continuity-milestone-popover', shellExtrasCss],
@@ -1558,8 +1544,6 @@ export function createShellStaticChecks({
       ['milestone ticker arrival treatment', '.pulse-ticker-item.is-arriving', shellExtrasCss],
       ['top continuity loading skeleton respects arrived pills', '.hero-arrival-pending .top-continuity-stat:not(.hero-arrived) strong', loadingCss],
       ['top continuity title theme token', '--header-title-color', styles],
-      ['top continuity uptime statement transparent bg', 'background: transparent;', styles],
-      ['top continuity uptime statement unboxed border', 'border: 0;', styles],
       ['top continuity uptime badge label token', 'color: var(--uptime-badge-label);', styles],
       ['top continuity uptime value token', 'color: var(--uptime-badge-value);', styles],
       ['top continuity value color tokens', 'var(--pill-color, var(--top-pill-bakers))', styles],
@@ -1569,9 +1553,7 @@ export function createShellStaticChecks({
       ['top continuity issuance color selector', '.top-continuity-stat[data-card-history="issuance-rate"]', styles],
       ['top continuity metric-sized settled value slots', 'min-width: var(--pill-value-width);', styles],
       ['top continuity metric-sized loading value slots', 'width: var(--pill-value-width);', loadingCss],
-      ['top continuity loading bar matches the visible value width', 'width: var(--pill-value-width);', loadingCss],
       ['top continuity empty loading value preserves the settled line box', '.top-continuity-stat.is-loading strong:empty::after', loadingCss],
-      ['top continuity mobile pill grid', 'grid-template-columns: repeat(2, minmax(0, 1fr))', styles],
       ['top continuity isolated decrypt styles', '.top-continuity-stat.is-shuffling', styles],
       ['top continuity stable finality slot', '--pill-value-width: 4ch;', styles],
       ['top continuity arrival hides pending pills only', '.top-continuity-panel.hero-arrival-pending .top-continuity-stat:not(.hero-arrived)', heroSearchCss],

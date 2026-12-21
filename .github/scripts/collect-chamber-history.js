@@ -45,6 +45,7 @@ async function rpcCall(method, params = []) {
 }
 
 function numberOrNull(value) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
@@ -180,16 +181,18 @@ function normalizeChartRows(payload, keys) {
         value: key ? numberOrNull(row[key]) : null
       };
     })
-    .filter(row => row.date && row.value !== null);
+    .filter(row => row.date && row.value !== null)
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
 }
 
 async function collectTezosXHistory() {
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const [chainsResult, protocolsResult, statsResult, txChartResult, activeAccountsResult, rpcHeadResult, rpcGasResult] = await Promise.allSettled([
     fetchWithRetry(`${DEFILLAMA_API}/v2/chains`),
     fetchWithRetry(`${DEFILLAMA_API}/protocols`),
     fetchWithRetry(`${ETHERLINK_EXPLORER}/stats`),
     fetchWithRetry(`${ETHERLINK_EXPLORER}/stats/charts/transactions`),
-    fetchWithRetry(`${ETHERLINK_EXPLORER}/stats/charts/active-accounts`),
+    fetchWithRetry(new URL(`/stats-service/api/v1/lines/activeAccounts?resolution=DAY&from=${yesterday}&to=${yesterday}`, ETHERLINK_EXPLORER).href),
     rpcCall('eth_blockNumber'),
     rpcCall('eth_gasPrice')
   ]);
@@ -202,8 +205,8 @@ async function collectTezosXHistory() {
   const txRows = txChartResult.status === 'fulfilled'
     ? normalizeChartRows(txChartResult.value, ['transactions_count', 'transactions', 'value', 'count'])
     : [];
-  const activeRows = activeAccountsResult.status === 'fulfilled'
-    ? normalizeChartRows(activeAccountsResult.value, ['active_accounts', 'accounts', 'value'])
+  const activeRows = activeAccountsResult.status === 'fulfilled' && activeAccountsResult.value?.info?.id === 'activeAccounts'
+    ? normalizeChartRows(activeAccountsResult.value.chart, ['value']).filter(row => row.date === yesterday)
     : [];
   const protocolTvls = protocols
     .map(protocol => numberOrNull(protocol.chainTvls?.[ETHERLINK_CHAIN_NAME]) || 0)

@@ -1,5 +1,5 @@
 import { loadingRows } from '../ui/text-loading.js';
-import { renderChamberStamp, renderChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberStamp, renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 /**
  * Tezos Community Rewards Chamber
@@ -334,14 +334,14 @@ function roomHeader() {
                 titleId: 'tezoscrp-title',
                 titleTag: 'h1',
                 chips: renderChamberChip('Official archive', { tone: 'live' }),
-                summary: 'Who was recognized, how often, in which categories, and by which official source',
+                summary: 'Category awards and recognized months',
                 meta: 'Tezos Commons · monthly since October 2020',
                 actions: '<a class="tezoscrp-official-link" href="https://tezoscommons.org/rewards/" target="_blank" rel="noopener noreferrer">Official program ↗</a>',
                 className: 'chamber-anim-fade'
             })}
             <div class="tezoscrp-hero-badges" aria-label="Nine current TezosCRP category badges">${categoryIcons}</div>
         </div>
-        ${renderChamberVerdict({ key: 'tezoscrp', state: 'archive', sentence: tezoscrpAnswer(), note: `${formatNumber(summaryData?.totals?.periods)} official monthly rounds are recorded through ${shortPeriod(fullData?.program?.latest_award_period)}; category awards are not payout totals.`, receipts: [['Award listings', formatNumber(summaryData?.totals?.awards)], ['Identities', formatNumber(summaryData?.totals?.people)]] })}
+        ${renderChamberVerdict(tezoscrpReading())}
 
         <nav class="tezoscrp-tabs chamber-tabs" role="tablist" aria-label="TezosCRP Chamber views">
             ${VIEW_KEYS.map((view) => `<button type="button" class="chamber-tab" id="tezoscrp-tab-${view}" role="tab" aria-selected="${state.view === view}" aria-controls="tezoscrp-view" tabindex="${state.view === view ? '0' : '-1'}" data-tezoscrp-view="${view}">${escapeHtml(VIEW_LABELS[view])}</button>`).join('')}
@@ -353,6 +353,32 @@ function roomHeader() {
 }
 
 /** Lead with who the archive recognizes most; totals stay in the receipts. */
+function tezoscrpReading() {
+    const period = state.view === 'latest' ? fullData.program.latest_award_period
+        : state.view === 'archive' ? state.archivePeriod : '';
+    if (period) {
+        const awards = fullData.awards.filter(award => award.period === period);
+        const identities = new Set(awards.map(award => award.person_id));
+        return {
+            key: 'tezoscrp', state: 'archive',
+            sentence: awards.length
+                ? `${formatPeriod(period)} · ${formatNumber(awards.length)} category listings for ${formatNumber(identities.size)} community identities.`
+                : `${formatPeriod(period)} · No published round in this archive.`,
+            note: 'The month totals include all categories. Multiple awards in one month count as one recognized month per identity.',
+            receipts: [['Month listings', formatNumber(awards.length)], ['Identities', formatNumber(identities.size)]]
+        };
+    }
+    const totals = summaryData?.totals;
+    return {
+        key: 'tezoscrp', state: 'archive',
+        sentence: state.view === 'archive'
+            ? `All months · ${formatNumber(totals?.periods)} official rounds through ${formatPeriod(fullData.program.latest_award_period)}.`
+            : tezoscrpAnswer(),
+        note: `${formatNumber(totals?.periods)} monthly rounds through ${shortPeriod(fullData?.program?.latest_award_period)}. Each listing records a category award. Individual payouts are not inferred.`,
+        receipts: [['Award listings', formatNumber(totals?.awards)], ['Identities', formatNumber(totals?.people)]]
+    };
+}
+
 function tezoscrpAnswer() {
     const [leader] = summaryData?.top_people || [];
     const totals = summaryData?.totals || {};
@@ -458,7 +484,7 @@ function renderHall() {
     const view = document.getElementById('tezoscrp-view');
     view.innerHTML = `
         <section class="tezoscrp-panel tezoscrp-hall-panel">
-            <div class="tezoscrp-panel-head"><div><span>All-time official record</span><h2>Recognition Hall</h2><p>Ranked by category awards, with recognized months shown separately.</p></div></div>
+            <div class="tezoscrp-panel-head"><div><p>Ranked by category awards, with recognized months shown separately.</p></div></div>
             <div class="tezoscrp-controls">
                 <label><span>Find a person or category</span><input id="tezoscrp-hall-search" type="search" value="${escapeHtml(state.hallQuery)}" placeholder="Handle, name, alias, category…" autocomplete="off"></label>
                 <label><span>Order</span><select id="tezoscrp-hall-sort"><option value="awards" ${state.hallSort === 'awards' ? 'selected' : ''}>Most awards</option><option value="months" ${state.hallSort === 'months' ? 'selected' : ''}>Most months</option><option value="recent" ${state.hallSort === 'recent' ? 'selected' : ''}>Most recent</option></select></label>
@@ -712,6 +738,7 @@ function renderArchive() {
     `;
     view.querySelector('#tezoscrp-archive-period')?.addEventListener('change', (event) => {
         state.archivePeriod = event.target.value;
+        syncChamberVerdict(document.getElementById('tezoscrp-modal'), tezoscrpReading());
         state.archiveLimit = PAGE_SIZE;
         syncRoute();
         renderArchiveRows();
@@ -743,6 +770,7 @@ function renderView() {
 function selectView(view) {
     if (!VIEW_KEYS.includes(view)) return;
     state.view = view;
+    syncChamberVerdict(document.getElementById('tezoscrp-modal'), tezoscrpReading());
     syncRoute();
     document.querySelectorAll('#tezoscrp-modal [data-tezoscrp-view]').forEach((tab) => {
         const selected = tab.dataset.tezoscrpView === view;

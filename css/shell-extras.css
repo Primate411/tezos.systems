@@ -6730,3 +6730,29 @@ body[data-theme]:not([data-theme="aurora"]) :is(.ecosystem-content, .ecosystem-e
     content-visibility: auto;
     contain-intrinsic-size: auto 320px;
 }
+
+/* Reserve the close button and its focus ring on both sides of centered titles. */
+@media (max-width: 600px) {
+    .chamber-content :is(.metals-header, .tezoscrp-header, .minerals-header, .capital-header, .ecosystem-header, .funding-heading) .chamber-house-header .chamber-title-row {
+        box-sizing: border-box;
+        width: 100%;
+        padding-inline: 40px;
+    }
+}
+
+.directory-search { display: grid; gap: 10px; margin-block: 8px 16px; }
+.directory-search input, .directory-search button, .directory-matches a {
+    padding: 8px 12px;
+    min-height: 44px;
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    background: var(--glass-bg);
+    color: var(--text-primary);
+    font: inherit;
+}
+.directory-search input { width: 100%; min-width: 0; font-size: 16px; }
+.directory-search button, .directory-matches a { cursor: pointer; }
+.directory-topics, .directory-matches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.directory-matches:empty { display: none; }
+.directory-topics span { flex-basis: 100%; color: var(--text-secondary); }
+.directory-search :is(button, a):hover { border-color: currentColor; }

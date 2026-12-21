@@ -7,7 +7,10 @@ export const CHANGELOG = [
     {
         date: '2026-12-20',
         entries: [
-            { type: '🗳️', text: 'Compare Tezos protocol proposals by voting power, see how close each is to Exploration and look up which proposals a baker supports.' }
+            { type: '🗳️', text: 'Compare Tezos protocol proposals by voting power, see how close each is to Exploration and look up which proposals a baker supports.' },
+            { type: '🔧', text: 'Verify historical voting totals, track delayed data across rooms and search Explore by topic or question.' },
+            { type: '📊', text: 'Price alerts use the newest quote. Chart summaries include every observation in the range, and the Protocol widget separates upgrades from follow-ups.' },
+            { type: '📱', text: 'Room controls and scan results are easier to reach on phones. Chapter briefs now skip repeated explanations.' }
         ]
     },
     {

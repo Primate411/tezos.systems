@@ -41,8 +41,9 @@ for (const url of [
 assert(tezosX.history.some(row => /Retracted the earlier FAST-null inference/.test(row.reason)), 'the prior mistaken inference is explicitly corrected in history');
 assert.equal(octez.confidence, 'high', 'published binaries and a canonical release support confirmed release confidence');
 assert.equal(octez.lifecycle, 'released');
-assert.equal(octez.label, 'Octez 26.0');
-assert.equal(octez.releasedAt, '2026-11-30T11:46:28.000Z', 'Octez publication must use released_at, not the November 23 source commit date');
+assert.equal(octez.label, 'Octez 26.1');
+assert.equal(octez.releasedAt, '2026-12-18T13:55:31.284Z', 'use the Octez publication time from released_at');
+assert(octez.evidence.some(receipt => receipt.url.endsWith('/releases/octez-v26.0')), 'retain the prior 26.0 release receipt');
 assert(octez.evidence.some(receipt => receipt.url.endsWith('/releases/octez-v25.3')), 'the superseded publication receipt remains inspectable');
 assert(octez.history.some(row => /confirm Octez 26\.0, superseding 25\.3/.test(row.reason)), 'a material release change appends history');
 assert(octez.evidence.some((receipt) => receipt.url === 'https://octez.tezos.com/releases/'), 'the Octez lane checks the canonical public release page');

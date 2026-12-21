@@ -17,6 +17,8 @@ const HenMode = (() => {
     const TEIA_BASE = 'https://teia.art';
     const HEN_CONTRACT = 'KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton';
     const PAGE_SIZE = 40;
+    const HOLDER_LIMIT = 1000;
+    const LISTING_LIMIT = 30;
     const MAX_GRID_CARDS = 220;
     const HEN_EAGER_CARD_LIMIT = 8;
     const POLL_INTERVAL = 15000;
@@ -82,6 +84,7 @@ const HenMode = (() => {
     let offset = 0;
     let pollTimer = null;
     let pollInFlight = false;
+    let pollDelayed = false;
     let newestTimestamp = null;
     let isActive = false;
     let searchMode = null;
@@ -741,7 +744,8 @@ const HenMode = (() => {
         });
         if (!res.ok) throw new Error('Objkt API ' + res.status);
         const json = await res.json();
-        return (json.data && json.data.token) ? json.data.token : [];
+        if (json?.errors?.length || !Array.isArray(json?.data?.token)) throw new Error('Objkt feed query failed');
+        return json.data.token;
     }
 
     async function fetchFreshTokens(after) {
@@ -756,7 +760,7 @@ const HenMode = (() => {
 
     async function fetchTokenDetails(token) {
         if (!token) return null;
-        var extra = 'holders(where: {quantity: {_gt: "0"}}, limit: 1000) { holder_address quantity } listings_active(where: {amount_left: {_gt: "0"}}, order_by: {price_xtz: asc}, limit: 30) { amount amount_left price price_xtz timestamp } listing_sales(order_by: {timestamp: desc}, limit: 1) { price price_xtz timestamp }';
+        var extra = 'holders(where: {quantity: {_gt: "0"}}, limit: ' + HOLDER_LIMIT + ') { holder_address quantity } listings_active(where: {amount_left: {_gt: "0"}}, order_by: {price_xtz: asc}, limit: ' + LISTING_LIMIT + ') { amount amount_left price price_xtz timestamp } listing_sales(order_by: {timestamp: desc}, limit: 1) { price price_xtz timestamp }';
         var query = '{ token(where: {fa_contract: {_eq: "' + escapeGraphqlString(token.fa_contract) + '"}, token_id: {_eq: "' + escapeGraphqlString(token.token_id) + '"}}, limit: 1) { ' + tokenFields(extra) + ' } }';
         var res = await fetch(API, {
             method: 'POST',
@@ -1135,10 +1139,11 @@ const HenMode = (() => {
         return (FEED_MODES[feedMode] || FEED_MODES.all).empty;
     }
 
-    function renderEmptyState(message) {
+    function renderEmptyState(message, retry = false) {
         var loader = loadingEl();
         if (!loader) return;
         var actions = [];
+        if (retry) actions.push('<button type="button" data-hen-empty-action="retry">Retry</button>');
         if (priceMaxMutez) actions.push('<button type="button" data-hen-empty-action="clear-price">widen price filter</button>');
         if (editionMax) actions.push('<button type="button" data-hen-empty-action="clear-editions">widen edition filter</button>');
         if (savedOnly) actions.push('<button type="button" data-hen-empty-action="clear-saved">show live feed</button>');
@@ -1195,7 +1200,7 @@ const HenMode = (() => {
         var source = (FEED_MODES[feedMode] || FEED_MODES.all).label;
         var viewer = viewerAddress ? 'wallet ' + (viewerLabel || shortAddr(viewerAddress)) : 'connect to flag pieces you own';
         var filters = activeFilterLabel();
-        var statusParts = [source, liveStateLabel()];
+        var statusParts = [source, pollDelayed ? 'live refresh delayed' : liveStateLabel()];
         statusParts.push(viewer);
         if (filters) statusParts.push(filters);
         if (status) status.textContent = statusParts.join(' · ');
@@ -1254,6 +1259,7 @@ const HenMode = (() => {
         offset = 0;
         newestTimestamp = null;
         feedGeneration++;
+        pollDelayed = false;
         loading = false;
         viewerHoldings = new Map();
         if (grid()) grid().innerHTML = '';
@@ -1531,9 +1537,11 @@ const HenMode = (() => {
         var lastSale = token.listing_sales && token.listing_sales[0] ? token.listing_sales[0] : null;
         var floor = activeListings[0] ? (activeListings[0].price_xtz || activeListings[0].price) : token.lowest_ask;
         var parts = [];
-        if (available > 0) parts.push(available.toLocaleString() + ' available of ' + fmtCount(token.supply));
+        if (activeListings.length >= LISTING_LIMIT) parts.push(available.toLocaleString() + ' available in first ' + LISTING_LIMIT + ' listings (partial)');
+        else if (available > 0) parts.push(available.toLocaleString() + ' available of ' + fmtCount(token.supply));
         else parts.push(fmtCount(token.supply) + ' editions');
-        if (ownerCount > 0) parts.push(ownerCount.toLocaleString() + ' owners');
+        if (ownerCount > 0) parts.push(ownerCount.toLocaleString() + (ownerCount === 1 ? ' holder address' : ' holder addresses')
+            + (holders.length >= HOLDER_LIMIT ? ' (partial)' : ''));
         if (lastSale && (lastSale.price_xtz || lastSale.price)) {
             var last = formatMarketPrice(lastSale.price_xtz || lastSale.price);
             if (last) parts.push('last ' + last + ' ꜩ');
@@ -1672,6 +1680,7 @@ const HenMode = (() => {
             offset = 0;
             newestTimestamp = null;
             feedGeneration++;
+            pollDelayed = false;
             loading = false;
             grid().innerHTML = '';
             clearCliOutput();
@@ -1754,7 +1763,10 @@ const HenMode = (() => {
             applyFavoriteBadges();
             trimGridCards('start');
         } catch (err) {
-            console.error('[HEN] fetch error:', err);
+            if (generation !== feedGeneration) return;
+            keepLoaderVisible = true;
+            renderEmptyState('Unable to load this page of the OBJKT feed.', true);
+            console.warn('[HEN] fetch error:', err);
         } finally {
             if (generation === feedGeneration) {
                 loading = false;
@@ -1781,6 +1793,7 @@ const HenMode = (() => {
         try {
             var fresh = await fetchFreshTokens(newestTimestamp);
             if (!isActive || generation !== feedGeneration) return;
+            if (pollDelayed) { pollDelayed = false; updateStatusStrip(); }
             if (fresh.length > 0) {
                 resetIdleIndicator();
                 rememberTokens(fresh);
@@ -1827,7 +1840,10 @@ const HenMode = (() => {
                 }
             }
         } catch (e) {
-            console.error('[HEN] poll error:', e);
+            if (!isActive || generation !== feedGeneration) return;
+            pollDelayed = true;
+            updateStatusStrip();
+            console.warn('[HEN] poll error:', e);
         } finally {
             pollInFlight = false;
         }
@@ -2671,6 +2687,7 @@ const HenMode = (() => {
         hideOwned = false;
         savedOnly = false;
         feedGeneration++;
+        pollDelayed = false;
         loading = false;
         if (grid()) grid().innerHTML = '';
         var hint = document.getElementById('hen-loop-hint');
@@ -2795,6 +2812,7 @@ const HenMode = (() => {
         if (loader) loader.addEventListener('click', function(e) {
             var action = e.target && e.target.getAttribute ? e.target.getAttribute('data-hen-empty-action') : '';
             if (!action) return;
+            if (action === 'retry') return loadPage();
             if (action === 'clear-price') priceMaxMutez = null;
             if (action === 'clear-editions') editionMax = null;
             if (action === 'clear-saved') savedOnly = false;

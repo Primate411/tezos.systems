@@ -419,13 +419,54 @@ function sourceStripMarkup() {
         </div>`;
 }
 
+function whaleReading(transfer, live) {
+    const key = 'whales';
+    if (currentView === 'live') {
+        const failed = Boolean(liveError || live.error);
+        const scope = {
+            key, note: 'The four feeds cover transfers, delegations, stakes and unstakes.',
+            timestamp: live.updatedAt || null, clockLabel: 'Last good read'
+        };
+        if (!live.updatedAt) return {
+            ...scope, state: failed ? 'unavailable' : 'partial',
+            sentence: failed ? 'Live Tape unavailable. A source failed.' : 'Live Tape · checking all four feeds.'
+        };
+        const count = filteredLiveOperations().length;
+        return {
+            ...scope, state: failed ? 'watch' : 'observed',
+            sentence: `Live Tape · ${exact(count)} matching ${count === 1 ? 'operation' : 'operations'} in the bounded sample.${failed ? ' Refresh failed. Showing the last successful read.' : ''}`
+        };
+    }
+    if (!transfer) return { key, state: artifactError ? 'unavailable' : 'partial', sentence: artifactError ? 'The shared archive is unavailable.' : 'Reading the shared archive.' };
+    const state = artifactError || savedArtifact ? 'watch' : 'archive';
+    if (currentView === 'dormant') return {
+        key, state, sentence: `${exact(lastArtifact.dormant.eligibleCount)} accounts meet the dormancy threshold.`,
+        note: 'The latest recorded activity time determines eligibility.'
+    };
+    if (currentView === 'awakenings') return {
+        key, state, sentence: `${exact(normalizedAwakenings().length)} awakening receipts across shared and local observations.`,
+        note: 'Only verified activity after dormancy counts.'
+    };
+    const end = formatUtcDateTime(transfer.window?.until).replace(', ', ' at ');
+    return {
+        key, state,
+        sentence: `${exact(transfer.operationCount)} applied ${transfer.operationCount === 1 ? 'transfer' : 'transfers'} ≥ ${exact(transfer.minimumXtz)} ꜩ in the 24 hours ending ${end} UTC.`,
+        note: 'One group can include several transfers. Gross amounts count every leg.',
+        receipts: [['Operation groups', exact(transfer.operationGroupCount)], ['Distinct recipients', exact(transfer.uniqueTargets)], ['Gross transfers', xtz(transfer.grossObservedMutez, 2)]]
+    };
+}
+
 function headerMarkup() {
     const active = VIEWS.find(({ id }) => id === currentView) || VIEWS[0];
     const transfer = lastArtifact?.transfers24h;
     const chip = artifactError
         ? renderChamberChip(lastArtifact ? 'Last-good archive' : 'Archive unavailable', { tone: 'historical' })
         : lastArtifact ? renderChamberChip('Archive ready', { tone: 'live' }) : renderChamberChip('Loading archive');
-    const largest = transfer?.largestOperation;
+    const live = getWhaleSnapshot();
+    const isLive = currentView === 'live';
+    const liveChip = liveError || live.error
+        ? renderChamberChip(live.updatedAt ? 'Last-good tape' : 'Tape unavailable', { tone: 'historical' })
+        : live.updatedAt ? renderChamberChip('Live sample', { tone: 'live' }) : renderChamberChip('Checking feeds');
     return `
         <div class="whale-watch-header">
             ${renderChamberHeader({
@@ -434,16 +475,16 @@ function headerMarkup() {
                 glyph: 'whl',
                 title: 'Whale Watch',
                 titleId: 'whale-watch-title',
-                chips: `${chip}<span class="lb-live-pill lb-refresh-pill">${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}</span>`,
+                chips: isLive ? liveChip : `${chip}<span class="lb-live-pill lb-refresh-pill">${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}</span>`,
                 summary: active.detail,
-                meta: escapeHtml(transfer ? `Window ${archiveWindowLabel(transfer)}` : 'Tezos L1 · public-source observation · no inferred ownership'),
+                meta: isLive ? 'Tezos L1 · bounded TzKT sample' : escapeHtml(transfer ? `Window ${archiveWindowLabel(transfer)}` : 'Tezos L1 · public-source observation · no inferred ownership'),
                 actions: '<button class="whale-watch-refresh" type="button" data-whale-action="refresh" aria-label="Refresh Whale Watch data">Refresh</button>',
                 className: 'chamber-anim-fade'
             })}
-            ${renderChamberVerdict({ key: 'whales', state: artifactError ? 'watch' : lastArtifact ? 'snapshot' : 'unavailable', sentence: transfer ? `${exact(transfer.operationCount)} large applied ${transfer.operationCount === 1 ? 'transfer' : 'transfers'} in the last 24 hours${largest ? `; the largest single operation moved ${xtz(largest.amountMutez, 2)}` : ''}.` : 'The shared archive is not available yet; no quiet-day claim can be made.', note: transfer ? 'Gross observed transfers, not economic volume. The live tape has separate bounded coverage, and TzKT aliases are source context, not ownership.' : '', receipts: [['Operation groups', transfer?.operationGroupCount ?? 'Unavailable'], ['Senders / targets', transfer ? `${exact(transfer.uniqueSenders)} / ${exact(transfer.uniqueTargets)}` : 'Unavailable']] })}
+            ${renderChamberVerdict(whaleReading(transfer, live))}
 
             ${VIEWS.filter((view) => view.id !== currentView).map((view) => `<div id="whale-watch-panel-${view.id}" role="tabpanel" aria-labelledby="whale-watch-tab-${view.id}" tabindex="0" hidden inert aria-hidden="true"></div>`).join('')}
-            ${sourceStripMarkup()}
+            ${isLive ? '' : sourceStripMarkup()}
         </div>
             <nav class="whale-watch-tabs chamber-tabs" role="tablist" aria-label="Whale Watch views">
                 ${VIEWS.map((view) => `<button id="whale-watch-tab-${view.id}" class="chamber-tab" type="button" role="tab" aria-selected="${currentView === view.id}" aria-controls="whale-watch-panel-${view.id}" tabindex="${currentView === view.id ? '0' : '-1'}" data-whale-view="${view.id}">${escapeHtml(view.label)}</button>`).join('')}
@@ -522,12 +563,15 @@ function liveOperationMarkup(operation) {
 function liveMarkup() {
     const operations = filteredLiveOperations();
     const snapshot = getWhaleSnapshot();
+    const failed = liveError || snapshot.error;
+    const empty = snapshot.updatedAt ? 'No operations match these filters in the bounded live sample.'
+        : failed ? 'Live sample unavailable.' : 'Waiting for all four feeds.';
     return `
         <section class="whale-watch-view" id="whale-watch-panel-live" role="tabpanel" aria-labelledby="whale-watch-tab-live" tabindex="0">
             <div class="whale-watch-view-heading"><div><p class="whale-watch-eyebrow">Current bounded observation</p><h3>Live Tape</h3></div><p>Transfers and stake changes use the applied operation's actual amount. Delegation changes qualify by TzKT sender balance and are labeled as balance context, never tez moved. This tape is a sample, not a complete historical total.</p></div>
             ${filtersMarkup()}
-            <div class="whale-watch-result-line"><span>${exact(operations.length)} matching operations</span><span>All four TzKT lanes required · ${renderChamberStamp(snapshot.updatedAt, 'Last good read')}${liveError ? ' · refresh failed' : ''}</span></div>
-            <div class="whale-watch-tape" id="whale-watch-live-tape">${operations.length ? operations.map(liveOperationMarkup).join('') : `<div class="whale-watch-empty">${escapeHtml(liveError || 'No operations match these filters in the bounded live sample.')}</div>`}</div>
+            <div class="whale-watch-result-line"><span>${snapshot.updatedAt ? `${exact(operations.length)} matching operations` : empty}</span><span>All four TzKT lanes required${snapshot.updatedAt ? ` · ${renderChamberStamp(snapshot.updatedAt, 'Last good read')}` : ''}${failed ? ' · refresh failed' : ''}</span></div>
+            <div class="whale-watch-tape" id="whale-watch-live-tape">${operations.length ? operations.map(liveOperationMarkup).join('') : `<div class="whale-watch-empty">${escapeHtml(empty)}</div>`}</div>
         </section>`;
 }
 
@@ -672,7 +716,7 @@ function activeViewMarkup() {
 }
 
 function chamberMarkup() {
-    return `${headerMarkup()}<main class="whale-watch-main">${activeViewMarkup()}</main><footer class="whale-watch-footer"><span>Source: complete generated TzKT archive + bounded live TzKT tape</span><span>Labels are source context, not beneficial-ownership claims.</span></footer>`;
+    return `${headerMarkup()}<main class="whale-watch-main">${activeViewMarkup()}</main>${currentView === 'live' ? sourceStripMarkup() : ''}<footer class="whale-watch-footer"><span>Source: complete generated TzKT archive + bounded live TzKT tape</span><span>Labels are source context, not beneficial-ownership claims.</span></footer>`;
 }
 
 function captureLiveTapeAnchor(body) {
@@ -680,9 +724,12 @@ function captureLiveTapeAnchor(body) {
     const viewportTop = getChamberScrollContainer(body).getBoundingClientRect().top;
     const rows = [...body.querySelectorAll('#whale-watch-live-tape [data-quiet-key]')];
     const row = rows.find((candidate) => candidate.getBoundingClientRect().bottom > viewportTop + 1);
+    // A first load or empty result has no prior row to anchor. Do not treat
+    // changes to header or footer height as transfers prepended to the tape.
+    if (!row) return null;
     return {
-        key: row?.getAttribute('data-quiet-key') || '',
-        offset: row ? row.getBoundingClientRect().top - viewportTop : 0,
+        key: row.getAttribute('data-quiet-key'),
+        offset: row.getBoundingClientRect().top - viewportTop,
         scrollTop: getChamberScrollContainer(body).scrollTop,
         scrollHeight: getChamberScrollContainer(body).scrollHeight
     };

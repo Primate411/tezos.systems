@@ -9,8 +9,9 @@ import { loadHtml2Canvas, showShareModal } from '../ui/share.js';
 import { fetchVotingStatus, getVotingPeriodName } from '../features/governance.js';
 import { getTzktTotalStaked } from '../core/api.js';
 
+import { CANONICAL_UPGRADE_COUNT } from '../core/protocol-count.js';
+
 const TZKT = API_URLS.tzkt;
-const SELF_AMENDMENTS = 21;
 
 // Protocol hash prefix → human name (first 8 chars of hash → name)
 const PROTO_NAMES = {
@@ -75,7 +76,7 @@ async function fetchSnapshotData() {
         change7dRaw: null,
         governanceStatus: '—',
         uptimeDays: Math.floor((Date.now() - Date.parse(MAINNET_LAUNCH)) / 86400000),
-        selfAmendments: SELF_AMENDMENTS,
+        selfAmendments: CANONICAL_UPGRADE_COUNT,
         sourceStatus: 'PARTIAL',
         timestamp: new Date(),
     };
@@ -160,11 +161,11 @@ async function fetchSnapshotData() {
         if (cgResp.ok) {
             const cgData = await cgResp.json();
             const usd = cgData?.market_data?.current_price?.usd;
-            if (usd != null && Number.isFinite(Number(usd))) {
+            if (Number.isFinite(usd) && usd > 0) {
                 data.price = `$${Number(usd).toFixed(4)}`;
             }
             const change = cgData?.market_data?.price_change_percentage_7d;
-            if (change != null) {
+            if (Number.isFinite(change)) {
                 const sign = change >= 0 ? '+' : '';
                 data.change7d = `${sign}${change.toFixed(2)}%`;
                 data.change7dRaw = change;
@@ -184,8 +185,8 @@ async function fetchSnapshotData() {
         }
     } catch { /* keep unavailable */ }
 
-    data.sourceStatus = [data.blockHeight, data.cycle, data.protocol, data.activeBakers, data.stakingRatio, data.governanceStatus]
-        .every((value) => value !== '—')
+    data.sourceStatus = [data.blockHeight, data.cycle, data.protocol, data.activeBakers, data.stakingRatio, data.governanceStatus, data.price]
+        .every((value) => value !== '—') && Number.isFinite(data.change7dRaw)
         ? 'LIVE'
         : 'PARTIAL';
 

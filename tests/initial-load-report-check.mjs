@@ -89,6 +89,16 @@ const makeReport = () => ({
 });
 const makeBudgets = () => ({ schemaVersion: 1, profileContract: { ...contract }, profiles: { [selected.id]: values(100) } });
 assert.deepEqual(checkInitialLoadBudgets(makeReport(), makeBudgets()), []);
+const single = { ...makeReport(), runsPerProfile: 1, warmupRuns: 0 };
+single.profiles[0].runs = [run(1)];
+single.profiles[0].warmupDiagnostics = [];
+assert.deepEqual(checkInitialLoadBudgets(single, makeBudgets()), []);
+const once = summarizeInitialLoadRuns(single.profiles[0].runs);
+assert.equal(once.maxima.sameOriginDecodedBytes, 80);
+assert.equal(once.stability.decodedBytesMaxAdjacentDeltaPct, null, 'one sample cannot measure variation');
+assert.equal(once.stability.decodedBytesWithinFivePct, false);
+single.profiles[0].runs[0].jsonDecodedBytes = 101;
+assert(checkInitialLoadBudgets(single, makeBudgets()).some(error => error.includes('jsonDecodedBytes 101 exceeds')));
 for (const runs of [[], [{ run: 1, errors: ['Renderer unavailable'] }], [run(1), { ...run(2), sameOriginDecodedBytes: NaN, longTaskDurationMs: Infinity, totalBlockingTimeMs: undefined }]]) {
   const summary = summarizeInitialLoadRuns(runs);
   assert.deepEqual(JSON.parse(JSON.stringify(summary)), summary, 'failure summaries have identical returned and persisted values');

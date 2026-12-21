@@ -8,7 +8,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 import { API_URLS } from '../core/config.js';
 import { escapeHtml, formatFreshnessStamp, formatMutez, matchesTextQuery, setDataFreshnessState } from '../core/utils.js';
 import { fetchWithRetry } from '../core/api.js';
-import { quietlyMutate } from '../core/quiet-refresh.js';
+import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
 
 const TZKT = API_URLS.tzkt;
@@ -44,6 +44,7 @@ let _tz4ModalRefreshInFlight = false;
 let _entryResizeWired = false;
 
 function formatCount(value) {
+    if (value === null) return 'unknown';
     return Number(value || 0).toLocaleString('en-US');
 }
 
@@ -363,7 +364,7 @@ function enrichBakers(bakers, operations, currentCycle) {
         const active = isTz4Address(consensusAddress);
         const firstTz4 = earliest.get(baker.address) || null;
         const pendingTz4 = pending.get(baker.address) || null;
-        const status = active ? 'active' : pendingTz4 ? 'pending' : 'not-yet';
+        const status = active ? 'active' : !Number.isFinite(currentCycle) ? 'unknown' : pendingTz4 ? 'pending' : 'not-yet';
         const activationCycle = active ? firstTz4?.activationCycle : pendingTz4?.activationCycle;
         const switchedAt = active ? firstTz4?.timestamp : null;
         const name = bakerName(baker);
@@ -392,14 +393,15 @@ function summarize(bakers, currentCycle) {
     const totalPower = bakers.reduce((sum, baker) => sum + Number(baker.bakingPower || 0), 0);
     const activePower = active.reduce((sum, baker) => sum + Number(baker.bakingPower || 0), 0);
     const adoptionPct = total ? (active.length / total) * 100 : 0;
-    const pendingPct = total ? (pending.length / total) * 100 : 0;
+    const cycleKnown = Number.isFinite(currentCycle);
+    const pendingPct = !cycleKnown ? null : total ? (pending.length / total) * 100 : 0;
     const activePowerPct = totalPower ? (activePower / totalPower) * 100 : 0;
     return {
         bakers,
         total,
         activeCount: active.length,
-        pendingCount: pending.length,
-        notYetCount: notYet.length,
+        pendingCount: cycleKnown ? pending.length : null,
+        notYetCount: cycleKnown ? notYet.length : null,
         adoptionPct,
         pendingPct,
         activePowerPct,
@@ -440,7 +442,7 @@ function pendingQueue(bakers, limit = PENDING_QUEUE_LIMIT) {
 }
 
 function sortBakersForTable(bakers) {
-    const statusOrder = { active: 0, pending: 1, 'not-yet': 2 };
+    const statusOrder = { active: 0, pending: 1, 'not-yet': 2, unknown: 3 };
     return [...bakers].sort((a, b) => {
         const statusDiff = (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
         if (statusDiff) return statusDiff;
@@ -521,12 +523,14 @@ function unlockPageScroll() {
 }
 
 function statusBadge(baker) {
+    if (baker.status === 'unknown') return '<span class="tz4-status-badge">Unknown</span>';
     if (baker.status === 'active') return '<span class="tz4-status-badge active">Active</span>';
     if (baker.status === 'pending') return '<span class="tz4-status-badge pending">Pending</span>';
     return '<span class="tz4-status-badge not-yet">Not yet</span>';
 }
 
 function statusDetail(baker) {
+    if (baker.status === 'unknown') return 'Pending status needs current cycle';
     if (baker.status === 'active') {
         const switched = baker.switchedAt ? `${formatDate(baker.switchedAt)} - ${formatAge(baker.switchedAt)}` : 'Active timing unavailable';
         const cycle = baker.activationCycle ? `cycle ${formatCount(baker.activationCycle)}` : 'active now';
@@ -573,7 +577,7 @@ function renderTz4EntryPreview(data) {
     card.classList.toggle('tz4-entry-pending', data.pendingCount > 0);
     syncTz4EntryCardHeight(card);
     card.dataset.tz4EntrySize = 'wide';
-    card.dataset.tz4Pending = String(data.pendingCount || 0);
+    card.dataset.tz4Pending = String(data.pendingCount ?? 'unknown');
     const latest = (data.latestSwitches || []).slice(0, ENTRY_PREVIEW_SWITCH_LIMIT);
     const pending = (data.pendingQueue || []).slice(0, 1);
     const hiddenPending = Math.max(0, (data.pendingCount || 0) - pending.length);
@@ -593,17 +597,17 @@ function renderTz4EntryPreview(data) {
     if (description) {
         description.textContent = card.dataset.tz4PowerDescription;
     }
-    target.innerHTML = `
+    quietlySyncHtml(target, `
         <div class="tz4-entry-preview-section">
             <div class="tz4-entry-preview-title"><span>Latest switches</span><strong>${formatCount(latest.length)}</strong></div>
             ${renderTz4EntryPreviewRows(latest, 'latest')}
         </div>
         <div class="tz4-entry-preview-section pending">
-            <div class="tz4-entry-preview-title"><span>Pending</span><strong>${formatCount(data.pendingCount || 0)}</strong></div>
-            ${renderTz4EntryPreviewRows(pending, 'pending')}
+            <div class="tz4-entry-preview-title"><span>Pending</span><strong>${formatCount(data.pendingCount)}</strong></div>
+            ${data.pendingCount === null ? '<div class="tz4-entry-preview-empty">Cycle unavailable</div>' : renderTz4EntryPreviewRows(pending, 'pending')}
             ${hiddenPending ? `<div class="tz4-entry-preview-more">+${formatCount(hiddenPending)} more pending</div>` : ''}
         </div>
-    `;
+    `);
 }
 
 function syncTz4EntryCardHeight(card = document.querySelector('.stat-card[data-stat="tz4-adoption"]')) {
@@ -718,6 +722,7 @@ function renderProjectionPanel(data) {
 }
 
 function renderHoldoutRows(data) {
+    if (data.notYetCount === null) return '<div class="lb-empty-inline">Current cycle unavailable. Pending switches cannot be separated.</div>';
     const holdouts = data.bakers
         .filter((baker) => baker.status === 'not-yet')
         .sort((a, b) => Number(b.bakingPower || 0) - Number(a.bakingPower || 0))
@@ -920,6 +925,7 @@ function renderLatestSwitches(data) {
 }
 
 function renderPendingQueueRows(bakers, total) {
+    if (total === null) return '<div class="lb-empty-inline">Pending switches unknown until the current cycle is available.</div>';
     if (!bakers.length) return '<div class="lb-empty-inline">No bakers are currently pending tz4 activation.</div>';
     const hiddenCount = Math.max(0, total - bakers.length);
     return `
@@ -1010,7 +1016,8 @@ function initBakerFilters(activeFilter = _tz4ActiveFilter) {
     const container = document.querySelector('.tz4-bakers-panel');
     const list = document.getElementById('tz4-baker-status-list');
     const actions = document.getElementById('tz4-baker-status-actions');
-    if (!container || !list || !window._tz4Bakers) return;
+    if (!container || !list || !window._tz4Bakers || container.dataset.tz4FiltersWired) return;
+    container.dataset.tz4FiltersWired = '1';
     _tz4ActiveFilter = ['all', 'active', 'pending', 'not-yet'].includes(activeFilter) ? activeFilter : 'all';
 
     function rerenderRows() {
@@ -1018,11 +1025,13 @@ function initBakerFilters(activeFilter = _tz4ActiveFilter) {
         list.innerHTML = renderBakerRows(filtered, { showAll: _tz4ShowAllBakers });
         if (actions) actions.innerHTML = renderBakerStatusActions(filtered);
         initBakerProfileLinks(list);
-        actions?.querySelector('[data-tz4-show-all]')?.addEventListener('click', () => {
-            _tz4ShowAllBakers = true;
-            rerenderRows();
-        });
     }
+
+    actions?.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-tz4-show-all]')) return;
+        _tz4ShowAllBakers = true;
+        rerenderRows();
+    });
 
     container.querySelectorAll('[data-tz4-filter]').forEach((button) => {
         button.addEventListener('click', () => {
@@ -1038,11 +1047,10 @@ function initBakerFilters(activeFilter = _tz4ActiveFilter) {
         _tz4ShowAllBakers = false;
         rerenderRows();
     });
-    rerenderRows();
 }
 
 function renderTz4Adoption(data, container, activeFilter = _tz4ActiveFilter) {
-    container.innerHTML = `
+    const html = `
         <div class="chamber-header lb-header tz4-header chamber-anim-fade">
             <div class="lb-system-strip">
                 <span class="lb-system-brand">Tezos.Systems</span>
@@ -1059,7 +1067,7 @@ function renderTz4Adoption(data, container, activeFilter = _tz4ActiveFilter) {
                 <div class="proposal-hash">Current cycle ${Number.isFinite(data.currentCycle) ? formatCount(data.currentCycle) : 'unknown'} · ${formatCount(data.activeCount)} active · ${formatCount(data.pendingCount)} pending</div>
             </div>
         </div>
-        ${renderChamberVerdict({ key: 'tz4', state: 'observed', sentence: `${formatPercent(data.adoptionPct)} of active bakers use tz4 consensus keys, with ${formatCount(data.pendingCount)} ${Number(data.pendingCount) === 1 ? 'switch' : 'switches'} pending.`, note: 'Pending switches are not active adoption until they activate.', receipts: [['Active tz4', formatCount(data.activeCount)], ['Pending', formatCount(data.pendingCount)]] })}
+        ${renderChamberVerdict({ key: 'tz4', state: data.pendingCount === null ? 'partial' : 'observed', sentence: data.pendingCount === null ? `${formatPercent(data.adoptionPct)} of active bakers use tz4. Pending switches are unknown because the current cycle is unavailable.` : `${formatPercent(data.adoptionPct)} of active bakers use tz4 consensus keys, with ${formatCount(data.pendingCount)} ${Number(data.pendingCount) === 1 ? 'switch' : 'switches'} pending.`, note: 'Pending switches are not active adoption until they activate.', receipts: [['Active tz4', formatCount(data.activeCount)], ['Pending', formatCount(data.pendingCount)]] })}
         ${renderBakerStatus(data, activeFilter)}
         <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="tz4-guide"><summary>Consensus keys &amp; adoption context</summary>${renderIntro(data)}</details>
         <div class="lb-dashboard-grid tz4-dashboard-grid">
@@ -1082,6 +1090,8 @@ function renderTz4Adoption(data, container, activeFilter = _tz4ActiveFilter) {
             <a class="panel-direct-link" href="/tz4/" aria-label="Direct link to tz4 Adoption Chamber">Direct: /tz4/</a>
         </div>
     `;
+    if (container.dataset.tz4Rendered === 'true') quietlySyncHtml(container, html);
+    else container.innerHTML = html;
     container.dataset.tz4Rendered = 'true';
     initBakerFilters(activeFilter);
     initBakerProfileLinks(container);
@@ -1093,17 +1103,12 @@ async function refreshTz4AdoptionChamber({ initial = false } = {}) {
     const body = overlay?.querySelector('.tz4-body');
     if (!overlay?.classList.contains('active') || !body || _tz4ModalRefreshInFlight) return;
 
-    const activeFilter = document.querySelector('.tz4-filter-row .lb-filter-btn.active')?.dataset.tz4Filter || _tz4ActiveFilter;
     _tz4ModalRefreshInFlight = true;
     overlay.classList.add('tz4-refreshing');
     try {
         const data = await fetchTz4AdoptionData({ force: !initial });
-        if (!overlay.classList.contains('active')) return;
-        if (initial || body.dataset.tz4Rendered !== 'true') {
-            renderTz4Adoption(data, body, activeFilter);
-        } else {
-            quietlyMutate(body, () => renderTz4Adoption(data, body, activeFilter));
-        }
+        if (!overlay.classList.contains('active') || (!initial && document.hidden)) return;
+        renderTz4Adoption(data, body);
     } catch (error) {
         if (initial) throw error;
         console.warn('tz4 Adoption refresh failed', error);

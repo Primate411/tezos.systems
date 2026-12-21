@@ -49,7 +49,12 @@ async function installSources(context, state, origin) {
     else if (url.pathname.endsWith('/statistics/current')) data = { totalSupply: 100, totalOwnStaked: mode === 'zero' ? 0 : 10, totalExternalStaked: mode === 'zero' ? 0 : 20 + revision, totalFrozen: 80 };
     else if (url.pathname.endsWith('/simple/price')) data = { tezos: { usd: 1.25 + revision, usd_24h_change: revision ? null : 0 } };
     else if (url.pathname.endsWith('/protocols/current')) data = { hash: 'PsUshuaiReader', code: 25, extras: { alias: 'Ushuaia' } };
-    else if (url.pathname.endsWith('/protocols')) data = [{ hash: 'PsUshuaiReader', code: 25, firstLevel: 1000 }];
+    else if (url.pathname.endsWith('/protocols')) data = mode === 'history-failure' ? null : [
+      { hash: 'PrihK96n', code: -1, firstLevel: 0 },
+      { hash: 'PsParisCZo7', code: 20, firstLevel: 100 },
+      { hash: 'PsUshuaiReader', code: 25, firstLevel: 1000 },
+      { hash: 'PtUSHuaiA2p', code: 26, firstLevel: 2000 }
+    ];
     else if (url.pathname.endsWith('/voting/periods/current')) data = { kind: 'exploration', firstLevel: 1000, lastLevel: 1100, epoch: 0, index: 0 };
     else throw new Error('Unexpected widget endpoint ' + url.href);
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
@@ -108,6 +113,15 @@ export async function smokeWidgetRefresh(browser, baseUrl, { artifactsDir } = {}
         const requestsPerLoad = state.requests - start;
         assert.equal(await page.locator(selector).textContent(), expected, label);
         if (name === 'baker-card') assert.deepEqual(await page.locator('.stat-val').allTextContents(), ['10', '0', '0'], 'known zero baker metrics remain zero');
+        if (name === 'protocol') {
+          assert.equal(await page.locator('#upgrades').textContent(), '1', 'exclude genesis and both follow-ups');
+          state.mode = 'history-failure';
+          await refresh(page, 'partial');
+          assert.equal(await page.locator('#proto').textContent(), expected);
+          assert.equal(await page.locator('#upgrades').textContent(), '1', 'retain last good history while marked partial');
+          state.mode = 'good';
+          await refresh(page, 'current');
+        }
         const initial = await snapshot(page);
         await frames(page);
         const geometry = await page.evaluate(() => {

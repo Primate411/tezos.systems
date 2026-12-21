@@ -1856,7 +1856,7 @@ export function createHomeSmokeSuites({
     assert(/1,300 cycles crossed/.test(before.text), `cycle milestone: exact crossed copy missing ${JSON.stringify(before)}`);
     assert(/1,300 cycles/.test(before.clockAria)
       && before.clockRoute === '#health'
-      && /Zero outages/i.test(before.clockSubline)
+      && /Mainnet age/i.test(before.clockSubline)
       && before.outlineVisible
       && before.outlineInsideClock
       && before.outlineWrapsRuntime
@@ -2182,7 +2182,7 @@ export function createHomeSmokeSuites({
         && beforeTap.markerOutsideOutline
         && beforeTap.markerTopPainted
         && beforeTap.markerAttachedTopRight
-        && /Zero outages/i.test(beforeTap.subline)
+        && /Mainnet age/i.test(beforeTap.subline)
         && beforeTap.route === '#health',
       `mobile cycle milestone: a previously seen near status must not suppress the newly crossed outlined NEW action ${JSON.stringify(beforeTap)}`
     );
@@ -2262,7 +2262,7 @@ export function createHomeSmokeSuites({
       && firstTap.storedSeen.includes('milestone-cycle-1300|near')
       && !firstTap.storedSeen.includes('milestone-cycle-1300|crossed')
       && Math.abs(firstTap.activityTop - activityTopBeforeTap) <= 1
-      && /Zero outages/i.test(firstTap.subline)
+      && /Mainnet age/i.test(firstTap.subline)
       && firstTap.linkText === 'Open Network Health ↗'
       && firstTap.linkHref === '#health'
       && firstTap.linkVisible
@@ -2359,7 +2359,7 @@ export function createHomeSmokeSuites({
       afterReload.outlineHidden
         && afterReload.outlineDisplay === 'none'
         && !afterReload.signalClass
-        && /Zero outages/i.test(afterReload.subline),
+        && /Mainnet age/i.test(afterReload.subline),
       `mobile cycle milestone: seen state must remain retired after reload ${JSON.stringify(afterReload)}`
     );
     await mobilePage.locator('#network-health-modal.active .chamber-close').tap();

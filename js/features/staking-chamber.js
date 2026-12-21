@@ -1,4 +1,5 @@
 import { loadingText, loadingRows } from '../ui/text-loading.js';
+import { quietlySyncHtml, quietlySyncElement } from '../core/quiet-refresh.js';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
@@ -48,6 +49,7 @@ let archiveTableRequest = 0;
 let archiveCacheLoaded = false;
 let archiveBoundaries = { stake: 0, unstake: 0 };
 let overviewData = null;
+let roomRequest = 0;
 let savedBodyOverflow = null;
 let savedHtmlOverflow = null;
 let moverTrail = null;
@@ -167,7 +169,7 @@ function renderStakingGuide(overview = null) {
         : formatCompactXtz(Number(overview.totalDelegated) * 1e6);
     const totalIssuance = Number(overview?.currentIssuanceRate);
     return `
-        <details class="staking-guide-panel chamber-anim-fade" id="staking-guide"${guideOpen ? ' open' : ''}>
+        <details class="staking-guide-panel chamber-anim-fade" id="staking-guide" data-chamber-disclosure data-quiet-key="staking-guide"${guideOpen ? ' open' : ''}>
             <summary>
                 <span class="staking-guide-summary-copy">
                     <span>${escapeHtml(copy.kicker)}</span>
@@ -512,32 +514,31 @@ async function hydrateRows(rows) {
     return rows.map((row) => richRowCache.get(row.id) || row);
 }
 
-function sevenDayRatioDelta(rows, currentRatio) {
+function sevenDayRatioChange(rows, currentRatio, observedAt) {
     const points = (Array.isArray(rows) ? rows : [])
         .map((row) => ({ time: new Date(row?.timestamp).getTime(), value: Number(row?.staking_ratio) }))
-        .filter((point) => Number.isFinite(point.time) && Number.isFinite(point.value) && point.value > 0)
+        .filter((point) => Number.isFinite(point.time) && point.time < observedAt && Number.isFinite(point.value) && point.value > 0)
         .sort((a, b) => a.time - b.time);
-    if (!points.length || !Number.isFinite(Number(currentRatio)) || Number(currentRatio) <= 0) return null;
-    return Number(currentRatio) - points[0].value;
+    if (!points.length || !Number.isFinite(currentRatio)) return null;
+    return { delta: currentRatio - points[0].value, from: points[0].time };
 }
 
 async function fetchOverview() {
     const cached = loadStats() || {};
+    const cachedAt = loadStatsTimestamp();
     const [live, history, apy, issuance] = await Promise.all([
         fetchStakingRatio(),
         fetchHistoricalData('7d'),
         fetchStakingAPY(),
         fetchIssuance()
     ]);
-    const stakingRatio = Number(live?.stakingRatio) > 0
-        ? Number(live.stakingRatio)
-        : Number(cached?.stakingRatio) > 0 ? Number(cached.stakingRatio) : null;
-    const totalStaked = Number(live?.totalStaked) > 0
-        ? Number(live.totalStaked)
-        : Number(cached?.totalStaked) > 0 ? Number(cached.totalStaked) : null;
-    const totalStakers = Number(live?.totalStakers) > 0
-        ? Number(live.totalStakers)
-        : Number(cached?.totalStakers) > 0 ? Number(cached.totalStakers) : null;
+    const liveRatio = Number.isFinite(live?.stakingRatio);
+    const ratioCached = !liveRatio && Number.isFinite(cached.stakingRatio);
+    const stakingRatio = liveRatio ? live.stakingRatio : ratioCached ? cached.stakingRatio : null;
+    const statsTimestamp = ratioCached ? cachedAt : Date.parse(live?._quality?.observedAt || '');
+    const change = sevenDayRatioChange(history, stakingRatio, statsTimestamp);
+    const totalStaked = live?.totalStaked ?? cached.totalStaked ?? null;
+    const totalStakers = live?.totalStakers ?? cached.totalStakers ?? null;
     return {
         ...live,
         stakingRatio,
@@ -552,15 +553,35 @@ async function fetchOverview() {
         lbIssuanceRate: issuance?.lb ?? cached?.lbIssuanceRate ?? null,
         lbSubsidyDisabled: issuance?.lbDisabled ?? cached?.lbSubsidyDisabled ?? null,
         issuanceQuality: issuance?._quality || null,
-        ratioDelta7d: sevenDayRatioDelta(history, stakingRatio),
-        statsTimestamp: loadStatsTimestamp() || Date.now()
+        ratioDelta7d: change?.delta ?? null,
+        ratioFrom: change?.from,
+        statsTimestamp,
+        ratioCached,
+        stakersCachedAt: live?.totalStakers == null && totalStakers != null ? cachedAt : null
     };
 }
 
-function updateEntryRatio(stats) {
+function ratioCard(overview, loading = false) {
+    const pending = loading && !overview;
+    const title = overview?.ratioCached ? 'Cached staked ratio' : 'Staked ratio';
+    const when = overview?.statsTimestamp ? formatDateTime(overview.statsTimestamp) : 'time unavailable';
+    const detail = pending ? 'Reading network totals' : !Number.isFinite(overview?.stakingRatio)
+        ? 'Ratio unavailable' : `${overview.ratioCached ? 'Cached' : 'Observed'} ${when} · own + external stake / supply`;
+    return `<div class="staking-overview-card is-primary" id="staking-ratio-card">
+        <span>${title}</span>
+        <strong${loading ? ' id="staking-loading-ratio"' : ''}>${escapeHtml(formatRatio(overview?.stakingRatio))}</strong>
+        <small>${escapeHtml(detail)}</small>
+    </div>`;
+}
+
+function updateEntryRatio(stats, cachedAt = null) {
     const ratio = Number(stats?.stakingRatio);
     const value = document.getElementById('staking-entry-ratio');
-    if (value && Number.isFinite(ratio) && ratio > 0) value.textContent = formatRatio(ratio);
+    if (value && Number.isFinite(ratio) && ratio > 0) {
+        value.textContent = formatRatio(ratio);
+        const label = value.previousElementSibling;
+        if (label) label.textContent = cachedAt ? `Cached · ${formatDateTime(cachedAt)}` : 'Network staked';
+    }
 }
 
 function renderEntryMove(action, row) {
@@ -744,18 +765,28 @@ function stakingHeader({ chip, tone, meta }) {
     });
 }
 
+function latestSection(latest, scanning = false) {
+    const pending = '<article class="staking-latest-card"><span>Reading latest moves…</span></article>';
+    return `<section id="staking-latest" class="staking-latest-grid" aria-label="Latest large staking moves" aria-live="polite">
+        ${latest ? renderLatestMoveCard('stake', latest.stake) + renderLatestMoveCard('unstake', latest.unstake) : scanning ? pending : ''}
+    </section>`;
+}
+
 function renderLoadingRoom() {
     const body = document.querySelector('#staking-chamber-modal .staking-chamber-body');
     if (!body) return;
-    body.setAttribute('aria-busy', 'true');
+    // Only the archive is pending. Readers can already inspect independently fetched moves.
     body.innerHTML = `
         ${stakingHeader({ chip: 'Scanning', tone: 'current', meta: 'Building the complete &gt;10,000 ꜩ stake / unstake tape' })}
-        ${renderStakingGuide(overviewData)}
-        <section class="chamber-stats staking-overview-grid" aria-label="Current staking overview">
-            <div class="staking-overview-card is-primary"><span>Current staked</span><strong id="staking-loading-ratio">—</strong><small>own + external stake / supply</small></div>
+        ${guideOpen ? renderStakingGuide(overviewData) : ''}
+        ${latestSection(null, true)}
+        <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
+        ${guideOpen ? '' : renderStakingGuide(overviewData)}
+        <section class="chamber-stats staking-overview-grid" aria-label="Staking overview">
+            ${ratioCard(null, true)}
             <div class="staking-overview-card"><span>History scan</span><strong>Opening</strong><small id="staking-archive-progress">Scanning applied operations</small></div>
         </section>
-        <div class="staking-room-loading" role="status">
+        <div class="staking-room-loading" role="status" aria-busy="true">
             <span></span><span></span><span></span>
             <p>${loadingText("Building the complete stake / unstake tape")}</p>${loadingRows("Reading staking receipts")}
         </div>
@@ -764,14 +795,12 @@ function renderLoadingRoom() {
 }
 
 function patchLoadingOverview(overview) {
-    const ratio = document.getElementById('staking-loading-ratio');
-    if (ratio) ratio.textContent = formatRatio(overview?.stakingRatio);
+    const ratio = document.getElementById('staking-ratio-card');
+    if (ratio) quietlySyncElement(ratio, ratioCard(overview, true));
     const currentGuide = document.getElementById('staking-guide');
     if (currentGuide) {
         guideOpen = currentGuide.open;
-        const template = document.createElement('template');
-        template.innerHTML = renderStakingGuide(overview).trim();
-        currentGuide.replaceWith(template.content.firstElementChild);
+        quietlySyncElement(currentGuide, renderStakingGuide(overview));
         wireGuideDisclosure();
     }
 }
@@ -1036,28 +1065,28 @@ function renderRoom() {
     if (!body || !archiveRows || !overviewData) return;
     body.setAttribute('aria-busy', 'false');
     const summary = archiveSummary(archiveRows);
-    const stake = entryData?.stake || richRowCache.get(archiveRows.find((row) => row.action === 'stake')?.id);
-    const unstake = entryData?.unstake || richRowCache.get(archiveRows.find((row) => row.action === 'unstake')?.id);
-    body.innerHTML = `
-        ${stakingHeader({ chip: 'Complete tape', tone: 'live', meta: `${escapeHtml(formatRatio(overviewData.stakingRatio))} staked · ${formatCount(overviewData.totalStakers)} stakers · ${formatCount(archiveRows.length)} moves over 10,000 ꜩ since staking began` })}
-
-        ${renderStakingGuide(overviewData)}
-
-        ${renderChamberVerdict({ key: 'staking-chamber', state: 'observed', sentence: `${formatRatio(overviewData.stakingRatio)} of supply is staked. In the last 24 hours ${formatCount(summary.stakeCount24h)} ${pluralize(summary.stakeCount24h, 'stake')} and ${formatCount(summary.unstakeCount24h)} ${pluralize(summary.unstakeCount24h, 'unstake')} moved more than 10,000 ꜩ.`, note: 'Large explicit moves show gross activity, not total inflows from all holders or a change in ownership.', receipts: [['Stake operations · 24h', summary.stakeCount24h], ['Unstake operations · 24h', summary.unstakeCount24h]] })}
-        <section class="chamber-stats staking-overview-grid chamber-anim-fade" aria-label="Current staking overview">
-            <div class="staking-overview-card is-primary">
-                <span>Current staked</span>
-                <strong>${escapeHtml(formatRatio(overviewData.stakingRatio))}</strong>
-                <small>own + external stake / total supply</small>
-            </div>
+    const latest = {
+        stake: archiveRows.find(row => row.action === 'stake'),
+        unstake: archiveRows.find(row => row.action === 'unstake')
+    };
+    quietlySyncHtml(body, `
+        ${stakingHeader({ chip: 'Complete tape', tone: 'live', meta: `${formatCount(archiveRows.length)} moves over 10,000 ꜩ since staking began` })}
+        ${guideOpen ? renderStakingGuide(overviewData) : ''}
+        ${latestSection(latest)}
+        <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
+        ${guideOpen ? '' : renderStakingGuide(overviewData)}
+        ${renderChamberVerdict({ key: 'staking-chamber', state: 'observed', sentence: `In the last 24 hours ${formatCount(summary.stakeCount24h)} ${pluralize(summary.stakeCount24h, 'stake')} and ${formatCount(summary.unstakeCount24h)} ${pluralize(summary.unstakeCount24h, 'unstake')} moved more than 10,000 ꜩ.`, note: 'Large explicit moves show gross activity, not total inflows from all holders or a change in ownership.', receipts: [['Stake operations · 24h', summary.stakeCount24h], ['Unstake operations · 24h', summary.unstakeCount24h]] })}
+        <section class="chamber-stats staking-overview-grid chamber-anim-fade" aria-label="Staking overview">
+            ${ratioCard(overviewData)}
             <div class="staking-overview-card">
                 <span>Total staked</span>
                 <strong>${escapeHtml(formatCompactXtz(overviewData.totalStaked === null || overviewData.totalStaked === undefined ? null : Number(overviewData.totalStaked) * 1e6))}</strong>
-                <small>${formatCount(overviewData.totalStakers)} current stakers</small>
+                <small>${formatCount(overviewData.totalStakers)} stakers${overviewData.stakersCachedAt ? ` · cached ${escapeHtml(formatDateTime(overviewData.stakersCachedAt))}` : ''}</small>
             </div>
             <div class="staking-overview-card">
-                <span>7-day ratio move</span>
+                <span>Ratio change · 7d window</span>
                 <strong class="${overviewData.ratioDelta7d === null || overviewData.ratioDelta7d === undefined ? '' : Number(overviewData.ratioDelta7d) >= 0 ? 'is-positive' : 'is-negative'}">${escapeHtml(formatRatioDelta(overviewData.ratioDelta7d))}</strong>
+                ${overviewData.ratioFrom ? `<small>Since ${escapeHtml(formatDateTime(overviewData.ratioFrom))}</small>` : ''}
                 <button type="button" id="staking-ratio-history">Open all-time ratio history</button>
             </div>
         </section>
@@ -1067,13 +1096,6 @@ function renderRoom() {
             <div data-staking-flow="unstake"><span>&gt;10K gross unstake · 24h</span><strong>${escapeHtml(formatCompactXtz(summary.unstakeVolume24h))}</strong><small>${formatCount(summary.unstakeCount24h)} ${pluralize(summary.unstakeCount24h, 'operation')}</small></div>
             <div data-staking-flow="net"><span>&gt;10K net operation flow</span><strong class="${summary.netVolume24h >= 0 ? 'is-positive' : 'is-negative'}">${escapeHtml(formatSignedXtz(summary.netVolume24h))}</strong><small>Explicit operations only</small></div>
         </section>
-
-        <section class="staking-latest-grid chamber-anim-fade" aria-label="Latest large staking moves">
-            ${renderLatestMoveCard('stake', stake)}
-            ${renderLatestMoveCard('unstake', unstake)}
-        </section>
-
-        <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
 
         <section class="staking-archive-panel chamber-anim-fade" aria-labelledby="staking-archive-title">
             <div class="staking-panel-head">
@@ -1124,25 +1146,28 @@ function renderRoom() {
         </section>
 
         ${renderNativeWayfinder()}
-    `;
+    `);
     wireRoomInteractions();
     updateArchiveTable({ reset: true });
 }
 
-function renderRoomError(error) {
+function renderRoomError(error, latest) {
     const body = document.querySelector('#staking-chamber-modal .staking-chamber-body');
     if (!body) return;
     body.setAttribute('aria-busy', 'false');
-    body.innerHTML = `
-        ${stakingHeader({ chip: 'Tape unavailable', tone: 'historical', meta: `${escapeHtml(formatRatio(overviewData?.stakingRatio))} staked · the stake / unstake tape could not be completed` })}
-        ${renderStakingGuide(overviewData)}
+    quietlySyncHtml(body, `
+        ${stakingHeader({ chip: 'Tape unavailable', tone: 'historical', meta: 'The stake / unstake tape could not be completed' })}
+        ${guideOpen ? renderStakingGuide(overviewData) : ''}
+        ${latest ? latestSection(latest) : ''}
+        <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
+        ${guideOpen ? '' : renderStakingGuide(overviewData)}
         <section class="chamber-stats staking-overview-grid">
-            <div class="staking-overview-card is-primary"><span>Current staked</span><strong>${escapeHtml(formatRatio(overviewData?.stakingRatio))}</strong><small>The ratio remains available independently of the tape.</small></div>
+            ${ratioCard(overviewData)}
         </section>
         <div class="staking-room-error" role="alert">
             <span>⚠</span>
             <h2>Complete staking history is temporarily unavailable</h2>
-            <p>The data source could not complete this scan. Try again shortly; the guide and independently loaded staking ratio remain available.</p>
+            <p>The data source could not complete this scan. Retry when the source is available. The guide stays available during the scan.</p>
             <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="staking-error"><summary>Source response</summary><p>${escapeHtml(error?.message || 'TzKT did not return a complete applied-operation scan.')}</p></details>
             <button type="button" id="staking-room-retry">Retry complete scan</button>
         </div>
@@ -1150,7 +1175,8 @@ function renderRoomError(error) {
             <nav><a href="https://tzkt.io/staking" target="_blank" rel="noopener">Open TzKT ↗</a><a href="/stake/?view=guide">How staking works</a><a href="/stake/">Direct: /stake/</a></nav>
         </section>
         ${renderNativeWayfinder()}
-    `;
+    `);
+    wireInternalRoomLinks(body);
     document.getElementById('staking-room-retry')?.addEventListener('click', () => loadRoom({ force: true }));
     wireGuideDisclosure();
 }
@@ -1276,21 +1302,33 @@ async function loadMoverTrail(address, label, { force = false } = {}) {
 }
 
 async function loadRoom({ force = false } = {}) {
+    const request = ++roomRequest;
+    const active = () => request === roomRequest && document.getElementById('staking-chamber-modal')?.classList.contains('active');
+    overviewData = null;
     renderLoadingRoom();
-    const overviewPromise = fetchOverview().then((overview) => {
-        overviewData = overview;
-        patchLoadingOverview(overview);
-        return overview;
+    // Resolve the two latest receipts independently of the complete historical scan.
+    const latestPromise = fetchLatestLargeMoves({ force }).then(latest => {
+        const grid = document.getElementById('staking-latest');
+        if (active() && grid) {
+            quietlySyncElement(grid, latestSection(latest));
+            wireInternalRoomLinks(grid);
+        }
+        return latest;
+    }).catch(() => {
+        const grid = document.getElementById('staking-latest');
+        if (active() && grid) quietlySyncHtml(grid, '<p>Latest moves unavailable. Waiting for the full scan.</p>');
+        return null;
+    });
+    const overviewPromise = fetchOverview().then(overview => {
+        if (active()) {
+            overviewData = overview;
+            patchLoadingOverview(overview);
+        }
     });
     try {
-        const [, archive, latest] = await Promise.all([
-            overviewPromise,
-            fetchLargeMoveArchive({ force }),
-            fetchLatestLargeMoves({ force })
-        ]);
-        if (!document.getElementById('staking-chamber-modal')?.classList.contains('active')) return;
+        const [archive, latest] = await Promise.all([fetchLargeMoveArchive({ force }), latestPromise, overviewPromise]);
+        if (!active()) return;
         archiveRows = archive;
-        entryData = latest;
         const merged = new Map(archiveRows.map((row) => [row.id, row]));
         [latest?.stake, latest?.unstake].filter((row) => row?.id && isLargeMove(row)).forEach((row) => {
             richRowCache.set(row.id, row);
@@ -1300,8 +1338,8 @@ async function loadRoom({ force = false } = {}) {
         renderRoom();
     } catch (error) {
         console.error('Staking Chamber load failed', error);
-        await overviewPromise.catch(() => null);
-        if (document.getElementById('staking-chamber-modal')?.classList.contains('active')) renderRoomError(error);
+        const [latest] = await Promise.all([latestPromise, overviewPromise.catch(() => null)]);
+        if (active()) renderRoomError(error, latest);
     }
 }
 
@@ -1342,7 +1380,7 @@ export function initStakingChamber() {
     if (!card) return;
     bindEntryStats();
     startEntryRefresh();
-    updateEntryRatio(loadStats());
+    updateEntryRatio(loadStats(), loadStatsTimestamp());
     // Headline stats may have arrived before this lazy launcher subscribed.
     // Reuse the shared cached/coalesced source without delaying the move tape.
     fetchStakingRatio().then(updateEntryRatio)

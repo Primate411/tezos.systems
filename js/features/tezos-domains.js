@@ -1150,8 +1150,8 @@ function renderChamber(data, options = {}) {
     const registrationEvents = recentRegistrations(data);
     const registrationCount = registrationEvents.length;
     const premiumCount = data.highValueRecent?.length || 0;
-    const liveAuctionCount = data.liveAuctions?.length || 0;
-    const settlementCount = data.settlementAuctions?.length || 0;
+    const liveAuctionCount = data.counts.activeAuctions;
+    const settlementCount = data.counts.settlementAuctions;
     const dropCount = Number(data.counts?.expiringSoon || 0);
     const loadedDropCount = data.expiringSoon?.length || 0;
     return `
@@ -1172,8 +1172,14 @@ function renderChamber(data, options = {}) {
             </div>
         </div>
 
-        ${renderChamberVerdict({ key: 'domains', state: 'observed', sentence: `${formatCount(liveAuctionCount)} live ${liveAuctionCount === 1 ? 'auction' : 'auctions'} and ${formatCount(registrationCount)} ${registrationCount === 1 ? 'registration' : 'registrations'} in the latest event page.`, note: 'Identity events, live auctions, and expiring names are separate market signals, not completed sales.', receipts: [['Live auctions', liveAuctionCount], ['Registrations in event page', registrationCount]], timestamp: data.freshTimestamp, clockLabel: 'Latest event' })}
         ${renderLookupPanel()}
+        ${renderChamberVerdict({
+            key: 'domains', state: 'observed',
+            sentence: `${formatCount(liveAuctionCount)} live ${liveAuctionCount === 1 ? 'auction' : 'auctions'}. ${formatCount(registrationCount)} ${registrationCount === 1 ? 'registration' : 'registrations'} among the latest ${formatCount(data.recentEvents.length)} events shown.`,
+            note: 'The event list covers a variable period. The 24-hour count includes registrations and auction settlements.',
+            receipts: [['Live auctions', liveAuctionCount], ['Registrations in 24h', data.counts.registrations24h]],
+            timestamp: data.freshTimestamp, clockLabel: 'Latest event'
+        })}
         <nav class="chamber-context-nav" aria-label="Domains sections"><button type="button" data-chamber-scroll-to="td-urgent">Urgent names</button><button type="button" data-chamber-scroll-to="td-asks">Ask prices</button><button type="button" data-chamber-scroll-to="td-bids">Bid offers</button><button type="button" data-chamber-scroll-to="td-history">Recent events</button></nav>
 
         <section class="td-pulse-grid chamber-anim-fade" style="animation-delay:90ms" aria-label="Tezos Domains pulse metrics">
@@ -1202,7 +1208,7 @@ function renderChamber(data, options = {}) {
 
             <section class="td-panel chamber-anim-fade" style="animation-delay:180ms">
                 <div class="td-panel-title">Auctions <span>live bids, then settlement backlog</span></div>
-                ${renderPanelVerdict(`${liveAuctionCount} live auction${liveAuctionCount === 1 ? '' : 's'}; ${settlementCount} settlement window${settlementCount === 1 ? '' : 's'} ready or overdue.`)}
+                ${renderPanelVerdict(`Showing ${data.liveAuctions.length} of ${formatCount(liveAuctionCount)} live auctions and ${data.settlementAuctions.length} of ${formatCount(settlementCount)} settlement windows.`)}
                 <div class="td-market-list">
                     ${renderAuctionRows(data.liveAuctions)}
                     ${renderAuctionRows(data.settlementAuctions, 'No settlement backlog returned.')}

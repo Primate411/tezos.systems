@@ -6,48 +6,47 @@ export function createHarnessStaticChecks({
 }) {
   async function checkSmokeSuiteCatalogContracts() {
     const smoke = await readText('tests/smoke.mjs');
-    const affected = await readText('tests/lib/smoke-affected.mjs');
-    const metadata = await readText('tests/lib/smoke-metadata.mjs');
-    const costUpdater = await readText('scripts/update-smoke-costs.mjs');
     const versionResolver = await readText('scripts/resolve-playwright-version.mjs');
     const ciWorkflow = await readText('.github/workflows/ci.yml');
     const canaryWorkflow = await readText('.github/workflows/smoke-canary.yml');
     const intentionalWaits = JSON.parse(await readText('tests/fixtures/smoke-intentional-waits.json'));
     const suiteCosts = JSON.parse(await readText('tests/fixtures/smoke-suite-costs.json'));
 
-    if (smoke.includes('const suiteNames = [')) {
-      fail('tests/smoke.mjs --list must not maintain a separate hard-coded suite list');
-    }
-    if (!/if \(cli\.list\) \{\s*for \(const \{ name, description \} of selectSuites\(getSuiteCatalog\(null, ''\)\)/.test(smoke)) {
-      fail('tests/smoke.mjs --list must derive from the selected executable catalog so focused shards are discoverable');
-    }
-    if (!smoke.includes("require('./fixtures/smoke-suite-costs.json')")
-      || !smoke.includes('suiteCosts: smokeSuiteCosts')) {
-      fail('tests/smoke.mjs must apply the measured suite-cost ledger when selecting CI shards');
-    }
+    // Catalog equality and suite ownership run against the CLI in test-layout-check.
+    // Retry, failure classification, shard selection and cost learning run in smoke-harness-check.
     for (const snippet of [
-      'metadataForSmokeSuite(suite.name)',
-      'selectAffectedSmokeSuites',
-      'affectedHighRiskRepeat',
+      'instrumentBrowserForArtifacts',
       'instrumentBrowserForHermeticNetwork',
       'fulfillHermeticSharedAsset',
       'fulfillHermeticSharedWebSocket',
       "['127.0.0.1', 'localhost', '::1', '[::1]']",
       "context.routeWebSocket('**/*'",
-      'SmokeInfrastructureError',
-      'page.clock.fastForward(8500)',
-      'page.clock.fastForward(10250)'
+      'closeOpenBrowserContexts',
+      'writeSmokeResults',
+      'aggregateSmokeFailure'
     ]) {
-      if (!smoke.includes(snippet)) fail(`tests/smoke.mjs must preserve hardening contract ${snippet}`);
+      if (!smoke.includes(snippet)) fail(`browser smoke runner must preserve ${snippet}`);
     }
-    for (const snippet of ['GLOBAL_SMOKE_PATTERNS', 'NO_BROWSER_IMPACT_PATTERNS', "mode: 'full'", 'not mapped to a bounded smoke owner']) {
-      if (!affected.includes(snippet)) fail(`affected smoke selection must remain conservative through ${snippet}`);
+    const jobSource = (workflow, job) => workflow.split(`\n  ${job}:\n`)[1]?.split(/\n  [a-z][a-z0-9-]+:\n/)[0] || '';
+    const release = jobSource(ciWorkflow, 'browser-smoke');
+    const nightly = jobSource(canaryWorkflow, 'full-repeat');
+    const upstream = jobSource(canaryWorkflow, 'live-upstream');
+    for (const [label, source, required] of [
+      ['CI', ciWorkflow, ['pull_request:', 'branches: [main]', 'workflow_dispatch:', "github.event_name == 'workflow_dispatch'", 'npm run test:static']],
+      ['release', release, ['npm run test:smoke:ci']],
+      ['upstream', upstream, ['--allow-live-network', '--strict-external', 'octez-connect-sdk-loader,kraken-websocket-canary', 'if: always()']],
+      ['nightly canary', canaryWorkflow, ["cron: '17 9 * * *'", 'actions/cache/restore@v5', 'actions/download-artifact@v7', 'name: nightly-smoke-costs', 'include-hidden-files: true', 'cp tests/fixtures/smoke-suite-costs.json .cache/smoke-suite-costs.json']],
+      ['adaptive timings', jobSource(ciWorkflow, 'update-smoke-costs'), ['needs: browser-smoke', "needs.browser-smoke.result == 'success'", 'scripts/update-smoke-costs.mjs', 'actions/cache/save@v5']],
+      ['Pages', jobSource(ciWorkflow, 'deploy-pages'), ['pages: write', 'id-token: write', 'actions/configure-pages@v6', 'actions/upload-pages-artifact@v5', 'include-hidden-files: true', 'actions/deploy-pages@v5']]
+    ]) {
+      for (const snippet of required) {
+        if (!source.includes(snippet)) fail(`${label} workflow must include ${snippet}`);
+      }
     }
-    for (const snippet of ['files, risk, tags', "risk: 'high'", "tags: ['live-canary']"]) {
-      if (!metadata.includes(snippet)) fail(`smoke catalog metadata must preserve ${snippet}`);
-    }
-    for (const snippet of ['githubActions', 'result.status !== \'passed\'', 'median(values)', 'planSuiteShards', 'observed * 0.7']) {
-      if (!costUpdater.includes(snippet)) fail(`hosted smoke timing learner must preserve ${snippet}`);
+    for (const [label, source] of [['release', release], ['nightly', nightly]]) {
+      for (const snippet of ['fail-fast: false', 'shard: [1, 2, 3, 4, 5, 6]', '--suite-costs .cache/smoke-suite-costs.json', '--shard ${{ matrix.shard }}/6', 'if: always()', './.github/actions/upload-artifact']) {
+        if (!source.includes(snippet)) fail(`${label} shards must include ${snippet}`);
+      }
     }
     for (const [label, workflow] of [['CI', ciWorkflow], ['nightly canary', canaryWorkflow]]) {
       if (!workflow.includes('run: node scripts/resolve-playwright-version.mjs')) {
@@ -66,10 +65,10 @@ export function createHarnessStaticChecks({
     for (const [workflow, job, producer] of [
       [ciWorkflow, 'browser-smoke', 'static-contracts'],
       [ciWorkflow, 'initial-load', 'static-contracts'],
-      [canaryWorkflow, 'high-risk-repeat', 'smoke-costs'],
+      [canaryWorkflow, 'full-repeat', 'smoke-costs'],
       [canaryWorkflow, 'live-upstream', 'smoke-costs']
     ]) {
-      const source = workflow.split(`\n  ${job}:\n`)[1]?.split(/\n  [a-z][a-z-]+:\n/)[0] || '';
+      const source = jobSource(workflow, job);
       if (!source.includes(`needs: ${producer}`) || !source.includes(`image: \${{ needs.${producer}.outputs.playwright-image }}`) || !source.includes('options: --ipc=host') || !source.includes('git config --global --add safe.directory "$GITHUB_WORKSPACE"')) {
         fail(`${job} must use the official image matching the installed Playwright package with shared browser memory`);
       }
@@ -77,11 +76,9 @@ export function createHarnessStaticChecks({
     for (const snippet of ['process.env.GITHUB_OUTPUT', "new URL('../node_modules/playwright/package.json'", 'appendFileSync(outputPath', 'Invalid installed Playwright version']) {
       if (!versionResolver.includes(snippet)) fail(`Playwright version resolver must preserve ${snippet}`);
     }
-    for (const snippet of ["cron: '17 9 * * *'", '--risk high', '--repeat-each 5', '--hermetic', '--allow-live-network', 'octez-connect-sdk-loader,kraken-websocket-canary', 'if: always()']) {
-      if (!canaryWorkflow.includes(snippet)) fail(`nightly smoke canary must include ${snippet}`);
-    }
-    for (const snippet of ['needs: smoke-costs', 'actions/cache/restore@v5', 'actions/download-artifact@v7', 'name: nightly-smoke-costs', 'include-hidden-files: true', 'cp tests/fixtures/smoke-suite-costs.json .cache/smoke-suite-costs.json', '--suite-costs .cache/smoke-suite-costs.json']) {
-      if (!canaryWorkflow.includes(snippet)) fail(`nightly shards must share adaptive timings with a cold-cache fallback through ${snippet}`);
+    if (!/--repeat-each\s+2\b/.test(nightly) || !nightly.includes('--hermetic')
+      || /--(?:gate|risk|only|affected-since|allow-live-network)\b/.test(nightly)) {
+      fail('nightly full-repeat must exercise the complete hermetic suite catalog twice');
     }
 
     const directLongWaits = Array.from(smoke.matchAll(/waitForTimeout\(\s*([\d_]+)\s*\)/g))
@@ -98,29 +95,10 @@ export function createHarnessStaticChecks({
         fail(`intentional smoke wait ${key} is not referenced by the executable runner`);
       }
     }
-    const catalogStart = smoke.indexOf('function getSuiteCatalog(browser, baseUrl)');
-    const catalogEnd = smoke.indexOf('\nfunction selectSuites(catalog)', catalogStart);
-    const catalogSource = catalogStart >= 0 && catalogEnd > catalogStart
-      ? smoke.slice(catalogStart, catalogEnd)
-      : '';
-    const suiteNames = Array.from(catalogSource.matchAll(/\{ name: '([^']+)'/g), (match) => match[1]);
-    const missingCosts = suiteNames.filter((name) => !Object.hasOwn(suiteCosts, name));
-    const unknownCosts = Object.keys(suiteCosts).filter((name) => !suiteNames.includes(name));
-    const invalidCosts = Object.entries(suiteCosts)
-      .filter(([, seconds]) => !Number.isInteger(seconds) || seconds <= 0)
-      .map(([name]) => name);
-    if (!suiteNames.length || missingCosts.length || unknownCosts.length || invalidCosts.length) {
-      fail(`smoke suite cost ledger drifted ${JSON.stringify({ suiteCount: suiteNames.length, missingCosts, unknownCosts, invalidCosts })}`);
+    for (const [suite, seconds] of Object.entries(suiteCosts)) {
+      if (!Number.isInteger(seconds) || seconds <= 0) fail(`invalid smoke suite cost for ${suite}: ${seconds}`);
     }
-
-    for (const oldName of ['hero-command-bar', 'my-tezos-deep-link-override', 'governance-lb', 'feature-workflows']) {
-      if (suiteNames.includes(oldName)) fail(`oversized smoke suite ${oldName} must stay split into independent failure domains`);
-    }
-    for (const splitName of ['hero-command-bar-first-paint', 'hero-command-bar-desktop', 'hero-command-bar-mobile', 'my-tezos-deep-link-hash', 'my-tezos-deep-link-path', 'governance-lb-active', 'governance-lb-quiet', 'feature-workflows-desktop', 'feature-workflows-mobile']) {
-      if (!suiteNames.includes(splitName)) fail(`split smoke catalog is missing ${splitName}`);
-    }
-
-    pass(`hardened smoke catalog, intentional waits, affected ownership, canaries, and measured costs derive from ${suiteNames.length} executable suites`);
+    pass(`browser isolation, CI delivery, canaries, intentional waits and ${Object.keys(suiteCosts).length} cost estimates checked`);
   }
 
   return { checkSmokeSuiteCatalogContracts };

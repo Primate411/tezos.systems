@@ -57,7 +57,7 @@ function previewItem(item, source) {
     const amount = source === 'ttcrowd' ? `${crowdAmount(item.reportedAmount, item.currency)} · ${crowdBasis(item).toLowerCase()}`
         : source === 'teztree' ? item.raisedMutez === null ? 'Amount unavailable' : `${formatFundingAmount(item.raisedMutez, 6)} ꜩ raised`
             : item.suggestedAmounts.length ? `${formatFundingAmount(item.suggestedAmounts[0])} ꜩ suggested` : 'Support project';
-    return external(item.url, `${imageMarkup(item)}<span class="funding-preview-copy"><strong>${e(item.title)}</strong><span class="funding-preview-description">${e(item.summary)}</span><small>${FUNDING_SOURCES[source].name} · ${e(shortAddress(item.builder))}</small></span><span class="funding-preview-fact"><span>${status}</span><strong>${e(amount)}</strong>${campaign && progress !== null ? `<progress max="100" value="${Math.min(100, progress)}" aria-label="${e(item.title)}: ${progress}% of goal"></progress>` : ''}</span>`, `funding-preview-item ${campaign ? 'is-campaign' : 'is-project'}`)
+    return external(item.url, `${imageMarkup(item)}<span class="funding-preview-copy"><strong>${e(item.title)}</strong><span class="funding-preview-description">${e(plainSummary(item.summary))}</span><small>${FUNDING_SOURCES[source].name} · ${e(shortAddress(item.builder))}</small></span><span class="funding-preview-fact"><span>${status}</span><strong>${e(amount)}</strong>${campaign && progress !== null ? `<progress max="100" value="${Math.min(100, progress)}" aria-label="${e(item.title)}: ${progress}% of goal"></progress>` : ''}</span>`, `funding-preview-item ${campaign ? 'is-campaign' : 'is-project'}`)
         .replace('<a ', `<a data-quiet-key="preview-${source}-${e(item.id)}" `);
 }
 
@@ -109,6 +109,26 @@ function imageMarkup(item) {
     return `<div class="funding-art" aria-hidden="true"><span>${e(item.title.slice(0, 1))}</span>${item.image ? `<img src="${e(item.image)}" alt="" width="400" height="200" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</div>`;
 }
 
+// Descriptions are untrusted platform text. Never render embedded links or images.
+function plainSummary(value) {
+    return String(value || '')
+        .replace(/!\[[^\]]*\]\([^)]*(?:\)|$)/g, ' ')
+        .replace(/\[([^\]]+)\]\([^)]*(?:\)|$)/g, '$1')
+        .replace(/\*\*|__|^#{1,6}\s+/gm, '')
+        .replace(/\s+/g, ' ').trim();
+}
+
+function campaignDescription(item, platform) {
+    const body = plainSummary(item.summary);
+    const text = (body.startsWith(`${item.title} `) ? body.slice(item.title.length).trimStart() : body)
+        || `Read the campaign details on ${platform}.`;
+    const expanded = text.length > 150;
+    const clipped = expanded ? text.slice(0, 150).replace(/\s+\S*$/, '') : text;
+    const intro = expanded ? clipped + '…' : text;
+    return `<p class="funding-description">${e(intro)}</p>
+        ${expanded ? `<details class="funding-narrative" data-chamber-disclosure><summary>Read more</summary><p>${e(text.slice(clipped.length).trimStart())}</p></details>` : ''}`;
+}
+
 function campaignCard(item, source = 'teztree') {
     if (source === 'ttcrowd') return crowdCard(item);
     const status = campaignState(item);
@@ -119,12 +139,12 @@ function campaignCard(item, source = 'teztree') {
         ${imageMarkup(item)}<div class="funding-card-main">
         <div class="funding-card-eyebrow"><span>TezTree · Campaign</span><span class="funding-tag" data-state="${status}">${label}</span></div>
         <h3>${e(item.title)}</h3><p class="funding-builder" title="${e(item.builder)}">Created by ${e(shortAddress(item.builder) || 'Unlisted creator')}</p>
-        <p class="funding-description">${e(item.summary || 'Read the campaign details on TezTree.')}</p>
         <div class="funding-progress"><div><strong>${formatFundingAmount(item.raisedMutez, 6)}${item.raisedMutez !== null ? ' ꜩ' : ''}</strong><span>${item.goalMutez !== null ? `of ${formatFundingAmount(item.goalMutez, 6)} ꜩ` : 'Goal unavailable'}</span></div>
         ${progress === null ? '<p>Progress unavailable</p>' : `<progress max="100" value="${Math.min(100, progress)}" aria-label="${e(item.title)}: ${progress}% of goal">${progress}%</progress>`}
         <div class="funding-card-meta"><span>${item.backers === null ? 'Backers unavailable' : `${item.backers} backer${item.backers === 1 ? '' : 's'}`}</span><span>${progress === null ? '' : `${progress.toLocaleString('en-US')}% of goal`}</span></div></div>
         <p class="funding-deadline">${status === 'ended' && item.closed ? 'Closed by platform · ' : ''}Deadline: ${e(dateLabel(item.deadline))} UTC</p>
         ${external(item.url, status === 'open' && !stale ? 'Support on TezTree' : 'View on TezTree', 'funding-action')}
+        ${campaignDescription(item, 'TezTree')}
         </div></article>`;
 }
 
@@ -137,7 +157,6 @@ function crowdCard(item) {
         ${imageMarkup(item)}<div class="funding-card-main">
         <div class="funding-card-eyebrow"><span>TTCrowd · Campaign</span><span class="funding-tag" data-state="${status}">${label}</span></div>
         <h3>${e(item.title)}</h3><p class="funding-builder">Steward: ${e(shortAddress(item.builder) || 'Not listed')}</p>
-        <p class="funding-description">${e(item.summary || 'Read the campaign details on TTCrowd.')}</p>
         <div class="funding-progress"><p class="funding-value-basis">${crowdBasis(item)} · valued in ${item.currency}</p>
         <div><strong title="${e(item.reportedAmount === null ? 'Unavailable' : `${item.reportedAmount} ${item.currency}`)}">${crowdAmount(item.reportedAmount, item.currency)}</strong><span title="${e(item.targetAmount === null ? 'Unavailable' : `${item.targetAmount} ${item.currency}`)}">${item.targetAmount === null ? 'Goal unavailable' : `of ${crowdAmount(item.targetAmount, item.currency)}`}</span></div>
         ${progress === null ? '<p>Progress unavailable</p>' : `<progress max="100" value="${Math.min(100, progress)}" aria-label="${e(item.title)}: ${progress}% of goal">${progress}%</progress>`}
@@ -145,6 +164,7 @@ function crowdCard(item) {
         ${item.progressBasis === 'balance' ? '<p class="funding-accounting-note">Includes initial funds and rewards under TTCrowd’s accounting.</p>' : ''}
         <p class="funding-deadline">${item.deadline ? `Deadline: ${e(dateLabel(item.deadline))} UTC` : 'No campaign deadline listed'}</p>
         ${external(item.url, status === 'open' && !stale ? 'Support on TTCrowd' : 'View on TTCrowd', 'funding-action')}
+        ${campaignDescription(item, 'TTCrowd')}
         </div></article>`;
 }
 
@@ -155,7 +175,7 @@ function projectCard(item) {
         ${imageMarkup(item)}<div class="funding-card-main">
         <div class="funding-card-eyebrow"><span>HackTez · Project</span><span class="funding-tag">${e(status)}</span></div>
         <h3>${e(item.title)}</h3><p class="funding-builder">By ${external(item.builderUrl, e(item.builder))}</p>
-        <p class="funding-description">${e(item.summary || 'Read about this project on HackTez.')}</p>
+        <p class="funding-description">${e(plainSummary(item.summary) || 'Read about this project on HackTez.')}</p>
         ${item.supportNote ? `<p class="funding-support-note">${e(item.supportNote)}</p>` : ''}
         <div class="funding-project-receipt">${item.suggestedAmounts.length ? `<p><span>Suggested on HackTez</span><strong>${item.suggestedAmounts.map(value => formatFundingAmount(value)).join(' / ')} ꜩ</strong></p>` : '<p>Choose a tip on HackTez</p>'}
         ${item.tipCounters ? `<p>${item.tipCounters.count} project tip${item.tipCounters.count === 1 ? '' : 's'} recorded</p>${totals.map(total => `<p class="funding-asset-total" title="${e(total.asset)}"><span>${e(total.symbol || total.asset)}</span><strong>${formatFundingAmount(total.total)} ${e(total.symbol || total.asset)}</strong></p>`).join('')}` : '<p class="funding-counter-note">Project tip totals not provided</p>'}</div>
@@ -202,10 +222,10 @@ function fundingReading() {
         state: !ready ? (failed ? 'unavailable' : 'guide')
             : missing.length ? 'partial' : available.some(old) ? 'watch' : 'snapshot',
         sentence: ready
-            ? `${builderReading}; ${campaignReading}.`
+            ? view === 'support' ? `${builderReading} · ${campaignReading}.` : `${campaignReading} · ${builderReading}.`
             : failed ? 'Builder support and campaign availability are unavailable.'
                 : 'Builder projects and open campaigns from three community platforms.',
-        note: `${ready && missing.length ? `No successful receipt from ${missing.join(' and ')}. ` : ''}${available.some(old) ? 'Stale or failed refreshes retain the last successful check; availability may have changed. ' : ''}TezTree and TTCrowd campaigns track funding goals; HackTez lists builder tips. Support always opens on the original platform.`
+        note: `${ready && missing.length ? `No successful receipt from ${missing.join(' and ')}. ` : ''}${available.some(old) ? 'Availability may have changed. ' : ''}Support opens on the original platform.`
     };
 }
 
@@ -217,7 +237,7 @@ function render() {
     const rows = sources.flatMap(source => (receipts[source]?.items || [])
         .filter(item => source === 'hacktez' || (view === 'campaigns' ? campaignState(item) === 'open' : campaignState(item) !== 'open'))
         .map(item => ({ item, source })));
-    const shown = rows.filter(({ item, source }) => `${item.title} ${item.summary} ${item.builder} ${FUNDING_SOURCES[source].name}`.toLowerCase().includes(query.trim().toLowerCase()));
+    const shown = rows.filter(({ item, source }) => `${item.title} ${plainSummary(item.summary)} ${item.builder} ${FUNDING_SOURCES[source].name}`.toLowerCase().includes(query.trim().toLowerCase()));
     quietlySyncHtml(overlay.querySelector('#funding-source-status'), Object.keys(FUNDING_SOURCES).map(sourceStatus).join(''));
     syncChamberVerdict(overlay, fundingReading());
     for (const [key] of Object.entries(VIEWS)) {
@@ -233,11 +253,11 @@ function render() {
             ? `<div class="funding-empty"><span class="funding-empty-mark">↻</span><h3>Funding snapshots are unavailable</h3><p>We couldn’t load a funding snapshot. Try again, or browse the platforms directly.</p>${sources.map(source => external(FUNDING_SOURCES[source].home, `Open ${FUNDING_SOURCES[source].name}`, 'funding-action')).join('')}</div>`
             : '<div class="funding-grid" aria-busy="true" aria-label="Loading opportunities">' + [0, 1, 2].map(i => `<div class="funding-card funding-skeleton" data-quiet-key="skeleton-${i}"><div></div><span data-text-pending="true"></span><span data-text-pending="true"></span><span data-text-pending="true"></span></div>`).join('') + '</div>';
     } else if (shown.length) {
-        markup = `<div class="funding-panel-heading"><div><h2>${VIEWS[view]}</h2><p>${view === 'support' ? 'Ongoing support, directly to the people building on Tezos.' : view === 'history' ? 'Ended, paused and unavailable campaigns, with each platform’s reported figures.' : 'TezTree and TTCrowd campaigns, with each platform’s goals and currencies.'}</p></div><span>${shown.length} ${view === 'support' ? 'projects' : 'campaigns'}</span></div>
+        markup = `<div class="funding-panel-heading"><div><h2>${VIEWS[view]}</h2></div><span>${shown.length} ${view === 'support' ? 'projects' : 'campaigns'}</span></div>
             <div class="funding-grid">${shown.map(({ item, source }) => source === 'hacktez' ? projectCard(item) : campaignCard(item, source)).join('')}</div>`;
     } else {
         const heading = query ? 'No matching opportunities' : view === 'campaigns' ? 'No open campaigns in the available snapshots' : view === 'support' ? 'No projects with tips enabled at the last check' : 'No campaign history in the available snapshots';
-        markup = `<div class="funding-empty"><span class="funding-empty-mark">${query ? '⌕' : '✳'}</span><h3>${heading}</h3><p>${query ? 'Try another project, builder or platform name.' : view === 'campaigns' ? 'Explore campaign history or support a builder on HackTez. Check each platform’s availability above.' : 'New opportunities will appear after the next platform check.'}</p>
+        markup = `<div class="funding-empty"><span class="funding-empty-mark">${query ? '⌕' : '✳'}</span><h3>${heading}</h3><p>${query ? 'Try another project, builder or platform name.' : view === 'campaigns' ? 'Explore campaign history or support a builder on HackTez. Check platform availability below.' : 'New opportunities will appear after the next platform check.'}</p>
             ${!query && view === 'campaigns' ? '<div class="funding-empty-actions"><button type="button" data-funding-switch="history">View campaign history</button><button type="button" data-funding-switch="support">Support a builder</button></div>' : ''}</div>`;
     }
     // A changed card above the reading position must not displace the card
@@ -314,7 +334,7 @@ function ensureOverlay() {
     overlay.innerHTML = `<div class="modal-content modal-large chamber-content funding-content" role="dialog" aria-modal="true" aria-labelledby="funding-title" tabindex="-1">
         <button class="modal-close chamber-close" type="button" aria-label="Close Community Funding">&times;</button>
         <div class="chamber-body funding-body">
-            <div class="funding-hero">${renderChamberHeader({
+            <div class="funding-heading">${renderChamberHeader({
                 room: 'funding',
                 strip: ['Tezos.Systems', 'Community Funding', 'Made by the community'],
                 glyph: 'fund',
@@ -322,14 +342,14 @@ function ensureOverlay() {
                 titleId: 'funding-title',
                 titleTag: 'h1',
                 chips: renderChamberChip('3 platforms', { tone: 'live' }),
-                summary: 'Back an idea. Keep a good project going.',
                 className: 'chamber-anim-fade'
-            })}<div class="funding-platforms" aria-label="Funding platform credits">${platformCredits({ teztree: 'Campaigns & reported funding', ttcrowd: 'Platform by TheTezos', hacktez: 'Projects & builder support' })}</div><p class="funding-attribution-note">Listings, artwork and reported figures supplied by TezTree, TTCrowd (TheTezos) and HackTez. Browse here; support on the original platform.</p></div>
-            ${renderChamberVerdict(fundingReading())}
+            })}</div>
             <div class="funding-toolbar"><div class="funding-tabs chamber-tabs" role="tablist" aria-label="Funding opportunities">${Object.entries(VIEWS).map(([key, label]) => `<button id="funding-tab-${key}" class="chamber-tab" type="button" role="tab" aria-controls="funding-panel" aria-selected="${key === view}" tabindex="${key === view ? 0 : -1}" data-funding-view="${key}">${label}</button>`).join('')}</div>
             <label class="funding-search"><input id="funding-search" aria-label="Find a project or builder" type="search" placeholder="Find a project or builder…" autocomplete="off"></label></div>
+            ${renderChamberVerdict(fundingReading())}
             <div id="funding-panel" role="tabpanel" aria-labelledby="funding-tab-${view}"></div>
             <div class="funding-source-row"><div id="funding-source-status"></div><button id="funding-refresh" type="button" aria-label="Check funding snapshots again">↻ Refresh</button></div>
+            <div class="funding-hero"><div class="funding-platforms" aria-label="Funding platform credits">${platformCredits({ teztree: 'Campaigns & reported funding', ttcrowd: 'Platform by TheTezos', hacktez: 'Projects & builder support' })}</div><p class="funding-attribution-note">Listings, artwork and reported figures supplied by TezTree, TTCrowd (TheTezos) and HackTez. Browse here; support on the original platform.</p></div>
             <details class="funding-method" data-chamber-disclosure><summary>How this room works</summary><div><p>TezTree campaigns have goals and deadlines. TTCrowd campaigns may run without a deadline and retain their chosen valuation currency. HackTez projects appear only when project tips are explicitly enabled. Project descriptions and statuses are provided by their creators.</p><p>Support opens the original campaign or project page. You can browse here without connecting a wallet. Availability and amounts may change between checks; confirm the details on the platform.</p><p>Snapshots refresh on the site’s scheduled data job. “Checked” is the successful collection time; HackTez’s separate platform clock is preserved; TezTree and TTCrowd do not provide a catalog generation clock. A snapshot becomes stale after 18 hours. A failed refresh keeps the last successful snapshot with its original timestamp.</p><p>TezTree closed flags and deadlines take precedence over its generic status field. TezTree goal progress is calculated from reported mutez. TTCrowd progress and valuations come from its public catalog, with campaign summaries supplying the steward, acceptance state and accounting basis. Its treasury accounting can include initial funds and rewards. Closed, paused or non-accepting campaigns stay in history; reaching a goal alone does not close a campaign. HackTez counters are shown only for an exact project receipt, with totals separate for each asset; missing totals stay unavailable.</p><p>Sources: ${external(FUNDING_SOURCES.teztree.url, 'TezTree campaigns')} · ${external(FUNDING_SOURCES.ttcrowd.url, 'TTCrowd campaigns')} · ${external(FUNDING_SOURCES.hacktez.url, 'HackTez projects')} · ${external('https://hacktez.com/api/v1/members?tips=1', 'HackTez project counters')}</p></div></details>
         </div></div>`;
     document.body.appendChild(overlay);

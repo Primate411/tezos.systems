@@ -228,6 +228,20 @@ export function createCapitalSmokeSuites({
     assert(/centralized-exchange net flows|CEX net flows/i.test(marketState.text) && /unavailable|not calculated|not-calculated/i.test(marketState.text), `capital chamber: explicit CEX-flow unavailable receipt missing ${marketState.text}`);
     assert(marketState.sourceReceipts > 0, 'capital chamber: Markets source receipts missing');
 
+    await page.locator('[data-capital-range="1Y"]').click();
+    const closes = capitalSnapshotFixture.markets.xtz.priceHistory.usd;
+    const end = Date.parse(closes.at(-1).date);
+    const prices = closes.filter(row => end - Date.parse(row.date) <= 365 * 86400000).map(row => row.value);
+    const chart = page.locator('.capital-featured-price-chart');
+    const accessible = await chart.getAttribute('aria-label');
+    for (const [name, value] of [['High', Math.max(...prices)], ['Low', Math.min(...prices)]]) {
+      const expected = value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: value < 1 ? 4 : 2 });
+      const displayed = await page.locator('.capital-price-summary span').filter({ hasText: name }).locator('strong').innerText();
+      assert(displayed === expected && accessible.includes(name.toLowerCase() + ' ' + expected),
+        `capital 1Y ${name} should match all ${prices.length} closes: ${displayed} vs ${expected}, ${accessible}`);
+    }
+    assert(/XTZ/.test(await page.locator('[data-chamber-verdict="capital"]').innerText()), 'Markets summary should lead with XTZ');
+
     const assetsTab = page.locator('#capital-modal .capital-tab').filter({ hasText: /Assets/i });
     await assetsTab.click();
     const assetState = await page.evaluate(() => {

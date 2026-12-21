@@ -77,8 +77,8 @@ export async function smokeChainContinuity(browser, baseUrl, { installFeatureMoc
         });
         assert(reading.number <= 24 && reading.claim >= 11 && reading.unit >= 11
           && reading.number / reading.claim <= 1.85,
-        `${theme} ${width}: uptime numerals should remain restrained and Zero outages readable: ${JSON.stringify(reading)}`);
-        assert(reading.fits && reading.separateLines && reading.text === 'Zero outages',
+        `${theme} ${width}: uptime numerals should remain restrained and Mainnet age readable: ${JSON.stringify(reading)}`);
+        assert(reading.fits && reading.separateLines && reading.text === 'Mainnet age',
           `${theme} ${width}: the uptime statement must fit without overlapping its caption`);
         typography.push({ theme, ...reading });
         if (artifactsDir) await page.screenshot({ path: path.join(artifactsDir, `uptime-${theme}-${width}.png`) });

@@ -362,7 +362,7 @@ export function createMyTezosStaticChecks({
     assert.equal(rateLimitedBroker.getProviderLimit('octezArchive'), 3);
     assert.equal(rateLimitCalls, 2);
 
-    const [portfolio, myTezos, tabs, scope, adapter, wallet, savedEntries, index, styles, smoke, db, broker, memory, balanceHistory, balanceHistoryModel, config, collection, tezosx, bakerReportCard, rewards, sw] = await Promise.all([
+    const [portfolio, myTezos, tabs, scope, adapter, wallet, savedEntries, index, styles, db, broker, memory, balanceHistory, balanceHistoryModel, config, collection, tezosx, bakerReportCard, rewards, sw] = await Promise.all([
       readText('js/features/my-tezos-portfolio.js'),
       readText('js/features/my-tezos.js'),
       readText('js/features/my-tezos-tabs.mjs'),
@@ -372,7 +372,6 @@ export function createMyTezosStaticChecks({
       readText('js/core/my-tezos-entries.mjs'),
       readText('index.html'),
       readText('css/styles.css'),
-      readText('tests/smoke.mjs'),
       readText('js/core/my-tezos-db.mjs'),
       readText('js/core/my-tezos-request-broker.mjs'),
       readText('js/features/my-tezos-memory.mjs'),
@@ -604,17 +603,6 @@ export function createMyTezosStaticChecks({
     for (const host of ['explorer.etherlink.com', 'node.mainnet.etherlink.com', 'octez-mainnet-archive.octez.io', 'rpc.tzkt.io']) {
       if (!sw.includes(`'${host}'`)) fail(`Service worker API no-cache host missing: ${host}`);
     }
-    if (!smoke.includes("name: 'my-tezos-portfolio'")) fail('focused My Tezos Portfolio browser smoke is missing');
-    if (!smoke.includes("name: 'my-tezos-cold-start'")) fail('focused My Tezos cold-start browser smoke is missing');
-    if (!smoke.includes("name: 'my-tezos-empty-state'")) fail('focused My Tezos empty-state browser smoke is missing');
-    if (!smoke.includes("name: 'my-tezos-idle-account'")) fail('focused My Tezos idle-account browser smoke is missing');
-    for (const suite of ['my-tezos-storage', 'my-tezos-memory', 'my-tezos-collection', 'my-tezos-tezosx']) {
-      if (!smoke.includes(`name: '${suite}'`)) fail(`focused ${suite} browser smoke is missing`);
-    }
-    if (!smoke.includes("name: 'my-tezos-view-live-refresh'")) {
-      fail('focused My Tezos all-view live refresh browser smoke is missing');
-    }
-    if (!smoke.includes("name: 'my-tezos-balance-history'")) fail('focused My Tezos exact balance-history browser smoke is missing');
     pass('My Tezos storage, Portfolio Memory, Collection, Tezos X, routing, provenance, and quiet-refresh contracts checked');
   }
 

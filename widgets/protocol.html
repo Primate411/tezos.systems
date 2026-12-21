@@ -77,7 +77,7 @@
 </div>
 <script type="module">
 import {
-  applyWidgetTheme, createWidgetView, fetchWidgetBatch, setWidgetText,
+  applyWidgetTheme, createWidgetView, fetchWidgetJson, setWidgetText,
   startWidgetRefresh, WIDGET_ENDPOINTS, protocolAlias, requireWidgetProtocol
 } from './runtime.js';
 import { countProtocolUpgrades } from '../js/core/protocol-count.js';
@@ -88,19 +88,22 @@ const upgradesEl = document.getElementById('upgrades');
 const versionEl = document.getElementById('version');
 const view = createWidgetView({ empty: () => setWidgetText(protoEl, '—') });
 async function fetchData() {
-  const [proto, all] = await fetchWidgetBatch([
-    WIDGET_ENDPOINTS.currentProtocol(),
-    WIDGET_ENDPOINTS.protocols()
+  const [current, history] = await Promise.allSettled([
+    fetchWidgetJson(WIDGET_ENDPOINTS.currentProtocol()).then(proto => requireWidgetProtocol(proto)),
+    fetchWidgetJson(WIDGET_ENDPOINTS.protocols()).then(rows => {
+      if (!Array.isArray(rows) || !rows.length) throw new Error('Unavailable protocol history');
+      rows.forEach(row => requireWidgetProtocol(row, { historical: true }));
+      return countProtocolUpgrades(rows, 0);
+    })
   ]);
-  requireWidgetProtocol(proto);
-  if (!Array.isArray(all) || !all.length) throw new Error('Unavailable protocol history');
-  all.forEach(requireWidgetProtocol);
-  const upgrades = countProtocolUpgrades(all, 0);
+  if (current.status === 'rejected') throw current.reason;
+  const proto = current.value;
   return () => {
     setWidgetText(protoEl, protocolAlias(proto));
     protoEl.classList.remove('loading');
-    setWidgetText(upgradesEl, upgrades);
     setWidgetText(versionEl, proto.code);
+    if (history.status !== 'fulfilled') return 'partial';
+    setWidgetText(upgradesEl, history.value);
   };
 }
 startWidgetRefresh(fetchData, settings.refreshMs, view);

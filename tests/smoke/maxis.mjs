@@ -309,7 +309,7 @@ export function createMaxisSmokeSuites({
         selectedView: document.querySelector('.maxis-experience')?.dataset.maxisCurrentView || '',
         contextHero: document.querySelector('.maxis-context-hero')?.className || '',
         overviewCards: document.querySelectorAll('#maxis-panel-maxis [data-maxis-overview-lane]').length,
-        overviewClocks: Array.from(document.querySelectorAll('#maxis-panel-maxis .maxis-identity-clock')).map((node) => node.textContent?.replace(/\s+/g, ' ').trim()),
+        overviewClocks: Array.from(document.querySelectorAll('#maxis-panel-maxis .maxis-identity-leader + .maxis-identity-clock')).map((node) => node.textContent?.replace(/\s+/g, ' ').trim()),
         boards: document.querySelectorAll('.maxis-lane-board').length,
         seasonOrb: document.querySelector('.maxis-season-orb')?.getAttribute('aria-label') || '',
         methodology: document.querySelector('.maxis-methodology')?.textContent?.replace(/\s+/g, ' ').trim() || '',
@@ -1005,14 +1005,14 @@ export function createMaxisSmokeSuites({
     const archiveResponse = await archivePage.goto(`${baseUrl}/maxis/?view=champions`, { waitUntil: 'domcontentloaded' });
     assert(archiveResponse?.ok(), `tezos maxis frozen archive: pretty route failed with HTTP ${archiveResponse?.status()}`);
     const legacyArchiveCard = archivePage.locator('#maxis-panel-champions .maxis-champion-card').filter({ hasText: 'Legacy Protocol' });
-    await legacyArchiveCard.waitFor({ state: 'visible', timeout: 15000 });
-    const frozenLaneLabels = await legacyArchiveCard.locator('.maxis-champion-row > span:first-child').allTextContents();
-    assert(frozenLaneLabels.slice(0, 2).join('|') === 'Original Motion Crown|Heritage Curator', `tezos maxis frozen archive: current taxonomy rewrote frozen lane title/order ${JSON.stringify(frozenLaneLabels)}`);
-    assert(!frozenLaneLabels.includes('Legacy Relics'), `tezos maxis frozen archive: unknown old lane fell through to the current labeler ${JSON.stringify(frozenLaneLabels)}`);
+    // Wait for the historical records, then read labels and links in one
+    // snapshot. The surrounding card can render while archives are loading.
+    await legacyArchiveCard.locator('.maxis-champion-record').nth(1).waitFor({ state: 'visible', timeout: 15000 });
     const archiveReceiptState = await legacyArchiveCard.evaluate((card, expectedAddress) => {
       const record = Array.from(card.querySelectorAll('.maxis-champion-record')).find((node) => /Heritage Curator/.test(node.textContent || ''));
       const archiveActions = card.querySelector('.maxis-archive-actions[role="group"]');
       return {
+        labels: Array.from(card.querySelectorAll('.maxis-champion-row > span:first-child'), node => node.textContent),
         records: card.querySelectorAll('.maxis-champion-record').length,
         address: record?.querySelector('.maxis-champion-identity code')?.getAttribute('title') || '',
         score: record?.querySelector('.maxis-champion-identity small')?.textContent?.replace(/\s+/g, ' ').trim() || '',
@@ -1026,6 +1026,9 @@ export function createMaxisSmokeSuites({
         expectedAddress
       };
     }, SAMPLE_ADDRESS_2);
+    const frozenLaneLabels = archiveReceiptState.labels;
+    assert(frozenLaneLabels.slice(0, 2).join('|') === 'Original Motion Crown|Heritage Curator', `tezos maxis frozen archive: current taxonomy rewrote frozen lane title/order ${JSON.stringify(frozenLaneLabels)}`);
+    assert(!frozenLaneLabels.includes('Legacy Relics'), `tezos maxis frozen archive: unknown old lane fell through to the current labeler ${JSON.stringify(frozenLaneLabels)}`);
     assert(archiveReceiptState.records === 2 && archiveReceiptState.address === archiveReceiptState.expectedAddress && archiveReceiptState.score === '88 heritage transfers', `tezos maxis frozen archive: champion identity or final score was lost ${JSON.stringify(archiveReceiptState)}`);
     assert(archiveReceiptState.actionGroups === 1 && archiveReceiptState.ledger === `/#ledger-flow=${encodeURIComponent(SAMPLE_ADDRESS_2)}` && archiveReceiptState.source === `https://tzkt.io/${SAMPLE_ADDRESS_2}/operations/`, `tezos maxis frozen archive: champion on-chain trails are incomplete ${JSON.stringify(archiveReceiptState)}`);
     assert(/^Final receipt/.test(archiveReceiptState.finalReceiptText) && archiveReceiptState.finalReceiptHref.endsWith('/data/maxis/seasons/archive-test/summary.json'), `tezos maxis frozen archive: final summary receipt is missing ${JSON.stringify(archiveReceiptState)}`);
@@ -1421,6 +1424,8 @@ export function createMaxisSmokeSuites({
       await page.locator('[data-tezoscrp-view="latest"]').click();
       await page.locator('.tezoscrp-latest-hero h2').waitFor({ state: 'visible' });
       const latestText = (await page.locator('.tezoscrp-latest-hero').innerText()).replace(/\s+/g, ' ');
+      const archiveReading = page.locator('[data-chamber-verdict="tezoscrp"]');
+      assert((await archiveReading.textContent()).includes(latestLabel), 'TezosCRP Latest should lead with the latest month');
       assert(latestText.includes(latestLabel) && latestText.includes(`${tezosCrpSummary.latest.awards.length} category recognitions`), `TezosCRP ${label}: latest official round mismatch ${latestText}`);
 
       await page.locator('[data-tezoscrp-view="categories"]').click();
@@ -1436,6 +1441,7 @@ export function createMaxisSmokeSuites({
 
       await page.locator('[data-tezoscrp-view="archive"]').click();
       await page.locator('#tezoscrp-archive-period').selectOption('2026-06');
+      assert(/June 2026.*40 category listings/i.test(await archiveReading.textContent()), 'TezosCRP selected month should show all June listings');
       await page.waitForFunction(() => /of 40 matching recognitions/.test(document.querySelector('#tezoscrp-archive-results')?.textContent || ''));
       await page.locator('#tezoscrp-archive-search').fill('Baking Benjamins');
       await page.waitForFunction(() => document.querySelectorAll('#tezoscrp-archive-results .tezoscrp-archive-list article').length === 1);

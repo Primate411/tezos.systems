@@ -11,12 +11,13 @@ import {
     DOMAIN_HISTORY_TABLES,
     HISTORY_FRESHNESS_LIMITS,
     fetchAllStats,
-    fetchHistoricalData
+    fetchHistoricalDataReceipt
 } from '../core/api.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { siteMapCanonicalRoute, siteMapRoute } from '../core/site-map.js';
 import { siteMapJourneyLinks } from '../core/site-journey.js';
-import { getPulseDomainRows, getPulseHistoryRows } from '../core/pulse-history.mjs';
+import { quietlySyncHtml } from '../core/quiet-refresh.js';
+import { getPulseDomainReceipt, getPulseHistoryRows } from '../core/pulse-history.mjs';
 import { loadStats, loadStatsTimestamp, saveStats } from '../core/storage.js';
 import { escapeHtml, formatFreshnessStamp, formatLarge, formatPercentage, formatSupply, formatUtcDateTime, pluralize } from '../core/utils.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
@@ -59,6 +60,8 @@ let activeDomainHistoryFetch = null;
 let activeEntryHistoryFetch = null;
 let lastStats = null;
 let lastStatsAt = 0;
+let statsDelayed = false;
+const delayedHistory = new Set();
 let lastHistoryRows = [];
 let lastEntryHistoryRows = [];
 let lastDomainRows = { ...EMPTY_DOMAIN_ROWS };
@@ -80,15 +83,15 @@ const GROUPS = [
         detail: 'Bakers, cycle position, finality context, and live health.',
         metrics: [
             { label: 'Active Bakers', key: 'totalBakers', format: formatCount, detail: 'Validators currently securing Tezos.', route: '#leaderboard', history: 'total_bakers', historyCard: 'total-bakers', deltaDecimals: 0 },
-            { label: 'tz4 Adoption', key: 'tz4Percentage', format: formatTz4, detail: formatTz4Detail, route: '#tz4', history: 'tz4_percentage', historyCard: 'tz4-adoption', deltaDecimals: 1, deltaSuffix: '%' },
+            { label: 'tz4 Adoption', key: 'tz4Percentage', format: formatTz4, detail: formatTz4Detail, route: '#tz4', history: 'tz4_percentage', historyCard: 'tz4-adoption', deltaDecimals: 1, deltaSuffix: ' pp' },
             { label: 'Current Cycle', key: 'cycle', format: formatCount, detail: (stats) => `${formatFinite(stats.cycleProgress, 1)}% complete, ${stats.cycleTimeRemaining || 'time remaining warming'}.`, route: '#health' },
             { label: 'Head Block', key: 'blockLevel', format: formatCount, detail: formatHeadBlockDetail, route: '#health' },
-            { label: 'Health Score', key: 'healthScore', source: 'networkHealth', column: 'health_score', format: formatSafePercentage, detail: formatHealthScoreDetail, route: '#health', history: 'health_score', historyCard: 'network-health', deltaDecimals: 1, deltaSuffix: '%' },
+            { label: 'Health Score', key: 'healthScore', source: 'networkHealth', column: 'health_score', format: formatSafePercentage, detail: formatHealthScoreDetail, route: '#health', history: 'health_score', historyCard: 'network-health', deltaDecimals: 1, deltaSuffix: ' pp' },
             { label: 'Block Time', key: 'blockTimeAvg', source: 'networkHealth', column: 'avg_block_seconds', format: formatSeconds, detail: formatBlockTimeDetail, route: '#health', history: 'avg_block_seconds', historyCard: 'block-time', deltaDecimals: 1, deltaSuffix: 's' },
             { label: 'Finality', key: 'finalitySeconds', source: 'networkHealth', format: formatSeconds, detail: 'Two confirmations at current pace.', route: '#health', history: 'finality_seconds', historyCard: 'finality', deriveValue: deriveFinalitySeconds, deltaDecimals: 1, deltaSuffix: 's' },
-            { label: 'Round-0 Rate', key: 'roundZeroPct', source: 'networkHealth', column: 'round_zero_pct', format: formatSafePercentage, detail: formatRoundZeroDetail, route: '#health', history: 'round_zero_pct', historyCard: 'round-zero', deltaDecimals: 1, deltaSuffix: '%' },
+            { label: 'Round-0 Rate', key: 'roundZeroPct', source: 'networkHealth', column: 'round_zero_pct', format: formatSafePercentage, detail: formatRoundZeroDetail, route: '#health', history: 'round_zero_pct', historyCard: 'round-zero', deltaDecimals: 1, deltaSuffix: ' pp' },
             { label: 'Missed Attestations', key: 'missedAttestations', source: 'networkHealth', column: 'missed_attestation_slots', format: formatMissedAttestations, detail: formatMissedAttestationsDetail, route: '#health', history: 'missed_attestation_slots', historyCard: 'missed-attestations', deltaDecimals: 0 },
-            { label: 'tz4 Power', key: 'tz4PowerPct', format: formatSafePercentage, detail: formatTz4PowerDetail, route: '#tz4', history: 'tz4_power_pct', historyCard: 'tz4-adoption', deltaDecimals: 1, deltaSuffix: '%', value: (_stats, context) => latestMetricValue(context.rows, 'tz4_power_pct') }
+            { label: 'tz4 Power', key: 'tz4PowerPct', format: formatSafePercentage, detail: formatTz4PowerDetail, route: '#tz4', history: 'tz4_power_pct', historyCard: 'tz4-adoption', deltaDecimals: 1, deltaSuffix: ' pp', value: (_stats, context) => latestMetricValue(context.rows, 'tz4_power_pct') }
         ]
     },
     {
@@ -96,12 +99,12 @@ const GROUPS = [
         label: 'Economy',
         detail: 'Issuance, staking, delegation, supply, and burn pressure.',
         metrics: [
-            { label: 'Issuance Rate', key: 'currentIssuanceRate', format: formatSafePercentage, detail: formatIssuanceDetail, route: '#section=economy', history: 'current_issuance_rate', historyCard: 'issuance-rate', deltaDecimals: 1, deltaSuffix: '%' },
-            { label: 'Stake APY', key: 'stakeAPY', format: formatSafePercentage, detail: (stats) => `Gross delegate context ${formatPct(stats.delegateAPY)} before baker policy.`, route: '#calculator', history: 'staking_apy_stake', historyCard: 'staking-apy', deltaDecimals: 1, deltaSuffix: '%' },
-            { label: 'Staking Ratio', key: 'stakingRatio', format: formatSafePercentage, detail: 'Share of XTZ reported as staked by TzKT.', route: '#staking', history: 'staking_ratio', historyCard: 'staking-ratio', deltaDecimals: 1, deltaSuffix: '%' },
-            { label: 'Delegated Ratio', key: 'delegatedRatio', format: formatSafePercentage, detail: 'Liquid delegation footprint across bakers.', route: '#section=economy', history: 'delegated_ratio', historyCard: 'delegated', deltaDecimals: 1, deltaSuffix: '%' },
+            { label: 'Issuance Rate', key: 'currentIssuanceRate', format: formatSafePercentage, detail: formatIssuanceDetail, route: '#section=economy', history: 'current_issuance_rate', historyCard: 'issuance-rate', deltaDecimals: 1, deltaSuffix: ' pp' },
+            { label: 'Stake APY', key: 'stakeAPY', format: formatSafePercentage, detail: (stats) => `Gross delegate context ${formatPct(stats.delegateAPY)} before baker policy.`, route: '#calculator', history: 'staking_apy_stake', historyCard: 'staking-apy', deltaDecimals: 1, deltaSuffix: ' pp' },
+            { label: 'Staking Ratio', key: 'stakingRatio', format: formatSafePercentage, detail: 'Share of XTZ reported as staked by TzKT.', route: '#staking', history: 'staking_ratio', historyCard: 'staking-ratio', deltaDecimals: 1, deltaSuffix: ' pp' },
+            { label: 'Delegated Ratio', key: 'delegatedRatio', format: formatSafePercentage, detail: 'Liquid delegation footprint across bakers.', route: '#section=economy', history: 'delegated_ratio', historyCard: 'delegated', deltaDecimals: 1, deltaSuffix: ' pp' },
             { label: 'Total Staked', key: 'totalStaked', format: formatSafeSupply, detail: formatTotalStakedDetail, route: '#staking', history: 'total_staked', historyCard: 'total-staked', deltaDecimals: 2 },
-            { label: 'LB EMA', key: 'lbEmaPct', format: formatNullablePct, detail: formatLbEmaDetail, route: '#lb', history: 'lb_ema_pct', historyCard: 'lb-entry-card', deltaDecimals: 1, deltaSuffix: '%' },
+            { label: 'LB EMA', key: 'lbEmaPct', format: formatNullablePct, detail: formatLbEmaDetail, route: '#lb', history: 'lb_ema_pct', historyCard: 'lb-entry-card', deltaDecimals: 1, deltaSuffix: ' pp' },
             { label: 'Baking Power', key: 'bakingPower', format: formatSafeSupply, detail: 'Effective consensus weight for baking and attestation rights.', route: '#section=economy', history: 'total_baking_power', historyCard: 'baking-power', deltaDecimals: 2 },
             { label: 'Staker + Delegator Accounts', key: 'rewardAccounts', format: formatSafeLarge, detail: formatRewardDetail, route: '#section=economy' },
             { label: 'Total Supply', key: 'totalSupply', format: formatSafeSupply, detail: 'Current XTZ supply reported by the stats feed.', route: '#section=economy', history: 'total_supply', historyCard: 'total-supply', deltaDecimals: 2 },
@@ -127,7 +130,7 @@ const GROUPS = [
             { label: 'Active Proposal', key: 'proposal', format: formatText, detail: (stats) => stats.proposalDescription || 'Current proposal state from TzKT.', route: '#chamber' },
             { label: 'Voting Period', key: 'votingPeriod', format: formatText, detail: (stats) => stats.votingDescription || 'Current voting period.', route: '#chamber' },
             { label: 'Participation', key: 'participation', format: formatNullablePct, detail: formatParticipationDetail, route: '#chamber' },
-            { label: 'Ballot Split', key: 'ballotSplit', source: 'governance', column: 'supermajority_pct', format: formatBallotSplitValue, detail: formatBallotSplitDetail, route: '#chamber', history: 'supermajority_pct', quietWhen: isGovernanceBallotQuiet },
+            { label: 'Ballot Split', key: 'ballotSplit', source: 'governance', column: 'supermajority_pct', format: formatBallotSplitValue, detail: formatBallotSplitDetail, route: '#chamber', history: 'supermajority_pct', deltaSuffix: ' pp', quietWhen: isGovernanceBallotQuiet },
             { label: 'Voters', key: 'governanceVoters', source: 'governance', column: 'voters_voted', format: formatVotersValue, detail: formatVotersDetail, route: '#chamber', history: 'voters_voted', quietWhen: isGovernanceBallotQuiet },
             { label: 'Period Ends', key: 'governancePeriodEnd', source: 'governance', format: formatPeriodEndValue, detail: formatPeriodEndDetail, route: '#chamber', value: (_stats, context) => latestRow(context.domainRows.governance)?.period_end }
         ]
@@ -409,7 +412,7 @@ function metricFreshness(metric, context = {}) {
     if (!Number.isFinite(time)) return null;
     const table = SOURCE_TABLES[source];
     const limit = HISTORY_FRESHNESS_LIMITS[table] || 90 * 60 * 1000;
-    const stale = Date.now() - time > limit;
+    const stale = delayedHistory.has(source) || Date.now() - time > limit;
     return {
         text: `${stale ? 'stale · ' : ''}${formatFreshnessStamp(timestamp, { source: SOURCE_LABELS[source] || table })}`,
         stale
@@ -486,15 +489,16 @@ function formatPriceDetail(_stats, context) {
 
 function formatBallotSplitValue(value) {
     const yay = numericValue(value);
-    return yay !== null ? `${yay.toFixed(1)}% yay` : 'Quiet';
+    return yay !== null ? `${yay.toFixed(1)}% yay` : 'Unavailable';
 }
 
 function isGovernanceBallotQuiet(_stats, context) {
     const row = latestRow(context.domainRows.governance);
     const kind = cleanText(row?.period_kind).toLowerCase();
-    const isBallotPeriod = kind === 'exploration' || kind === 'promotion';
-    const supermajority = row?.supermajority_pct;
-    return !isBallotPeriod || supermajority === null || supermajority === undefined || !Number.isFinite(Number(supermajority));
+    const reading = metricFreshness({ source: 'governance' }, context);
+    const ends = Date.parse(row?.period_end || '');
+    return Boolean(reading && !reading.stale && (!Number.isFinite(ends) || ends > Date.now())
+        && ['proposal', 'testing', 'cooldown', 'adoption'].includes(kind));
 }
 
 function formatBallotSplitDetail(_stats, context) {
@@ -503,6 +507,7 @@ function formatBallotSplitDetail(_stats, context) {
     const nay = numericValue(row?.nay_power);
     const pass = numericValue(row?.pass_power);
     if (isGovernanceBallotQuiet(_stats, context)) return 'No ballot running this period.';
+    if (numericValue(row?.supermajority_pct) === null) return 'No confirmed Yay/Nay split in this reading.';
     return `yay ${formatMxtz(yay)} / nay ${formatMxtz(nay)} / pass ${formatMxtz(pass)}.`;
 }
 
@@ -511,21 +516,22 @@ function formatVotersValue(value, _stats, context) {
     const row = latestRow(context.domainRows.governance);
     const voted = numericValue(value);
     const total = numericValue(row?.voters_total);
-    if (voted === null || total === null || total <= 0) return 'Quiet';
+    if (voted === null || total === null || total <= 0 || voted < 0 || voted > total) return 'Unavailable';
     return `${formatCount(voted)} / ${formatCount(total)}`;
 }
 
 function formatVotersDetail(_stats, context) {
-    return isGovernanceBallotQuiet(_stats, context)
-        ? 'No ballot running this period.'
-        : 'Ballots cluster in the final days.';
+    if (isGovernanceBallotQuiet(_stats, context)) return 'No ballot running this period.';
+    const row = latestRow(context.domainRows.governance);
+    if (numericValue(row?.voters_voted) === null || !(numericValue(row?.voters_total) > 0)) return 'Voter totals unavailable.';
+    return 'Bakers voting out of all eligible bakers.';
 }
 
 function formatPeriodEndValue(value) {
     const time = Date.parse(value || '');
     if (!Number.isFinite(time)) return '--';
     const diff = time - Date.now();
-    if (diff <= 0) return 'Today';
+    if (diff <= 0) return 'Ended';
     const days = Math.ceil(diff / DAY_MS);
     return days <= 1 ? '1 day' : `${formatCount(days)} days`;
 }
@@ -562,7 +568,7 @@ function formatL2ActiveAddressesDetail(_stats, context) {
     if (active === null) {
         return `Active-address history unavailable; ${total !== null ? formatLarge(total) : '--'} total addresses.`;
     }
-    return `${formatLarge(active)} active addresses; ${total !== null ? formatLarge(total) : '--'} total addresses.`;
+    return `Previous UTC day, subject to revision · ${total !== null ? formatLarge(total) : '--'} total addresses since genesis.`;
 }
 
 function formatMxtz(value) {
@@ -620,11 +626,12 @@ function lastKnownStats() {
 async function getFreshStats({ force = false } = {}) {
     const now = Date.now();
     const cached = lastKnownStats();
-    if (!force && cached && lastStatsAt && now - lastStatsAt < STATS_STALE_MS) return cached;
+    if (!force && !statsDelayed && cached && lastStatsAt && now - lastStatsAt < STATS_STALE_MS) return cached;
     if (activeFetch) return activeFetch;
 
     activeFetch = fetchAllStats()
         .then((stats) => {
+            statsDelayed = false;
             lastStats = stats;
             lastStatsAt = Date.now();
             saveStats(stats);
@@ -639,15 +646,17 @@ async function getFreshStats({ force = false } = {}) {
 
 async function getHistoryRows() {
     if (activeHistoryFetch) return activeHistoryFetch;
-    activeHistoryFetch = fetchHistoricalData(HISTORY_RANGE)
-        .then((rows) => {
-            lastHistoryRows = Array.isArray(rows) ? rows : [];
+    activeHistoryFetch = fetchHistoricalDataReceipt(HISTORY_RANGE)
+        .then((receipt) => {
+            if (receipt.status !== 'available' || !Array.isArray(receipt.rows)) throw new Error('Stats history delayed');
+            delayedHistory.delete('stats');
+            lastHistoryRows = receipt.rows;
             return lastHistoryRows;
         })
         .catch((error) => {
             console.warn('Network Pulse history fetch failed:', error);
-            lastHistoryRows = [];
-            return [];
+            delayedHistory.add('stats');
+            return lastHistoryRows;
         })
         .finally(() => {
             activeHistoryFetch = null;
@@ -657,18 +666,25 @@ async function getHistoryRows() {
 
 async function getDomainHistoryRows() {
     if (activeDomainHistoryFetch) return activeDomainHistoryFetch;
-    activeDomainHistoryFetch = getPulseDomainRows()
-        .then((rows) => {
-            lastDomainRows = {
-                market: Array.isArray(rows?.market) ? rows.market : [],
-                networkHealth: Array.isArray(rows?.networkHealth) ? rows.networkHealth : [],
-                tezosx: Array.isArray(rows?.tezosx) ? rows.tezosx : [],
-                governance: Array.isArray(rows?.governance) ? rows.governance : []
-            };
-            return lastDomainRows;
+    activeDomainHistoryFetch = getPulseDomainReceipt()
+        .then(({ sources }) => {
+            const next = { ...lastDomainRows };
+            for (const source of DOMAIN_SOURCES) {
+                const receipt = sources?.[source];
+                if (receipt?.status === 'available' && Array.isArray(receipt.rows)) {
+                    delayedHistory.delete(source);
+                    next[source] = receipt.rows;
+                } else {
+                    delayedHistory.add(source);
+                    if (receipt?.rows?.length) next[source] = receipt.rows;
+                }
+            }
+            lastDomainRows = next;
+            return next;
         })
         .catch((error) => {
             console.warn('Network Pulse domain history fetch failed:', error);
+            DOMAIN_SOURCES.forEach((source) => delayedHistory.add(source));
             return lastDomainRows;
         })
         .finally(() => {
@@ -782,39 +798,41 @@ function entrySparkRows(rows = []) {
     return recent.length >= 2 ? recent : rows.slice(-ENTRY_SPARK_POINTS);
 }
 
-function entryRelativeMove(metric, stats = {}, rows = lastEntryHistoryRows) {
+function entryMetricChange(metric, stats = {}, rows = lastEntryHistoryRows) {
     if (typeof metric.deltaFromDom === 'function') return metric.deltaFromDom();
     if (!metric.history) return null;
     const live = numericValue(entryMetricValue(metric, stats));
     if (live === null) return null;
     const points = historyPoints(metric, rows);
     const baseline = baselinePoint(points);
-    if (!baseline || !Number.isFinite(baseline.value) || Math.abs(baseline.value) < 0.000001) return null;
+    if (!baseline || !Number.isFinite(baseline.value)) return null;
+    if (metric.format === formatPct) return live - baseline.value;
+    if (Math.abs(baseline.value) < 0.000001) return null;
     return ((live - baseline.value) / Math.abs(baseline.value)) * 100;
 }
 
 function entryTopMover(stats = {}, rows = lastEntryHistoryRows) {
     const moves = ENTRY_METRICS
-        .map((metric) => ({ metric, move: entryRelativeMove(metric, stats, rows) }))
+        .map((metric) => ({ metric, move: entryMetricChange(metric, stats, rows) }))
         .filter(({ move }) => Number.isFinite(move))
         .sort((a, b) => Math.abs(b.move) - Math.abs(a.move));
     if (!moves.length) return summaryLine(stats);
     const structural = moves.filter(({ metric, move }) => metric.tier === 'structural' && Math.abs(move) >= 0.5);
     const activity = moves.filter(({ metric, move }) => metric.tier === 'activity' && Math.abs(move) >= 25);
     const top = structural[0] || activity[0];
-    if (!top) return 'Steady tape - biggest move under 0.5% in 24h';
-    return `Top mover: ${top.metric.topLabel || top.metric.label} ${formatDeltaValue(top.move, { deltaDecimals: 1, deltaSuffix: '%' })} / 24h`;
+    if (!top) return 'No large changes in tracked metrics over 24h';
+    return `Top mover: ${top.metric.topLabel || top.metric.label} ${formatDeltaValue(top.move, { deltaDecimals: 1, deltaSuffix: top.metric.format === formatPct ? ' pp' : '%' })} / 24h`;
 }
 
 function renderEntryDeltaChip(metric, stats = {}, rows = lastEntryHistoryRows) {
     const delta = typeof metric.deltaFromDom === 'function'
         ? metric.deltaFromDom()
-        : entryRelativeMove(metric, stats, rows);
+        : entryMetricChange(metric, stats, rows);
     if (!Number.isFinite(delta)) {
         return '<span class="network-pulse-entry-delta-space" aria-hidden="true"></span>';
     }
     const direction = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
-    return `<span class="network-pulse-delta network-pulse-entry-delta ${direction}" data-pulse-entry-delta>${escapeHtml(formatDeltaValue(delta, { deltaDecimals: 1, deltaSuffix: '%' }))} / 24h</span>`;
+    return `<span class="network-pulse-delta network-pulse-entry-delta ${direction}" data-pulse-entry-delta>${escapeHtml(formatDeltaValue(delta, { deltaDecimals: 1, deltaSuffix: metric.format === formatPct ? ' pp' : '%' }))} / 24h</span>`;
 }
 
 function renderEntrySparkline(metric, rows = lastEntryHistoryRows) {
@@ -894,7 +912,7 @@ function updateEntryCard(stats = lastKnownStats()) {
     const freshness = card.querySelector('#network-pulse-entry-freshness');
 
     if (value) value.textContent = stats ? entryTopMover(stats, lastEntryHistoryRows) : 'Opening pulse';
-    if (metrics) metrics.innerHTML = renderEntryMetrics(stats || {}, lastEntryHistoryRows);
+    if (metrics) quietlySyncHtml(metrics, renderEntryMetrics(stats || {}, lastEntryHistoryRows));
     if (freshness) freshness.textContent = entryFreshnessLabel(stats || {});
     delete card.dataset.updatedLabel;
     window.syncChamberEntryFooters?.(card);
@@ -911,9 +929,8 @@ function getEntryHistoryRows() {
         })
         .catch((error) => {
             console.warn('Network Pulse entry history fetch failed:', error);
-            lastEntryHistoryRows = [];
             updateEntryCard(lastKnownStats());
-            return [];
+            return lastEntryHistoryRows;
         })
         .finally(() => {
             activeEntryHistoryFetch = null;
@@ -1020,7 +1037,7 @@ function formatDeltaValue(delta, metric) {
 
 function renderDeltaChip(metric, stats, rows = lastHistoryRows, domainRows = lastDomainRows) {
     const context = metricContext(stats, rows, domainRows);
-    if (metricIsQuiet(metric, stats, context)) return '';
+    if (metricIsQuiet(metric, stats, context) || delayedHistory.has(sourceForMetric(metric)) || metricFreshness(metric, context)?.stale) return '';
     let delta = null;
     if (typeof metric.deltaFromRow === 'function') {
         delta = metric.deltaFromRow(latestRow(rowsForMetric(metric, context)), stats, context);
@@ -1212,18 +1229,42 @@ function hasSeedStats(stats) {
     return Boolean(stats && typeof stats === 'object' && Object.keys(stats).length);
 }
 
-/** Lead with the headline network read; each card keeps its own clock. */
-function pulseAnswer(stats) {
-    stats = stats || {};
-    const bakers = numericValue(stats.totalBakers);
-    const staked = numericValue(stats.stakingRatio);
-    const cycle = numericValue(stats.cycle);
-    if (bakers === null || staked === null) return 'Network signals are warming up; each card fills as its source returns.';
-    return `${formatCount(bakers)} active bakers secure Tezos with ${formatPct(staked)} of supply staked${cycle !== null ? ` in cycle ${formatCount(cycle)}` : ''}.`;
+function pulseAnswer(stats = {}) {
+    const movement = ENTRY_METRICS.filter((metric) => metric.history && numericValue(stats?.[metric.key]) !== null)
+        .map((metric) => ({ metric, delta: entryMetricChange(metric, stats, lastHistoryRows) }))
+        .filter(({ delta }) => Number.isFinite(delta) && Math.abs(delta) >= 0.05);
+    const biggest = (rates) => movement.filter(({ metric }) => (metric.format === formatPct) === rates)
+        .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
+    const changes = [biggest(true), biggest(false)].filter(Boolean).map(({ metric, delta }) => {
+        const deltaSuffix = metric.format === formatPct ? ' pp' : '%';
+        return `${metric.topLabel} ${formatDeltaValue(delta, { deltaDecimals: 1, deltaSuffix })}`;
+    });
+    if (statsDelayed) return 'Stats refresh delayed. Showing the last successful readings.';
+    if (delayedHistory.has('stats')) return 'History refresh delayed. The 24h comparison is unavailable.';
+    return changes.length ? `Largest tracked changes over 24h · ${changes.join(' · ')}` : 'No comparable 24h changes to show.';
 }
 
 function pulseReading(stats) {
-    return { key: 'pulse', state: hasSeedStats(stats) ? 'observed' : 'unavailable', sentence: pulseAnswer(stats), note: 'This field combines measurements with different capture clocks; a missing measurement is not zero.', receipts: [['Scope', 'Tezos L1 + L2'], ['Sources', 'TzKT, RPC, and captured history']], timestamp: lastStatsAt || null, clockLabel: 'Stats read' };
+    const context = metricContext(stats);
+    const current = [];
+    const delayed = [];
+    const missing = [];
+    for (const source of DOMAIN_SOURCES) {
+        const stamp = metricFreshness({ source }, context);
+        const group = !stamp ? missing : stamp.stale ? delayed : current;
+        group.push(SOURCE_LABELS[source].replace(' history', ''));
+    }
+    const receipts = [['Current', current], ['Delayed', delayed], ['No data', missing]]
+        .filter(([, labels]) => labels.length).map(([label, labels]) => [label, labels.join(', ')]);
+    if (delayedHistory.has('stats')) {
+        const timestamp = latestRow(lastHistoryRows)?.timestamp;
+        receipts.push(['Stats history', timestamp ? formatFreshnessStamp(timestamp, { source: 'Last sample' }) : 'Unavailable']);
+    }
+    return {
+        key: 'pulse', state: !hasSeedStats(stats) ? 'unavailable' : statsDelayed || delayed.length || missing.length || delayedHistory.size ? 'partial' : 'observed',
+        sentence: pulseAnswer(stats), note: 'Rate changes use percentage points (pp). Each history source has its own update schedule.',
+        receipts, timestamp: lastStatsAt || null, clockLabel: 'Stats read'
+    };
 }
 
 function renderNetworkPulseChamber(stats, container, { loading = false, rows = lastHistoryRows, domainRows = lastDomainRows } = {}) {
@@ -1243,7 +1284,7 @@ function renderNetworkPulseChamber(stats, container, { loading = false, rows = l
             </div>
             <div class="chamber-title-row">
                 <h2 class="chamber-title">Network Pulse Chamber</h2>
-                <span class="chamber-badge live" data-pulse-live-badge>${loading ? (seeded ? 'Warming' : 'Syncing') : 'Live'}</span>
+                <span class="chamber-badge live" data-pulse-live-badge>${loading ? (seeded ? 'Warming' : 'Syncing') : statsDelayed ? 'Delayed' : 'Live'}</span>
                 <span class="lb-live-pill lb-refresh-pill" data-pulse-refresh-pill>${refreshWindowLabel()}</span>
             </div>
             <div class="chamber-proposal-info">
@@ -1287,7 +1328,7 @@ function patchNetworkPulseChamber(stats, rows = lastHistoryRows, { loading = fal
     if (!loading || hasSeedStats(stats)) setPendingFields(body, '[data-text-pending]', false);
 
     const seeded = hasSeedStats(stats);
-    body.querySelector('[data-pulse-live-badge]')?.replaceChildren(document.createTextNode(loading ? (seeded ? 'Warming' : 'Syncing') : 'Live'));
+    body.querySelector('[data-pulse-live-badge]')?.replaceChildren(document.createTextNode(loading ? (seeded ? 'Warming' : 'Syncing') : statsDelayed ? 'Delayed' : 'Live'));
     body.querySelector('[data-pulse-refresh-pill]')?.replaceChildren(document.createTextNode(refreshWindowLabel()));
     body.querySelector('[data-pulse-header-meta]')?.replaceChildren(document.createTextNode(headerMeta(stats)));
     const field = body.querySelector('.network-pulse-field');
@@ -1298,18 +1339,15 @@ function patchNetworkPulseChamber(stats, rows = lastHistoryRows, { loading = fal
         const card = body.querySelector(`[data-network-pulse-metric="${CSS.escape(key)}"]`);
         if (!card) return;
         const presentation = metricPresentation(metric, stats || {}, rows, domainRows);
-        card.querySelector('[data-pulse-value]')?.replaceChildren(document.createTextNode(presentation.value));
+        const value = card.querySelector('[data-pulse-value]');
+        if (value && value.textContent !== presentation.value) quietlySyncHtml(value, escapeHtml(presentation.value));
         const detail = card.querySelector('[data-pulse-detail]');
-        if (detail) detail.innerHTML = renderDetailContent(presentation);
+        if (detail) quietlySyncHtml(detail, renderDetailContent(presentation));
         const top = card.querySelector('.network-pulse-card-top');
-        const existingDelta = top?.querySelector('[data-pulse-delta]');
-        const nextDelta = renderDeltaChip(metric, stats || {}, rows, domainRows);
-        if (top) {
-            existingDelta?.remove();
-            if (nextDelta) top.insertAdjacentHTML('beforeend', nextDelta);
-        }
+        if (top) quietlySyncHtml(top, `<span class="network-pulse-card-label">${escapeHtml(metric.label)}</span>${renderDeltaChip(metric, stats || {}, rows, domainRows)}`);
         const spark = card.querySelector('[data-pulse-sparkline]');
-        if (spark) spark.innerHTML = renderSparkline(metric, rowsForMetric(metric, metricContext(stats || {}, rows, domainRows)));
+        const context = metricContext(stats || {}, rows, domainRows);
+        if (spark) quietlySyncHtml(spark, metricIsQuiet(metric, stats, context) ? '' : renderSparkline(metric, rowsForMetric(metric, context)));
     });
 
     chamberLinks().forEach((item) => {
@@ -1500,8 +1538,6 @@ async function refreshNetworkPulseChamber({ force = false } = {}) {
     const cached = lastKnownStats();
     if (cached && body.dataset.networkPulseRendered !== '1') {
         renderNetworkPulseChamber(cached, body, { loading: true, rows: lastHistoryRows, domainRows: lastDomainRows });
-    } else if (cached) {
-        patchNetworkPulseChamber(cached, lastHistoryRows, { loading: true, domainRows: lastDomainRows });
     }
 
     try {
@@ -1516,6 +1552,7 @@ async function refreshNetworkPulseChamber({ force = false } = {}) {
         updateEntryCard(stats);
     } catch (error) {
         console.warn('Network Pulse chamber refresh failed:', error);
+        statsDelayed = true;
         if (cached) {
             if (!patchNetworkPulseChamber(cached, lastHistoryRows, { domainRows: lastDomainRows })) renderNetworkPulseChamber(cached, body, { rows: lastHistoryRows, domainRows: lastDomainRows });
         } else {

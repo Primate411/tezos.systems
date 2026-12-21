@@ -4,6 +4,7 @@ import { loadingRows } from '../ui/text-loading.js';
  * Compact, elegant, not crowding the page.
  */
 
+import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { API_URLS } from '../core/config.js';
 import { fetchXTZPrice } from './price.js';
 
@@ -15,7 +16,9 @@ const PRICE_FETCH_TIMEOUT_MS = 2500;
 
 // ─── State ────────────────────────────────────────────────────────────────────
 let currentPrice = 0;
-let priceChange24h = 0;
+let quote = null;
+let lastStats = {};
+let stale = false;
 let currentCycle = 0;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -57,22 +60,12 @@ function loadAlerts() {
 
 function saveAlerts(a) { localStorage.setItem(LS_ALERTS, JSON.stringify(a.slice(-5))); }
 
-// ─── Narrative Templates ──────────────────────────────────────────────────────
-function generateNarrative(price, change, stats) {
-  const dir = change >= 0 ? 'up' : 'down';
-  const abs = Math.abs(change).toFixed(1);
-  const signed = `${change >= 0 ? '+' : '-'}${abs}`;
-  const attestRate = stats?.attestRate || 99;
-  const stakingRatio = stats?.stakingRatio || 27.8;
-  const bakers = stats?.totalBakers || 248;
-
-  const templates = [
-    `XTZ is ${dir} ${abs}% to $${fmt(price, 3)} with ${bakers} bakers maintaining ${fmt(attestRate, 1)}% attestation.`,
-    `Trading at $${fmt(price, 3)} (${signed}%). ${fmt(stakingRatio, 1)}% of supply staked across ${bakers} bakers.`,
-    `$${fmt(price, 3)} XTZ — ${dir} ${abs}% this session. Network health: ${fmt(attestRate, 1)}% attestation, ${bakers} active bakers.`,
-    `XTZ moves ${dir} ${abs}% to $${fmt(price, 3)}. Staking ratio holds at ${fmt(stakingRatio, 1)}% — the network keeps building.`,
-  ];
-  return templates[Math.floor(Math.random() * templates.length)];
+// ─── Quote summary ──────────────────────────────────────────────────────
+function generateNarrative(price, change) {
+  if (!hasPositiveNumber(price)) return 'Waiting for a current XTZ quote.';
+  const time = new Date(quote.observedAt).toISOString().slice(0, 16).replace('T', ' ');
+  const movement = Number.isFinite(change) ? `, ${change >= 0 ? '+' : ''}${fmt(change, 2)}% in 24h` : '';
+  return `${stale ? 'Last known' : 'XTZ'} $${fmt(price, 3)}${movement} · ${time} UTC`;
 }
 
 // ─── Prediction Logic ─────────────────────────────────────────────────────────
@@ -181,7 +174,7 @@ function checkAlerts(price) {
     const hit = (a.direction === 'above' && price >= a.target) ||
                 (a.direction === 'below' && price <= a.target);
     if (hit) {
-      if (Notification.permission === 'granted') {
+      if ('Notification' in window && Notification.permission === 'granted') {
         new Notification(`XTZ Price Alert`, {
           body: `XTZ ${a.direction === 'above' ? 'reached' : 'dropped to'} $${fmt(price, 3)} (target: $${fmt(a.target, 3)})`,
           icon: '/icon-192.png'
@@ -332,45 +325,41 @@ function injectStyles() {
 }
 
 // ─── Build DOM ────────────────────────────────────────────────────────────────
-function buildSection(price, change24h, marketCap, volume, stats, cycle) {
-  injectStyles();
-
-  const section = document.createElement('section');
-  section.id = SECTION_ID;
-
+function renderReading(section) {
+  const { usd: price, usd_24h_change: change24h, usd_market_cap: marketCap, usd_24h_vol: volume } = quote || {};
+  const cycle = currentCycle;
+  const stats = lastStats;
   const hasPrice = hasPositiveNumber(price);
-  const changeClass = change24h >= 0 ? 'up' : 'down';
+  const changeClass = !Number.isFinite(change24h) ? '' : change24h >= 0 ? 'up' : 'down';
   const changeSign = change24h >= 0 ? '+' : '';
-  const narrative = hasPrice
-    ? generateNarrative(price, change24h, stats)
-    : 'Live price data is unavailable right now. Network metrics remain current.';
+  const narrative = generateNarrative(price, change24h);
   const existingPred = getCurrentPrediction(cycle);
   const predStats = loadStats();
   const streakEmoji = predStats.streak >= 7 ? '🔥🔥' : predStats.streak >= 3 ? '🔥' : '';
   const alerts = loadAlerts();
-  const canPredict = hasPrice && cycle;
-  const apy = stats?.apy ?? stats?.stakeAPY ?? stats?.delegateAPY;
+  const canPredict = hasPrice && !stale && cycle && !existingPred;
+  const apy = stats?.stakeAPY;
   const marketCapText = hasPositiveNumber(marketCap)
     ? (marketCap >= 1e9 ? fmt(marketCap/1e9, 2) + 'B' : fmt(marketCap/1e6, 0) + 'M')
     : '—';
-  const volumeText = hasPositiveNumber(volume) ? '$' + fmt(volume/1e6, 1) + 'M' : '—';
-  const stakingText = hasPositiveNumber(stats?.stakingRatio) ? fmt(stats.stakingRatio, 1) + '%' : '—';
-  const apyText = hasPositiveNumber(apy) ? '~' + fmt(apy, 1) + '%' : '—';
+  const volumeText = Number.isFinite(volume) && volume >= 0 ? '$' + fmt(volume/1e6, 1) + 'M' : '—';
+  const stakingText = Number.isFinite(stats?.stakingRatio) && stats.stakingRatio >= 0 ? fmt(stats.stakingRatio, 1) + '%' : '—';
+  const apyText = Number.isFinite(apy) && apy >= 0 ? '~' + fmt(apy, 1) + '%' : '—';
 
-  section.innerHTML = `
+  quietlySyncHtml(section, `
     <div class="section-header">
       <h2 class="section-title">💰 Price Intelligence</h2>
     </div>
     <div class="pi-card">
       <div class="pi-header">
         <span class="pi-price">${hasPrice ? '$' + fmt(price, 3) : 'Price unavailable'}</span>
-        <span class="pi-change ${changeClass}">${hasPrice ? changeSign + fmt(change24h, 1) + '%' : '—'}</span>
+        <span class="pi-change ${changeClass}">${hasPrice && Number.isFinite(change24h) ? changeSign + fmt(change24h, 1) + '%' : '—'}</span>
       </div>
       <div class="pi-stats-row">
         <span><span class="pi-label">MCap</span>${marketCapText}</span>
         <span><span class="pi-label">24h Vol</span>${volumeText}</span>
-        <span><span class="pi-label">Staking</span>${stakingText}</span>
-        <span><span class="pi-label">APY</span>${apyText}</span>
+        ${stakingText === '—' ? '' : `<span><span class="pi-label">Staking</span>${stakingText}</span>`}
+        ${apyText === '—' ? '' : `<span><span class="pi-label">APY</span>${apyText}</span>`}
       </div>
       <div class="pi-narrative">${narrative}</div>
       <div class="pi-predict">
@@ -384,59 +373,45 @@ function buildSection(price, change24h, marketCap, volume, stats, cycle) {
       </div>
       <div class="pi-alert-row">
         <span class="pi-predict-label" style="font-size:10px">Alert at $</span>
-        <input class="pi-alert-input" type="number" step="0.01" placeholder="0.00" id="pi-alert-price" ${hasPrice ? '' : 'disabled'}>
-        <button class="pi-btn" id="pi-alert-set" style="padding:4px 10px;font-size:10px" ${hasPrice ? '' : 'disabled'}>Set</button>
+        <input class="pi-alert-input" type="number" step="0.01" placeholder="0.00" id="pi-alert-price" ${hasPrice && !stale ? '' : 'disabled'}>
+        <button class="pi-btn" id="pi-alert-set" style="padding:4px 10px;font-size:10px" ${hasPrice && !stale ? '' : 'disabled'}>Set</button>
         <span class="pi-alert-count">${alerts.length}/5 active</span>
       </div>
     </div>
-  `;
+  `);
+}
 
-  // Event listeners
+function bindControls(section) {
   const btnHigher = section.querySelector('#pi-btn-higher');
   const btnLower = section.querySelector('#pi-btn-lower');
   const btnAlert = section.querySelector('#pi-alert-set');
   const alertInput = section.querySelector('#pi-alert-price');
 
-  if (!existingPred && canPredict) {
-    btnHigher.addEventListener('click', () => {
-      if (makePrediction(cycle, 'higher', price)) {
-        btnHigher.classList.add('active-higher');
-        btnLower.style.opacity = '0.3';
-        btnLower.style.pointerEvents = 'none';
+  for (const [button, direction] of [[btnHigher, 'higher'], [btnLower, 'lower']]) {
+    button.addEventListener('click', () => {
+      if (!stale && currentCycle && currentPrice && makePrediction(currentCycle, direction, currentPrice)) {
+        renderReading(section);
       }
     });
-    btnLower.addEventListener('click', () => {
-      if (makePrediction(cycle, 'lower', price)) {
-        btnLower.classList.add('active-lower');
-        btnHigher.style.opacity = '0.3';
-        btnHigher.style.pointerEvents = 'none';
-      }
-    });
-  } else if (existingPred) {
-    // Already predicted — dim the other button
-    if (existingPred.direction === 'higher') { btnLower.style.opacity = '0.3'; btnLower.style.pointerEvents = 'none'; }
-    else { btnHigher.style.opacity = '0.3'; btnHigher.style.pointerEvents = 'none'; }
   }
 
   btnAlert.addEventListener('click', () => {
-    if (!hasPrice) return;
+    if (stale || !currentPrice) return;
     const target = parseFloat(alertInput.value);
     if (!target || target <= 0) return;
     const alerts = loadAlerts();
     if (alerts.length >= 5) return;
-    const direction = target > price ? 'above' : 'below';
+    const direction = target > currentPrice ? 'above' : 'below';
     alerts.push({ target, direction, created: Date.now() });
     saveAlerts(alerts);
     alertInput.value = '';
     section.querySelector('.pi-alert-count').textContent = `${alerts.length}/5 active`;
-    if (Notification.permission === 'default') Notification.requestPermission();
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   });
-
-  return section;
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
-export async function initPriceIntelligence(stats, xtzPrice) {
+export async function initPriceIntelligence(stats) {
   if (document.getElementById(SECTION_ID)) return;
   injectStyles();
   const pendingSection = document.createElement('section');
@@ -449,19 +424,10 @@ export async function initPriceIntelligence(stats, xtzPrice) {
   else document.querySelector('main')?.prepend(pendingSection);
 
   // Get price data from CoinGecko (via shared price.js cache)
-  let price = Number(xtzPrice) || 0;
-  let change24h = 0;
-  let marketCap = 0;
-  let volume = 0;
-
+  lastStats = stats || {};
   try {
     const data = await withTimeout(fetchXTZPrice(), PRICE_FETCH_TIMEOUT_MS);
-    if (data) {
-      price = data.usd || price;
-      change24h = data.usd_24h_change || 0;
-      marketCap = data.usd_market_cap || 0;
-      volume = data.usd_24h_vol || 0;
-    }
+    if (hasPositiveNumber(data?.usd)) quote = data;
   } catch (_) {}
 
   // Get cycle
@@ -477,30 +443,39 @@ export async function initPriceIntelligence(stats, xtzPrice) {
     } catch (_) {}
   }
 
-  currentPrice = price;
-  priceChange24h = change24h;
-  currentCycle = cycle;
-
-  // Resolve any past predictions
-  if (cycle && price) resolvePredictions(cycle, price);
-
-  // Check price alerts
-  if (price) checkAlerts(price);
-
-  const section = buildSection(price, change24h, marketCap, volume, stats, cycle);
-
-  // Replace only this initial placeholder; a later user toggle may remove it.
-  if (pendingSection.isConnected) pendingSection.replaceWith(section);
-}
-
-export function updatePriceIntelligence(stats, xtzPrice) {
-  if (!document.getElementById(SECTION_ID)) return;
-  // Update price display if available
-  const price = xtzPrice || currentPrice;
-  if (price > 0) {
-    const priceEl = document.querySelector('.pi-price');
-    if (priceEl) priceEl.textContent = `$${fmt(price, 3)}`;
-    currentPrice = price;
-    checkAlerts(price);
+  function finishInitialReading() {
+    if (!pendingSection.isConnected) return;
+    if (document.visibilityState !== 'visible') {
+      document.addEventListener('visibilitychange', finishInitialReading, { once: true });
+      return;
+    }
+    currentCycle = Number(lastStats.cycle || cycle);
+    pendingSection.removeAttribute('aria-busy');
+    updatePriceIntelligence(lastStats, quote?.usd, quote);
+    bindControls(pendingSection);
   }
+  finishInitialReading();
 }
+
+// Refresh from the full-precision price source. A stats refresh alone cannot
+// change the quote timestamp, dismiss an outage or invent a 24h change.
+export function updatePriceIntelligence(stats, xtzPrice, reading) {
+  const section = document.getElementById(SECTION_ID);
+  if (!section || document.visibilityState !== 'visible') return;
+  if (stats) lastStats = stats;
+  if (hasPositiveNumber(stats?.cycle)) currentCycle = Number(stats.cycle);
+  const fresh = hasPositiveNumber(xtzPrice);
+  if (fresh) {
+    currentPrice = Number(xtzPrice);
+    quote = { ...reading, usd: currentPrice, observedAt: reading?.observedAt ?? Date.now() };
+    stale = false;
+  } else if (reading === null) {
+    stale = true;
+  }
+  if (section.hasAttribute('aria-busy')) return;
+  if (!stale && currentPrice && currentCycle) resolvePredictions(currentCycle, currentPrice);
+  if (fresh) checkAlerts(currentPrice);
+  renderReading(section);
+}
+
+document.addEventListener('tezos-price-reading', ({ detail }) => updatePriceIntelligence(null, detail?.usd, detail));

@@ -73,12 +73,24 @@ async function main() {
     const mergedPath = path.join(costsDir, 'merged.json');
     await writeFile(mergedPath, JSON.stringify({ ...currentCosts, 'first-visit-tour': 10 }));
     const listShard = (costPath, shard) => {
-      const result = spawnSync(process.execPath, ['tests/smoke.mjs', '--list', '--risk', 'high', '--shard', `${shard}/6`, '--suite-costs', costPath], { encoding: 'utf8' });
+      const result = spawnSync(process.execPath, ['tests/smoke.mjs', '--list', '--gate', '--shard', `${shard}/6`, '--suite-costs', costPath], { encoding: 'utf8' });
       assert.equal(result.status, 0, result.stderr || result.stdout);
-      return result.stdout;
+      return result.stdout.trim().split('\n').map(line => line.split(' - ')[0]);
     };
+    const selected = [];
     for (let shard = 1; shard <= 6; shard += 1) {
-      assert.equal(listShard(basePath, shard), listShard(mergedPath, shard), 'partial hosted ledgers must use current fallback costs for every missing suite');
+      const names = listShard(basePath, shard);
+      assert.deepEqual(names, listShard(mergedPath, shard), 'partial hosted ledgers must use current fallback costs for every missing suite');
+      selected.push(...names);
+    }
+    const gate = spawnSync(process.execPath, ['tests/smoke.mjs', '--list', '--gate'], { encoding: 'utf8' });
+    assert.equal(gate.status, 0, gate.stderr);
+    assert.deepEqual(selected.sort(), gate.stdout.trim().split('\n').map(line => line.split(' - ')[0]).sort(),
+      'the six release shards must cover the release set exactly once');
+    assert(selected.length < Object.keys(currentCosts).length && selected.every(name => Object.hasOwn(currentCosts, name)));
+    for (const name of ['dashboard-desktop', 'dashboard-mobile', 'network-health', 'quiet-refresh', 'source-payloads',
+      'standalone-chamber-completion', 'baker-wallet-actions', 'ctez', 'app-shell', 'standalone-links']) {
+      assert(selected.includes(name), `missing release coverage for ${name}`);
     }
   } finally {
     await rm(costsDir, { recursive: true, force: true });

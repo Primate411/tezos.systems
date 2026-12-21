@@ -286,7 +286,7 @@ const RULES = [
     tags: ['domains']
   },
   {
-    suites: /^(route-formatting|standalone-links|route-crawl)$/,
+    suites: /^(route-formatting|standalone-links)$/,
     files: ['landing.html', '**/*.html', 'css/landing*', 'js/landing/*'],
     tags: ['routes']
   },

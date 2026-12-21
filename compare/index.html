@@ -277,6 +277,7 @@
             <p class="kicker">Chain comparison</p>
             <h1>Where the major proof-of-stake chains stand</h1>
             <p class="sub">A compact read before the head-to-head pages: each chain's profile, what to watch, and how Tezos fits into the field. This is orientation, not a composite score.</p>
+            <p id="peer-snapshot" class="sub"></p>
         </header>
 
         <section class="summary-grid" aria-label="At-a-glance standing by chain">
@@ -389,11 +390,15 @@
             </div>
         </section>
 
-        <p class="note">Static peer-chain snapshot last verified October 2, 2026. Its 10 static numbers each require at least 2 checks; <a href="/data/chain-comparison-verification.json">open the monthly verification receipt</a>. Direct numeric rows highlight narrow measurements, not an aggregate winner. Network Health calculates Tezos concentration live at both the &gt;1/3 and &gt;2/3 address-level thresholds.</p>
+        <p class="note">Static peer-chain snapshot last verified December 21, 2026. Its 10 static numbers each require at least 2 checks; <a href="/data/chain-comparison-verification.json">open the monthly verification receipt</a>. Direct numeric rows highlight narrow measurements, not an aggregate winner. Network Health calculates Tezos concentration live at both the &gt;1/3 and &gt;2/3 address-level thresholds.</p>
         <div class="back-wrap"><a href="/" class="back">Back to dashboard</a></div>
         <section data-site-circulation data-site-context="compare"></section>
     </main>
     <footer data-site-footer data-site-context="compare"></footer>
+    <script type="module">
+        import { peerSnapshotLabel } from '/js/core/config.js';
+        document.getElementById('peer-snapshot').textContent = peerSnapshotLabel();
+    </script>
     <script type="module" src="/js/landing/site-nav.js?v=471"></script>
 </body>
 </html>

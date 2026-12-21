@@ -123,7 +123,7 @@ function renderBakedContent(chainKey, chain, tezos, comparison) {
   <div class="cp-header">
     <div class="cp-metric">Metric</div>
     <div class="cp-val"><img src="/favicon-48.png" alt="Tezos" width="20" height="20"> Tezos</div>
-    <div class="cp-val">${escapeHtml(chain.name)}</div>
+    <div class="cp-val"><span>${escapeHtml(chain.name)}<small class="cp-val-note">Verified ${escapeHtml(comparison.lastUpdated)}</small></span></div>
   </div>
   ${rows.join('\n  ')}
 </div>

@@ -23,7 +23,7 @@ export const SMOKE_MODULE_RULES = [
   { suites: /^(?:feature-workflows-desktop|feature-workflows-mobile|share-actions|info-modals|widget-builder)$/, files: ['tests/smoke/tools.mjs'] },
   { suites: /^(?:valley-theme|themes)$/, files: ['tests/smoke/themes.mjs'] },
   { suites: /^(?:optional-startup|hen-standalone|hen-mode)$/, files: ['tests/smoke/hen.mjs'] },
-  { suites: /^(?:route-formatting|standalone-links|route-crawl)$/, files: ['tests/smoke/public-routes.mjs'] },
+  { suites: /^(?:route-formatting|standalone-links)$/, files: ['tests/smoke/public-routes.mjs'] },
   { suites: /^(?:live-number-motion|quiet-refresh)$/, files: ['tests/smoke/quiet-refresh.mjs'] },
   { suites: /^(?:tzkt-throttle|octez-connect-sdk-loader|kraken-websocket-canary)$/, files: ['tests/smoke/upstreams.mjs'] }
 ];

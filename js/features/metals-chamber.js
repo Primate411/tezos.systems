@@ -453,13 +453,8 @@ function metalsAnswer(snapshot) {
     const gold = latestHistory(snapshot, 'XAU');
     const histories = metalRows(snapshot).filter(row => normalizeHistoryRows(snapshot, row.id).length).length;
     return gold
-        ? `Gold averaged ${formatUsd(gold.value)} per troy ounce in ${formatDate(gold.period, true)}; ${histories} of ${metalRows(snapshot).length} metals have comparable monthly prices.`
+        ? `Gold averaged ${formatUsd(gold.value)} per troy ounce in ${formatDate(gold.period, true)}. IMF monthly prices cover ${histories} metals.`
         : `${histories} of ${metalRows(snapshot).length} metals have comparable completed-month prices.`;
-}
-
-function metalsHeaderMeta(snapshot) {
-    const gold = latestHistory(snapshot, 'XAU');
-    return `${metalRows(snapshot).length} metals · IMF completed-month history${gold ? ` through ${formatDate(gold.period, true)}` : ''} · USGS annual context`;
 }
 
 function latestHistory(snapshot, id) {
@@ -478,7 +473,7 @@ function historyCoverage(snapshot, id = currentMetal) {
     };
 }
 
-function renderAssayCard(row) {
+function renderAssayCard(snapshot, row) {
     const meta = METAL_META[row.id];
     const quote = quoteModel(row);
     const annual = annualModel(row);
@@ -487,13 +482,24 @@ function renderAssayCard(row) {
     const isRetained = quoteState === 'last-good';
     const specialist = ['XRH', 'XRU', 'XIR'].includes(row.id);
     const availability = isCurrent ? 'Indicative current quote' : isRetained ? 'Last-good indicative quote' : specialist ? 'Annual context only' : 'No comparable public quote';
-    const value = isCurrent || isRetained ? `${formatUsd(quote.price)} / oz` : annual.value !== null ? `${formatUsd(annual.value)} annual ref.` : 'Unavailable — not zero';
-    const detail = isCurrent || isRetained
-        ? `${formatFreshnessStamp(quote.observedAt, { source: 'indicative quote' })}. ${quote.limitations || 'Not a benchmark or executable price.'}`
-        : annual.value !== null
-            ? `${annual.period || 'Dated'} annual USGS context; not a current market quote. ${annual.note}`
-            : 'No defensible comparable public quotation is included. Taxonomy coverage remains complete.';
-    return `<article class="metals-assay-card" style="--metal-tone:${meta.tone}"><div class="metals-element"><span>${meta.number}</span><strong>${meta.symbol}</strong><small>${meta.name}</small></div><div class="metals-assay-copy"><span class="metals-status ${isCurrent ? 'is-good' : isRetained || annual.value !== null ? 'is-warn' : 'is-bad'}">${escapeHtml(availability)}</span><h4>${escapeHtml(value)}</h4><p>${escapeHtml(detail)}</p><small>${escapeHtml(meta.family)} · ${escapeHtml(quote.sourceKey || annual.sourceKey || 'availability receipt')}</small></div></article>`;
+    const observed = isCurrent || isRetained;
+    const month = latestHistory(snapshot, row.id);
+    const retainedMonth = retainedSourceState(snapshot, 'imfPcps', { value: month?.value, naturalClock: true }) === 'last-good';
+    const value = observed ? formatUsd(quote.price) : annual.value !== null ? formatUsd(annual.value) : 'Unavailable — not zero';
+    const detail = observed
+        ? `Gold API · ${formatTimestamp(quote.observedAt)}`
+        : annual.value !== null ? `USGS · ${annual.period || 'Year unavailable'} annual estimate` : 'No comparable public price';
+    return `<article class="metals-assay-card" style="--metal-tone:${meta.tone}">
+        <div class="metals-element"><span>${meta.number}</span><strong>${meta.symbol}</strong><small>${meta.name}</small></div>
+        <div class="metals-assay-copy">
+            <span class="metals-status ${isCurrent ? 'is-good' : isRetained || annual.value !== null ? 'is-warn' : 'is-bad'}">${escapeHtml(availability)}</span>
+            <h4>${escapeHtml(value)}</h4><p>${escapeHtml(detail)}</p>
+        </div>
+        ${month ? `<div class="metals-assay-copy metals-assay-month">
+            <span class="metals-status ${retainedMonth ? 'is-warn' : ''}">IMF monthly average${retainedMonth ? ' · last-good' : ''}</span>
+            <h4>${escapeHtml(formatUsd(month.value))}</h4><p>${escapeHtml(formatDate(month.period, true))}</p>
+        </div>` : `<div class="metals-assay-copy"><p>IMF monthly series unavailable</p>${annual.note ? `<p>${escapeHtml(annual.note)}</p>` : ''}</div>`}
+    </article>`;
 }
 
 function renderAssay(snapshot) {
@@ -503,7 +509,11 @@ function renderAssay(snapshot) {
     const retainedCount = states.filter((state) => state === 'last-good').length;
     const annualCount = rows.filter((row, index) => states[index] === 'unavailable' && annualModel(row).value !== null).length;
     const unavailableCount = 8 - currentCount - retainedCount - annualCount;
-    return `<section class="metals-hero"><div class="metals-hero-copy"><span class="metals-kicker">Au · Ag · six platinum-group metals</span><h3>Every precious metal. No synthetic completeness.</h3><p>Gold and silver join platinum, palladium, rhodium, ruthenium, iridium, and osmium. The assay shows all eight even when comparable public market data stops—because “unavailable” is evidence, not an invitation to fill a gap with a guess.</p><div class="metals-hero-metrics"><span><strong>8</strong><small>canonical metals</small></span><span><strong>${currentCount}</strong><small>indicative-current</small></span>${retainedCount ? `<span><strong>${retainedCount}</strong><small>last-good quote</small></span>` : ''}<span><strong>${annualCount}</strong><small>annual-only</small></span><span><strong>${unavailableCount}</strong><small>quote unavailable</small></span></div></div>${corePicture('is-room')}</section><section class="metals-assay-grid" aria-label="All eight precious metals">${rows.map(renderAssayCard).join('')}</section><aside class="metals-boundary"><strong>Taxonomy boundary</strong><p>Uranium, cobalt, nickel, copper, and commercial basket tokens are adjacent commodity or product contexts, not members of this eight-metal precious-metal set.</p></aside>`;
+    return `<section class="metals-assay-grid" aria-label="All eight precious metals">
+        <h3>USD per troy ounce</h3>
+        ${rows.map(row => renderAssayCard(snapshot, row)).join('')}
+    </section>
+    <section class="metals-hero"><div class="metals-hero-copy"><span class="metals-kicker">Au · Ag · six platinum-group metals</span><p>Gold API observations are indicative. Their upstream weighting is undisclosed. The IMF reports completed-month averages and USGS provides annual estimates.</p><div class="metals-hero-metrics"><span><strong>8</strong><small>canonical metals</small></span><span><strong>${currentCount}</strong><small>indicative-current</small></span>${retainedCount ? `<span><strong>${retainedCount}</strong><small>last-good quote</small></span>` : ''}<span><strong>${annualCount}</strong><small>annual-only</small></span><span><strong>${unavailableCount}</strong><small>quote unavailable</small></span></div></div>${corePicture('is-room')}</section><aside class="metals-boundary"><strong>Taxonomy boundary</strong><p>Uranium, cobalt, nickel, copper, and commercial basket tokens are adjacent commodity or product contexts, not members of this eight-metal precious-metal set.</p></aside>`;
 }
 
 function renderMarkets(snapshot) {
@@ -659,7 +669,7 @@ function syncMetalsFreshness(snapshot) {
 function renderChamber(snapshot) {
     const view = VIEWS.find(({ id }) => id === currentView) || VIEWS[0];
     const freshness = freshnessPresentation(snapshot);
-    return `<div class="metals-header market-room-header" data-quiet-key="metals-header">${renderChamberHeader({ room: 'metals-room', strip: ['Tezos.Systems', 'Precious Metals', 'Eight-metal assay'], glyph: 'au', title: 'Precious Metals Chamber', titleId: 'metals-title', chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : `${metalRows(snapshot).length} metals`, { tone: freshness.stale ? 'historical' : 'live' })}<span class="metals-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="metals-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`, summary: 'Gold, silver and the six platinum-group metals, with gaps kept visible', meta: escapeHtml(metalsHeaderMeta(snapshot)), className: 'chamber-anim-fade' })}${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}</div><div class="metals-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Precious Metals Chamber views">${VIEWS.map((item) => `<button class="metals-tab market-room-tab chamber-tab" id="metals-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="metals-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-metals-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>${renderChamberVerdict({ key: 'metals', state: lastRefreshError || freshness.stale ? 'watch' : 'snapshot', sentence: metalsAnswer(snapshot), note: 'All eight metals belong in the room, but comparable monthly prices cover only the IMF quartet; missing prices stay missing.', receipts: [['Metals', metalRows(snapshot).length], ['Monthly histories', metalRows(snapshot).filter(row => normalizeHistoryRows(snapshot, row.id).length).length]] })}<section class="metals-view-shell market-room-view-shell" id="metals-view-panel" role="tabpanel" aria-labelledby="metals-tab-${view.id}" data-quiet-key="metals-view-panel"><div class="metals-view-head market-room-view-head"><div><h3>${escapeHtml(view.title)}</h3><p>${escapeHtml(view.detail)}</p></div></div><div class="metals-view-content market-room-view-content" id="metals-view-content" data-quiet-key="metals-view-content">${renderView(snapshot)}</div></section>${renderChamberGuide('metals')}<p class="metals-disclaimer">Information only · public-source observations · not investment, custody, legal, redemption, or trading advice.</p>`;
+    return `<div class="metals-header market-room-header" data-quiet-key="metals-header">${renderChamberHeader({ room: 'metals-room', strip: ['Tezos.Systems', 'Precious Metals', 'Eight-metal assay'], glyph: 'au', title: 'Precious Metals Chamber', titleId: 'metals-title', chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : `${metalRows(snapshot).length} metals`, { tone: freshness.stale ? 'historical' : 'live' })}<span class="metals-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="metals-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`, className: 'chamber-anim-fade' })}</div><div class="metals-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Precious Metals Chamber views">${VIEWS.map((item) => `<button class="metals-tab market-room-tab chamber-tab" id="metals-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="metals-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-metals-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>${renderChamberVerdict({ key: 'metals', state: lastRefreshError || freshness.stale ? 'watch' : 'snapshot', sentence: metalsAnswer(snapshot), note: 'Indicative observations and monthly averages have separate clocks. Neither is an executable quote.' })}<section class="metals-view-shell market-room-view-shell" id="metals-view-panel" role="tabpanel" aria-labelledby="metals-tab-${view.id}" data-quiet-key="metals-view-panel">${currentView === 'assay' ? '' : `<div class="metals-view-head market-room-view-head"><div><h3>${escapeHtml(view.title)}</h3><p>${escapeHtml(view.detail)}</p></div></div>`}<div class="metals-view-content market-room-view-content" id="metals-view-content" data-quiet-key="metals-view-content">${renderView(snapshot)}</div></section>${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}${renderChamberGuide('metals')}<p class="metals-disclaimer">Information only · public-source observations · not investment, custody, legal, redemption, or trading advice.</p>`;
 }
 
 function renderLoading(body) {

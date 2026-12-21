@@ -9,285 +9,68 @@ export function createRepositoryStaticChecks({
   pass,
   pathExists,
   readText,
+  routeImage,
   statOrNull,
   walk
 }) {
-  async function checkRequiredFiles() {
-    const required = [
-      'index.html',
-      'landing.html',
-      'css/styles.css',
-      'css/styles.min.css',
-      'css/my-tezos.min.css',
-      'css/hero-search.css',
-      'css/site-map.css',
-      'css/leaderboard.css',
-      'css/history-chamber.css',
-      'css/whale-chamber.css',
-      'css/network-pulse.css',
-      'css/capital.css',
-      'css/market-room.css',
-      'css/minerals-chamber.css',
-      'css/uranium-chamber.css',
-      'css/metals-chamber.css',
-      'css/staking-chamber.css',
-      'css/network-health.css',
-      'css/maxis.css',
-      'css/tezoscrp.css',
-      'js/core/app.js',
-      'js/core/api.js',
-      'js/core/asset-version.js',
-      'js/core/config.js',
-      'js/core/mainnet.mjs',
-      'js/core/liquidity-baking-vote.js',
-    'js/core/quiet-refresh.js',
-    'js/core/snapshot-receipt.js',
-      'js/core/pulse-history.mjs',
-      'js/core/pulse-history-analysis.mjs',
-      'js/core/personal-signal-relevance.mjs',
-      'js/core/live-pulse-curio.mjs',
-      'js/core/search-catalog.js',
-      'js/core/search-entities.js',
-      'js/core/site-map.js',
-      'js/core/site-journey.js',
-      'js/core/etherlink-governance-contracts.mjs',
-      'js/core/tzkt-throttle.js',
-      'js/core/wallet.js',
-      'js/core/my-tezos-entries.mjs',
-      'js/core/my-tezos-db.mjs',
-      'js/core/my-tezos-models.mjs',
-      'js/core/my-tezos-request-broker.mjs',
-      'js/core/my-tezos-contract-registry.mjs',
-      'js/core/objkt-client.mjs',
-      'js/core/etherlink-client.mjs',
-      'js/features/governance-alerts.js',
-      'js/features/staking-chamber.js',
-      'js/features/capital-chamber.js',
-      'js/features/minerals-chamber.js',
-      'js/features/uranium-chamber.js',
-      'js/features/metals-chamber.js',
-      'js/features/ecosystem-chamber.js',
-      'js/features/whale-chamber.js',
-      'js/features/tezoscrp.js',
-      'js/features/milestone-catalog.mjs',
-      'js/features/my-tezos-portfolio.js',
-      'js/features/my-tezos-portfolio-model.mjs',
-      'js/features/my-tezos-tabs.mjs',
-      'js/features/my-tezos-tzkt-adapter.mjs',
-      'js/features/my-tezos-activity-model.mjs',
-      'js/features/my-tezos-memory.mjs',
-      'js/features/my-tezos-collection-model.mjs',
-      'js/features/my-tezos-collection.mjs',
-      'js/features/my-tezos-tezosx-model.mjs',
-      'js/features/my-tezos-tezosx.mjs',
-      'js/features/search.js',
-      'js/landing/site-nav.js',
-      'js/ui/wayfinder.js',
-      'js/ui/pulse-ticker.js',
-      'js/ui/chamber-styles.js',
-      'sw.js',
-      'og-image.png',
-      'stake/index.html',
-      'og/stake.png',
-      'capital/index.html',
-      'og/capital.png',
-      'minerals/index.html',
-      'og/minerals.png',
-      'assets/minerals/minerals-core.webp',
-      'assets/minerals/minerals-core-640.webp',
-      'assets/minerals/minerals-launcher.webp',
-      'assets/minerals/minerals-launcher-480.webp',
-      'uranium/index.html',
-      'og/uranium.png',
-      'assets/uranium/uranium-core.webp',
-      'assets/uranium/uranium-core-640.webp',
-      'assets/uranium/uranium-launcher.webp',
-      'assets/uranium/uranium-launcher-480.webp',
-      'metals/index.html',
-      'og/metals.png',
-      'assets/metals/metals-core.webp',
-      'assets/metals/metals-core-640.webp',
-      'assets/metals/metals-launcher.webp',
-      'assets/metals/metals-launcher-480.webp',
-      'ecosystem/index.html',
-      'og/ecosystem.png',
-      'history/index.html',
-      'og/history.png',
-      'leaderboard/index.html',
-      'og/leaderboard.png',
-      'whales/index.html',
-      'og/whales.png',
-      'version.json',
-      'LICENSE',
-      'NOTICE',
+  // Other sources and tests are read, imported, or run by their own checks.
+  // Only list public assets that are not discoverable via ordinary local links.
+  async function checkPublicAssets() {
+    const assets = new Set([
       'SECURITY.md',
-      '_config.yml',
-      '.well-known/ai-plugin.json',
-      '.well-known/openapi.json',
-      '.well-known/security.txt',
-      'llms.txt',
-      'widgets/runtime.js',
-      'feed.xml',
-      'scripts/refresh-generated-surfaces.mjs',
-      'scripts/refresh-scheduled-data.mjs',
-      'scripts/check-generated-freshness.mjs',
-      'scripts/lib/scheduled-refresh-lanes.mjs',
-      'scripts/lib/scheduled-refresh-runner.mjs',
-      'scripts/lib/generated-freshness.mjs',
-      '.github/scripts/supabase-write.js',
-      'tests/supabase-write-check.mjs',
-      'scripts/generate-llms-txt.mjs',
-      'scripts/measure-initial-load.mjs',
-      'tests/fixtures/initial-load-baseline.json',
-      'scripts/generate-milestone-catalog.mjs',
-      'scripts/generate-search-catalog.mjs',
-      'scripts/refresh-nakamoto-sources.mjs',
-      'scripts/refresh-chain-comparison.mjs',
-      'scripts/refresh-capital-data.mjs',
-      'scripts/refresh-minerals-data.mjs',
-      'scripts/refresh-uranium-data.mjs',
-      'scripts/refresh-metals-data.mjs',
-      'scripts/generate-capital-entry-summary.mjs',
-      'scripts/refresh-ecosystem-stats.mjs',
-      'scripts/generate-ecosystem-entry-summary.mjs',
-      'scripts/lib/ecosystem-stats.mjs',
-      'scripts/generate-maxis-entry-summary.mjs',
-      'scripts/generate-baker-governance-signals.mjs',
-      'scripts/generate-launcher-projections.mjs',
-      'scripts/refresh-whale-watch-data.mjs',
-      'scripts/refresh-tezoscrp-awards.mjs',
-      'scripts/refresh-maxis-data.mjs',
-      'scripts/refresh-maxis-careers.mjs',
-      'scripts/refresh-maxis-l2-governance.mjs',
-      'scripts/lib/maxis-artifact-budget.mjs',
-      'scripts/lib/maxis-coverage-v2.mjs',
-      'scripts/lib/maxis-evaluator-v2-primitives.mjs',
-      'scripts/lib/maxis-evaluator-v2.mjs',
-      'scripts/lib/maxis-governance-career.mjs',
-      'scripts/lib/maxis-l2-governance.mjs',
-      'scripts/lib/maxis-pagination.mjs',
-      'scripts/lib/maxis-season.mjs',
-      'scripts/lib/maxis-source.mjs',
-      'scripts/lib/maxis-source-v2.mjs',
-      'scripts/lib/maxis-transactions-v2.mjs',
-      'scripts/lib/tezoscrp-awards.mjs',
-      'data/governance-votes.json',
+      'og-image.png',
       'data/my-tezos-contracts.json',
-      'data/nakamoto-sources.json',
-      'data/chain-comparison-verification.json',
-      'data/governance-refresh-report.json',
-      'data/capital-snapshot.json',
-      'data/capital-entry-summary.json',
-      'data/minerals-snapshot.json',
-      'data/minerals-entry-summary.json',
-      'data/uranium-snapshot.json',
-      'data/uranium-entry-summary.json',
-      'data/metals-snapshot.json',
-      'data/metals-entry-summary.json',
-      'data/ecosystem-apps.json',
-      'data/ecosystem-stats.json',
-      'data/ecosystem-entry-summary.json',
-      'data/whale-watch.json',
-      'data/milestone-catalog.json',
-      'data/search-catalog.json',
-      'data/maxis-contracts.json',
-      'data/maxis-careers.json',
-      'data/baker-governance-signals.json',
-      'data/maxis-l2-governance.json',
-      'data/maxis-leaders.json',
-      'data/maxis/entry-summary.json',
-      'data/maxis/manifest.json',
-      'data/tezoscrp-awards.json',
-      'data/tezoscrp-awards.compact.json',
-      'js/core/tezoscrp-codec.mjs',
-      'data/tezoscrp-identity-aliases.json',
-      'data/tezoscrp-summary.json',
-      'maxis/index.html',
-      'og/maxis.png',
-      'tezoscrp/index.html',
-      'og/tezoscrp.png',
-      '.github/workflows/refresh-tezoscrp.yml',
-      '.github/workflows/refresh-chain-comparison.yml',
-      '.github/workflows/audit-generated-freshness.yml',
-      'tests/scheduled-refresh-check.mjs',
-      'tests/generated-freshness-check.mjs',
-      'tests/tezoscrp-check.mjs',
-      'tests/ecosystem-stats-check.mjs',
-      'tests/ledger-flow-check.mjs',
-      'tests/pulse-history-check.mjs',
-      'tests/personal-signal-relevance-check.mjs',
-      'tests/live-pulse-curio-check.mjs',
-      'tests/baker-governance-signals-check.mjs',
-      'tests/uranium-check.mjs',
-      'tests/metals-check.mjs',
-      'tests/minerals-check.mjs',
-      'tests/service-worker-cache-check.mjs',
-      'tests/smoke-harness-check.mjs',
-      'tests/lib/smoke-affected.mjs',
-      'tests/lib/smoke-harness.mjs',
-      'tests/lib/smoke-metadata.mjs',
-      'tests/fixtures/smoke-intentional-waits.json',
-      'tests/fixtures/smoke-suite-costs.json',
-      'scripts/resolve-playwright-version.mjs',
-      'scripts/update-smoke-costs.mjs',
-      '.github/workflows/smoke-canary.yml',
-      'data/protocol-data.json',
       'data/protocol-debates.json',
-      'data/tweets.json'
-    ];
-
-    for (const file of required) {
-      if (await pathExists(file)) pass(`required file exists: ${file}`);
-      else fail(`missing required file: ${file}`);
+      ...CHAMBER_ROUTES.map(route => new URL(routeImage(route)).pathname.slice(1))
+    ]);
+    for (const room of ['metals', 'minerals', 'uranium']) {
+      for (const size of ['core', 'core-640', 'launcher', 'launcher-480']) {
+        assets.add(`assets/${room}/${room}-${size}.webp`);
+      }
     }
+    const missing = [];
+    for (const file of assets) {
+      if (!(await pathExists(file))) missing.push(file);
+    }
+    if (missing.length) fail(`missing public assets: ${missing.join(', ')}`);
+    else pass(`public assets checked: ${assets.size}`);
   }
 
   async function checkJsonFiles() {
     const jsonFiles = await walk('.', (file) => file.endsWith('.json') || file.endsWith('.webmanifest'));
+    let valid = 0;
     for (const file of jsonFiles) {
       try {
         JSON.parse(await readText(file));
-        pass(`valid JSON: ${file}`);
+        valid += 1;
       } catch (error) {
         fail(`invalid JSON in ${file}: ${error.message}`);
       }
     }
+    if (valid === jsonFiles.length) pass(`JSON files and manifests parsed: ${valid}`);
   }
 
   async function checkLocalReferences() {
     const htmlFiles = await walk('.', (file) => file.endsWith('.html'));
     const cssFiles = await walk('css', (file) => file.endsWith('.css'));
-    const jsFiles = await walk('js', (file) => file.endsWith('.js'));
+    const jsFiles = await walk('js', (file) => /\.m?js$/.test(file));
 
-    const refs = [];
-    for (const file of htmlFiles) refs.push(...collectHtmlRefs(file, await readText(file)).map((ref) => ({ file, ...ref })));
-    for (const file of cssFiles) refs.push(...collectCssRefs(file, await readText(file)).map((ref) => ({ file, ...ref })));
-    for (const file of jsFiles) refs.push(...collectJsImports(file, await readText(file)).map((ref) => ({ file, ...ref })));
-
-    let checked = 0;
-    for (const ref of refs) {
-      if (ref.resolved.includes('*')) continue;
-      checked += 1;
-      if (!(await pathExists(ref.resolved))) {
-        fail(`${ref.file} references missing asset ${ref.raw} -> ${ref.resolved}`);
+    // Generated routes repeat most shell links. Probe each resolved path once.
+    const targets = new Map();
+    for (const [files, collect] of [[htmlFiles, collectHtmlRefs], [cssFiles, collectCssRefs], [jsFiles, collectJsImports]]) {
+      for (const file of files) {
+        for (const { raw, resolved } of collect(file, await readText(file))) {
+          if (collect === collectJsImports && /[?&]v=\d+/.test(raw)) {
+            fail(`${file} imports ${raw} with a version query that duplicates shared module state`);
+          }
+          if (!resolved.includes('*') && !targets.has(resolved)) targets.set(resolved, { file, raw });
+        }
       }
     }
-    pass(`local references checked: ${checked}`);
-  }
-
-  async function checkModuleImportVersions() {
-    const jsFiles = await walk('js', (file) => file.endsWith('.js'));
-    const versionedImportPattern = /\b(?:import|export)\s+(?:[^'"]+\s+from\s+)?["']\.\.?\/[^"']+\?v=\d+["']/;
-    const dynamicVersionedImportPattern = /\bimport\(["']\.\.?\/[^"']+\?v=\d+["']\)/;
-
-    for (const file of jsFiles) {
-      const source = await readText(file);
-      if (versionedImportPattern.test(source) || dynamicVersionedImportPattern.test(source)) {
-        fail(`${file} imports a local ES module with a ?v= query; use a single module specifier so shared state is not duplicated`);
-      }
+    for (const [resolved, { file, raw }] of targets) {
+      if (!(await pathExists(resolved))) fail(`${file} references missing asset ${raw} -> ${resolved}`);
     }
-
-    pass('local ES module imports avoid cache-busting query strings');
+    pass(`local references and module imports checked: ${targets.size} distinct targets`);
   }
 
   async function checkPortableTooling() {
@@ -317,7 +100,9 @@ export function createRepositoryStaticChecks({
       'test:static': 'node tests/run-static.mjs',
       'test:scheduled-refresh': 'node tests/scheduled-refresh-check.mjs && node tests/scheduled-publication-check.mjs && node tests/generated-freshness-check.mjs',
       'test:smoke': 'node tests/smoke.mjs',
-      'test:smoke:ci': 'node tests/smoke.mjs --continue-on-failure --retry-failures 1 --retry-infrastructure 1 --isolate-suites --hermetic',
+      'test:smoke:ci': 'node tests/smoke.mjs --continue-on-failure --retry-failures 1 --retry-infrastructure 1 --isolate-suites --hermetic --gate',
+      'test:smoke:full': 'node tests/smoke.mjs --continue-on-failure --retry-failures 1 --retry-infrastructure 1 --isolate-suites --hermetic',
+      'test:smoke:harness': 'node tests/smoke-harness-check.mjs',
       'test:affected': 'npm run test:static && node tests/smoke.mjs --affected-since origin/main --affected-high-risk-repeat 3 --continue-on-failure --retry-infrastructure 1 --isolate-suites --hermetic',
       'test:smoke:list': 'node tests/smoke.mjs --list',
       'test:smoke:headed': 'node tests/smoke.mjs --headed',
@@ -671,5 +456,5 @@ export function createRepositoryStaticChecks({
     pass(`README contracts checked against package/config/theme reality (${themes.length} themes)`);
   }
 
-  return { checkRequiredFiles, checkJsonFiles, checkLocalReferences, checkModuleImportVersions, checkPortableTooling, checkRepositoryLicense, checkReadmeContracts };
+  return { checkPublicAssets, checkJsonFiles, checkLocalReferences, checkPortableTooling, checkRepositoryLicense, checkReadmeContracts };
 }
