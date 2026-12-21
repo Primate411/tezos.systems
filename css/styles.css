@@ -16847,12 +16847,77 @@ body {
     padding-top: 2px;
 }
 
-.current-vote-list {
+.current-vote-list,
+.vote-log-table {
     display: flex;
     flex-direction: column;
-    max-height: 340px;
-    overflow: auto;
     border-top: 1px solid rgba(255,255,255,0.05);
+}
+
+.archive-vote-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 8px 0;
+}
+
+.archive-vote-controls select {
+    min-height: 44px;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 16px;
+    border: 1px solid var(--text-secondary);
+    border-radius: 8px;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+}
+
+.chamber-live-ballots .current-vote-context {
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+}
+
+.current-vote-refresh {
+    display: block;
+    color: var(--chamber-live-color);
+}
+
+.current-vote-refresh[data-delayed] {
+    color: var(--chamber-watch-color);
+}
+
+.current-vote-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.current-vote-toggle {
+    border-radius: 8px;
+    padding: 6px 12px;
+    min-height: 44px;
+    border: 1px solid color-mix(in srgb, var(--accent-cyan) 38%, transparent);
+    background: color-mix(in srgb, var(--accent-cyan) 7%, transparent);
+    color: var(--accent-cyan);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.current-vote-toggle:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.chamber-grid-live-first[data-quiet-refresh-settled] .heatmap-cascade {
+    animation: none;
+    opacity: 1;
+    transform: none;
 }
 
 .current-vote-row {
@@ -17064,14 +17129,6 @@ body {
     color: var(--text-tertiary, #555);
     white-space: nowrap;
     padding-top: 2px;
-}
-
-.vote-log-table {
-    display: flex;
-    flex-direction: column;
-    max-height: 390px;
-    overflow: auto;
-    border-top: 1px solid rgba(255,255,255,0.05);
 }
 
 .vote-log-row {

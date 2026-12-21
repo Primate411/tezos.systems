@@ -30,7 +30,12 @@ function proposalFixture(revision, now) {
     upvote(B, 25, 19000);
     upvote(B, 26, 19000);
     if (revision) upvote(B, 27, 13000);
-    if (revision === 2) upvote(A, 28, 28000);
+    if (revision >= 2) upvote(A, 28, 28000);
+    if (revision === 3) {
+        // Baker 24 signs again for B, several blocks after their first upvote for A.
+        upvote(B, 24, 1000);
+        Object.assign(operations.at(-1), { hash: 'opLater', level: period.firstLevel + 29, timestamp: new Date(now).toISOString() });
+    }
     const proposals = [A, B].map(hash => {
         const votes = operations.filter(op => !op.duplicated && op.proposal.hash === hash);
         return {
@@ -39,6 +44,25 @@ function proposalFixture(revision, now) {
         };
     });
     return { period, epoch: { index: 103, status: 'voting', periods: [period], proposals }, operations };
+}
+
+export function installChamberClock() {
+    let visibility = 'visible';
+    Object.defineProperty(document, 'visibilityState', { get: () => visibility });
+    Object.defineProperty(document, 'hidden', { get: () => visibility === 'hidden' });
+    window.__chamberVisibility = state => {
+        visibility = state;
+        document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const timers = new Map(), interval = window.setInterval.bind(window), clear = window.clearInterval.bind(window);
+    window.setInterval = (callback, delay, ...args) => {
+        if (delay !== 15000) return interval(callback, delay, ...args);
+        const id = -(timers.size + 1);
+        timers.set(id, () => callback(...args));
+        return id;
+    };
+    window.clearInterval = id => { timers.delete(id); clear(id); };
+    window.__chamberTick = () => Promise.all([...timers.values()].map(run => run()));
 }
 
 export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }) {
@@ -63,23 +87,8 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
                 localStorage.setItem('tezos-toured', '1');
                 localStorage.setItem('tezos-welcomed', '1');
                 localStorage.setItem('tezos-systems-my-tezos-dismissed', '1');
-                if (location.pathname !== '/chamber/') return;
-                let visibility = 'visible';
-                Object.defineProperty(document, 'visibilityState', { get: () => visibility });
-                Object.defineProperty(document, 'hidden', { get: () => visibility === 'hidden' });
-                window.__proposalVisibility = state => {
-                    visibility = state;
-                    document.dispatchEvent(new Event('visibilitychange'));
-                };
-                const timers = new Map(), interval = window.setInterval.bind(window), clear = window.clearInterval.bind(window);
-                window.setInterval = (callback, delay, ...args) => {
-                    const id = interval(callback, delay, ...args);
-                    if (delay === 60000) timers.set(id, () => callback(...args));
-                    return id;
-                };
-                window.clearInterval = id => { timers.delete(id); clear(id); };
-                window.__proposalTick = () => Promise.all([...timers.values()].map(run => run()));
             }, theme);
+            await context.addInitScript(installChamberClock);
             const page = await context.newPage(), errors = [];
             page.on('pageerror', error => errors.push(error.message));
             await page.goto(`${baseUrl}/chamber/`, { waitUntil: 'domcontentloaded' });
@@ -110,6 +119,21 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             assert.match(await candidates.last().innerText(), /Keeps all five stages/i);
             assert.ok(await candidates.last().evaluate(el => el.getBoundingClientRect().bottom <= innerHeight),
                 'Both variants and their differences must be visible before scrolling');
+            const jump = room.locator('#proposal-jump'), expand = room.locator('#proposal-expand');
+            assert.match(await jump.innerText(), /Baker 26.*Vienna B/i);
+            assert.ok(await jump.evaluate(e => e.getBoundingClientRect().bottom < innerHeight));
+            assert.equal(await roll.locator('.proposal-baker:visible').count(), 6);
+            assert.match(await expand.innerText(), /show all 26/i);
+            assert.ok(await roll.evaluate(e => e.scrollHeight === e.clientHeight), 'No secondary scroll trap');
+            assert.ok(await roll.locator('time').first().isVisible(), 'Phone readers also see UTC');
+            await jump.click();
+            assert.ok(await room.locator('#proposal-search').evaluate(el => {
+                const box = el.getBoundingClientRect();
+                return box.top >= 68 && box.bottom <= innerHeight;
+            }), 'Vote shortcut lands below the fixed exit');
+            await expand.click();
+            assert.equal(await roll.locator('.proposal-baker:visible').count(), 26);
+            assert.ok(await roll.evaluate(e => e.scrollHeight === e.clientHeight));
             const shared = roll.locator(`[data-address="${fixture.operations[0].delegate.address}"]`);
             for (const label of [/Baker 1\b/i, /Vienna A/i, /Vienna B/i]) assert.match(await shared.innerText(), label);
             const overflow = await room.locator('#chamber-proposals, #proposal-standings, .proposal-candidate, #proposal-roll, .proposal-baker').evaluateAll(nodes =>
@@ -136,6 +160,7 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             await page.waitForFunction(() => document.querySelectorAll('.proposal-baker:not([hidden])').length === 1);
             assert.match(await visible.innerText(), /Baker 23/i);
             await search.fill('Baker');
+            await expand.click();
             await page.waitForFunction(() => document.querySelectorAll('.proposal-baker:not([hidden])').length === 24);
             const before = await page.evaluate(() => {
                 const find = selector => document.querySelector('#chamber-modal ' + selector);
@@ -144,26 +169,28 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
                 const input = find('#proposal-search'), roll = find('#proposal-roll');
                 input.focus({ preventScroll: true });
                 input.setSelectionRange(1, 4);
-                scroller.scrollTop = Math.max(80, scroller.scrollTop);
-                roll.scrollTop = 100;
+                const anchor = roll.querySelectorAll('li:not([hidden])')[8];
+                scroller.scrollTop += anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 110;
+                window.__proposalScroller = scroller;
                 const kept = ['#chamber-proposals', '#proposal-search', '#proposal-filter', '#proposal-roll', '.proposal-candidate', '.proposal-baker[data-address]:not([hidden])'].map(find);
                 window.__proposalState = () => ({
                     retained: kept.every(el => el.isConnected), focus: document.activeElement.id,
                     selection: [input.selectionStart, input.selectionEnd], query: input.value, filter: find('#proposal-filter').value,
-                    page: scrollY, room: scroller.scrollTop, roll: roll.scrollTop, url: location.href
+                    page: scrollY, room: scroller.scrollTop, rowY: anchor.getBoundingClientRect().top,
+                    expanded: find('#proposal-expand').getAttribute('aria-expanded'), url: location.href
                 });
                 return window.__proposalState();
             });
-            assert.ok(before.room > 0 && before.roll > 0 && before.retained);
+            assert.ok(before.room > 0 && before.expanded === 'true' && before.retained);
             assert.equal(before.focus, 'proposal-search');
             assert.deepEqual(before.selection, [1, 4]);
             assert.equal(before.filter, A);
             fixture = proposalFixture(1, now);
-            await page.evaluate(() => window.__proposalTick());
+            await page.evaluate(() => window.__chamberTick());
             await page.waitForFunction(() => document.querySelector('.proposal-candidate').innerText.includes('5.20%'));
             await page.waitForFunction(() => document.querySelectorAll('.proposal-baker').length === 27);
             const after = await page.evaluate(async () => {
-                const state = window.__proposalState(), roll = document.getElementById('proposal-roll');
+                const state = window.__proposalState(), roll = window.__proposalScroller;
                 roll.scrollTop += 45;
                 const moved = roll.scrollTop;
                 await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -172,13 +199,13 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
                 return { state, moved, final: roll.scrollTop, settled };
             });
             assert.deepEqual(after.state, before, `${width}: quiet refresh preserves the reader's position and search`);
-            assert.ok(after.moved > before.roll && after.final === after.moved && after.settled);
+            assert.ok(after.moved > before.room && after.final === after.moved && after.settled);
             assert.equal(await visible.count(), 24);
             failed = true;
-            await page.evaluate(() => window.__proposalTick());
+            await page.evaluate(() => window.__chamberTick());
             await page.waitForFunction(() => /delayed/i.test(document.querySelector('#proposal-freshness').innerText));
             assert.match(await candidates.first().innerText(), /5\.20%/);
-            assert.deepEqual(await page.evaluate(() => window.__proposalState()), { ...before, roll: after.moved });
+            assert.deepEqual(await page.evaluate(() => window.__proposalState()), { ...before, room: after.moved, rowY: before.rowY - 45 });
             failed = false;
             fixture = proposalFixture(2, now);
             const previous = reads;
@@ -191,18 +218,42 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
                     return fetch(resource, options);
                 };
                 try {
-                    window.__proposalVisibility('hidden');
-                    await window.__proposalTick();
+                    window.__chamberVisibility('hidden');
+                    await window.__chamberTick();
                     return attempts;
                 } finally { window.fetch = fetch; }
             });
             assert.deepEqual(hidden, []);
-            await page.evaluate(() => window.__proposalVisibility('visible'));
+            await page.evaluate(() => window.__chamberVisibility('visible'));
             await page.waitForFunction(() => /\btied?\b/i.test(document.querySelector('#proposal-summary').innerText)
                 && document.querySelectorAll('.proposal-baker').length === 28);
             assert.equal(reads, previous + 1, 'One catch-up reads the new support list');
             assert.doesNotMatch(await room.locator('#proposal-freshness').innerText(), /delayed/i);
+            const caughtUp = await page.evaluate(() => window.__proposalState());
+            assert.ok(caughtUp.room > after.moved && Math.abs(caughtUp.rowY - (before.rowY - 45)) <= 1,
+                'The same vote stays in view after a matching prepend');
+            assert.deepEqual(caughtUp, { ...before, room: caughtUp.room, rowY: caughtUp.rowY });
+            await room.locator('#proposal-filter').selectOption('');
+            await search.fill('');
+            fixture = proposalFixture(3, now);
+            await room.locator('#proposal-refresh').click();
+            await page.waitForFunction(() => document.querySelector('#proposal-roll .pr-choices a')?.href.endsWith('/opLater'));
+            assert.match(await jump.innerText(), /Baker 24.*Vienna B/i);
+            assert.equal(await roll.locator('li').count(), 29);
+            assert.equal(await room.locator('.pr-seats strong').textContent(), '28', 'One baker, two separate operations');
+            await search.fill('Baker 24');
+            assert.equal(await visible.count(), 2);
+            assert.match(await visible.first().innerText(), /Vienna B/i);
+            assert.match(await visible.last().innerText(), /Vienna A/i);
+            assert.equal(await visible.first().locator('time').getAttribute('datetime'), fixture.operations.at(-1).timestamp);
+            fixture.period.status = 'success';
+            await page.evaluate(() => window.__chamberTick());
+            const currentPeriod = room.getByRole('button', { name: 'View current period' });
+            await currentPeriod.waitFor();
+            assert.equal(await visible.count(), 2, 'Period rollover keeps the prior filtered receipts in place');
             fixture = proposalFixture(0, now);
+            await currentPeriod.click();
+            await room.locator('#proposal-jump').filter({ hasText: 'Baker 26' }).waitFor();
             await page.goto(`${baseUrl}/?theme=${theme}`, { waitUntil: 'domcontentloaded' });
             const category = page.locator('#chambers-grid [data-chamber-category="governance"] .chamber-category-toggle').first();
             await category.waitFor({ state: 'visible' });

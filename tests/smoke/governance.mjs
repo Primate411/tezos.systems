@@ -1,6 +1,6 @@
 // Browser workflows owned by governance. Shared dependencies remain explicit.
 import { waitForSettledAnimations } from '../lib/smoke-animation-ready.mjs';
-import { smokeL1Proposals } from '../lib/l1-proposals-smoke.mjs';
+import { installChamberClock, smokeL1Proposals } from '../lib/l1-proposals-smoke.mjs';
 export function createGovernanceSmokeSuites({
   ETHERLINK_FAST_CONTRACT,
   ETHERLINK_FAST_PROPOSAL,
@@ -71,9 +71,160 @@ export function createGovernanceSmokeSuites({
     await page.keyboard.press('Home');
   }
 
+  async function smokeActiveBallots(browser, baseUrl) {
+    for (const [width, kind, theme] of [[1440, 'exploration', 'dark'], [390, 'promotion', 'clean']]) {
+      const context = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
+      try {
+        await installFeatureMocks(context);
+        await context.addInitScript(installChamberClock);
+        await context.addInitScript(theme => {
+          localStorage.setItem('tezos-systems-theme', theme);
+          for (const flag of ['tezos-toured', 'tezos-welcomed', 'tezos-systems-my-tezos-dismissed']) localStorage.setItem(flag, '1');
+        }, theme);
+        const now = Date.now();
+        let votes = 7, incomplete = false, ended = false, reads = 0;
+        await context.route(/\/v1\/(voting\/periods\/(current|173\/voters)|voting\/epochs\/(current|91)|operations\/ballots)(\?|$)/, route => {
+          const url = new URL(route.request().url());
+          const period = {
+            index: 173, epoch: 91, kind, status: 'active', firstLevel: 1500000, lastLevel: 1700000,
+            startTime: new Date(now - 86400000).toISOString(), endTime: new Date(now + 86400000).toISOString(),
+            totalBakers: 10, totalVotingPower: 10000000, ballotsQuorum: 50, supermajority: 80,
+            yayBallots: votes - 1, yayVotingPower: (votes - 1) * 1000000, nayBallots: 1, nayVotingPower: 1000000,
+            passBallots: 0, passVotingPower: 0
+          };
+          const epoch = { index: 91, periods: [period], proposals: [{ hash: 'PtBallot', status: 'active' }] };
+          if (ended && url.pathname.endsWith('/periods/current')) {
+            return route.fulfill({ json: { ...period, index: 174, kind: 'adoption' } });
+          }
+          const voters = Array.from({ length: 10 }, (_, i) => ({
+            delegate: { address: 'tz1' + 'a'.repeat(32) + i, alias: 'Ballot Baker ' + (i + 1) },
+            votingPower: 1000000, status: i >= votes ? 'none' : i ? 'voted_yay' : 'voted_nay'
+          }));
+          if (url.pathname.endsWith('/voters')) return route.fulfill({ json: voters });
+          if (url.pathname.endsWith('/ballots')) {
+            if (url.searchParams.get('period') !== '173') return route.fallback();
+            reads++;
+            const operations = voters.slice(0, incomplete ? votes - 1 : votes).map((voter, i) => ({
+              ...voter, vote: i ? 'yay' : 'nay', id: i + 1, period: { index: 173 },
+              timestamp: new Date(now - (10 - Math.floor(i / 2)) * 3600000).toISOString()
+            }));
+            return route.fulfill({ json: operations.reverse() });
+          }
+          return route.fulfill({ json: url.pathname.includes('/epochs/') ? epoch : period });
+        });
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(`${baseUrl}/chamber/`, { waitUntil: 'domcontentloaded' });
+        const room = page.locator('#chamber-modal.active');
+        const list = room.locator('#chamber-ballot-list');
+        const toggle = room.locator('.chamber-live-ballots .current-vote-toggle');
+        const ids = () => list.locator('.current-vote-row').evaluateAll(rows => rows.map(row => row.dataset.ballotId).join(','));
+        await list.locator('[data-ballot-id="7"]').waitFor({ timeout: 8000 });
+        await waitForSettledAnimations(page, '.chamber-live-ballots');
+        assert(await ids() === '7,6,5,4,3,2' && await toggle.innerText() === 'Show all 7', `${kind} needs a newest-first preview`);
+        const fit = await list.evaluate(el => ({
+          clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 2,
+          overflow: getComputedStyle(el).overflowY,
+          modalOverflow: el.closest('.chamber-content').scrollWidth - el.closest('.chamber-content').clientWidth
+        }));
+        assert(!fit.clipped && fit.overflow === 'visible' && fit.modalOverflow <= 2, `${kind}: no hidden scroller at ${width}px ${JSON.stringify(fit)}`);
+        await toggle.click();
+        assert(await ids() === '7,6,5,4,3,2,1', `${kind}: expansion must expose every ballot`);
+        await room.locator('[data-filter="voted_yay"]').click();
+        const search = room.locator('[data-voter-search]');
+        await search.fill('Ballot');
+        await page.evaluate(() => {
+          const modal = document.querySelector('#chamber-modal .chamber-content');
+          const target = document.querySelector('[data-ballot-id="6"]');
+          modal.scrollTop = 160;
+          const input = document.querySelector('[data-voter-search]');
+          input.setSelectionRange(1, 4);
+          window.__reader = { modal, top: modal.scrollTop, input, target, chart: document.querySelector('#momentum-line'), url: location.href, y: scrollY };
+        });
+        votes = 8;
+        const refreshed = await page.evaluate(async () => {
+          await window.__chamberTick();
+          const { modal, top, input, target, chart, url, y } = window.__reader;
+          const points = [...chart.getAttribute('d').matchAll(/[ML] ([\d.]+)/g)].map(m => Number(m[1]));
+          const state = {
+            scroll: top > 0 && modal.scrollTop === top && y === scrollY && url === location.href,
+            focus: input === document.activeElement && input.selectionStart === 1 && input.selectionEnd === 4,
+            retained: target === modal.querySelector('[data-ballot-id="6"]') && chart === modal.querySelector('#momentum-line'),
+            ascending: points.length === 9 && points.every((x, i) => !i || x >= points[i - 1]),
+            filtered: input.value === 'Ballot' && modal.querySelector('.voter-filter-btn.active')?.dataset.filter === 'voted_yay'
+              && modal.querySelectorAll('.voter-row').length === 7,
+            current: modal.querySelector('.quorum-meta').textContent.includes('8 of 10')
+              && modal.querySelector('[data-chamber-arrival-key="chamber-Ballots cast"]').textContent === '8'
+          };
+          modal.scrollTop += 40;
+          const moved = modal.scrollTop;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          state.lateScroll = moved !== top && modal.scrollTop === moved;
+          state.settled = ['.chamber-gauge', '.heatmap-cell', '.chamber-live-ballots'].every(selector => {
+            const style = getComputedStyle(modal.querySelector(selector));
+            return style.opacity === '1' && style.transform === 'none';
+          });
+          return state;
+        });
+        assert(Object.values(refreshed).every(Boolean), `${kind}: motionless ballot refresh ${JSON.stringify(refreshed)}`);
+        assert(await ids() === '8,7,6,5,4,3,2,1' && await toggle.innerText() === 'Show fewer', `${kind}: expanded state lost on refresh`);
+        votes = 9;
+        incomplete = true;
+        await page.evaluate(() => window.__chamberTick());
+        assert(await ids() === '8,7,6,5,4,3,2,1' && await room.locator('.current-vote-refresh[data-delayed]').count() === 1,
+          `${kind}: a partial read must retain the last complete snapshot and expose the delay`);
+        incomplete = false;
+        const beforeHidden = reads;
+        await page.evaluate(async () => {
+          window.__chamberVisibility('hidden');
+          await window.__chamberTick();
+        });
+        assert(reads === beforeHidden, `${kind}: hidden ballot feed fetched operations`);
+        await page.evaluate(() => {
+          const { modal, target } = window.__reader;
+          const text = target.querySelector('.current-vote-baker').firstChild;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+          modal.scrollTop += target.getBoundingClientRect().top - modal.getBoundingClientRect().top - 10;
+          window.__reader.rowY = target.getBoundingClientRect().top;
+          window.__chamberVisibility('visible');
+        });
+        await list.locator('[data-ballot-id="9"]').waitFor({ timeout: 5000 });
+        const anchored = await page.evaluate(() => {
+          const { target, rowY } = window.__reader;
+          return { selection: getSelection().toString(), delta: target.getBoundingClientRect().top - rowY };
+        });
+        assert(reads === beforeHidden + 1 && anchored.selection === 'Ballot Baker 6' && Math.abs(anchored.delta) <= 1,
+          `${kind}: keep the selected ballot in place during one visible catch-up ${JSON.stringify(anchored)}`);
+        await toggle.click();
+        assert(await ids() === '9,8,7,6,5,4', `${kind}: show fewer must retain the newest rows`);
+        if (kind === 'promotion') {
+          ended = true;
+          const beforeEnd = reads;
+          await page.evaluate(() => window.__chamberTick());
+          const closedVote = await room.locator('.chamber-live-ballots .current-vote-context').innerText();
+          assert(closedVote === 'View current period' && reads === beforeEnd && await ids() === '9,8,7,6,5,4',
+            'A closed Promotion must retain observed ballots and offer an explicit way to open the new period');
+        }
+        await room.locator('.chamber-close').click();
+        await room.waitFor({ state: 'hidden', timeout: 8000 });
+        const closed = reads;
+        votes = 10;
+        await page.evaluate(() => window.__chamberTick());
+        assert(reads === closed && !errors.length, `${kind}: close must stop updates cleanly ${errors.join(', ')}`);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
   async function smokeGovernanceTestingPeriod(browser, baseUrl, section = 'all') {
     const issues = [];
     if (section === 'all' || section === 'active') {
+    await smokeActiveBallots(browser, baseUrl);
     await smokeL1Proposals(browser, baseUrl, { installFeatureMocks });
     const context = await browser.newContext({
       viewport: { width: 1512, height: 982 },
@@ -1076,7 +1227,11 @@ export function createGovernanceSmokeSuites({
     await assertNormalizedChamberShell(page, '#chamber-modal.active', '.chamber-content', 'standard', 'L1 Governance chamber');
     await page.locator('#chamber-modal.active .gauge-context-label').waitFor({ state: 'visible', timeout: 10000 });
     await page.waitForFunction(() => document.querySelectorAll('#chamber-current-vote-order .current-vote-row').length >= 2, null, { timeout: 10000 });
-    await page.waitForFunction(() => document.querySelectorAll('#chamber-vote-log .vote-log-row').length >= 40, null, { timeout: 10000 });
+    const archiveLog = page.locator('#chamber-vote-log');
+    await archiveLog.locator('.vote-log-row').first().waitFor();
+    assert(await archiveLog.locator('.vote-log-row').count() === 6, 'History previews six recent ballots');
+    await archiveLog.locator('.archive-vote-controls button').click();
+    assert(await archiveLog.locator('.vote-log-table').evaluate(el => el.clientHeight === el.scrollHeight), 'No nested vote log scrollbar');
     const chamberState = await page.evaluate(() => ({
       badge: document.querySelector('#chamber-modal .chamber-badge')?.textContent?.trim() || '',
       badgeClasses: document.querySelector('#chamber-modal .chamber-badge')?.className || '',
@@ -1094,7 +1249,7 @@ export function createGovernanceSmokeSuites({
       currentVoteFirstText: document.querySelector('#chamber-current-vote-order .current-vote-row')?.textContent || '',
       currentVoteChronological: Array.from(document.querySelectorAll('#chamber-current-vote-order .current-vote-row')).every((row, index, rows) => {
         if (index === 0) return true;
-        return Number(rows[index - 1].dataset.ballotTime) <= Number(row.dataset.ballotTime);
+        return Number(rows[index - 1].dataset.ballotTime) >= Number(row.dataset.ballotTime);
       }),
       chamberNow: document.querySelector('#chamber-now-panel')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       chamberNowCards: document.querySelectorAll('#chamber-now-panel .chamber-now-card').length,
@@ -1109,7 +1264,7 @@ export function createGovernanceSmokeSuites({
         const prev = rows[index - 1];
         const prevKey = [Number(prev.dataset.voteEpoch), Number(prev.dataset.votePeriod)];
         const key = [Number(row.dataset.voteEpoch), Number(row.dataset.votePeriod)];
-        return prevKey[0] < key[0] || (prevKey[0] === key[0] && prevKey[1] <= key[1]);
+        return prevKey[0] > key[0] || (prevKey[0] === key[0] && prevKey[1] >= key[1]);
       })
     }));
     assert(chamberState.badge === 'Cooldown', `governance testing period: Chamber badge should be Cooldown, saw ${chamberState.badge}`);
@@ -1128,12 +1283,16 @@ export function createGovernanceSmokeSuites({
     assert(chamberState.currentVoteTitle === 'Exploration Vote Order', `governance testing period: current-stage vote order title mismatch: ${chamberState.currentVoteTitle}`);
     assert(/Displayed Exploration result/.test(chamberState.currentVoteContext), `governance testing period: current-stage vote order context mismatch: ${chamberState.currentVoteContext}`);
     assert(chamberState.currentVoteCount === '2 ballots', `governance testing period: current-stage vote count mismatch: ${chamberState.currentVoteCount}`);
-    assert(chamberState.currentVoteChronological, 'governance testing period: current-stage votes should be oldest to newest');
-    assert(/QA Baker/.test(chamberState.currentVoteFirstText) && /Yay/.test(chamberState.currentVoteFirstText), `governance testing period: current-stage first ballot mismatch: ${chamberState.currentVoteFirstText}`);
+    assert(chamberState.currentVoteChronological, 'governance testing period: current-stage votes should be newest first');
+    assert(/Second Baker/.test(chamberState.currentVoteFirstText) && /Pass/i.test(chamberState.currentVoteFirstText), `governance testing period: current-stage first ballot mismatch: ${chamberState.currentVoteFirstText}`);
     assert(chamberState.voteLogRows >= 40, `governance testing period: chronological vote log should show the full local history, saw ${chamberState.voteLogRows}`);
-    assert(chamberState.voteLogChronological, 'governance testing period: chronological vote log should be oldest to newest by epoch and period');
-    assert(/oldest to newest/.test(chamberState.voteLogContext), `governance testing period: vote log context should state sort order, saw ${chamberState.voteLogContext}`);
-    assert(/Athens/.test(chamberState.voteLogFirstText), `governance testing period: vote log should start with the earliest Athens vote, saw ${chamberState.voteLogFirstText}`);
+    assert(chamberState.voteLogChronological, 'governance testing period: vote log should be newest first by epoch and period');
+    assert(await archiveLog.locator('select').inputValue() === 'newest', 'The default sort order is visible');
+    await archiveLog.locator('select').selectOption('oldest');
+    assert(/Athens/.test(await archiveLog.locator('.vote-log-row').first().innerText()), 'Oldest first still reaches Athens');
+    await archiveLog.locator('select').selectOption('newest');
+    await archiveLog.locator('.archive-vote-controls button').click();
+    assert(await archiveLog.locator('.vote-log-row').count() === 6, 'Show fewer collapses the historical list');
     assert(chamberState.voteLogFirstIndex === '01', `governance testing period: vote log row numbering should start at 01, saw ${chamberState.voteLogFirstIndex}`);
 
     await page.setViewportSize({ width: 390, height: 844 });

@@ -16,7 +16,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 import { escapeHtml, formatFreshnessStamp, formatLiveCountdown, matchesTextQuery, setDataFreshnessState, startLiveTimeTicker } from '../core/utils.js';
 import { ballotProposal, proposalInfo, proposalRace, supportPercent } from '../core/proposal-race.mjs';
 import { showProposalRace } from './governance-proposals.js';
-import { quietlySyncHtml } from '../core/quiet-refresh.js';
+import { quietlyMutate, quietlySyncElement, quietlySyncHtml } from '../core/quiet-refresh.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 import { API_URLS } from '../core/config.js';
@@ -27,6 +27,9 @@ import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } f
 const TZKT = API_URLS.tzkt;
 const HISTORY_CONTEXT_ROWS = 20;
 const CHAMBER_ENTRY_REFRESH_MS = 60000;
+const CHAMBER_LIVE_REFRESH_MS = 15000;
+const BALLOT_PREVIEW_SIZE = 6;
+let stopLiveBallots;
 const CHAMBER_MARK_SVG = '<svg class="chamber-entry-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M12 25h40M18 25v25M30 25v25M42 25v25M14 50h36M10 56h44M32 8l22 12H10L32 8Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const LIVE_PROPOSAL_CONTEXT = [
     {
@@ -166,14 +169,18 @@ function unlockPageScrollForChamber() {
 }
 
 async function fetchJson(url) {
-    const response = await fetch(url, { __tezosSystemsSurface: '#chamber-modal.active, #chamber-entry-card' });
+    const response = await fetch(url, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(12000),
+        __tezosSystemsSurface: '#chamber-modal.active, #chamber-entry-card'
+    });
     if (!response.ok) throw new Error(`Governance request failed (${response.status}) for ${url}`);
     return response.json();
 }
 
 // A roster is usable for individual decisions only when it reconciles to
 // the same period snapshot. A ballot arriving between pages can invalidate it.
-async function fetchBallotRoster(period) {
+async function fetchBallotRoster(period, visible = null) {
     if (!period) return [];
     const expected = period.totalBakers;
     if (!Number.isSafeInteger(expected) || expected <= 0 || expected > 10000) return null;
@@ -181,6 +188,7 @@ async function fetchBallotRoster(period) {
     const addresses = new Set();
     const limit = 250;
     while (voters.length < expected) {
+        if (visible && !visible()) return null;
         const page = await fetchJson(`${TZKT}/voting/periods/${period.index}/voters?sort.desc=votingPower&limit=${limit}&offset=${voters.length}`);
         if (!Array.isArray(page) || page.length !== Math.min(limit, expected - voters.length)) return null;
         for (const voter of page) {
@@ -219,7 +227,6 @@ async function fetchEpochData(epochIndex, currentPeriod = null, periodIndex = nu
         ? epoch.periods?.find((period) => period.kind === 'exploration' && period.index < votePeriod.index) || null : null;
     const [voters, previousVoters] = await Promise.all([votePeriod, previousVotePeriod].map((period) =>
         fetchBallotRoster(period).catch(() => null)));
-    if (votePeriod?.status === 'active') _ballotTimelinePromises.delete(votePeriod.index);
     return { epoch, proposal, race, votePeriod, voters, previousVotePeriod, previousVoters, protocols, report };
 }
 
@@ -238,7 +245,7 @@ async function fetchChamberData(epochIndex, periodIndex = null) {
     
     try {
         if (!epochIndex) {
-            const currentPeriod = await fetchCurrentVotingPeriod();
+            const currentPeriod = await fetchCurrentVotingPeriod({ force: true });
             let activeEpoch = null;
             let isLive = false;
             
@@ -283,8 +290,9 @@ async function fetchChamberData(epochIndex, periodIndex = null) {
     }
 }
 
-async function fetchBallotTimeline(periodIndex) {
-    if (_ballotTimelinePromises.has(periodIndex)) return _ballotTimelinePromises.get(periodIndex);
+async function fetchBallotTimeline(periodIndex, visible = null) {
+    // Only completed ballots can be reused across reads.
+    if (!visible && _ballotTimelinePromises.has(periodIndex)) return _ballotTimelinePromises.get(periodIndex);
 
     // Fetch all ballot operations for a period, sorted by time
     // TzKT returns max 10000 per call, paginate if needed
@@ -294,8 +302,10 @@ async function fetchBallotTimeline(periodIndex) {
         const limit = 1000;
 
         while (true) {
+            if (visible && !visible()) return null;
             const url = `${TZKT}/operations/ballots?period=${periodIndex}&sort.asc=id&limit=${limit}&offset=${offset}`;
             const batch = await fetchJson(url);
+            if (!Array.isArray(batch)) throw new Error('Missing ballot operation page');
             if (!batch.length) break;
             allBallots.push(...batch);
             if (batch.length < limit) break;
@@ -306,11 +316,11 @@ async function fetchBallotTimeline(periodIndex) {
 
         return allBallots.sort((a, b) => (new Date(a.timestamp) - new Date(b.timestamp)) || ((a.id || 0) - (b.id || 0)));
     })().catch(err => {
-        _ballotTimelinePromises.delete(periodIndex);
+        if (!visible) _ballotTimelinePromises.delete(periodIndex);
         throw err;
     });
 
-    _ballotTimelinePromises.set(periodIndex, promise);
+    if (!visible) _ballotTimelinePromises.set(periodIndex, promise);
     return promise;
 }
 
@@ -591,7 +601,7 @@ function renderGovernanceProcess(epoch, { compact = false } = {}) {
 
 // ─── Supermajority gauge with sweep animation ───
 
-function renderSupermajorityGauge(period, data = {}) {
+function renderSupermajorityGauge(period, data = {}, quiet = false) {
     const pct = calcSupermajority(period);
     if (pct === null) return '<div class="chamber-gauge-empty">No vote data</div>';
     
@@ -633,11 +643,11 @@ function renderSupermajorityGauge(period, data = {}) {
             <div class="gauge-context-meta">${escapeHtml(contextLabel)}</div>
             <svg viewBox="0 0 200 115" class="gauge-svg">
                 <path d="${arc(startAngle, 0)}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="14" stroke-linecap="round"/>
-                <path d="${arc(startAngle, valAngle)}" fill="none" stroke="${passed ? 'var(--accent-cyan)' : 'var(--accent-pink)'}" stroke-width="14" stroke-linecap="round" class="gauge-arc ${passed ? 'passed' : 'failing'} gauge-sweep" style="stroke-dasharray:${arcLength};stroke-dashoffset:${arcLength}"/>
+                <path d="${arc(startAngle, valAngle)}" fill="none" stroke="${passed ? 'var(--accent-cyan)' : 'var(--accent-pink)'}" stroke-width="14" stroke-linecap="round" class="gauge-arc ${passed ? 'passed' : 'failing'} gauge-sweep" style="stroke-dasharray:${arcLength};stroke-dashoffset:${quiet ? 0 : arcLength}"/>
                 <line x1="${thrPos.x}" y1="${thrPos.y - 10}" x2="${thrPos.x}" y2="${thrPos.y + 10}" stroke="var(--accent-purple)" stroke-width="2.5" opacity="0.9"/>
             </svg>
             <div class="gauge-center">
-                <div class="gauge-value ${passed ? 'passed' : 'failing'}" data-target="${pct.toFixed(1)}">0.0%</div>
+                <div class="gauge-value ${passed ? 'passed' : 'failing'}" data-target="${pct.toFixed(1)}">${quiet ? pct.toFixed(1) : '0.0'}%</div>
                 <div class="gauge-sublabel">Supermajority</div>
             </div>
             <div class="gauge-threshold-note">80% threshold · Yay / (Yay + Nay)</div>
@@ -653,7 +663,7 @@ function renderSupermajorityGauge(period, data = {}) {
 
 // ─── Quorum bar ───
 
-function renderQuorumBar(period) {
+function renderQuorumBar(period, quiet = false) {
     const quorum = calcEntryParticipation(period);
     const required = period.ballotsQuorum;
     if (quorum === null || !Number.isFinite(required)) return '<div class="quorum-meta">Quorum unavailable</div>';
@@ -667,7 +677,7 @@ function renderQuorumBar(period) {
                 <span class="quorum-value ${passed ? 'passed' : 'failing'}">${quorum.toFixed(2)}% / ${required.toFixed(2)}% required</span>
             </div>
             <div class="quorum-bar-track">
-                <div class="quorum-bar-fill ${passed ? 'passed' : 'failing'} quorum-animate" style="width: 0%" data-target-width="${Math.min(quorum, 100)}%"></div>
+                <div class="quorum-bar-fill ${passed ? 'passed' : 'failing'} quorum-animate" style="width: ${quiet ? Math.min(quorum, 100) : 0}%" data-target-width="${Math.min(quorum, 100)}%"></div>
                 <div class="quorum-threshold" style="left: ${required}%"></div>
             </div>
             <div class="quorum-meta">${votedCount !== null && Number.isSafeInteger(period.totalBakers) ? `${votedCount} of ${period.totalBakers} bakers voted` : 'Baker count unavailable'}</div>
@@ -777,8 +787,8 @@ function renderMomentumSparkline(voters, isLiveVote, votePeriod) {
         ? Math.max(0, Math.min(60, 60 - (quorumRequired * 0.6)))
         : null;
     
-    // Schedule async ballot fetch after render
-    if (periodIdx) {
+    // Live ballots supply both the list and chart from the same receipt.
+    if (periodIdx && !isLiveVote) {
         setTimeout(() => fillMomentumTimeline(periodIdx, totalPower, startTime, endTime, voted.length), 100);
     }
     
@@ -808,13 +818,13 @@ function renderMomentumSparkline(voters, isLiveVote, votePeriod) {
     `;
 }
 
-async function fillMomentumTimeline(periodIndex, totalPower, startTime, endTime, expectedCount) {
+async function fillMomentumTimeline(periodIndex, totalPower, startTime, endTime, expectedCount, liveBallots = null) {
     const loading = document.getElementById('momentum-loading');
     const svg = document.getElementById('momentum-svg');
     if (!svg || svg.dataset.period !== String(periodIndex)) return;
 
     try {
-        const ballots = await fetchBallotTimeline(periodIndex);
+        const ballots = liveBallots || await fetchBallotTimeline(periodIndex);
         if (!svg.isConnected) return;
         if (ballots.length !== expectedCount) {
             if (loading) loading.textContent = 'Ballot timeline incomplete';
@@ -884,13 +894,14 @@ async function fillMomentumTimeline(periodIndex, totalPower, startTime, endTime,
         document.getElementById('momentum-area').setAttribute('d', areaD);
         const line = document.getElementById('momentum-line');
         line.setAttribute('d', pathD);
-        line.style.strokeDasharray = pathLen.toFixed(0);
-        line.style.strokeDashoffset = pathLen.toFixed(0);
+        line.style.strokeDasharray = liveBallots ? '' : pathLen.toFixed(0);
+        line.style.strokeDashoffset = liveBallots ? '0' : pathLen.toFixed(0);
         
         // Show SVG, hide loading
         if (loading) loading.style.display = 'none';
         svg.style.display = '';
         
+        if (liveBallots) return;
         // Trigger draw animation
         requestAnimationFrame(() => {
             line.style.transition = 'stroke-dashoffset 1.5s cubic-bezier(0.16, 1, 0.3, 1)';
@@ -936,7 +947,7 @@ function renderVoterRows(voters) {
         else if (v.status === 'voted_nay') { icon = '🔴'; cls = 'nay'; }
         else if (v.status === 'voted_pass') { icon = '🟡'; cls = 'pass'; }
         const name = escapeHtml(v.delegate.alias || v.delegate.address.slice(0, 12) + '…');
-        return `<div class="voter-row"><span class="voter-rank">${i + 1}</span><span class="voter-name" title="${escapeHtml(v.delegate.address)}">${name}</span><span class="voter-power">${fmtPower(v.votingPower)}</span><span class="voter-vote ${cls}">${icon}</span></div>`;
+        return `<div class="voter-row" data-quiet-key="voter-${escapeHtml(v.delegate.address)}"><span class="voter-rank">${i + 1}</span><span class="voter-name" title="${escapeHtml(v.delegate.address)}">${name}</span><span class="voter-power">${fmtPower(v.votingPower)}</span><span class="voter-vote ${cls}">${icon}</span></div>`;
     }).join('');
 }
 
@@ -965,23 +976,24 @@ function renderTopVoters(voters) {
     return html;
 }
 
+function applyVoterFilters(container) {
+    const filter = container.querySelector('.voter-filter-btn.active')?.dataset.filter || 'all';
+    const query = container.querySelector('[data-voter-search]')?.value || '';
+    let filtered = [...window._chamberVoters].sort((a, b) => b.votingPower - a.votingPower);
+    if (filter !== 'all') filtered = filtered.filter((voter) => voter.status === filter);
+    filtered = filtered.filter((voter) => matchesTextQuery(query, voter.delegate?.alias, voter.delegate?.address));
+    const list = document.getElementById('chamber-voters-list');
+    if (list) {
+        quietlySyncHtml(list, renderVoterRows(filtered.slice(0, 20))
+            || '<div class="lb-empty-inline">No bakers match this search.</div>');
+    }
+}
+
 function initVoterFilters() {
     const container = document.querySelector('.chamber-voters');
     if (!container || !window._chamberVoters) return;
 
-    const applyFilters = () => {
-        const filter = container.querySelector('.voter-filter-btn.active')?.dataset.filter || 'all';
-        const query = container.querySelector('[data-voter-search]')?.value || '';
-        let filtered = [...window._chamberVoters].sort((a, b) => b.votingPower - a.votingPower);
-        if (filter !== 'all') filtered = filtered.filter((voter) => voter.status === filter);
-        filtered = filtered.filter((voter) => matchesTextQuery(query, voter.delegate?.alias, voter.delegate?.address));
-        const list = document.getElementById('chamber-voters-list');
-        if (list) {
-            list.innerHTML = renderVoterRows(filtered.slice(0, 20))
-                || '<div class="lb-empty-inline">No bakers match this search.</div>';
-        }
-    };
-
+    const applyFilters = () => applyVoterFilters(container);
     container.querySelectorAll('.voter-filter-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             container.querySelectorAll('.voter-filter-btn').forEach(b => b.classList.remove('active'));
@@ -1012,18 +1024,23 @@ function ballotDelegateName(ballot) {
 function renderCurrentStageVoteOrder(data) {
     if (!data?.votePeriod || !isBallotPeriod(data.votePeriod)) return '';
     const stageName = votePeriodTitle(data.votePeriod);
-    const title = data.isLiveVote ? `Current ${stageName} Vote Order` : `${stageName} Vote Order`;
+    const title = data.isLiveVote ? `Latest ${stageName} ballots` : `${stageName} Vote Order`;
 
     return `
-        <section class="chamber-current-vote-order chamber-anim-fade" id="chamber-current-vote-order" aria-label="${escapeHtml(stageName)} ballot order" style="animation-delay:640ms">
+        <section class="chamber-current-vote-order chamber-anim-fade${data.isLiveVote ? ' chamber-live-ballots' : ''}" id="chamber-current-vote-order" aria-label="${escapeHtml(stageName)} ballot order" style="animation-delay:640ms">
             <div class="current-vote-header">
                 <div>
                     <div class="current-vote-title">${escapeHtml(title)}</div>
-                    <div class="current-vote-context"><span data-text-pending="true">Loading on-chain ballot order...</span></div>
+                    <div class="current-vote-context">${data.isLiveVote
+                        ? '<span>Newest first · checking every 15s</span><span class="current-vote-refresh">Reading TzKT…</span>'
+                        : '<span data-text-pending="true">Loading on-chain ballot order...</span>'}</div>
                 </div>
-                <div class="current-vote-count"></div>
+                <div class="current-vote-controls">
+                    <div class="current-vote-count"></div>
+                    ${data.isLiveVote ? '<button type="button" class="current-vote-toggle" aria-controls="chamber-ballot-list" aria-expanded="false" hidden>Show all</button>' : ''}
+                </div>
             </div>
-            <div class="current-vote-list" role="list"></div>
+            <div class="current-vote-list" id="chamber-ballot-list" role="list"></div>
         </section>
     `;
 }
@@ -1039,7 +1056,7 @@ function renderCurrentStageVoteRow(ballot, index) {
     const title = `${timeText} UTC: ${bakerName} voted ${vote.label} with ${fmtPower(power)} ꜩ`;
 
     return `
-        <div class="current-vote-row current-vote-${vote.cls}" role="listitem" data-ballot-time="${escapeHtml(String(timeMs))}" data-ballot-id="${escapeHtml(String(ballot?.id || ''))}" title="${escapeHtml(title)}">
+        <div class="current-vote-row current-vote-${vote.cls}" role="listitem" data-quiet-key="ballot-${escapeHtml(String(ballot.id))}" data-ballot-time="${escapeHtml(String(timeMs))}" data-ballot-id="${escapeHtml(String(ballot?.id || ''))}" title="${escapeHtml(title)}">
             <span class="current-vote-rank">${rowNumber}</span>
             <span class="current-vote-time">${escapeHtml(timeText)} UTC</span>
             <span class="current-vote-baker" title="${escapeHtml(address)}">${escapeHtml(bakerName)}</span>
@@ -1047,6 +1064,35 @@ function renderCurrentStageVoteRow(ballot, index) {
             <span class="current-vote-power">${fmtPower(power)} ꜩ</span>
         </div>
     `;
+}
+
+// Archives are read-only. Reverse a copy for display so the underlying
+// timeline, chart and epoch picker retain their original ordering.
+function showArchivedVotes(list, items, renderRow, { search, matches, describe } = {}) {
+    const controls = document.createElement('div');
+    controls.className = 'archive-vote-controls';
+    controls.innerHTML = `<select aria-label="${search ? 'Vote history order' : 'Ballot order'}">
+        <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+    </select><button type="button" class="current-vote-toggle" aria-controls="${list.id}" aria-expanded="false"></button>`;
+    list.before(controls);
+    const order = controls.querySelector('select');
+    const toggle = controls.querySelector('button');
+    let expanded = false;
+    function render() {
+        const query = search?.value.trim();
+        const rows = query ? items.filter(item => matches(item, query)) : [...items];
+        if (order.value === 'newest') rows.reverse();
+        describe?.(rows);
+        toggle.hidden = rows.length <= BALLOT_PREVIEW_SIZE;
+        toggle.textContent = expanded ? 'Show fewer' : `Show all ${rows.length}`;
+        toggle.setAttribute('aria-expanded', String(expanded));
+        const shown = expanded ? rows : rows.slice(0, BALLOT_PREVIEW_SIZE);
+        list.innerHTML = shown.map(renderRow).join('') || '<div class="lb-empty-inline">No governance votes match this search.</div>';
+    }
+    toggle.addEventListener('click', () => { expanded = !expanded; render(); });
+    order.addEventListener('change', render);
+    search?.addEventListener('input', () => { expanded = false; render(); });
+    render();
 }
 
 async function hydrateCurrentStageVoteOrder(data) {
@@ -1057,7 +1103,7 @@ async function hydrateCurrentStageVoteOrder(data) {
     const count = container.querySelector('.current-vote-count');
     const list = container.querySelector('.current-vote-list');
     const stageName = votePeriodTitle(data.votePeriod);
-    const stageScope = data.isLiveVote ? `Current ${stageName} stage` : `Displayed ${stageName} result`;
+    const stageScope = `Displayed ${stageName} result`;
 
     try {
         const ballots = await fetchBallotTimeline(data.votePeriod.index);
@@ -1075,15 +1121,169 @@ async function hydrateCurrentStageVoteOrder(data) {
             return;
         }
 
-        context.textContent = `${stageScope}, earliest on-chain ballots first`;
+        context.textContent = stageScope;
         if (count) count.textContent = `${ballots.length} ballot${ballots.length === 1 ? '' : 's'}`;
-        if (list) list.innerHTML = ballots.map((ballot, index) => renderCurrentStageVoteRow(ballot, index)).join('');
+        if (list) showArchivedVotes(list, ballots, renderCurrentStageVoteRow);
     } catch (err) {
         console.warn('Chamber: current stage vote order failed', err);
         context.textContent = 'Current-stage ballot order is unavailable right now.';
         if (count) count.textContent = '';
         if (list) list.innerHTML = '';
     }
+}
+
+// A period, its paged roster and its ballot operations are separate TzKT
+// reads. Never replace a complete snapshot with a mixture of different heads.
+function ballotOperationsMatch(period, voters, ballots) {
+    if (!voters || !ballots || calcEntryBallots(period) !== ballots.length) return false;
+    const byAddress = new Map(voters.map(voter => [voter.delegate.address, voter]));
+    const ids = new Set();
+    for (const ballot of ballots) {
+        const address = ballot.delegate?.address || ballot.sender?.address;
+        const voter = byAddress.get(address);
+        if (!voter || voter.status !== `voted_${ballotVoteMeta(ballot).cls}` || voter.votingPower !== ballot.votingPower
+            || !Number.isSafeInteger(ballot.id) || ids.has(ballot.id) || !validDate(ballot.timestamp)
+            || (ballot.period?.index != null && ballot.period.index !== period.index)) return false;
+        ids.add(ballot.id);
+        byAddress.delete(address);
+    }
+    return true;
+}
+
+function syncLiveBallotStats(root, data) {
+    quietlySyncHtml(root.querySelector('[data-chamber-arrival-key="chamber-Ballots cast"]'), calcEntryBallots(data.votePeriod));
+    quietlySyncElement(root.querySelector('.chamber-grid-live-first'), renderBallotGrid(data, true));
+    quietlySyncHtml(root.querySelector('#chamber-ballot-analysis'), renderGovernanceGapAnalysis(data) + renderHistoricalComparison(data));
+    const directory = root.querySelector('.chamber-voters');
+    if (directory) {
+        window._chamberVoters = data.voters;
+        applyVoterFilters(directory);
+    } else {
+        quietlySyncHtml(root.querySelector('#chamber-voter-directory'), renderTopVoters(data.voters));
+        initVoterFilters();
+    }
+}
+
+function startLiveBallots(root, data) {
+    const panel = root.querySelector('.chamber-live-ballots');
+    const list = panel.querySelector('.current-vote-list');
+    const count = panel.querySelector('.current-vote-count');
+    const status = panel.querySelector('.current-vote-refresh');
+    const toggle = panel.querySelector('.current-vote-toggle');
+    const scroller = panel.closest('.chamber-content');
+    let ballots = null, checkedAt = '', expanded = false, stopped = false, pending = null;
+    const visible = () => !stopped && document.visibilityState === 'visible' && panel.closest('#chamber-modal.active');
+
+    function paint() {
+        const newest = ballots.slice(expanded ? 0 : -BALLOT_PREVIEW_SIZE).reverse();
+        const markup = newest.map((row, i) => renderCurrentStageVoteRow(row, ballots.length - 1 - i).trim()).join('');
+        const selection = document.getSelection();
+        const selected = selection?.rangeCount && list.contains(selection.anchorNode) ? selection.getRangeAt(0).cloneRange() : null;
+        quietlySyncHtml(list, markup);
+        // A prepended receipt moves the selected text's path but retains its node.
+        if (selected && !selected.collapsed && selected.startContainer.isConnected) {
+            selection.removeAllRanges();
+            selection.addRange(selected);
+        }
+        quietlyMutate(panel, () => {
+            count.textContent = ballots.length ? `${ballots.length} ballot${ballots.length === 1 ? '' : 's'}` : 'No ballots yet';
+            toggle.hidden = ballots.length <= BALLOT_PREVIEW_SIZE;
+            toggle.setAttribute('aria-expanded', String(expanded));
+            toggle.textContent = expanded ? 'Show fewer' : `Show all ${ballots.length}`;
+        });
+    }
+
+    function showStatus(message, delayed = false) {
+        quietlyMutate(status, () => {
+            status.textContent = message;
+            status.toggleAttribute('data-delayed', delayed);
+        });
+    }
+
+    async function refresh(initial = false) {
+        if (!visible() || pending) return;
+        const request = pending = {};
+        const current = () => pending === request && visible();
+        try {
+            const period = initial ? data.votePeriod : await fetchCurrentVotingPeriod({ force: true });
+            if (!current()) return;
+            if (!period.status || period.index < data.votePeriod.index
+                || (isSamePeriod(period, data.votePeriod) && period.kind !== data.votePeriod.kind)) {
+                throw new Error('Inconsistent voting period');
+            }
+            if (!isSamePeriod(period, data.votePeriod) || period.status !== 'active') {
+                stop();
+                const ended = `${votePeriodTitle(data.votePeriod)} closed`;
+                quietlyMutate(root, () => {
+                    root.querySelector('.chamber-badge.live').textContent = 'Vote ended';
+                    root.querySelector('.chamber-system-strip span:last-child').textContent = ended;
+                    root.querySelector('.epoch-nav-label').textContent = `Epoch ${data.epoch.index}`;
+                    root.querySelector('.chamber-reading-copy p').textContent = ended;
+                    root.querySelector('.chamber-reading-note').textContent = 'Last observed ballots. Final totals may differ.';
+                    root.querySelector('#chamber-share-vote').disabled = true;
+                    const label = root.querySelector('.gauge-context-label');
+                    if (label) {
+                        label.textContent = ended;
+                        root.querySelector('.gauge-context-meta').textContent = 'Last observed vote';
+                    }
+                    const timing = root.querySelector('#chamber-proposal-intel .chamber-intel-grid > div:last-child small');
+                    if (timing) timing.textContent = ended;
+                    const open = document.createElement('button');
+                    open.type = 'button';
+                    open.className = 'current-vote-toggle';
+                    open.textContent = 'View current period';
+                    open.onclick = () => navigateEpoch(0);
+                    panel.querySelector('.current-vote-context').replaceChildren(open);
+                });
+                return;
+            }
+            const changed = ['totalBakers', 'totalVotingPower', 'yayBallots', 'nayBallots', 'passBallots',
+                'yayVotingPower', 'nayVotingPower', 'passVotingPower'].some(key => period[key] !== data.votePeriod[key]);
+            if (!ballots || changed) {
+                const [voters, rows] = await Promise.all([
+                    initial && data.voters ? data.voters : fetchBallotRoster(period, current),
+                    fetchBallotTimeline(period.index, current)
+                ]);
+                if (!current()) return;
+                if (!ballotOperationsMatch(period, voters, rows)) throw new Error('Ballot reads do not reconcile');
+                const preserveAnchor = ballots && scroller.scrollTop && list.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
+                const oldHeight = list.scrollHeight;
+                const updateStats = !initial || !data.voters;
+                Object.assign(data, { votePeriod: period, currentPeriod: period, voters });
+                ballots = rows;
+                paint();
+                if (updateStats) syncLiveBallotStats(root, data);
+                quietlyMutate(root.querySelector('.chamber-momentum'), () =>
+                    fillMomentumTimeline(period.index, period.totalVotingPower, period.startTime, period.endTime, ballots.length, ballots));
+                if (preserveAnchor) scroller.scrollTop += list.scrollHeight - oldHeight;
+            }
+            checkedAt = new Date().toISOString().slice(11, 19) + ' UTC';
+            showStatus(`Checked ${checkedAt}`);
+        } catch {
+            if (current()) showStatus(checkedAt ? `Delayed · as of ${checkedAt}` : 'Read delayed · retrying', true);
+        } finally {
+            if (pending === request) pending = null;
+        }
+    }
+
+    function onVisibility() {
+        if (visible()) refresh();
+        else pending = null;
+    }
+    function stop() {
+        stopped = true;
+        pending = null;
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', onVisibility);
+    }
+    toggle.onclick = () => {
+        expanded = !expanded;
+        paint();
+    };
+    const timer = setInterval(() => refresh(), CHAMBER_LIVE_REFRESH_MS);
+    document.addEventListener('visibilitychange', onVisibility);
+    refresh(true);
+    return stop;
 }
 
 // ─── Historical comparison ───
@@ -1668,7 +1868,7 @@ function renderChronologicalVoteLog() {
                 <div class="vote-log-count"></div>
             </div>
             <label class="chamber-table-search">Find vote<input type="search" data-vote-log-search placeholder="Protocol, epoch, phase, or status" autocomplete="off"></label>
-            <div class="vote-log-table" role="list"></div>
+            <div id="chamber-history-list" class="vote-log-table" role="list"></div>
         </section>
     `;
 }
@@ -1707,62 +1907,46 @@ function renderHistoricalComparison(data) {
     const proposalName = data.proposal?.hash ? extractProtoName(data.proposal.hash, data.protocols || []) : `Epoch ${data.epoch.index}`;
     const currentName = data.isLiveVote ? proposalName : `${proposalName} ${votePeriodTitle(data.votePeriod)} result`;
     
+    const history = data.comparisonHistory;
+    const votes = chooseHistoricalVotes(data, history);
+    const context = history === undefined ? '<span data-text-pending="true">Loading local governance vote history…</span>'
+        : escapeHtml(historicalComparisonContext(currentName, currentPct, votes, history));
     return `
         <div class="chamber-comparison chamber-anim-fade" id="chamber-historical-context" style="animation-delay:700ms">
             <div class="comparison-title">Historical Context</div>
-            <div class="comparison-context"><span data-text-pending="true">Loading local governance vote history…</span></div>
+            <div class="comparison-context">${context}</div>
             <div class="comparison-current">
                 <span class="comparison-name current">${currentName}</span>
                 <div class="comparison-bar-track"><div class="comparison-bar-fill current" style="width:${currentPct}%"></div></div>
                 <span class="comparison-pct current">${currentPct.toFixed(0)}%</span>
             </div>
-            <div class="comparison-rows vote-history-list"></div>
+            <div class="comparison-rows vote-history-list">${votes.map(vote => renderVoteHistoryRow(vote, data.protocols || [])).join('')}</div>
         </div>
     `;
 }
 
+function historicalComparisonContext(currentName, currentPct, votes, history) {
+    if (!votes.length) return 'Local governance vote history is unavailable right now.';
+    const failedCount = votes.filter(isFailedVote).length;
+    const totalFailures = history?.failedVoteCount ?? failedCount;
+    const coveredPeriods = history?.periodVoteCount ?? votes.length;
+    const coveredEpochs = history?.epochCount ?? 0;
+    if (currentPct >= 99.9) {
+        return `${currentName}: ${currentPct.toFixed(1)}% — unanimous consensus. Local history covers ${coveredPeriods} exploration/promotion votes across ${coveredEpochs} epochs; all ${totalFailures} failed votes are included below.`;
+    } else if (currentPct >= 95) {
+        return `${currentName}: ${currentPct.toFixed(1)}% — near-unanimous. This 20-row view includes every failed exploration/promotion vote plus recent passed or active periods.`;
+    } else if (currentPct >= 80) {
+        return `${currentName}: ${currentPct.toFixed(1)}% — passing but contested. This 20-row view includes every failed exploration/promotion vote plus recent passed or active periods.`;
+    } else {
+        return `${currentName}: ${currentPct.toFixed(1)}% — below supermajority threshold. This 20-row view includes every failed exploration/promotion vote plus recent passed or active periods.`;
+    }
+}
+
 async function hydrateHistoricalComparison(data) {
     const container = document.getElementById('chamber-historical-context');
-    if (!container) return;
-
-    const currentPct = calcSupermajority(data.votePeriod);
-    const proposalName = data.proposal?.hash ? extractProtoName(data.proposal.hash, data.protocols || []) : `Epoch ${data.epoch.index}`;
-    const currentName = data.isLiveVote ? proposalName : `${proposalName} ${votePeriodTitle(data.votePeriod)} result`;
-    const context = container.querySelector('.comparison-context');
-    const rowsEl = container.querySelector('.comparison-rows');
-
-    try {
-        const [history, fallbackProtocols] = await Promise.all([
-            loadGovernanceVotes(),
-            loadProtocolHistory()
-        ]);
-        const protocols = Array.isArray(data.protocols) && data.protocols.length ? data.protocols : fallbackProtocols;
-        const votes = chooseHistoricalVotes(data, history);
-        if (!votes.length) {
-            context.textContent = 'Local governance vote history is unavailable right now.';
-            return;
-        }
-
-        const failedCount = votes.filter(isFailedVote).length;
-        const totalFailures = history?.failedVoteCount ?? failedCount;
-        const coveredPeriods = history?.periodVoteCount ?? votes.length;
-        const coveredEpochs = history?.epochCount ?? 0;
-        if (currentPct >= 99.9) {
-            context.textContent = `${currentName}: ${currentPct.toFixed(1)}% — unanimous consensus. Local history covers ${coveredPeriods} exploration/promotion votes across ${coveredEpochs} epochs; all ${totalFailures} failed votes are included below.`;
-        } else if (currentPct >= 95) {
-            context.textContent = `${currentName}: ${currentPct.toFixed(1)}% — near-unanimous. This 20-row view includes every failed exploration/promotion vote plus recent passed or active periods.`;
-        } else if (currentPct >= 80) {
-            context.textContent = `${currentName}: ${currentPct.toFixed(1)}% — passing but contested. This 20-row view includes every failed exploration/promotion vote plus recent passed or active periods.`;
-        } else {
-            context.textContent = `${currentName}: ${currentPct.toFixed(1)}% — below supermajority threshold. This 20-row view includes every failed exploration/promotion vote plus recent passed or active periods.`;
-        }
-
-        rowsEl.innerHTML = votes.map(vote => renderVoteHistoryRow(vote, protocols)).join('');
-    } catch (err) {
-        console.warn('Chamber: historical context failed', err);
-        context.textContent = 'Local governance vote history is unavailable right now.';
-        if (rowsEl) rowsEl.innerHTML = '';
-    }
+    if (!container && !data.isLiveVote) return;
+    data.comparisonHistory = await loadGovernanceVotes().catch(() => null);
+    if (container?.isConnected) quietlySyncElement(container, renderHistoricalComparison(data));
 }
 
 async function hydrateChronologicalVoteLog(data) {
@@ -1802,30 +1986,16 @@ async function hydrateChronologicalVoteLog(data) {
             return;
         }
 
-        const first = votes[0];
-        const last = votes[votes.length - 1];
-        const search = container.querySelector('[data-vote-log-search]');
-        const renderFilteredVotes = () => {
-            const query = search?.value || '';
-            const filtered = votes.filter((vote) => matchesTextQuery(
-                query,
-                voteDisplayName(vote, protocols),
-                vote.epoch,
-                vote.period,
-                kindLabel(vote.kind),
-                statusLabel(vote.status)
-            ));
-            context.textContent = query
-                ? `${filtered.length} of ${votes.length} exploration and promotion votes`
-                : `${votes.length} exploration and promotion votes, oldest to newest`;
-            if (count) count.textContent = `E${first.epoch} → E${last.epoch}`;
-            if (rowsEl) {
-                rowsEl.innerHTML = filtered.map((vote, index) => renderChronologicalVoteRow(vote, protocols, index)).join('')
-                    || '<div class="lb-empty-inline">No governance votes match this search.</div>';
+        showArchivedVotes(rowsEl, votes, (vote, index) => renderChronologicalVoteRow(vote, protocols, index), {
+            search: container.querySelector('[data-vote-log-search]'),
+            matches: (vote, query) => matchesTextQuery(query, voteDisplayName(vote, protocols),
+                vote.epoch, vote.period, kindLabel(vote.kind), statusLabel(vote.status)),
+            describe: rows => {
+                const total = rows.length === votes.length ? votes.length : `${rows.length} of ${votes.length}`;
+                context.textContent = `${total} exploration and promotion votes`;
+                if (count) count.textContent = rows.length ? `E${rows[0].epoch} → E${rows.at(-1).epoch}` : '';
             }
-        };
-        search?.addEventListener('input', renderFilteredVotes);
-        renderFilteredVotes();
+        });
     } catch (err) {
         console.warn('Chamber: chronological vote log failed', err);
         context.textContent = 'Local governance vote history is unavailable right now.';
@@ -1918,6 +2088,7 @@ function triggerAnimations() {
         const duration = 1200;
         const start = performance.now();
         function tick(now) {
+            if (!gaugeVal.isConnected || gaugeVal.closest('[data-quiet-refresh-settled]')) return;
             const elapsed = now - start;
             const progress = Math.min(elapsed / duration, 1);
             const eased = 1 - Math.pow(1 - progress, 3);
@@ -1947,6 +2118,23 @@ function triggerAnimations() {
 
 // ─── Main render ───
 
+function renderBallotGrid(data, quiet = false) {
+    const { votePeriod, voters, isLiveVote } = data;
+    return `
+        <div class="chamber-grid ${isLiveVote ? 'chamber-grid-live-first' : ''}">
+            <div class="chamber-col-left">
+                ${renderSupermajorityGauge(votePeriod, data, quiet)}
+                ${renderQuorumBar(votePeriod, quiet)}
+                ${voters ? renderMyBakerVote(voters, votePeriod) : '<div class="quorum-meta" role="status">Incomplete voter roster. Individual votes and stage comparisons are unavailable. Turnout uses period totals.</div>'}
+            </div>
+            <div class="chamber-col-right">
+                ${renderBakerHeatmap(voters)}
+                ${renderMomentumSparkline(voters, isLiveVote, votePeriod)}
+            </div>
+        </div>
+    `;
+}
+
 function renderChamber(data, container) {
     const { epoch, votePeriod, voters, isLive, isLiveVote, currentPeriod } = data;
     const footerNote = !isLive
@@ -1955,22 +2143,14 @@ function renderChamber(data, container) {
             ? `Current ${periodTitle(currentPeriod?.kind)} period; showing latest ${votePeriodTitle(votePeriod)} result`
             : '';
     const liveGridHtml = data.race ? '' : votePeriod ? `
-        <div class="chamber-grid ${isLiveVote ? 'chamber-grid-live-first' : ''}">
-            <div class="chamber-col-left">
-                ${renderSupermajorityGauge(votePeriod, data)}
-                ${renderQuorumBar(votePeriod)}
-                ${voters ? renderMyBakerVote(voters, votePeriod) : '<div class="quorum-meta" role="status">Incomplete voter roster. Individual votes and stage comparisons are unavailable. Turnout uses period totals.</div>'}
-            </div>
-            <div class="chamber-col-right">
-                ${renderBakerHeatmap(voters)}
-                ${renderMomentumSparkline(voters, isLiveVote, votePeriod)}
-            </div>
+        ${renderBallotGrid(data)}
+        ${isLiveVote ? '' : renderCurrentStageVoteOrder(data)}
+        <div id="chamber-ballot-analysis">
+            ${renderGovernanceGapAnalysis(data)}
+            ${renderHistoricalComparison(data)}
         </div>
-        ${renderCurrentStageVoteOrder(data)}
-        ${renderGovernanceGapAnalysis(data)}
-        ${renderHistoricalComparison(data)}
         ${renderChronologicalVoteLog()}
-        ${renderTopVoters(voters)}
+        <div id="chamber-voter-directory">${renderTopVoters(voters)}</div>
     ` : `
         <div class="chamber-no-votes">
             <div class="no-votes-icon">🏛️</div>
@@ -1982,6 +2162,8 @@ function renderChamber(data, container) {
     const processHtml = renderGovernanceProcess(epoch, { compact: true });
     const pipelineHtml = `<div class="chamber-pipeline ${isLiveVote ? 'chamber-pipeline-compact' : ''}">${renderPipeline(epoch, isLive)}</div>`;
 
+    stopLiveBallots?.();
+    stopLiveBallots = null;
     stopProposalRace?.();
     stopProposalRace = null;
     const overview = data.race ? `
@@ -1993,6 +2175,7 @@ function renderChamber(data, container) {
         </details>` : `
         ${renderProposalHeader(data)}
         ${renderChamberVerdict({ key: 'chamber', state: isLive ? 'observed' : 'archive', sentence: isLive ? `Tezos governance epoch ${epoch.index} is in its ${periodTitle(currentPeriod?.kind)} period.` : `Epoch ${epoch.index} is a historical governance epoch.`, note: isLive ? 'The current period is distinct from any earlier ballot result shown below.' : 'Its ballots are not the current live vote.', receipts: [['Epoch', epoch.index], ['Ballots cast', calcEntryBallots(votePeriod) ?? 'Unavailable']] })}
+        ${isLiveVote ? renderCurrentStageVoteOrder(data) : ''}
         ${renderGovernancePhaseHero(data)}
         ${renderGovernanceNow(data)}
         ${renderProposalIntel(data)}
@@ -2010,9 +2193,10 @@ function renderChamber(data, container) {
     
     if (data.race) {
         stopProposalRace = showProposalRace(container.querySelector('#chamber-proposals'), data.race,
-            path => fetchJson(`${TZKT}/${path}`), CHAMBER_ENTRY_REFRESH_MS);
+            path => fetchJson(`${TZKT}/${path}`), CHAMBER_LIVE_REFRESH_MS, () => navigateEpoch(0));
     }
-    hydrateCurrentStageVoteOrder(data);
+    if (isLiveVote) stopLiveBallots = startLiveBallots(container, data);
+    else hydrateCurrentStageVoteOrder(data);
     hydrateHistoricalComparison(data);
     hydrateChronologicalVoteLog(data);
     initChamberShare(data);
@@ -2109,6 +2293,8 @@ async function navigateEpoch(direction, periodIndex = null) {
     const body = document.querySelector('#chamber-modal.active .chamber-body');
     if (!body) return;
     
+    stopLiveBallots?.();
+    stopLiveBallots = null;
     stopProposalRace?.();
     stopProposalRace = null;
     body.innerHTML = `<div class="chamber-loading"><div class="chamber-pending-context"><span>Tezos Systems</span><b aria-hidden="true">/</b><strong>L1 Governance</strong></div><div class="chamber-loading-text">Preheating Epoch ${escapeHtml(String(newIndex))}</div><div class="chamber-loading-subtext">The Chamber frame stays here while its vote ledger changes.</div><div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div></div>`;
@@ -2214,6 +2400,8 @@ export async function openChamber({ isCurrent = () => true } = {}) {
 export function closeChamber() {
     const overlay = document.getElementById('chamber-modal');
     if (!requestChamberClose(overlay)) return;
+    stopLiveBallots?.();
+    stopLiveBallots = null;
     stopProposalRace?.();
     stopProposalRace = null;
     if (overlay) {

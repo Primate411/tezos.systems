@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { ETHERLINK_ROLLUP_ADDRESS } from '../js/core/block-story.mjs';
-import { ballotProposal, proposalRace, proposalSupporters, supportPercent } from '../js/core/proposal-race.mjs';
+import { ballotProposal, proposalOperationRows, proposalRace, proposalSupporters, supportPercent } from '../js/core/proposal-race.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 
@@ -16,6 +16,7 @@ async function loadBrowserModule(relativePath, exposure, globals = {}) {
   source += `\nglobalThis.__pollingCheck = { ${exposure} };\n`;
   const context = vm.createContext({
     console,
+    AbortSignal,
     URLSearchParams,
     setTimeout,
     clearTimeout,
@@ -718,27 +719,52 @@ async function checkL1ProposalRace() {
   assert.equal(ballotProposal({ proposals: [one, other] }, { proposalHash: other.hash }), other);
   assert.throws(() => proposalSupporters(close, []), /do not match/);
   assert.throws(() => proposalRace({ index: 91, proposals: [one] }, { ...period, proposalsCount: 2 }), /Incomplete/);
+  const operation = (proposal, hash, level) => ({
+    id: level, level, period, proposal, hash, delegate: { address: 'baker' }, votingPower: one.votingPower
+  });
+  const pair = race(one, { ...other, votingPower: one.votingPower });
+  const first = operation(one, 'op1', 50);
+  const separate = proposalSupporters(pair, [first, operation(other, 'op2', 80), { ...first, duplicated: true }]);
+  assert.equal(separate.length, 1);
+  assert.deepEqual(proposalOperationRows(separate).map(r => r.hash), ['op2', 'op1']);
+  const combined = proposalSupporters(pair, [first, operation(other, 'op1', 50)]);
+  assert.deepEqual(proposalOperationRows(combined).map(r => r.proposals), [[one.hash, other.hash]]);
   const view = await fs.readFile(new URL('js/features/governance-proposals.js', ROOT), 'utf8');
   assert.match(view, /document\.visibilityState === 'visible' && root\.closest\('#chamber-modal\.active'\)/);
   assert.match(view, /window\.setInterval\(\(\) => refresh\(\), interval\)/);
-  assert.match(view, /await readSupporters[\s\S]*?if \(!visible\(\)\) return;\s*quietlySyncHtml\(root, renderResults/);
+  assert.match(view, /await readSupporters[\s\S]*?if \(!visible\(\)\) return;[\s\S]*?quietlySyncHtml\(root, renderResults/);
   assert.match(view, /document\.removeEventListener\('visibilitychange', onVisibility\)/);
 }
 
 async function checkBallotCoverage() {
+  const chamber = await fs.readFile(new URL('js/features/chamber.js', ROOT), 'utf8');
+  const controller = chamber.slice(chamber.indexOf('function startLiveBallots'), chamber.indexOf('// ─── Historical comparison'));
+  assert.match(chamber, /const CHAMBER_LIVE_REFRESH_MS = 15000/);
+  assert.match(controller, /setInterval\(\(\) => refresh\(\), CHAMBER_LIVE_REFRESH_MS\)/);
+  assert.match(controller, /document\.visibilityState === 'visible' && panel\.closest\('#chamber-modal\.active'\)/);
+  assert.match(controller, /if \(!visible\(\) \|\| pending\) return;[\s\S]*await fetchCurrentVotingPeriod\(\{ force: true \}\)/);
+  assert.match(controller, /fetchBallotTimeline\(period\.index, current\)[\s\S]*if \(!current\(\)\) return;[\s\S]*paint\(\);/);
+  assert.match(controller, /quietlySyncHtml\(list, markup\)/);
+  assert.match(controller, /clearInterval\(timer\)[\s\S]*removeEventListener\('visibilitychange', onVisibility\)/);
   const calls = [];
   const roster = Array.from({ length: 251 }, (_, i) => ({
     delegate: { address: `tz1-${i}` }, status: i < 250 ? 'none' : 'voted_nay', votingPower: 1
   }));
   const period = { epoch: 10, totalBakers: 251, totalVotingPower: 251, ballotsQuorum: 40, yayBallots: 0, nayBallots: 1, passBallots: 0, yayVotingPower: 0, nayVotingPower: 1, passVotingPower: 0 };
   const periods = [{ ...period, index: 11, kind: 'exploration' }, { ...period, index: 13, kind: 'promotion' }];
+  const ballot = { id: 1, timestamp: '2026-01-01T13:00:00Z', vote: 'nay', votingPower: 1, delegate: roster[250].delegate };
+  let rows = [ballot], reads = 0;
   let fail = '';
   const { api } = await loadBrowserModule('js/features/chamber.js',
-    'fetchEpochData, renderQuorumBar, calcSupermajority, summarizeStageDelta', {
+    'fetchEpochData, renderQuorumBar, calcSupermajority, summarizeStageDelta, fetchBallotTimeline, ballotOperationsMatch', {
       ballotProposal,
       fetch: async (url) => {
         const { pathname, searchParams } = new URL(url);
         if (pathname.endsWith('/epochs/10')) return { ok: true, json: () => ({ index: 10, periods }) };
+        if (pathname.endsWith('/operations/ballots')) {
+          reads++;
+          return { ok: true, json: () => rows };
+        }
         const offset = Number(searchParams.get('offset'));
         const index = pathname.split('/').at(-2);
         calls.push(`${index}/${offset}`);
@@ -753,6 +779,19 @@ async function checkBallotCoverage() {
   assert.equal(full.previousVoters.length, 251);
   assert.deepEqual(calls.sort(), ['11/0', '11/250', '13/0', '13/250']);
   assert.equal(api.calcSupermajority(full.votePeriod), 0);
+  assert.equal(api.ballotOperationsMatch(periods[1], roster, rows), true);
+  for (const override of [{ votingPower: 2 }, { vote: 'yay' }, { period: periods[0] }, { timestamp: '' }, { delegate: roster[0].delegate }]) {
+    assert.equal(api.ballotOperationsMatch(periods[1], roster, [{ ...ballot, ...override }]), false);
+  }
+  assert.equal(await api.fetchBallotTimeline(13, () => false), null);
+  assert.equal(reads, 0, 'A hidden ballot feed must not fetch any pages');
+  await api.fetchBallotTimeline(13, () => true);
+  rows = [{ ...ballot, id: 3 }, ballot, { ...ballot, id: 2, timestamp: '2026-01-01T12:00:00Z' }];
+  const changed = await api.fetchBallotTimeline(13, () => true);
+  assert.deepEqual(Array.from(changed, row => row.id), [2, 1, 3], 'Keep the chart chronological, including same-block ties');
+  await api.fetchBallotTimeline(11);
+  await api.fetchBallotTimeline(11);
+  assert.equal(reads, 3, 'Only completed ballot histories can reuse a cached timeline');
   assert.equal((await api.fetchEpochData(10, null, 11)).votePeriod.index, 11);
   for (fail of ['11', '13', 'duplicate']) {
     const partial = await api.fetchEpochData(10);

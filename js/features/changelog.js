@@ -5,6 +5,12 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-21',
+        entries: [
+            { type: '🗳️', text: 'L1 Governance checks votes every 15 seconds while open. See the latest upvote at the top and expand older votes without a second scrollbar.' }
+        ]
+    },
+    {
         date: '2026-12-20',
         entries: [
             { type: '🗳️', text: 'Compare Tezos protocol proposals by voting power, see how close each is to Exploration and look up which proposals a baker supports.' },

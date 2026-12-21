@@ -1,6 +1,7 @@
 import { escapeHtml as esc, formatLiveCountdown, formatUtcDateTime, matchesTextQuery } from '../core/utils.js';
-import { proposalRace, proposalSupporters, supportPercent } from '../core/proposal-race.mjs';
+import { proposalOperationRows, proposalRace, proposalSupporters, supportPercent } from '../core/proposal-race.mjs';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
+import { getChamberScrollContainer } from '../ui/chamber-accessibility.js';
 import { renderChamberHeader } from '../ui/chamber-header.js';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 
@@ -97,42 +98,74 @@ function renderTurnout({ period, candidates }, bakers) {
         <p>${seats ? 'One dot per eligible baker. ' : ''}Bakers can back multiple proposals. Voting power decides the lead.</p>`;
 }
 
-function bakerRow(baker, candidates, query, filter) {
-    const { address, alias, supports } = baker;
-    const name = alias || `${address.slice(0, 9)}…${address.slice(-5)}`;
-    const hidden = (filter && !supports.has(filter)) || !matchesTextQuery(query, name, address);
-    const first = supports.values().next().value;
-    const links = candidates.filter(p => supports.has(p.hash)).map(p => {
-        const vote = supports.get(p.hash);
-        return `<a href="https://tzkt.io/${encodeURIComponent(vote.hash)}" ${out} data-color="${p.color}" data-proposal="${esc(p.hash)}"
-            title="${esc(formatUtcDateTime(vote.timestamp))} UTC · View upvote on TzKT">${esc(p.name)} ↗</a>`;
-    });
-    return `<li class="proposal-baker" data-address="${esc(address)}"${hidden ? ' hidden' : ''}>
-        <a class="pr-baker" href="https://tzkt.io/${encodeURIComponent(address)}" title="${esc(address)}" ${out}>${esc(name)}</a>
+const PREVIEW_ROWS = 6;
+const voteClock = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+});
+const bakerName = ({ alias, address }) => alias || `${address.slice(0, 9)}…${address.slice(-5)}`;
+
+function voteTime(timestamp) {
+    const value = Date.parse(timestamp);
+    return Number.isFinite(value)
+        ? `<time datetime="${esc(timestamp)}">${esc(voteClock.format(value))} UTC</time>`
+        : 'Time unavailable';
+}
+
+function renderLatest(candidates, row) {
+    if (!candidates.length) return '';
+    const choices = row && candidates.filter(p => row.proposals.includes(p.hash))
+        .map(p => `<b data-color="${p.color}">${esc(p.name)}</b>`).join(' + ');
+    return `<button type="button" id="proposal-jump" aria-controls="proposal-supporters">
+        <span class="pr-latest-label">Latest upvote ${row ? voteTime(row.timestamp) : ''}</span>
+        <span class="pr-latest-vote">${row ? `${esc(bakerName(row))} → ${choices}` : 'Checking baker records…'}</span>
+        <span class="pr-jump-label">Votes ↓</span>
+    </button>`;
+}
+
+function bakerRow(row, candidates, hidden) {
+    const { address, hash, proposals } = row;
+    const links = candidates.filter(p => proposals.includes(p.hash)).map(p =>
+        `<a href="https://tzkt.io/${encodeURIComponent(hash)}" ${out} data-color="${p.color}" data-proposal="${esc(p.hash)}"
+            title="View upvote on TzKT">${esc(p.name)} ↗</a>`);
+    return `<li class="proposal-baker" data-quiet-key="upvote-${esc(hash)}" data-address="${esc(address)}"${hidden ? ' hidden' : ''}>
+        <a class="pr-baker" href="https://tzkt.io/${encodeURIComponent(address)}" title="${esc(address)}" ${out}>${esc(bakerName(row))}</a>
         <span class="pr-choices">${links.join('')}</span>
-        <time datetime="${esc(first.timestamp)}">${esc(formatUtcDateTime(first.timestamp))}</time>
-        <span class="pr-weight" title="${fullPower(baker.power)}">${power(baker.power)}</span>
+        ${voteTime(row.timestamp)}
+        <span class="pr-weight" title="${fullPower(row.power)}">${power(row.power)}</span>
     </li>`;
 }
 
-function renderSupporters(race, bakers, query, filter) {
-    const { candidates } = race;
-    const rows = bakers?.map(b => bakerRow(b, candidates, query, filter)).join('') || '';
-    return `<section id="proposal-supporters">
+function renderRoll(candidates, actions, { query, filter, expanded }) {
+    let count = 0;
+    const rows = actions?.map(row => {
+        const matched = (!filter || row.proposals.includes(filter)) && matchesTextQuery(query, bakerName(row), row.address);
+        if (matched) count++;
+        return bakerRow(row, candidates, !matched || (!expanded && count > PREVIEW_ROWS));
+    }).join('') || '';
+    const showAll = count > PREVIEW_ROWS;
+    return `<div class="pr-roll-tools">
+            <span>Newest first · ${actions ? `${expanded ? count : Math.min(count, PREVIEW_ROWS)} of ${count}` : 'Checking…'}</span>
+            <button type="button" id="proposal-expand" aria-controls="proposal-roll" aria-expanded="${expanded}"${showAll ? '' : ' hidden'}>${expanded ? 'Show fewer' : `Show all ${count}`}</button>
+        </div>
+        <div class="pr-fields pr-kicker"><span>Baker</span><span>Upvotes · TzKT</span><span>Voted</span><span>Voting power</span></div>
+        <ul id="proposal-roll" aria-label="Upvote operations, newest first">${rows}</ul>
+        <p class="pr-empty">${actions ? 'No matching upvotes' : 'Waiting for baker records from TzKT.'}</p>`;
+}
+
+function renderSupporters({ candidates }, actions, state) {
+    return `<section id="proposal-supporters" tabindex="-1" aria-labelledby="proposal-roll-title">
         <div class="pr-tools">
-            <h3>Baker upvotes</h3>
+            <h3 id="proposal-roll-title">Baker upvotes</h3>
             <input id="proposal-search" type="search" aria-label="Search baker name or address" placeholder="Find baker" autocomplete="off">
             <select id="proposal-filter" aria-label="Filter by proposal"><option value="">All proposals</option>
-                ${candidates.map(p => `<option value="${esc(p.hash)}"${p.hash === filter ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
+                ${candidates.map(p => `<option value="${esc(p.hash)}"${p.hash === state.filter ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
             </select>
         </div>
-        <div class="pr-fields pr-kicker"><span>Baker</span><span>Upvotes · TzKT</span><span>First upvote · UTC</span><span>Voting power</span></div>
-        <ul id="proposal-roll" tabindex="0" aria-label="Bakers in order of first upvote">${rows}</ul>
-        <p class="pr-empty">${bakers ? 'No matching bakers' : 'Waiting for baker records from TzKT.'}</p>
+        <div id="proposal-results">${renderRoll(candidates, actions, state)}</div>
     </section>`;
 }
 
-function renderResults(race, bakers, { query = '', filter = '', status = '' } = {}) {
+function renderResults(race, bakers, actions, state) {
     const { period, candidates } = race;
     const [sentence, note] = raceSummary(race);
     const end = period.endTime;
@@ -143,13 +176,20 @@ function renderResults(race, bakers, { query = '', filter = '', status = '' } = 
         <div class="pr-clock">${stamp}</div>
     </div>
     <div id="proposal-summary">${renderChamberVerdict({ key: 'chamber', state: 'observed', sentence, note })}</div>
+    <div class="pr-activity">
+        ${renderLatest(candidates, actions?.[0])}
+        <div class="pr-sync">
+            <div><span id="proposal-freshness">${esc(state.status)}</span>
+                <span>TzKT · every ${state.interval / 1000}s</span></div>
+            <button type="button" id="proposal-refresh" aria-label="Refresh proposal standings and upvotes">Refresh</button>
+        </div>
+    </div>
     ${candidates.length ? `<div class="pr-grid">
         ${renderStandings(race)}
         <section class="pr-panel pr-turnout"><h3 class="pr-kicker">Baker turnout</h3>${renderTurnout(race, bakers)}</section>
     </div>` : `<p>The network is waiting for the first submission. Prior epoch proposals remain available below as historical receipts.</p>`}
-    <div class="pr-rule"><span>Only a sole leader${race.threshold !== null ? ` with at least ${period.upvotesQuorum}% of eligible power` : ' meeting the proposal threshold'} advances to Exploration. Otherwise, a new Proposal period starts. <a href="https://octez.tezos.com/docs/active/voting.html" ${out}>Rules ↗</a></span>
-        <span id="proposal-freshness" role="status">${esc(status)}</span></div>
-    ${candidates.length ? renderSupporters(race, bakers, query, filter) : ''}`;
+    <div class="pr-rule"><span>Only a sole leader${race.threshold !== null ? ` with at least ${period.upvotesQuorum}% of eligible power` : ' meeting the proposal threshold'} advances to Exploration. Otherwise, a new Proposal period starts. <a href="https://octez.tezos.com/docs/active/voting.html" ${out}>Rules ↗</a></span></div>
+    ${candidates.length ? renderSupporters(race, actions, state) : ''}`;
 }
 
 async function readSupporters(race, read, visible) {
@@ -165,14 +205,47 @@ async function readSupporters(race, read, visible) {
     throw new Error('Incomplete upvote history');
 }
 
-export function showProposalRace(root, race, read, interval) {
+// The chamber is the only scroller. When the reader has moved beyond the
+// first row, keep their operation at the same pixel as newer rows arrive.
+function captureReadingPosition(root) {
+    const list = root.querySelector('#proposal-roll');
+    if (!list) return null;
+    const scroller = getChamberScrollContainer(root);
+    const close = root.closest('.chamber-content')?.querySelector('.chamber-close');
+    const band = close ? parseFloat(getComputedStyle(close, '::before').height) : 0;
+    const edge = scroller.getBoundingClientRect().top + (band || 0);
+    const selection = document.getSelection();
+    const selected = selection?.rangeCount && !selection.isCollapsed && list.contains(selection.anchorNode)
+        ? selection.getRangeAt(0).cloneRange() : null;
+    const preserveRow = list.getBoundingClientRect().top < edge;
+    if (!preserveRow && !selected) return null;
+    const row = [...list.querySelectorAll('li:not([hidden])')].find(el => el.getBoundingClientRect().bottom > edge);
+    const offset = () => (row?.isConnected && !row.hidden ? row.getBoundingClientRect().top : list.getBoundingClientRect().bottom);
+    const before = offset();
+    return () => {
+        if (selected && !selected.collapsed && selected.startContainer.isConnected) {
+            selection.removeAllRanges();
+            selection.addRange(selected);
+        }
+        if (preserveRow && list.isConnected && (!row || (row.isConnected && !row.hidden))) {
+            scroller.scrollTop += offset() - before;
+        }
+    };
+}
+
+export function showProposalRace(root, race, read, interval, openCurrentPeriod) {
     let stopped = false;
     let pending = false;
     let catchUp = false;
-    let lastGood = false;
+    let lastGood = '';
+    let actions = null;
+    let expanded = false;
     const visible = () => !stopped && document.visibilityState === 'visible' && root.closest('#chamber-modal.active');
-    const search = () => root.querySelector('#proposal-search')?.value || '';
-    const filter = () => root.querySelector('#proposal-filter')?.value || '';
+    const view = status => ({
+        query: root.querySelector('#proposal-search')?.value || '',
+        filter: root.querySelector('#proposal-filter')?.value || '',
+        expanded, interval, status
+    });
 
     async function refresh(first = false) {
         if (!visible()) return;
@@ -185,42 +258,71 @@ export function showProposalRace(root, race, read, interval) {
                 if (!visible()) return;
                 if (epoch.index !== race.period.epoch) throw new Error('Unexpected epoch');
                 const period = epoch.periods?.find(p => p.index === race.period.index);
-                if (period && period.status !== 'active') {
-                    root.querySelector('#proposal-freshness').textContent = 'Period closed · reopen for results';
+                if (!period?.status || period.kind !== 'proposal') throw new Error('Missing proposal period');
+                if (period.status !== 'active') {
+                    root.querySelector('#proposal-freshness').textContent = 'Period closed';
+                    root.querySelector('#proposal-freshness').nextElementSibling.textContent = 'Last observed standings';
+                    const button = root.querySelector('#proposal-refresh');
+                    button.textContent = 'View current period';
+                    button.removeAttribute('aria-label');
                     root.querySelector('.pr-clock').textContent = 'Proposal period closed';
                     root.querySelector('#proposal-summary p').textContent = 'Final tally pending';
-                    root.querySelector('#proposal-summary .chamber-reading-note').textContent = 'Last observed standings. Reopen the Chamber to see the next stage.';
+                    root.querySelector('#proposal-summary .chamber-reading-note').textContent = 'Select View current period to check the next stage.';
                     stopped = true;
                     clearInterval(timer);
                     document.removeEventListener('visibilitychange', onVisibility);
                     return;
                 }
-                if (!period) throw new Error('Missing proposal period');
                 next = proposalRace(epoch, { ...period, epoch: epoch.index });
             }
             const bakers = await readSupporters(next, read, visible);
             if (!visible()) return;
-            quietlySyncHtml(root, renderResults(next, bakers, {
-                query: search(), filter: filter(), status: 'TzKT · checked ' + new Date().toISOString().slice(11, 16) + ' UTC'
-            }));
-            lastGood = true;
+            const rows = proposalOperationRows(bakers);
+            const checked = new Date().toISOString().slice(11, 19) + ' UTC';
+            // Only a complete, reconciled response may advance the check time.
+            const restore = captureReadingPosition(root);
+            quietlySyncHtml(root, renderResults(next, bakers, rows, view(`Checked ${checked}`)));
+            restore?.();
+            actions = rows;
+            race = next;
+            lastGood = checked;
         } catch {
             if (!visible()) return;
-            root.querySelector('#proposal-freshness').textContent = lastGood ? 'TzKT refresh delayed' : 'Baker records delayed · retrying';
+            root.querySelector('#proposal-freshness').textContent = lastGood
+                ? `Delayed · last ${lastGood}` : 'TzKT delayed · retrying';
         } finally {
             pending = false;
             if (catchUp) { catchUp = false; refresh(); }
         }
     }
-    function filterRows() {
-        const hash = filter(), query = search();
-        for (const row of root.querySelectorAll('.proposal-baker')) {
-            row.hidden = !matchesTextQuery(query, row.dataset.address, row.querySelector('.pr-baker').textContent)
-                || Boolean(hash && !row.querySelector(`[data-proposal="${CSS.escape(hash)}"]`));
+
+    function updateRoll() {
+        const results = root.querySelector('#proposal-results');
+        if (results) quietlySyncHtml(results, renderRoll(race.candidates, actions, view()));
+    }
+    function filterRows(event) {
+        if (!event.target.matches(event.type === 'input' ? '#proposal-search' : '#proposal-filter')) return;
+        expanded = false;
+        updateRoll();
+    }
+    function onClick(event) {
+        if (event.target.closest('#proposal-expand')) {
+            expanded = !expanded;
+            updateRoll();
+        } else if (event.target.closest('#proposal-jump')) {
+            const section = root.querySelector('#proposal-supporters');
+            section.focus({ preventScroll: true });
+            section.scrollIntoView({ block: 'start' });
+        } else if (event.target.closest('#proposal-refresh') && stopped) {
+            openCurrentPeriod();
+        } else if (event.target.closest('#proposal-refresh') && !pending && visible()) {
+            root.querySelector('#proposal-freshness').textContent = 'Checking TzKT…';
+            refresh();
         }
     }
     const onVisibility = () => { if (visible()) refresh(); };
-    root.innerHTML = renderResults(race, null, { status: 'Checking TzKT' });
+    root.innerHTML = renderResults(race, null, null, view('Checking TzKT…'));
+    root.addEventListener('click', onClick);
     root.addEventListener('input', filterRows);
     root.addEventListener('change', filterRows);
     document.addEventListener('visibilitychange', onVisibility);
@@ -230,6 +332,7 @@ export function showProposalRace(root, race, read, interval) {
         stopped = true;
         clearInterval(timer);
         document.removeEventListener('visibilitychange', onVisibility);
+        root.removeEventListener('click', onClick);
         root.removeEventListener('input', filterRows);
         root.removeEventListener('change', filterRows);
     };

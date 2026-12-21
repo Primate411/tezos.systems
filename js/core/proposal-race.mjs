@@ -101,3 +101,23 @@ export function proposalSupporters(race, operations) {
     if (bakers.size > race.period.totalBakers) throw new Error('Baker count exceeds the voting list');
     return [...bakers.values()];
 }
+
+// Turnout counts distinct bakers. The activity list counts distinct operations:
+// several proposals signed together share a row, a later action gets its own.
+export function proposalOperationRows(bakers) {
+    const rows = [];
+    for (const { address, alias, power, supports } of bakers) {
+        const actions = new Map();
+        for (const [proposal, vote] of supports) {
+            let row = actions.get(vote.hash);
+            if (!row) {
+                row = { address, alias, power, hash: vote.hash, level: vote.level, id: vote.id,
+                    timestamp: vote.timestamp, proposals: [] };
+                actions.set(vote.hash, row);
+                rows.push(row);
+            }
+            row.proposals.push(proposal);
+        }
+    }
+    return rows.sort((a, b) => b.level - a.level || b.id - a.id || Date.parse(b.timestamp) - Date.parse(a.timestamp));
+}

@@ -1374,7 +1374,7 @@ inline modal styles in `js/core/app.js`.
   model plus quiet Chambers/search exits. Full internal routes prevent modal
   stacks during room-to-room navigation.
 - Tezos L1 Governance for live and historical amendment voting, including a
-  current-stage chronological ballot feed and the bottom historical vote log
+  newest-first ballot feed and searchable historical vote log
   sourced from `data/governance-votes.json`. The command deck does not carry a
   separate governance prompt; live and quiet governance context lives
   in the Tezos L1 Governance card and modal. The Tezos L1 Governance card refreshes every 60 seconds
@@ -1382,9 +1382,13 @@ inline modal styles in `js/core/app.js`.
   when bakers are submitting upvotes. The room ranks all proposals by voting
   power against the eligible total. A separate seating chart counts each baker
   once, including bakers backing multiple proposals. Search by alias or address,
-  filter by proposal and follow each upvote to TzKT. A visible Proposal view
-  reconciles the period and upvotes every minute, retaining the last complete
-  results on failure. During active ballots the card shows proposal name, time left,
+  filter by proposal and follow each upvote to TzKT. The open room checks
+  active proposals and ballots every 15 seconds while visible and catches up
+  on return. Failed checks retain the last complete result and its time.
+  The latest upvote links to six recent actions. Separate submissions by the
+  same baker have separate UTC times, while proposals in one operation share
+  a row. Show all expands in the room. Historical lists can switch to oldest
+  first. During active ballots the card shows proposal name, time left,
   quorum, supermajority, and ballot context; during Adoption it expands with a
   no-ballot runway explanation and activation timing. During an empty Proposal
   period, the compact card leads with `No Proposal` while retaining the current
