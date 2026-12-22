@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { CHAMBER_FEATURES } from '../js/core/chamber-features.mjs';
 import { ETHERLINK_ROLLUP_ADDRESS } from '../js/core/block-story.mjs';
 import { ballotProposal, proposalOperationRows, proposalRace, proposalSupporters, supportPercent } from '../js/core/proposal-race.mjs';
 
@@ -49,6 +50,96 @@ async function loadBrowserModule(relativePath, exposure, globals = {}) {
   });
   new vm.Script(source, { filename: relativePath }).runInContext(context);
   return { api: context.__pollingCheck, context };
+}
+
+async function checkChamberCoverage() {
+  // Require a decision about refresh ownership whenever a new room is added.
+  const shared = {
+    pulse: 'CHAMBER_REFRESH_MS', tezosx: 'CHAMBER_REFRESH_MS', 'staking-chamber': 'MOVES_REFRESH_MS',
+    chamber: 'CHAMBER_PERIOD_REFRESH_MS', 'ledger-flow': 'LEDGER_REFRESH_MS', domains: 'CHAMBER_REFRESH_MS',
+    maxis: 'MAXIS_REFRESH_MS', tezoscrp: 'ARCHIVE_CHECK_MS', ctez: 'CTEZ_REFRESH_MS',
+    history: 'HISTORY_REFRESH_MS', anthology: 'refreshAnthology'
+  };
+  const dedicated = {
+    capital: 'startRefreshTimer', ecosystem: 'startRefreshTimer', minerals: 'startRefreshTimer',
+    metals: 'startRefreshTimer', uranium: 'startRefreshTimer', whales: 'LIVE_REFRESH_MS',
+    leaderboard: 'BAKER_DIRECTORY_REFRESH_MS', tz4: 'MODAL_REFRESH_MS', 'l2-governance': 'CHAMBER_REFRESH_MS',
+    'liquidity-baking': 'LB_LIVE_REFRESH_MS', funding: 'refreshCommunityFunding',
+    health: 'CHAMBER_REFRESH_INTERVAL', my: 'ACTIVE_VIEW_REFRESH_MS'
+  };
+  assert.deepEqual([...Object.keys(shared), ...Object.keys(dedicated), 'chambers'].sort(), Object.keys(CHAMBER_FEATURES).sort());
+  for (const [id, room] of Object.entries(CHAMBER_FEATURES)) {
+    const source = await fs.readFile(new URL('js/core/' + room.modulePath, ROOT), 'utf8');
+    if (id === 'chambers') {
+      assert.match(source, /openStandaloneDirectory[\s\S]*initLazyChamberLaunchers\(\)/);
+      assert.match(source, /directoryClocks.set\(entryId, startChamberPolling\([\s\S]*?rect.bottom > 0 && rect.top < innerHeight[\s\S]*?refresh: module.refreshChamberPreview/);
+      assert.match(source, /for \(const stop of directoryClocks.values\(\)\) stop\(\)/);
+      continue;
+    }
+    assert.match(source, /quietly(SyncHtml|SyncElement|Mutate)\(/, id + ' needs quiet reconciliation');
+    assert(source.includes(shared[id] || dedicated[id]), id + ' lost its refresh path');
+    if (shared[id]) {
+      assert.match(source, /startChamberPolling\(\{/, id + ' must use the visible-room clock');
+      assert.match(source, /isCurrent\(\)/, id + ' must check the result is still current');
+    } else {
+      assert.match(source, /setInterval\(/, id);
+      assert.match(source, /document\.(visibilityState|hidden)/, id);
+      assert.match(source, /visibilitychange/, id + ' needs a visibility catch-up');
+    }
+  }
+  const reading = await fs.readFile(new URL('js/ui/chamber-reading.js', ROOT), 'utf8');
+  const settle = reading.slice(reading.indexOf('function settleChangedValues'), reading.indexOf('function stopValueSettles'));
+  assert.match(reading, /prefers-reduced-motion: reduce/);
+  assert.match(settle, /quietMotion.matches/);
+  assert.match(settle, /value === old/);
+  assert.match(settle, /chamber-value-settle/);
+  assert.doesNotMatch(settle, /opacity:|transform:|innerHTML|scrollIntoView|\.focus\(/);
+}
+
+async function checkChamberClock() {
+  const document = new EventTarget();
+  const timers = new Set();
+  const window = {
+    setInterval(fn, ms) { assert.equal(ms, 60000); timers.add(fn); return fn; },
+    clearInterval(fn) { timers.delete(fn); }
+  };
+  function visibility(state) {
+    document.visibilityState = state;
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+  visibility('hidden');
+  const { api } = await loadBrowserModule('js/core/chamber-polling.js', 'startChamberPolling', { document, window });
+  const requests = [];
+  let release;
+  const stop = api.startChamberPolling({
+    intervalMs: 60000, immediate: true, isOpen: () => true,
+    refresh({ isCurrent }) {
+      requests.push(isCurrent);
+      return new Promise(resolve => { release = resolve; });
+    }
+  });
+  assert.equal(timers.size + requests.length, 0, 'hidden at open');
+  visibility('visible');
+  assert.equal(timers.size, 1);
+  assert.equal(requests[0](), true);
+  await [...timers][0]();
+  assert.equal(requests.length, 1, 'never overlap an in-flight check');
+  for (let index = 0; index < 2; index++) {
+    visibility('hidden');
+    assert.equal(timers.size, 0);
+    visibility('visible');
+    assert.equal(requests[0](), false, 'never publish an old generation');
+  }
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests.length, 2, 'coalesce visibility changes into one catch-up');
+  assert.equal(requests[1](), true);
+  stop();
+  assert.equal(requests[1](), false, 'close invalidates outstanding reads');
+  release();
+  visibility('visible');
+  assert.equal(timers.size, 0);
+  assert.equal(requests.length, 2);
 }
 
 function block(level, hash = `B${level}`) {
@@ -553,6 +644,67 @@ async function checkSnapshotProjectionReceiptBinding() {
   }
 }
 
+async function checkSnapshotRevalidationAge() {
+  for (const name of ['Capital', 'Ecosystem', 'Minerals', 'Metals', 'Uranium']) {
+    const key = name.toLowerCase();
+    const receipt = key === 'minerals' ? 'fullSnapshot' : 'source';
+    const prefix = key === 'ecosystem' ? '' : name;
+    let now = Date.parse('2026-09-02T12:00:00Z');
+    let generation = 1;
+    let reserialized = false;
+    const checks = [];
+    const reads = [];
+    const document = { visibilityState: 'visible', getElementById: () => null };
+    const { api, context } = await loadBrowserModule(`js/features/${key}-chamber.js`,
+      `entry: refresh${name}Entry, room: refresh${name}Chamber, interval: DEFAULT_REFRESH_MS`, {
+        document, Date: class extends Date { static now() { return now; } },
+        versionedAsset: String, createChamberSnapshotCache: () => ({})
+      });
+    context[`fetch${prefix}EntrySummary`] = async () => {
+      checks.push(generation);
+      return { [receipt]: {
+        generatedAt: new Date(generation * 60_000).toISOString(),
+        contentHash: String(generation).repeat(64),
+        fileSha256: reserialized ? 'f'.repeat(64) : String(generation).repeat(64)
+      } };
+    };
+    let hide = false;
+    context[`fetch${prefix}Snapshot`] = async summary => {
+      reads.push(Number(summary[receipt].contentHash[0]));
+      if (hide) document.visibilityState = 'hidden';
+      return summary[receipt];
+    };
+    context.updateEntry = () => {};
+    context[`sync${name}Freshness`] = () => {};
+    await api.entry();
+    assert.deepEqual(reads, [], name + ' must defer the full artifact until open');
+    await api.room({ initial: true });
+    assert.deepEqual(checks, [1], name + ' should reuse a recent launcher on first open');
+    vm.runInContext('lastSnapshot = null', context);
+    now += api.interval;
+    generation++;
+    assert.equal((await api.room({ initial: true })).contentHash, '2'.repeat(64),
+      name + ' should check an expired launcher before reading the latest full artifact');
+
+    for (const [elapsed, change] of [[10, 'none'], [api.interval, 'none'], [api.interval, 'publication'], [api.interval, 'bytes']]) {
+      hide = true;
+      generation++;
+      const shown = await api.room();
+      assert.equal(shown.contentHash, String(generation - 1).repeat(64), name + ' should queue a result received while hidden');
+      const checkCount = checks.length;
+      const readCount = reads.length;
+      hide = false;
+      if (change === 'publication') generation++;
+      if (change === 'bytes') reserialized = true;
+      now += elapsed;
+      document.visibilityState = 'visible';
+      assert.equal((await api.room()).contentHash, String(generation).repeat(64), name + ' must catch up to the latest verified publication');
+      assert.equal(checks.length - checkCount, Number(elapsed >= api.interval), name + ' should only recheck an expired queued result');
+      assert.equal(reads.length - readCount, Number(change !== 'none'), name + ' must only reuse an exact queued artifact');
+    }
+  }
+}
+
 async function checkConcurrentHistoryReceipts() {
   let now = Date.parse('2026-09-02T12:34:56.789Z');
   class Clock extends Date {
@@ -904,6 +1056,8 @@ async function checkRollupReadings() {
   assert.equal(api.trendDelta(api.normalizeChartRows(descending)).pct, 10);
 }
 
+await checkChamberCoverage();
+await checkChamberClock();
 await checkBallotCoverage();
 await checkVoterAvailability();
 await checkPulseReadings();
@@ -922,4 +1076,5 @@ await checkLiquidityBakingRecentSwitcherSummary();
 await checkMissingChamberSignals();
 await checkTz4PagedAndIncrementalHistory();
 await checkSnapshotProjectionReceiptBinding();
+await checkSnapshotRevalidationAge();
 console.log('chamber polling checks passed');

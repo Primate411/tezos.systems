@@ -64,6 +64,7 @@ let currentCategory = 'all';
 let currentApp = '';
 let lastSnapshot = null;
 let lastEntrySummary = null;
+let entryCheckedAt = 0;
 let lastRefreshError = '';
 let savedSnapshot = false;
 let openEpoch = 0;
@@ -248,14 +249,17 @@ function ecosystemSnapshotHash(summary) {
 }
 
 async function resolveEcosystemSnapshotRefresh() {
+    const checkedAt = Date.now();
+    const queued = pendingSnapshotRefresh;
+    if (queued && checkedAt - queued.checkedAt < refreshInterval()) return queued;
     let summary = lastEntrySummary;
 
-    if (lastSnapshot || !summary || lastRefreshError) {
+    if (lastSnapshot || !summary || lastRefreshError || checkedAt - entryCheckedAt >= refreshInterval()) {
         try {
             summary = await fetchEntrySummary();
             lastEntrySummary = summary;
         } catch (error) {
-            if (lastSnapshot) throw error;
+            if (lastSnapshot || summary) throw error;
             console.warn('Ecosystem Activity summary poll failed during open; trying the complete snapshot:', error);
             summary = null;
         }
@@ -264,7 +268,7 @@ async function resolveEcosystemSnapshotRefresh() {
     const projectedHash = ecosystemSnapshotHash(summary);
     const loadedHash = String(lastSnapshot?.contentHash || '').toLowerCase();
     if (lastSnapshot && projectedHash && projectedHash === loadedHash) {
-        return { snapshot: lastSnapshot, changed: false };
+        return { snapshot: lastSnapshot, changed: false, checkedAt };
     }
     if (lastSnapshot && projectedHash) {
         const projectedAt = Date.parse(summary?.source?.generatedAt || summary?.generatedAt || '');
@@ -274,7 +278,13 @@ async function resolveEcosystemSnapshotRefresh() {
         }
     }
 
-    return { snapshot: await fetchSnapshot(summary), changed: true };
+    // After a long absence recheck the projection. Reuse the verified bytes
+    // only if both receipts still identify the queued publication.
+    const fileSha256 = summary?.source?.fileSha256;
+    if (fileSha256 && fileSha256 === queued?.fileSha256 && projectedHash === queued.snapshot.contentHash) {
+        return { ...queued, checkedAt };
+    }
+    return { snapshot: await fetchSnapshot(summary), changed: true, fileSha256, checkedAt };
 }
 
 function ensureEcosystemCss() {
@@ -1042,6 +1052,7 @@ async function refreshEcosystemEntry({ quiet = true } = {}) {
             return lastSnapshot || lastEntrySummary;
         }
         lastEntrySummary = summary;
+        entryCheckedAt = Date.now();
         entryRefreshDeferred = false;
         if (!lastSnapshot) updateEntry(summary, { quiet });
         return lastSnapshot || summary;
@@ -1091,7 +1102,7 @@ async function refreshEcosystemChamber({ quiet = true, initial = false } = {}) {
     chamberRefreshWork = (async () => {
         try {
             const hadRefreshError = Boolean(lastRefreshError);
-            const result = pendingSnapshotRefresh || await resolveEcosystemSnapshotRefresh();
+            const result = await resolveEcosystemSnapshotRefresh();
             const { snapshot, changed } = result;
             if (!mayRender()) {
                 pendingSnapshotRefresh = result;
@@ -1211,3 +1222,5 @@ export function initEcosystemChamber() {
     else if (document.visibilityState === 'visible') refreshEcosystemEntry({ quiet: false });
     else entryRefreshDeferred = true;
 }
+
+export { refreshEcosystemEntry as refreshChamberPreview };

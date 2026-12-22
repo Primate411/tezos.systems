@@ -5,6 +5,12 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-22',
+        entries: [
+            { type: '📊', text: 'Open Chambers now check for new data at different intervals. Changed numbers settle gently while your scroll position, filters and selection stay in place.' }
+        ]
+    },
+    {
         date: '2026-12-21',
         entries: [
             { type: '🗳️', text: 'L1 Governance checks votes every 15 seconds while open. See the latest upvote at the top and expand older votes without a second scrollbar.' },

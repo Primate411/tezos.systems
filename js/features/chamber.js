@@ -17,6 +17,7 @@ import { escapeHtml, formatFreshnessStamp, formatLiveCountdown, matchesTextQuery
 import { ballotProposal, proposalInfo, proposalRace, supportPercent } from '../core/proposal-race.mjs';
 import { showProposalRace } from './governance-proposals.js';
 import { quietlyMutate, quietlySyncElement, quietlySyncHtml } from '../core/quiet-refresh.js';
+import { startChamberPolling } from '../core/chamber-polling.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 import { API_URLS } from '../core/config.js';
@@ -29,7 +30,8 @@ const HISTORY_CONTEXT_ROWS = 20;
 const CHAMBER_ENTRY_REFRESH_MS = 60000;
 const CHAMBER_LIVE_REFRESH_MS = 15000;
 const BALLOT_PREVIEW_SIZE = 6;
-let stopLiveBallots;
+const CHAMBER_PERIOD_REFRESH_MS = 60_000;
+let stopPeriodPolling;
 const CHAMBER_MARK_SVG = '<svg class="chamber-entry-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M12 25h40M18 25v25M30 25v25M42 25v25M14 50h36M10 56h44M32 8l22 12H10L32 8Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const LIVE_PROPOSAL_CONTEXT = [
     {
@@ -43,7 +45,6 @@ const LIVE_PROPOSAL_CONTEXT = [
     }
 ];
 
-let stopProposalRace;
 let _chamberEntryTimer = null;
 let _chamberEntryVisibilityWired = false;
 let _chamberEntryRefreshInFlight = false;
@@ -240,7 +241,7 @@ async function fetchChamberData(epochIndex, periodIndex = null) {
         return { ...data, isLive: false, isLiveVote: false, currentPeriod: null };
     }
     if (epochIndex && epochIndex === _latestEpochIndex) epochIndex = null;
-    if (epochIndex && _chamberCache[epochIndex]?.voters && _chamberCache[epochIndex]?.previousVoters && (Date.now() - _chamberCacheTime[epochIndex]) < CACHE_TTL) {
+    if (epochIndex && !_chamberCache[epochIndex]?.isLive && _chamberCache[epochIndex]?.voters && _chamberCache[epochIndex]?.previousVoters && (Date.now() - _chamberCacheTime[epochIndex]) < CACHE_TTL) {
         _currentEpochIndex = epochIndex;
         return _chamberCache[epochIndex];
     }
@@ -512,7 +513,7 @@ function withActiveProposalName(protocols, report) {
 
 function renderPipeline(epoch, isLive) {
     const periodMap = {};
-    (epoch.periods || []).forEach(p => { periodMap[p.kind] = p; });
+    (epoch.periods || []).forEach(p => { periodMap[normalizedGovernanceStage(p.kind)] = p; });
     
     return STAGES.map((stage, i) => {
         const period = periodMap[stage.key];
@@ -1166,6 +1167,91 @@ function syncLiveBallotStats(root, data) {
     }
 }
 
+function currentPeriodButton() {
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'current-vote-toggle';
+    open.textContent = 'View current period';
+    open.onclick = () => navigateEpoch(0);
+    return open;
+}
+
+function markQuietPeriodClosed(root, data) {
+    const ended = `${periodTitle(data.currentPeriod.kind)} closed`;
+    quietlyMutate(root, () => {
+        const label = (selector, text) => {
+            const node = root.querySelector(selector);
+            if (node) node.textContent = text;
+        };
+        label('.chamber-badge', ended);
+        label('.chamber-system-strip span:last-child', 'Period closed');
+        label('.epoch-nav-label', `Epoch ${data.epoch.index}`);
+        label('.chamber-reading-copy p', ended);
+        label('.chamber-reading-note', 'This view preserves the previous period and its ballot history.');
+        label('.governance-phase-main .feature-kicker', 'Governance clock');
+        root.querySelectorAll('[data-live-countdown]').forEach(node => node.removeAttribute('data-live-countdown'));
+        label('.governance-phase-main strong', ended);
+        root.querySelector('.governance-phase-main p').replaceChildren(currentPeriodButton());
+        root.querySelector('.governance-phase-step.active')?.classList.replace('active', 'complete');
+        label('.chamber-now-kicker', 'Previous period');
+        label('.chamber-now-main p', 'The period has ended. Open the current period to see what followed.');
+        label('.chamber-now-card:first-child span', 'Previous state');
+        label('.chamber-now-card:first-child small', 'Closed');
+        label('.chamber-now-card:nth-child(2) span', 'Next milestone');
+        label('.chamber-now-card:nth-child(2) strong', 'See current period');
+        label('.chamber-now-card:nth-child(2) small', 'Timing may have changed');
+        label('.chamber-now-watch span', 'Previous watch list');
+        label('.chamber-intel-lede', ended);
+        label('.chamber-intel-grid > div:last-child span', 'Previous period');
+        label('.chamber-intel-grid > div:last-child small', 'Closed');
+        label('.gauge-context-meta', 'Recorded ballot result');
+        label('.chamber-stage.active .stage-status', 'Closed');
+        root.querySelector('.chamber-stage.active .stage-pulse')?.remove();
+        root.querySelector('.chamber-stage.active')?.classList.replace('active', 'completed');
+        label('.chamber-historical-note', ended);
+    });
+}
+
+// Cooldown and Adoption can move the estimated end time, but cannot add
+// ballots. Keep the completed ledger and the reader's filters untouched.
+function startQuietPeriod(root, data) {
+    const hero = root.querySelector('#governance-phase-hero');
+    const stop = startChamberPolling({
+        intervalMs: CHAMBER_PERIOD_REFRESH_MS,
+        isOpen: () => hero.closest('#chamber-modal.active'),
+        async refresh({ isCurrent }) {
+            const period = await fetchCurrentVotingPeriod({ force: true }).catch(() => null);
+            if (!isCurrent()) return;
+            const previous = data.currentPeriod;
+            const same = isSamePeriod(period, previous);
+            if (!period?.status || !Number.isInteger(period.epoch) || period.index < previous.index || period.epoch < previous.epoch
+                || (same && (period.epoch !== previous.epoch || normalizedGovernanceStage(period.kind) !== normalizedGovernanceStage(previous.kind)))
+                || (same && period.status === 'active' && !period.endTime)) {
+                quietlySyncHtml(hero.querySelector('.feature-kicker'), 'Period check delayed');
+                return;
+            }
+            if (!same || period.status !== 'active') {
+                stop();
+                markQuietPeriodClosed(root, data);
+                return;
+            }
+            const stage = data.epoch.periods?.find(item => isSamePeriod(item, period));
+            if (period.endTime === previous.endTime && (!stage || stage.endTime === period.endTime)) {
+                const kicker = hero.querySelector('.feature-kicker');
+                if (kicker.textContent !== 'Governance clock') quietlySyncHtml(kicker, 'Governance clock');
+                return;
+            }
+            data.currentPeriod = period;
+            if (stage) stage.endTime = period.endTime;
+            quietlySyncElement(hero, renderGovernancePhaseHero(data));
+            quietlySyncElement(root.querySelector('#chamber-now-panel'), renderGovernanceNow(data));
+            quietlySyncElement(root.querySelector('#chamber-proposal-intel'), renderProposalIntel(data));
+            quietlySyncHtml(root.querySelector('.chamber-pipeline'), renderPipeline(data.epoch, true));
+        }
+    });
+    return stop;
+}
+
 function startLiveBallots(root, data) {
     const panel = root.querySelector('.chamber-live-ballots');
     const list = panel.querySelector('.current-vote-list');
@@ -1230,12 +1316,7 @@ function startLiveBallots(root, data) {
                     }
                     const timing = root.querySelector('#chamber-proposal-intel .chamber-intel-grid > div:last-child small');
                     if (timing) timing.textContent = ended;
-                    const open = document.createElement('button');
-                    open.type = 'button';
-                    open.className = 'current-vote-toggle';
-                    open.textContent = 'View current period';
-                    open.onclick = () => navigateEpoch(0);
-                    panel.querySelector('.current-vote-context').replaceChildren(open);
+                    panel.querySelector('.current-vote-context').replaceChildren(currentPeriodButton());
                 });
                 return;
             }
@@ -2164,10 +2245,8 @@ function renderChamber(data, container) {
     const processHtml = renderGovernanceProcess(epoch, { compact: true });
     const pipelineHtml = `<div class="chamber-pipeline ${isLiveVote ? 'chamber-pipeline-compact' : ''}">${renderPipeline(epoch, isLive)}</div>`;
 
-    stopLiveBallots?.();
-    stopLiveBallots = null;
-    stopProposalRace?.();
-    stopProposalRace = null;
+    stopPeriodPolling?.();
+    stopPeriodPolling = null;
     const overview = data.race ? `
         <div id="chamber-proposals"></div>
         ${processHtml}
@@ -2194,11 +2273,16 @@ function renderChamber(data, container) {
     `;
     
     if (data.race) {
-        stopProposalRace = showProposalRace(container.querySelector('#chamber-proposals'), data.race,
+        stopPeriodPolling = showProposalRace(container.querySelector('#chamber-proposals'), data.race,
             path => fetchJson(`${TZKT}/${path}`), CHAMBER_LIVE_REFRESH_MS, () => navigateEpoch(0));
     }
-    if (isLiveVote) stopLiveBallots = startLiveBallots(container, data);
-    else hydrateCurrentStageVoteOrder(data);
+    if (isLiveVote) stopPeriodPolling = startLiveBallots(container, data);
+    else {
+        if (isLive && !data.race && ['testing', 'cooldown', 'adoption'].includes(currentPeriod?.kind)) {
+            stopPeriodPolling = startQuietPeriod(container, data);
+        }
+        hydrateCurrentStageVoteOrder(data);
+    }
     hydrateHistoricalComparison(data);
     hydrateChronologicalVoteLog(data);
     initChamberShare(data);
@@ -2295,10 +2379,8 @@ async function navigateEpoch(direction, periodIndex = null) {
     const body = document.querySelector('#chamber-modal.active .chamber-body');
     if (!body) return;
     
-    stopLiveBallots?.();
-    stopLiveBallots = null;
-    stopProposalRace?.();
-    stopProposalRace = null;
+    stopPeriodPolling?.();
+    stopPeriodPolling = null;
     body.innerHTML = `<div class="chamber-loading"><div class="chamber-pending-context"><span>Tezos Systems</span><b aria-hidden="true">/</b><strong>L1 Governance</strong></div><div class="chamber-loading-text">Preheating Epoch ${escapeHtml(String(newIndex))}</div><div class="chamber-loading-subtext">The Chamber frame stays here while its vote ledger changes.</div><div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div></div>`;
     
     const data = await fetchChamberData(newIndex, periodIndex);
@@ -2402,10 +2484,8 @@ export async function openChamber({ isCurrent = () => true } = {}) {
 export function closeChamber() {
     const overlay = document.getElementById('chamber-modal');
     if (!requestChamberClose(overlay)) return;
-    stopLiveBallots?.();
-    stopLiveBallots = null;
-    stopProposalRace?.();
-    stopProposalRace = null;
+    stopPeriodPolling?.();
+    stopPeriodPolling = null;
     if (overlay) {
         overlay.classList.remove('active');
         deactivateChamberDialog(overlay);

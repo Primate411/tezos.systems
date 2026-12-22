@@ -64,6 +64,7 @@ let currentView = 'assay';
 let currentMetal = 'XAU';
 let lastSnapshot = null;
 let lastEntrySummary = null;
+let entryCheckedAt = 0;
 let lastRefreshError = '';
 let savedSnapshot = false;
 let openEpoch = 0;
@@ -368,14 +369,17 @@ function metalsSnapshotHash(summary) {
 }
 
 async function resolveMetalsSnapshotRefresh() {
+    const checkedAt = Date.now();
+    const queued = pendingSnapshotRefresh;
+    if (queued && checkedAt - queued.checkedAt < refreshInterval()) return queued;
     let summary = lastEntrySummary;
 
-    if (lastSnapshot || !summary || lastRefreshError) {
+    if (lastSnapshot || !summary || lastRefreshError || checkedAt - entryCheckedAt >= refreshInterval()) {
         try {
             summary = await fetchMetalsEntrySummary();
             lastEntrySummary = summary;
         } catch (error) {
-            if (lastSnapshot) throw error;
+            if (lastSnapshot || summary) throw error;
             console.warn('Metals summary poll failed during open; trying the complete snapshot:', error);
             summary = null;
         }
@@ -384,7 +388,7 @@ async function resolveMetalsSnapshotRefresh() {
     const projectedHash = metalsSnapshotHash(summary);
     const loadedHash = String(lastSnapshot?.contentHash || '').toLowerCase();
     if (lastSnapshot && projectedHash && projectedHash === loadedHash) {
-        return { snapshot: lastSnapshot, changed: false };
+        return { snapshot: lastSnapshot, changed: false, checkedAt };
     }
     if (lastSnapshot && projectedHash) {
         const projectedAt = Date.parse(summary?.source?.generatedAt || summary?.generatedAt || '');
@@ -394,7 +398,13 @@ async function resolveMetalsSnapshotRefresh() {
         }
     }
 
-    return { snapshot: await fetchMetalsSnapshot(summary), changed: true };
+    // After a long absence recheck the projection. Reuse the verified bytes
+    // only if both receipts still identify the queued publication.
+    const fileSha256 = summary?.source?.fileSha256;
+    if (fileSha256 && fileSha256 === queued?.fileSha256 && projectedHash === queued.snapshot.contentHash) {
+        return { ...queued, checkedAt };
+    }
+    return { snapshot: await fetchMetalsSnapshot(summary), changed: true, fileSha256, checkedAt };
 }
 
 function corePicture(className = '') {
@@ -980,6 +990,7 @@ async function refreshMetalsEntry({ quiet = true } = {}) {
             return lastSnapshot || lastEntrySummary;
         }
         lastEntrySummary = summary;
+        entryCheckedAt = Date.now();
         entryRefreshDeferred = false;
         const snapshotAt = Date.parse(lastSnapshot?.generatedAt || '');
         const summaryAt = Date.parse(summary.generatedAt || '');
@@ -1011,7 +1022,7 @@ async function refreshMetalsChamber({ quiet = true, initial = false } = {}) {
     chamberRefreshWork = (async () => {
         try {
             const hadRefreshError = Boolean(lastRefreshError);
-            const result = pendingSnapshotRefresh || await resolveMetalsSnapshotRefresh();
+            const result = await resolveMetalsSnapshotRefresh();
             const { snapshot, changed } = result;
             if (!mayRender()) {
                 pendingSnapshotRefresh = result;

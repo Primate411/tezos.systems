@@ -4308,12 +4308,18 @@
 }
 
 [data-quiet-refresh-settled="true"].chamber-anim-fade,
-[data-quiet-refresh-settled="true"] .chamber-anim-fade {
+[data-quiet-refresh-settled="true"] .chamber-anim-fade,
+[data-quiet-refresh-settled="true"] :is(.maxis-room-panel, .maxis-podium-place) {
     opacity: 1 !important;
     transform: none !important;
     animation: none !important;
 }
 
+/* Keep digits aligned and prevent fresh rows from replaying a slide under the reader. */
+:is(.chamber-content, #my-tezos-drawer) :is(strong, b, output, [class*="value"], [class*="number"]) {
+    font-variant-numeric: tabular-nums;
+}
+#health-recent-block-list .lb-row-new,
 [data-quiet-refresh-settled="true"] .whale-tx-new,
 [data-quiet-refresh-settled="true"] .lb-row-new,
 [data-quiet-refresh-settled="true"] .is-milestone-arriving,

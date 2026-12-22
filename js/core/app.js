@@ -6,8 +6,9 @@ import { publishDashboardContinuity } from './chain-continuity.js';
 
 import './tzkt-throttle.js';
 import { beginLoadIntent, scheduleViewportLoad } from './load-priority.js';
-import { renderChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberVerdict, startChamberReading, stopChamberReading } from '../ui/chamber-reading.js';
 import { initShellLifecycle } from './shell-lifecycle.js';
+import { startChamberPolling } from './chamber-polling.js';
 import { CHAMBER_FEATURES } from './chamber-features.mjs';
 import { fetchAllStats, fetchHeroStats, fetchHistoricalDataReceipt, checkApiHealth, fetchWithDeadline, fetchWithRetry } from './api.js';
 import {
@@ -1609,6 +1610,7 @@ function initMyTezosButton() {
                     target?.focus({ preventScroll: true });
                 });
             }
+            startChamberReading(drawer);
             drawerWasOpen = true;
             if (!wasOpen) window.dispatchEvent(new CustomEvent('my-tezos-drawer-opened'));
             return;
@@ -1627,6 +1629,7 @@ function initMyTezosButton() {
             window.requestAnimationFrame(() => restoreTarget.focus({ preventScroll: true }));
         }
         drawerFocusedBeforeOpen = null;
+        if (wasOpen) stopChamberReading(drawer);
         drawerWasOpen = false;
         if (wasOpen) window.dispatchEvent(new CustomEvent('my-tezos-drawer-closed'));
     }
@@ -1834,6 +1837,7 @@ function loadChamberFeature(entryId, { initialize = true } = {}) {
         _initializedChamberModules.add(entryId);
         try {
             initStaticChamberEntry(entryId, () => module[config.init]?.());
+            watchDirectoryPreview(entryId, module);
         } catch (error) {
             _initializedChamberModules.delete(entryId);
             throw error;
@@ -2584,7 +2588,7 @@ function renderProtocolAlphabetMarch(protocols = [], currentProtocol = null) {
     const letters = Array.from({ length: 26 }, (_, index) => String.fromCharCode(65 + index));
     const remaining = Math.max(0, 90 - currentLetter.charCodeAt(0));
 
-    root.innerHTML = `
+    quietlySyncHtml(root, `
         <div class="protocol-alphabet-row" aria-label="Protocol alphabet march">
             ${letters.map((letter) => {
                 const classes = ['protocol-alphabet-letter'];
@@ -2595,7 +2599,7 @@ function renderProtocolAlphabetMarch(protocols = [], currentProtocol = null) {
             }).join('<span class="protocol-alphabet-dot" aria-hidden="true">·</span>')}
         </div>
         <p>${remaining} letter${remaining === 1 ? '' : 's'} left in this alphabet. The chain will outlive it.</p>
-    `;
+    `);
 }
 
 function anthologyChapterSearchText(protocol) {
@@ -2743,7 +2747,7 @@ async function renderProtocolAnthologyBoard(protocols, currentProtocol = null) {
     const current = currentProtocol
         ? enriched.find((protocol) => protocol.name === currentProtocol.name) || currentProtocol
         : enriched.find((protocol) => protocol.isCurrent) || enriched[enriched.length - 1];
-    renderProtocolAlphabetMarch(enriched, current);
+
     const debated = enriched.filter((protocol) => protocol.debate || protocol.contention || protocol.history);
     const chapterCount = countProtocolUpgrades(enriched);
     const eras = [];
@@ -2761,6 +2765,9 @@ async function renderProtocolAnthologyBoard(protocols, currentProtocol = null) {
         protocol.date,
         protocol.headline,
         protocol.history?.title,
+        protocol.isCurrent,
+        protocol.changes,
+        anthologyChapterSearchText(protocol),
         Boolean(protocol.history?.sections?.length),
         Boolean(protocol.debate || protocol.contention)
     ]));
@@ -2838,7 +2845,18 @@ async function renderProtocolAnthologyBoard(protocols, currentProtocol = null) {
             <p class="protocol-anthology-library-status" role="status" aria-live="polite"></p>
         </div>
     `;
-    quietlySyncHtml(board, html);
+    const filter = board.querySelector('[data-anthology-filter].is-active')?.dataset.anthologyFilter || 'all';
+    renderProtocolAlphabetMarch(enriched, current);
+    quietlyMutate(board, () => {
+        quietlySyncHtml(board, html);
+        for (const button of board.querySelectorAll('[data-anthology-lens], [data-anthology-filter]')) {
+            const active = button.dataset.anthologyFilter === filter
+                || Boolean(board.dataset.anthologyLens && button.dataset.anthologyLens === board.dataset.anthologyLens);
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-pressed', String(active));
+        }
+        applyAnthologyLibraryFilters(board);
+    });
     board.dataset.anthologySignature = signature;
 
     if (!board.dataset.protocolAnthologyWired) {
@@ -2900,7 +2918,7 @@ function updateProtocolHistoryEntryCard(protocols = getKnownProtocols()) {
     const currentEl = card.querySelector('#protocol-history-entry-current');
     if (currentEl) currentEl.textContent = currentName;
     const railEl = card.querySelector('#protocol-history-entry-rail');
-    if (railEl) railEl.innerHTML = buildProtocolEntryRail(list);
+    if (railEl) quietlySyncHtml(railEl, buildProtocolEntryRail(list));
 
     card.dataset.updatedLabel = `Current chapter: ${currentName}`;
     const description = card.querySelector('#protocol-history-entry-description');
@@ -5435,7 +5453,7 @@ function handleVisibilityChange() {
 /**
  * Render protocol timeline from data (used for both cached and fresh)
  */
-function renderProtocolTimeline(protocols) {
+function renderProtocolTimeline(protocols, { quiet = false } = {}) {
     if (!Array.isArray(protocols) || !protocols.length) return;
     const previousUpgradeCount = Number(state.currentStats?.upgradeCount ?? state.currentStats?.protocolCount);
     const previousProtocolName = state.currentStats?.currentProtocolName
@@ -5466,7 +5484,7 @@ function renderProtocolTimeline(protocols) {
             && upgradeCount > previousUpgradeCount
             && previousProtocolName
             && previousProtocolName !== currentProtocol.name;
-        if (activatedInSession) {
+        if (activatedInSession && !quiet) {
             triggerProtocolActivationCeremony(previousProtocolName, currentProtocol.name, upgradeCount);
             ensureAppFeature('moments').then(() => checkMoments?.(
                 { upgradeCount: previousUpgradeCount, currentProtocolName: previousProtocolName },
@@ -6417,6 +6435,26 @@ function showProtocolHistoryModal(history, protocolName, { opener = null, protoc
 }
 
 let protocolHistoryChamberCloseTimer = null;
+let stopAnthologyPolling;
+
+async function refreshAnthology({ isCurrent }) {
+    const status = document.querySelector('.protocol-anthology-library-status');
+    try {
+        const protocols = await fetchProtocols({ revalidate: true });
+        const lore = await loadDataAsset('protocolData');
+        if (!isCurrent()) return;
+        const previous = getKnownProtocols();
+        if (protocols.length < previous.length) throw new Error('Incomplete adoption history');
+        if (status) status.textContent = '';
+        if (JSON.stringify(protocols) === JSON.stringify(previous)
+            && JSON.stringify(lore) === JSON.stringify(_protocolDataCache)) return;
+        _protocolDataCache = lore;
+        saveProtocols(protocols);
+        renderProtocolTimeline(protocols, { quiet: true });
+    } catch {
+        if (isCurrent() && status) status.textContent = 'Update delayed · showing the last archive';
+    }
+}
 
 async function ensureProtocolAnthologyCss() {
     try {
@@ -6583,6 +6621,7 @@ export function closeProtocolHistoryChamber() {
     const overlay = document.getElementById('protocol-history-chamber-modal');
     if (!overlay) return;
     if (!requestChamberClose(overlay)) return;
+    stopAnthologyPolling?.();
     overlay.classList.remove('active');
     deactivateChamberDialog(overlay);
     window.clearTimeout(protocolHistoryChamberCloseTimer);
@@ -6604,17 +6643,25 @@ async function openProtocolHistoryChamber({ isCurrent = () => true } = {}) {
         label: 'Protocol Anthology Chamber',
         lockScroll: true
     });
+    stopAnthologyPolling?.();
     const cachedProtocols = getKnownProtocols();
+    const isOpen = () => overlay.isConnected && overlay.classList.contains('active');
+    const poll = immediate => startChamberPolling({
+        intervalMs: 30 * 60_000, isOpen, refresh: refreshAnthology, immediate
+    });
     if (cachedProtocols.length) {
         renderProtocolTimeline(cachedProtocols);
+        stopAnthologyPolling = poll(true);
         await initProtocolShare();
         return;
     }
 
     try {
         const protocols = await fetchProtocols();
+        if (!isOpen() || !isCurrent()) return;
         saveProtocols(protocols);
         renderProtocolTimeline(protocols);
+        stopAnthologyPolling = poll(false);
         await initProtocolShare();
     } catch (error) {
         console.warn('Failed to open Protocol History Chamber:', error);
@@ -6716,6 +6763,25 @@ export async function openStandaloneAnthology({ isCurrent = () => true } = {}) {
     if (protocol) await openProtocolHistoryByName(protocol, { updateRoute: false });
 }
 
+// Only already-hydrated, visible cards opt in. Rooms with their own
+// launcher timers continue to own those reads.
+const directoryClocks = new Map();
+function watchDirectoryPreview(entryId, module) {
+    if (!module?.refreshChamberPreview || directoryClocks.has(entryId)
+        || document.documentElement.dataset.chamberBoot !== 'chambers') return;
+    const section = document.getElementById('chambers-section');
+    if (!section?.classList.contains('active')) return;
+    directoryClocks.set(entryId, startChamberPolling({
+        intervalMs: module.previewIntervalMs || 5 * 60_000,
+        isOpen() {
+            if (!section.isConnected || !section.classList.contains('active')) return false;
+            const rect = chamberEntryNode(entryId)?.getBoundingClientRect();
+            return rect?.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
+        },
+        refresh: module.refreshChamberPreview
+    }));
+}
+
 export async function openStandaloneDirectory({ isCurrent = () => true } = {}) {
     if (!isCurrent()) return;
     const main = document.getElementById('main-content');
@@ -6815,6 +6881,7 @@ export async function openStandaloneDirectory({ isCurrent = () => true } = {}) {
         section.addEventListener('keydown', navigate, true);
     }
     initLazyChamberLaunchers();
+    for (const id of _initializedChamberModules) watchDirectoryPreview(id, _loadedChamberModules.get(id));
     initDeepLinkAffordances();
     initSectionExplainers();
 }
@@ -6822,6 +6889,8 @@ export async function openStandaloneDirectory({ isCurrent = () => true } = {}) {
 export function closeStandaloneDirectory() {
     const overlay = document.getElementById('chambers-section');
     if (!requestChamberClose(overlay)) return;
+    for (const stop of directoryClocks.values()) stop();
+    directoryClocks.clear();
     overlay?.classList.remove('active');
 }
 
@@ -7605,6 +7674,7 @@ function applyDeepLink() {
         protocolStory?.remove();
         const protocolHistoryChamber = document.getElementById('protocol-history-chamber-modal');
         if (protocolHistoryChamber) {
+            stopAnthologyPolling?.();
             protocolHistoryChamber.classList.remove('active');
             deactivateChamberDialog(protocolHistoryChamber);
             protocolHistoryChamber.remove();

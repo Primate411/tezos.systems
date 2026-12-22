@@ -11,11 +11,14 @@ import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.
 import { versionedAsset } from '../core/asset-version.js';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
 import { fetchGeneratedSnapshot } from '../core/generated-snapshot.js';
+import { startChamberPolling } from '../core/chamber-polling.js';
+import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { escapeHtml, formatUtcDateTime } from '../core/utils.js';
 import { isTezDomainName, normalizeTezDomainName, resolveTezDomainAddress } from '../core/tezos-domains.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 
+const MAXIS_REFRESH_MS = 15 * 60_000;
 const LEGACY_DATA_URL = '/data/maxis-leaders.json';
 const CAREER_DATA_URL = '/data/maxis-careers.json';
 const L2_GOVERNANCE_DATA_URL = '/data/maxis-l2-governance.json';
@@ -104,6 +107,8 @@ const VIEW_META = {
     champions: { icon: '◇', label: 'Champions' }
 };
 
+let stopMaxisPolling = null;
+let lastExperience = '';
 let legacyPromise = null;
 let careerPromise = null;
 let l2GovernancePromise = null;
@@ -116,7 +121,7 @@ let lastCareer = null;
 let lastL2Governance = null;
 let l2GovernanceLoaded = false;
 let lastManifest = null;
-const summaryCache = new Map();
+let summaryCache = new Map();
 const shardCache = new Map();
 const shardRequestCache = new Map();
 let savedBodyOverflow = null;
@@ -136,6 +141,7 @@ const chamberState = {
     lane: null,
     laneByView: { maxis: null, season: null },
     legacy: null,
+    refreshDelayed: false,
     careers: null,
     careerError: '',
     l2Governance: null,
@@ -339,21 +345,14 @@ function recordRankShare(entry, category) {
     }));
 }
 
-async function fetchJson(url, { force = false, quiet = false } = {}) {
-    try {
-        const response = await fetch(url, {
-            cache: force ? 'reload' : 'no-store',
-            headers: { Accept: 'application/json' }
-        });
-        if (!response.ok) throw new Error(`${url} returned HTTP ${response.status}`);
-        return await response.json();
-    } catch (error) {
-        if (quiet) {
-            console.debug('Optional Maxis data unavailable', url, error);
-            return null;
-        }
-        throw error;
-    }
+async function fetchJson(url, { force = false } = {}) {
+    const response = await fetch(url, {
+        cache: force ? 'reload' : 'no-cache',
+        signal: AbortSignal.timeout(20_000),
+        headers: { Accept: 'application/json' }
+    });
+    if (!response.ok) throw new Error(`${url} returned HTTP ${response.status}`);
+    return response.json();
 }
 
 async function verifyPassportShardText(raw, expectedHash, shard) {
@@ -570,24 +569,29 @@ async function loadL2GovernanceData({ force = false } = {}) {
     return request;
 }
 
+async function assertCareerArtifact(artifact) {
+    if (Number(artifact?.schema) !== 1 || artifact?.kind !== 'maxis-governance-careers'
+        || artifact?.coverage?.status !== 'complete' || artifact?.coverage?.absenceMeansZero !== true
+        || !artifact?.records || typeof artifact.records !== 'object') {
+        throw new Error('The Governance career artifact has an unsupported or incomplete schema.');
+    }
+    const { integrity, ...unsigned } = artifact;
+    if (integrity?.algorithm !== 'sha256-stable-json-v1' || !integrity?.contentHash) {
+        throw new Error('The Governance career artifact has no integrity receipt.');
+    }
+    const contentHash = await sha256Text(JSON.stringify(stableJsonValue(unsigned)));
+    if (contentHash !== integrity.contentHash) {
+        throw new Error('The Governance career artifact failed its SHA-256 integrity receipt.');
+    }
+    return artifact;
+}
+
 async function loadCareerData({ force = false } = {}) {
     if (lastCareer && !force) return lastCareer;
     if (careerPromise && !force) return careerPromise;
     careerPromise = fetchJson(CAREER_DATA_URL, { force })
-        .then(async (artifact) => {
-            if (Number(artifact?.schema) !== 1 || artifact?.kind !== 'maxis-governance-careers'
-                || artifact?.coverage?.status !== 'complete' || artifact?.coverage?.absenceMeansZero !== true
-                || !artifact?.records || typeof artifact.records !== 'object') {
-                throw new Error('The Governance career artifact has an unsupported or incomplete schema.');
-            }
-            const { integrity, ...unsigned } = artifact;
-            if (integrity?.algorithm !== 'sha256-stable-json-v1' || !integrity?.contentHash) {
-                throw new Error('The Governance career artifact has no integrity receipt.');
-            }
-            const contentHash = await sha256Text(JSON.stringify(stableJsonValue(unsigned)));
-            if (contentHash !== integrity.contentHash) {
-                throw new Error('The Governance career artifact failed its SHA-256 integrity receipt.');
-            }
+        .then(assertCareerArtifact)
+        .then((artifact) => {
             lastCareer = artifact;
             chamberState.careers = artifact;
             chamberState.careerError = '';
@@ -726,8 +730,8 @@ function normalizedSeasons(manifest, summary = null) {
     });
 }
 
-function seasonById(id = chamberState.seasonId) {
-    const seasons = normalizedSeasons(chamberState.manifest, chamberState.summary);
+function seasonById(id = chamberState.seasonId, { manifest, summary } = chamberState) {
+    const seasons = normalizedSeasons(manifest, summary);
     return seasons.find((season) => season.id === id) || seasons[0];
 }
 
@@ -771,22 +775,22 @@ function assertSeasonSummaryIdentity(summary, season) {
     return summary;
 }
 
-async function loadSeasonSummary(seasonId, { force = false } = {}) {
+async function loadSeasonSummary(seasonId, { force = false, manifest = chamberState.manifest, summaries = summaryCache } = {}) {
     if (!seasonId) return null;
-    const season = seasonById(seasonId);
-    if (!force && summaryCache.has(seasonId)) return assertSeasonSummaryIdentity(summaryCache.get(seasonId), season);
+    const season = seasonById(seasonId, { manifest });
+    if (!force && summaries.has(seasonId)) return assertSeasonSummaryIdentity(summaries.get(seasonId), season);
     const previousSerial = seasonSummaryRequestSerials.get(seasonId) || 0;
     const serial = force ? previousSerial + 1 : previousSerial;
     if (force) seasonSummaryRequestSerials.set(seasonId, serial);
-    const inline = inlineSummaryFor(chamberState.manifest, season);
+    const inline = inlineSummaryFor(manifest, season);
     if (inline) {
         const verified = assertSeasonSummaryIdentity(inline, season);
         if (serial === (seasonSummaryRequestSerials.get(seasonId) || 0)) {
-            summaryCache.set(seasonId, verified);
+            summaries.set(seasonId, verified);
         }
         return verified;
     }
-    const url = summaryUrlFor(chamberState.manifest, season);
+    const url = summaryUrlFor(manifest, season);
     if (!url) return null;
     const summary = await fetchJson(url, { force });
     if (!summary || typeof summary !== 'object') {
@@ -794,7 +798,7 @@ async function loadSeasonSummary(seasonId, { force = false } = {}) {
     }
     const verified = assertSeasonSummaryIdentity(summary, season);
     if (serial === (seasonSummaryRequestSerials.get(seasonId) || 0)) {
-        summaryCache.set(seasonId, verified);
+        summaries.set(seasonId, verified);
     }
     return verified;
 }
@@ -1139,7 +1143,7 @@ function renderSeasonSelector() {
             <div class="maxis-season-menu" id="maxis-season-menu" role="menu" aria-label="Protocol seasons">
                 <div class="maxis-season-menu-head"><span>Protocol seasons</span><strong>${seasons.length}</strong></div>
                 ${seasons.map((season) => `
-                    <button class="maxis-season-option" type="button" role="menuitemradio" tabindex="${season.id === selected?.id ? '0' : '-1'}" aria-checked="${season.id === selected?.id ? 'true' : 'false'}" data-maxis-season="${escapeHtml(season.id)}">
+                    <button class="maxis-season-option" type="button" role="menuitemradio" tabindex="${season.id === selected?.id ? '0' : '-1'}" aria-checked="${season.id === selected?.id ? 'true' : 'false'}" data-maxis-season="${escapeHtml(season.id)}" data-quiet-key="season-${escapeHtml(season.id)}">
                         <span class="maxis-season-seal">${escapeHtml(seasonNumberLabel(season))}</span>
                         <span class="maxis-season-option-copy"><strong>${escapeHtml(season.protocol)}</strong><small>${escapeHtml(seasonEndCopy(season, { compact: true }))}</small></span>
                         <span class="maxis-season-option-state">${escapeHtml(season.isCurrent ? 'live' : season.status)}</span>
@@ -1348,7 +1352,7 @@ function renderRowMenuToggle(entry, category) {
     const controls = open ? ` aria-controls="${escapeHtml(actionsId)}"` : '';
     return `
         <span class="maxis-row-menu-wrap">
-            <button class="maxis-row-menu-toggle" type="button" aria-expanded="${open ? 'true' : 'false'}"${controls} aria-label="${open ? 'Close' : 'Open'} score receipt and trails for rank ${escapeHtml(String(entry.rank))} ${escapeHtml(leaderName(entry))}" data-maxis-row-menu="${escapeHtml(key)}">•••</button>
+            <button class="maxis-row-menu-toggle" type="button" aria-expanded="${open ? 'true' : 'false'}"${controls} aria-label="${open ? 'Close' : 'Open'} score receipt and trails for rank ${escapeHtml(String(entry.rank))} ${escapeHtml(leaderName(entry))}" data-maxis-row-menu="${escapeHtml(key)}" data-quiet-key="menu-${escapeHtml(key)}">•••</button>
         </span>
     `;
 }
@@ -1489,7 +1493,7 @@ function renderLaneBoard(data, category) {
                 ${ranking.slice(3).map((entry) => {
                     const expanded = rowKey(entry, category) === chamberState.rowDetail;
                     return `
-                        <li class="maxis-compact-row${expanded ? ' is-expanded' : ''}" data-maxis-compact-rank="${escapeHtml(String(entry.rank))}">
+                        <li class="maxis-compact-row${expanded ? ' is-expanded' : ''}" data-maxis-compact-rank="${escapeHtml(String(entry.rank))}" data-quiet-key="rank-${escapeHtml(rowKey(entry, category))}">
                             <span class="maxis-compact-rank">#${escapeHtml(String(entry.rank))}</span>
                             <span class="maxis-compact-identity"><strong title="${escapeHtml(leaderName(entry))}">${escapeHtml(leaderName(entry))}</strong><code title="${escapeHtml(entry.address)}">${escapeHtml(shortAddress(entry.address))}</code></span>
                             <span class="maxis-compact-score">${renderScoreAndRankDelta(entry)}</span>
@@ -1799,22 +1803,21 @@ function findProfile(container, address) {
     return null;
 }
 
-function inlinePassport(address, { seasonId = chamberState.seasonId, summary = chamberState.summary } = {}) {
-    const season = seasonById(seasonId);
-    const currentSeason = seasonId === currentSeasonId(chamberState.manifest);
+function inlinePassport(address, { seasonId, summary, manifest = chamberState.manifest } = chamberState) {
+    const season = seasonById(seasonId, { manifest, summary });
+    const currentSeason = seasonId === currentSeasonId(manifest);
     const sources = [
         summary?.passports,
         summary?.profiles,
         season?.passports,
-        currentSeason ? chamberState.manifest?.inlinePassports : null,
-        currentSeason ? chamberState.manifest?.passports?.profiles : null
+        currentSeason ? manifest?.inlinePassports : null,
+        currentSeason ? manifest?.passports?.profiles : null
     ];
     return sources.map((source) => findProfile(source, address)).find(Boolean) || null;
 }
 
-function passportConfig({ seasonId = chamberState.seasonId, summary = chamberState.summary } = {}) {
-    const season = seasonById(seasonId);
-    const manifest = chamberState.manifest || {};
+function passportConfig({ seasonId, summary, manifest }) {
+    const season = seasonById(seasonId, { manifest, summary });
     const config = manifest.passportShards || manifest.passportSharding || manifest.passports || manifest.shards || {};
     const summaryConfig = summary?.passportShards || summary?.passports || {};
     const seasonConfig = season?.passportShards || season?.passports || {};
@@ -1884,8 +1887,8 @@ async function addressShard(address, config) {
     return shardNumber.toString(16).padStart(width, '0');
 }
 
-async function loadPassportShard(address, { seasonId = chamberState.seasonId || currentSeasonId(chamberState.manifest) || 'live', summary = chamberState.summary } = {}) {
-    const config = passportConfig({ seasonId, summary });
+async function loadPassportShard(address, { seasonId, summary, manifest } = chamberState) {
+    const config = passportConfig({ seasonId, summary, manifest: manifest || {} });
     const shard = await addressShard(address, config);
     if (Array.isArray(config.availableShards) && !config.availableShards.map(String).includes(shard)) {
         return { passports: {}, shard, empty: true };
@@ -1899,18 +1902,18 @@ async function loadPassportShard(address, { seasonId = chamberState.seasonId || 
         .replaceAll('{seasonId}', encodeURIComponent(seasonId))
         .replaceAll('{season}', encodeURIComponent(seasonId));
     url = resolveDataUrl(url);
-    const key = `${seasonId}:${shard}:${url}`;
+    // Active-season URLs are stable across publishes. A changed receipt must
+    // never reuse a previously verified payload, including an in-flight read.
+    const expectedHash = config.shardHashes?.[shard];
+    const key = `${seasonId}:${shard}:${url}:${expectedHash || summary?.generatedAt}:${config.contentRoot}`;
     if (shardCache.has(key)) return shardCache.get(key);
     if (shardRequestCache.has(key)) return shardRequestCache.get(key);
     const request = (async () => {
-        // Passport shards are immutable season receipts and are verified below
-        // against the manifest's shard hash (and content root when present).
-        // Normal HTTP caching therefore saves repeat transfers while still
-        // allowing validators such as ETag to revalidate the stable URL.
         const sourceUrl = new URL(url, window.location.origin);
         if (sourceUrl.origin !== window.location.origin) throw new Error('Passport shard must use a first-party source.');
-        const { value: payload, text: raw } = await fetchGeneratedSnapshot(sourceUrl.pathname, { cache: 'default' });
-        const expectedHash = config.shardHashes?.[shard];
+        const { value: payload, text: raw } = seasonPhase(seasonById(seasonId, { manifest, summary })) === 'finalized'
+            ? await fetchGeneratedSnapshot(sourceUrl.pathname, { cache: 'default' })
+            : await fetchGeneratedSnapshot(sourceUrl.pathname);
         await verifyPassportShardText(raw, expectedHash, shard);
         if (expectedHash && config.contentRoot) {
             const rootInput = Object.entries(config.shardHashes)
@@ -2039,19 +2042,19 @@ function derivePassport(address, data) {
     };
 }
 
-async function loadPassportProfile(address) {
-    if (!chamberState.manifest && chamberState.manifestError) {
-        throw new Error(`The selected season Passport is unavailable: ${chamberState.manifestError}`);
+async function loadPassportProfile(address, state = chamberState) {
+    if (!state.manifest && state.manifestError) {
+        throw new Error(`The selected season Passport is unavailable: ${state.manifestError}`);
     }
-    if (chamberState.manifest && !chamberState.summary && chamberState.summaryError) {
-        throw new Error(`The selected season Passport is unavailable: ${chamberState.summaryError}`);
+    if (state.manifest && !state.summary && state.summaryError) {
+        throw new Error(`The selected season Passport is unavailable: ${state.summaryError}`);
     }
-    const inline = inlinePassport(address);
+    const inline = inlinePassport(address, state);
     if (inline) return { profile: { address, ...inline }, note: '' };
-    const shard = await loadPassportShard(address);
+    const shard = await loadPassportShard(address, state);
     const profile = findProfile(shard, address);
     if (profile) return { profile: { address, ...profile }, note: '' };
-    const data = chamberState.summary || (!chamberState.manifest ? chamberState.legacy : null);
+    const data = state.summary || (!state.manifest ? state.legacy : null);
     const derived = derivePassport(address, data || {});
     const localMatch = profileLanes(derived).length > 0;
     const note = localMatch
@@ -2060,17 +2063,17 @@ async function loadPassportProfile(address) {
     return { profile: derived, note };
 }
 
-async function loadPassportCareer(address) {
-    const seasons = normalizedSeasons(chamberState.manifest)
+async function loadPassportCareer(address, state = chamberState) {
+    const seasons = normalizedSeasons(state.manifest)
         .filter((season) => season?.id && season.id !== 'live');
     const receipts = await Promise.all(seasons.map(async (season) => {
         try {
-            const summary = season.id === chamberState.seasonId && chamberState.summary
-                ? chamberState.summary
-                : await loadSeasonSummary(season.id);
+            const summary = season.id === state.seasonId && state.summary
+                ? state.summary
+                : await loadSeasonSummary(season.id, state);
             if (!summary) throw new Error('No verified season summary is available.');
-            const inline = inlinePassport(address, { seasonId: season.id, summary });
-            const shard = inline ? null : await loadPassportShard(address, { seasonId: season.id, summary });
+            const inline = inlinePassport(address, { seasonId: season.id, summary, manifest: state.manifest });
+            const shard = inline ? null : await loadPassportShard(address, { seasonId: season.id, summary, manifest: state.manifest });
             const profile = inline || findProfile(shard, address);
             return {
                 seasonId: season.id,
@@ -2675,7 +2678,7 @@ function archivesFromCurrentState() {
     const manifest = chamberState.manifest || {};
     const inline = manifest.archives || manifest.champions || manifest.hallOfChampions;
     let archives = [];
-    if (Array.isArray(inline)) archives = inline;
+    if (Array.isArray(inline)) archives = [...inline];
     else if (inline && typeof inline === 'object') archives = Object.entries(inline).map(([id, archive]) => ({ id, ...(archive || {}) }));
     if (Array.isArray(chamberState.archives)) archives.push(...chamberState.archives);
     const unique = new Map();
@@ -2684,6 +2687,41 @@ function archivesFromCurrentState() {
         unique.set(id, { ...unique.get(id), ...archive, id });
     });
     return [...unique.values()];
+}
+
+async function loadArchiveRows(completed, { force = false, manifest = chamberState.manifest, summaries = summaryCache } = {}) {
+    return Promise.all(completed.map(async (season) => {
+        let summary;
+        try {
+            summary = await loadSeasonSummary(season.id, { force, manifest, summaries });
+        } catch (error) {
+            console.warn('Maxis archive identity receipt rejected', season.id, error);
+            return {
+                archive: null,
+                error: `${season.displayLabel || season.protocol || season.id}: ${textValue(error?.message, 'final archive unavailable')}`
+            };
+        }
+        if (!summary) {
+            return {
+                archive: null,
+                error: `${season.displayLabel || season.protocol || season.id}: no verified final summary answered`
+            };
+        }
+        const laneCatalog = summary.laneCatalog || summary.frozenLaneCatalog || summary?.rules?.laneCatalog;
+        return {
+            archive: {
+                id: season.id,
+                season,
+                champions: summary.champions || summary.finalChampions || summary.winners || summary.leaders,
+                ...(laneCatalog ? { laneCatalog } : {}),
+                honors: summary.honors || summary.seasonHonors || null,
+                finalizedAt: summary.finalizedAt || summary?.season?.finalizedAt || summary.generatedAt,
+                summaryUrl: summaryUrlFor(manifest, season),
+                rulesUrl: resolveDataUrl(textValue(summary?.rules?.rulesPath, season?.rulesPath))
+            },
+            error: ''
+        };
+    }));
 }
 
 async function ensureArchivesLoaded({ force = false } = {}) {
@@ -2719,38 +2757,7 @@ async function ensureArchivesLoaded({ force = false } = {}) {
     chamberState.archivesLoading = true;
     chamberState.archivesError = '';
     renderExperience({ preserveScroll: true });
-    const rows = await Promise.all(completed.map(async (season) => {
-        let summary;
-        try {
-            summary = await loadSeasonSummary(season.id, { force });
-        } catch (error) {
-            console.warn('Maxis archive identity receipt rejected', season.id, error);
-            return {
-                archive: null,
-                error: `${season.displayLabel || season.protocol || season.id}: ${textValue(error?.message, 'final archive unavailable')}`
-            };
-        }
-        if (!summary) {
-            return {
-                archive: null,
-                error: `${season.displayLabel || season.protocol || season.id}: no verified final summary answered`
-            };
-        }
-        const laneCatalog = summary.laneCatalog || summary.frozenLaneCatalog || summary?.rules?.laneCatalog;
-        return {
-            archive: {
-                id: season.id,
-                season,
-                champions: summary.champions || summary.finalChampions || summary.winners || summary.leaders,
-                ...(laneCatalog ? { laneCatalog } : {}),
-                honors: summary.honors || summary.seasonHonors || null,
-                finalizedAt: summary.finalizedAt || summary?.season?.finalizedAt || summary.generatedAt,
-                summaryUrl: summaryUrlFor(chamberState.manifest, season),
-                rulesUrl: resolveDataUrl(textValue(summary?.rules?.rulesPath, season?.rulesPath))
-            },
-            error: ''
-        };
-    }));
+    const rows = await loadArchiveRows(completed, { force });
     if (serial !== archiveRequestSerial) return;
     chamberState.archives = rows.map((row) => row.archive).filter(Boolean);
     chamberState.archivesError = rows.map((row) => row.error).filter(Boolean).join(' · ');
@@ -2828,7 +2835,7 @@ function renderMethodology() {
         ['coverage', rules?.semanticContractCoverageHash || rules?.contractCoverageHash]
     ].filter(([, hash]) => hash);
     return `
-        <details class="maxis-methodology">
+        <details class="maxis-methodology" data-chamber-disclosure data-quiet-key="maxis-methodology">
             <summary>Rules, coverage, and identity</summary>
             <div class="maxis-methodology-body">
                 <p>Maxis identities keep their lane-specific live, rolling, all-time, all-time-active, or cross-lane clocks. Protocol Season ranks use activation-bounded score sheets. A Passport follows one explicit address; wallets are never silently merged.</p>
@@ -2892,7 +2899,7 @@ function renderChamberExperience() {
         <div class="maxis-experience${seasonContext ? ' has-season-context' : ''}" data-maxis-current-view="${selectedView}" data-maxis-season-phase="${escapeHtml(selectedSeasonPhase)}">
             ${seasonContext ? renderSeasonSelector() : ''}
             ${renderContextHero()}
-            ${renderChamberVerdict({ key: 'maxis', state: contextError ? 'unavailable' : selectedView === 'champions' ? 'archive' : 'snapshot', sentence: maxisAnswer(selectedView), note: selectedView === 'maxis' ? 'Each crown shows its own time window. Protocol changes do not reset these records.' : selectedView === 'champions' ? 'Active and settling results are not final titles.' : selectedView === 'passport' ? 'Career stamps span seasons. Current progress becomes a win only after the season is finalized.' : 'Only finalized results count as season wins. Live and settling positions may change.', receipts: [['View', selectedView], ['Record', footerDataLabel]] })}
+            ${renderChamberVerdict({ key: 'maxis', state: contextError ? 'unavailable' : chamberState.refreshDelayed ? 'degraded' : selectedView === 'champions' ? 'archive' : 'snapshot', sentence: maxisAnswer(selectedView), note: selectedView === 'maxis' ? 'Each crown shows its own time window. Protocol changes do not reset these records.' : selectedView === 'champions' ? 'Active and settling results are not final titles.' : selectedView === 'passport' ? 'Career stamps span seasons. Current progress becomes a win only after the season is finalized.' : 'Only finalized results count as season wins. Live and settling positions may change.', receipts: [['View', selectedView], ['Record', footerDataLabel]] })}
             ${renderRoomTabs()}
             <section class="maxis-room-panel" id="maxis-panel-${selectedView}" role="tabpanel" aria-labelledby="maxis-tab-${selectedView}" tabindex="-1">
                 ${renderCurrentRoom()}
@@ -2933,7 +2940,8 @@ function renderExperience({ preserveScroll = false, focusSelector = '' } = {}) {
     const content = overlay?.querySelector('.maxis-content');
     if (!overlay?.classList.contains('active') || !body) return;
     const scrollTop = preserveScroll ? content?.scrollTop || 0 : 0;
-    body.innerHTML = renderChamberExperience();
+    lastExperience = renderChamberExperience();
+    body.innerHTML = lastExperience;
     wireExperience(body);
     content?.scrollTo({ top: scrollTop, behavior: 'auto' });
     if (focusSelector) requestAnimationFrame(() => body.querySelector(focusSelector)?.focus({ preventScroll: true }));
@@ -3492,11 +3500,15 @@ function renderEntryContents(legacy, manifest, summary) {
     `;
 }
 
-function updateEntryCard(legacy, manifest = null, summary = null) {
+function updateEntryCard(legacy, manifest = null, summary = null, { quiet = false } = {}) {
     const card = document.getElementById('maxis-entry-card');
     if (!card) return;
     const front = card.querySelector('.maxis-entry-front');
-    if (front) front.innerHTML = renderEntryContents(legacy, manifest, summary);
+    if (front) {
+        const html = renderEntryContents(legacy, manifest, summary);
+        if (quiet) quietlySyncHtml(front, html);
+        else front.innerHTML = html;
+    }
     dispatchMaxisHotSignals(legacy, manifest, summary);
     const state = freshness(legacy || summary);
     const identityCount = categoriesFor(legacy || {}).length;
@@ -3569,11 +3581,139 @@ function renderError(body, error) {
     body.querySelector('#maxis-retry')?.addEventListener('click', () => refreshChamber({ force: true }));
 }
 
+// These files publish independently. Keep a failed source's last verified
+// value, and only advance a season together with its dependent receipts.
+async function revalidateMaxis(url, previous, validate) {
+    const next = await fetchJson(url);
+    const nextDate = validDate(next?.generatedAt);
+    if (!nextDate || nextDate < validDate(previous?.generatedAt)) {
+        throw new Error('Missing or regressive Maxis publication clock.');
+    }
+    return validate ? validate(next) : next;
+}
+
+async function readSeasonUpdate(isCurrent) {
+    const manifest = await revalidateMaxis(MANIFEST_URL, lastManifest);
+    if (!isCurrent()) return null;
+    const currentId = currentSeasonId(manifest);
+    const seasons = normalizedSeasons(manifest);
+    const seasonId = lastManifest ? chamberState.seasonId : currentId;
+    if (!currentId || !manifest.seasons?.some(season => season.id === currentId)
+        || !seasons.some(season => season.id === seasonId)) {
+        throw new Error('Missing active or selected Maxis season.');
+    }
+    const changed = manifest.generatedAt !== lastManifest?.generatedAt;
+    const { passportAddress, view } = chamberState;
+    const readPassport = view === 'passport' && passportAddress && !implicitAddressStatus(passportAddress).error;
+    if (!changed && chamberState.summary && !chamberState.archivesError
+        && !(readPassport && !chamberState.passportCareer?.complete)) return null;
+
+    // Immutable summaries survive a new generation. Active and settling sheets
+    // must be read again, including a sheet making the transition to final.
+    const summaries = new Map(summaryCache);
+    if (changed) {
+        for (const season of normalizedSeasons(lastManifest)) {
+            if (seasonPhase(season) !== 'finalized') summaries.delete(season.id);
+        }
+    }
+    const next = { manifest, seasonId, summaries };
+    next.summary = await loadSeasonSummary(seasonId, next);
+    if (!isCurrent()) return null;
+    if (!next.summary || seasonPhase(next.summary.season) !== seasonPhase(seasonById(seasonId, next))
+        || (seasonId === currentId && next.summary.generatedAt !== manifest.generatedAt)) {
+        throw new Error('The Maxis season publication has not finished.');
+    }
+    if (readPassport) {
+        const [result, career] = await Promise.all([
+            loadPassportProfile(passportAddress, next),
+            loadPassportCareer(passportAddress, next)
+        ]);
+        next.passportProfile = result.profile;
+        next.passportNote = result.note;
+        next.passportCareer = career;
+        next.passportError = '';
+        next.passportRetryable = false;
+    } else if (changed) {
+        // A future trip back to Passport should read the new generation on demand.
+        next.passportProfile = null;
+        next.passportCareer = null;
+    }
+    if (view === 'champions') {
+        const completed = seasons.filter(season => !season.isCurrent && seasonPhase(season) === 'finalized');
+        const rows = await loadArchiveRows(completed, next);
+        if (rows.some(row => row.error)) throw new Error('A final Maxis archive could not be verified.');
+        next.archives = rows.map(row => row.archive);
+        next.archivesError = '';
+    } else if (changed) {
+        next.archives = null;
+    }
+    return next;
+}
+
+async function pollMaxis({ isCurrent }) {
+    if (chamberState.manifestLoading || chamberState.summaryLoading || chamberState.passportLoading
+        || chamberState.archivesLoading || legacyPromise || careerPromise || l2GovernancePromise) return;
+    const { view } = chamberState;
+    const serial = requestSerial;
+    const summarySerial = summaryRequestSerial;
+    const archiveSerial = archiveRequestSerial;
+    const current = () => isCurrent() && view === chamberState.view && serial === requestSerial
+        && summarySerial === summaryRequestSerial && archiveSerial === archiveRequestSerial;
+    const results = await Promise.allSettled([
+        revalidateMaxis(LEGACY_DATA_URL, lastLegacyBase, snapshot => {
+            if (!Array.isArray(snapshot.leaders) || !snapshot.leaders.length || !snapshot.rankings) {
+                throw new Error('Invalid ongoing Maxis snapshot.');
+            }
+            return snapshot;
+        }),
+        revalidateMaxis(CAREER_DATA_URL, lastCareer, assertCareerArtifact),
+        revalidateMaxis(L2_GOVERNANCE_DATA_URL, lastL2Governance, assertL2GovernanceArtifact),
+        readSeasonUpdate(current)
+    ]);
+    if (!current()) return;
+    const [legacy, careers, l2, season] = results.map(result => result.value);
+    const entryChanged = season || (legacy && legacy.generatedAt !== lastLegacyBase?.generatedAt)
+        || (l2 && l2.generatedAt !== lastL2Governance?.generatedAt);
+    chamberState.refreshDelayed = results.some(result => result.status === 'rejected');
+    if (careers) {
+        lastCareer = chamberState.careers = careers;
+        chamberState.careerError = '';
+    }
+    if (l2) {
+        lastL2Governance = chamberState.l2Governance = l2;
+        chamberState.l2GovernanceError = '';
+        l2GovernanceLoaded = true;
+    }
+    if (legacy) lastLegacyBase = legacy;
+    lastLegacy = chamberState.legacy = mergeL2GovernanceIntoLegacy(lastLegacyBase);
+    if (season) {
+        const { summaries, ...patch } = season;
+        summaryCache = summaries;
+        lastManifest = season.manifest;
+        Object.assign(chamberState, patch, { manifestError: '', summaryError: '', entrySummaryError: '' });
+    }
+    if (!lastLegacy && !chamberState.summary) return;
+    const body = document.querySelector('#maxis-modal .maxis-body');
+    const html = renderChamberExperience();
+    if (html !== lastExperience) {
+        const recovering = !body.querySelector('.maxis-experience');
+        quietlySyncHtml(body, html);
+        lastExperience = html;
+        if (recovering) wireExperience(body);
+    }
+    const entrySummary = summaryCache.get(currentSeasonId(lastManifest));
+    if (entryChanged && lastLegacy && entrySummary) {
+        updateEntryCard(lastLegacy, lastManifest, entrySummary, { quiet: true });
+    }
+}
+
 async function refreshChamber({ force = false } = {}) {
     const overlay = document.getElementById('maxis-modal');
     const body = overlay?.querySelector('.maxis-body');
     if (!overlay?.classList.contains('active') || !body) return;
     entryHydrationSerial += 1;
+    chamberState.refreshDelayed = false;
+    lastExperience = '';
     requestSerial += 1;
     const refreshSerial = ++summaryRequestSerial;
     body.innerHTML = `
@@ -3718,11 +3858,19 @@ export async function openMaxisChamber({ isCurrent = () => true } = {}) {
     document.addEventListener('pointerdown', handleOutsidePointer, true);
     await refreshChamber({ force: true });
     if (!isCurrent() || !overlay.classList.contains('active')) return;
+    stopMaxisPolling?.();
+    stopMaxisPolling = startChamberPolling({
+        intervalMs: MAXIS_REFRESH_MS,
+        isOpen: () => overlay.classList.contains('active'),
+        refresh: pollMaxis
+    });
 }
 
 export function closeMaxisChamber() {
     const overlay = document.getElementById('maxis-modal');
     if (!requestChamberClose(overlay)) return;
+    stopMaxisPolling?.();
+    stopMaxisPolling = null;
     document.removeEventListener('pointerdown', handleOutsidePointer, true);
     if (overlay) {
         overlay.classList.remove('active');
@@ -3849,4 +3997,12 @@ export function initMaxisChamber() {
             window.syncChamberEntryFooters?.(card);
         }
     });
+}
+
+export const previewIntervalMs = MAXIS_REFRESH_MS;
+export async function refreshChamberPreview({ isCurrent }) {
+    const projection = await loadEntrySummaryProjection();
+    if (isCurrent() && !lastLegacy && !chamberState.legacy) {
+        updateEntryCard(projection.legacy, projection.manifest, projection.summary, { quiet: true });
+    }
 }

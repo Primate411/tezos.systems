@@ -161,6 +161,8 @@ function captureSelection(root) {
     const range = selection.getRangeAt(0);
     if (!root.contains(range.commonAncestorContainer)) return null;
     return {
+        start: range.startContainer,
+        end: range.endContainer,
         startPath: nodePath(root, range.startContainer),
         startOffset: range.startOffset,
         endPath: nodePath(root, range.endContainer),
@@ -170,10 +172,16 @@ function captureSelection(root) {
 
 function restoreSelection(root, snapshot) {
     if (!snapshot) return;
-    const start = resolveNodePath(root, snapshot.startPath);
-    const end = resolveNodePath(root, snapshot.endPath);
+    // A keyed row may have shifted after a prepend. Prefer the actual text
+    // node to its old child index, which could now describe another receipt.
+    const start = root.contains(snapshot.start) ? snapshot.start : resolveNodePath(root, snapshot.startPath);
+    const end = root.contains(snapshot.end) ? snapshot.end : resolveNodePath(root, snapshot.endPath);
     if (!start || !end) return;
     try {
+        const current = document.getSelection();
+        const active = current?.rangeCount && current.getRangeAt(0);
+        if (active && active.startContainer === start && active.endContainer === end
+            && active.startOffset === snapshot.startOffset && active.endOffset === snapshot.endOffset) return;
         const range = document.createRange();
         range.setStart(start, Math.min(snapshot.startOffset, start.length ?? start.childNodes.length));
         range.setEnd(end, Math.min(snapshot.endOffset, end.length ?? end.childNodes.length));
@@ -225,6 +233,7 @@ function captureViewportAnchor() {
 }
 
 function setWindowScrollInstantly(left, top) {
+    if (window.scrollX === left && window.scrollY === top) return;
     const html = document.documentElement;
     const previous = html.style.scrollBehavior;
     html.style.scrollBehavior = 'auto';
@@ -294,8 +303,8 @@ function restoreState(root, state) {
                 ? resolveElement(root, scroll.locator)
                 : root;
         if (!element) continue;
-        element.scrollTop = scroll.top;
-        element.scrollLeft = scroll.left;
+        if (element.scrollTop !== scroll.top) element.scrollTop = scroll.top;
+        if (element.scrollLeft !== scroll.left) element.scrollLeft = scroll.left;
     }
     if (!Number.isFinite(state.targetWindowY)) {
         const anchor = state.viewportAnchor?.element;
@@ -346,9 +355,6 @@ export function quietlyMutate(root, mutate) {
         throw error;
     }
     requestAnimationFrame(() => {
-        if (Math.abs(window.scrollY - state.targetWindowY) < 1 && Math.abs(window.scrollX - state.windowX) < 1) {
-            setWindowScrollInstantly(state.windowX, state.targetWindowY);
-        }
         delete root.dataset.quietRefreshing;
         releaseNativeScrollAnchoring();
     });

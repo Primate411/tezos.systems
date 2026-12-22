@@ -440,8 +440,7 @@ function reconcilePortfolioComposition(message = 'Portfolio composition changed.
     const composition = portfolioCompositionKey(includedEntries(entries));
     renderWalletList(entries);
     if (lastCompletePortfolio?.composition !== composition) {
-        portfolioGeneration += 1;
-        portfolioRefreshController?.abort();
+        cancelPortfolioRead();
         renderEmptySummary(message);
     }
     renderHistory();
@@ -674,8 +673,8 @@ async function fetchPortfolioAccounts(entries, signal) {
 function setFreshness(message, state = '') {
     const freshness = document.getElementById('portfolio-freshness');
     if (!freshness) return;
-    freshness.textContent = message;
-    freshness.dataset.state = state;
+    if (freshness.textContent !== message) quietlySyncHtml(freshness, escapeHtml(message));
+    if (freshness.dataset.state !== state) freshness.dataset.state = state;
     const cold = state === 'loading' && lastCompletePortfolio?.composition !== portfolioCompositionKey(includedEntries());
     setPendingFields(document, '#portfolio-summary strong, .portfolio-wallet-row:not(.excluded) [data-label]:not([data-label="Baker"])', cold);
     window.dispatchEvent(new CustomEvent('my-tezos-portfolio-status', { detail: { state } }));
@@ -697,16 +696,27 @@ function setPortfolioRefreshState(loading, count = includedEntries().length) {
     }
 }
 
+function cancelPortfolioRead() {
+    portfolioGeneration++;
+    portfolioRefreshController?.abort();
+    portfolioRefreshController = null;
+    portfolioRefreshInFlight = null;
+}
+
 export async function refreshMyTezosPortfolio({ force = false, allowHidden = false } = {}) {
     if (allowHidden ? !isMyTezosVisible() : !isPortfolioVisible()) return null;
     if (portfolioRefreshInFlight && !force) return portfolioRefreshInFlight;
-    if (portfolioRefreshInFlight && force) portfolioRefreshController?.abort();
+    if (portfolioRefreshInFlight && force) cancelPortfolioRead();
 
     const entries = currentEntries();
-    renderWalletList(entries);
     const included = includedEntries(entries);
     const composition = portfolioCompositionKey(included);
+    // Only a cold read or an explicit update should take over the button.
+    const quiet = !force && lastCompletePortfolio?.composition === composition;
+    if (!quiet) renderWalletList(entries);
+    const refreshButton = document.getElementById('portfolio-refresh');
     if (!included.length) {
+        if (refreshButton?.disabled) setPortfolioRefreshState(false);
         lastCompletePortfolio = null;
         renderEmptySummary();
         renderHistory();
@@ -717,12 +727,19 @@ export async function refreshMyTezosPortfolio({ force = false, allowHidden = fal
         renderEmptySummary('Portfolio composition changed. Waiting for a complete current read.');
     }
 
-    const refreshButton = document.getElementById('portfolio-refresh');
-    setPortfolioRefreshState(true, included.length);
-    setFreshness(`Checking ${included.length} included address${included.length === 1 ? '' : 'es'} through TzKT…`, 'loading');
+    if (!quiet) {
+        setPortfolioRefreshState(true, included.length);
+        setFreshness(`Checking ${included.length} included address${included.length === 1 ? '' : 'es'} through TzKT…`, 'loading');
+    } else if (refreshButton?.disabled) {
+        // A manual read may have been interrupted by closing or hiding the drawer.
+        setPortfolioRefreshState(false);
+    }
 
     const requestGeneration = ++portfolioGeneration;
     const controller = new AbortController();
+    const isCurrent = () => requestGeneration === portfolioGeneration && !controller.signal.aborted
+        && (allowHidden ? isMyTezosVisible() : isPortfolioVisible())
+        && portfolioCompositionKey(includedEntries(currentEntries())) === composition;
     portfolioRefreshController = controller;
     const pending = (async () => {
         try {
@@ -730,7 +747,7 @@ export async function refreshMyTezosPortfolio({ force = false, allowHidden = fal
                 fetchPortfolioAccounts(included, controller.signal),
                 fetchXTZPrice().catch(() => null)
             ]);
-            if (requestGeneration !== portfolioGeneration || portfolioCompositionKey(includedEntries(currentEntries())) !== composition) return null;
+            if (!isCurrent()) return null;
             const totals = calculatePortfolioTotals(rows);
             const model = {
                 composition,
@@ -749,7 +766,7 @@ export async function refreshMyTezosPortfolio({ force = false, allowHidden = fal
             setFreshness(`Complete · ${included.length}/${included.length} included addresses · ${formatFreshnessStamp(new Date(model.timestamp), { source: 'Portfolio' })}`, 'complete');
             return model;
         } catch (error) {
-            if (error?.name === 'AbortError' || requestGeneration !== portfolioGeneration) return null;
+            if (error?.name === 'AbortError' || !isCurrent()) return null;
             const sameComposition = lastCompletePortfolio?.composition === composition;
             if (sameComposition) {
                 renderSummary(lastCompletePortfolio, { stale: true });
@@ -764,7 +781,7 @@ export async function refreshMyTezosPortfolio({ force = false, allowHidden = fal
             if (portfolioRefreshInFlight === pending) {
                 portfolioRefreshInFlight = null;
                 portfolioRefreshController = null;
-                if (refreshButton) setPortfolioRefreshState(false);
+                if (!quiet && refreshButton && isMyTezosVisible()) setPortfolioRefreshState(false);
             }
         }
     })();
@@ -969,6 +986,7 @@ export async function activateMyTezosPortfolio({ force = false } = {}) {
             if (persisted?.composition === composition) lastCompletePortfolio = persisted;
         } catch {}
     }
+    if (!isPortfolioVisible() || portfolioCompositionKey(includedEntries()) !== composition) return null;
     if (lastCompletePortfolio?.composition === composition) {
         renderSummary(lastCompletePortfolio);
     } else if (!includedEntries(entries).length) {
@@ -1002,14 +1020,15 @@ export function initMyTezosPortfolio() {
     });
     window.addEventListener('my-baker-updated', () => renderWalletList(currentEntries()));
     const drawer = document.getElementById('my-tezos-drawer');
-    if (drawer) {
-        new MutationObserver(() => {
-            if (isPortfolioVisible()) refreshMyTezosPortfolio({ force: true }).catch(() => {});
-        }).observe(drawer, { attributes: true, attributeFilter: ['class'] });
-    }
-    document.addEventListener('visibilitychange', () => {
-        if (isPortfolioVisible()) refreshMyTezosPortfolio({ force: true }).catch(() => {});
-    });
+    const syncVisibility = () => {
+        if (!isMyTezosVisible()) {
+            cancelPortfolioRead();
+        } else if (isPortfolioVisible()) {
+            refreshMyTezosPortfolio().catch(() => {});
+        }
+    };
+    if (drawer) new MutationObserver(syncVisibility).observe(drawer, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('visibilitychange', syncVisibility);
     window.addEventListener('my-tezos-memory-ready', (event) => {
         const expected = includedEntries().map((entry) => entry.address).sort().join('|');
         const received = (event.detail?.compositionAddresses || []).slice().sort().join('|');
@@ -1036,10 +1055,7 @@ export function destroyMyTezosPortfolioForTests() {
     portfolioChart = null;
     historyRenderIntent += 1;
     historyChartFailed = false;
-    portfolioGeneration += 1;
-    portfolioRefreshController?.abort();
-    portfolioRefreshController = null;
-    portfolioRefreshInFlight = null;
+    cancelPortfolioRead();
     portfolioRange = '1y';
     exactHistoryState = {
         seriesByAddress: {},

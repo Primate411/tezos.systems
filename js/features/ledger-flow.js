@@ -8,6 +8,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 
 import { API_URLS } from '../core/config.js';
 import { versionedAsset } from '../core/asset-version.js';
+import { startChamberPolling } from '../core/chamber-polling.js';
 import { fetchWithRetry } from '../core/api.js';
 import { quietlyMutate, quietlySyncHtml } from '../core/quiet-refresh.js';
 import {
@@ -42,6 +43,8 @@ const DEFAULT_WINDOW = '30d';
 const TRANSFER_PAGE_LIMIT = 10000;
 const EXACT_ROW_LIMIT = 20000;
 const SAMPLE_ROW_LIMIT = 10000;
+// A single exact window may include 20,000 transactions.
+const LEDGER_REFRESH_MS = 5 * 60 * 1000;
 const LOAD_TIMEOUT_MS = 20000;
 const TRANSFER_FIELDS = 'id,hash,level,timestamp,amount,sender,target';
 const NODE_MIN_WIDTH = 188;
@@ -80,6 +83,8 @@ let activeLabel = '';
 let activeData = null;
 let renderSeq = 0;
 let activeLoad = null;
+let stopLedgerPolling;
+let retryTarget = '';
 let thresholdReloadTimer = null;
 let whaleSeed = null;
 let initialSelection = null;
@@ -1394,10 +1399,15 @@ function buildFirstInboundEvent(transaction) {
     };
 }
 
-async function loadLedgerFlow(rawTarget) {
+async function loadLedgerFlow(rawTarget, { isCurrent } = {}) {
+    const background = Boolean(isCurrent);
+    if (background && (!isCurrent() || activeLoad || thresholdReloadTimer || !rawTarget)) return;
+    if (background && activeData && (activeData.coverage.windowKey !== activeWindow
+        || activeData.coverage.thresholdMutez !== THRESHOLDS[thresholdIndex].mutez)) return;
     const body = document.querySelector('#ledger-flow-modal .ledger-flow-body');
     if (!body) return;
     const target = String(rawTarget || '').trim();
+    if (!background) retryTarget = '';
     abortActiveLoad('superseded');
     if (!target) {
         activeTarget = '';
@@ -1436,11 +1446,16 @@ async function loadLedgerFlow(rawTarget) {
         controller.abort();
     }, LOAD_TIMEOUT_MS);
     activeLoad = load;
-    renderLoading('Mapping account transfers...', target);
+    if (!background) renderLoading('Mapping account transfers...', target);
+    const current = () => seq === renderSeq && (!background || (isCurrent()
+        && requestedWindow === activeWindow && thresholdMutez === THRESHOLDS[thresholdIndex].mutez));
 
     try {
         const resolved = await resolveLedgerTarget(target, controller.signal);
-        if (seq !== renderSeq || controller.signal.aborted) return;
+        if (!current()) return;
+        controller.signal.throwIfAborted();
+        // Do not silently remap the reader to a new wallet after a name changes.
+        if (background && previous.target && resolved.address !== previous.target) throw new Error('Domain resolution changed');
         if (!resolved.address) {
             throw new Error('Account not found. Use a valid tz1/tz2/tz3/tz4 wallet, KT1 contract, or resolvable .tez name.');
         }
@@ -1453,11 +1468,14 @@ async function loadLedgerFlow(rawTarget) {
         const [account, totalRows, firstInboundRaw, originationRaw] = await Promise.all([
             fetchAccount(resolved.address, controller.signal),
             fetchTransferCount(resolved.address, boundary, thresholdMutez, controller.signal),
-            fetchFirstInbound(resolved.address, controller.signal),
-            resolved.address.startsWith('KT1')
+            background && previous.data?.firstInboundEvent ? null : fetchFirstInbound(resolved.address, controller.signal),
+            resolved.address.startsWith('KT1') && !(background && previous.data?.accountOrigin)
                 ? fetchOrigination(resolved.address, controller.signal)
                 : Promise.resolve(null)
         ]);
+        if (!current()) return;
+        controller.signal.throwIfAborted();
+        if (background && !account && previous.data?.account) throw new Error('Account refresh delayed');
         const coverage = {
             mode: totalRows > EXACT_ROW_LIMIT ? 'sample' : 'exact',
             totalRows,
@@ -1474,10 +1492,11 @@ async function loadLedgerFlow(rawTarget) {
             coverage,
             controller.signal
         );
-        if (seq !== renderSeq) return;
+        if (!current()) return;
+        controller.signal.throwIfAborted();
         coverage.fetchedRows = transactions.length;
-        const accountOrigin = buildOriginEvent(originationRaw);
-        const firstInboundEvent = buildFirstInboundEvent(firstInboundRaw);
+        const accountOrigin = (background && previous.data?.accountOrigin) || buildOriginEvent(originationRaw);
+        const firstInboundEvent = (background && previous.data?.firstInboundEvent) || buildFirstInboundEvent(firstInboundRaw);
         const firstValueEvent = accountOrigin?.amountMutez > 0 ? accountOrigin : firstInboundEvent;
         if (resolved.address !== previous.target) {
             counterpartyQuery = '';
@@ -1487,6 +1506,7 @@ async function loadLedgerFlow(rawTarget) {
             mobileExpandedDirections.sent = false;
             selectedEdgeId = '';
         }
+        retryTarget = '';
         activeTarget = resolved.address;
         activeLabel = resolved.label || resolved.address;
         activeData = {
@@ -1501,14 +1521,21 @@ async function loadLedgerFlow(rawTarget) {
             coverage,
             updatedAt: new Date().toISOString()
         };
-        writeStorage(LAST_TARGET_KEY, resolved.address);
-        updateLedgerFlowEntry(whaleArtifactState || peekWhaleWatchArtifactState());
+        if (!background) {
+            writeStorage(LAST_TARGET_KEY, resolved.address);
+            updateLedgerFlowEntry(whaleArtifactState || peekWhaleWatchArtifactState());
+        }
         renderLedgerFlow(activeData, { quiet: true });
-        setLoadStatus('');
+        if (!background) setLoadStatus('');
     } catch (error) {
         const abortedByNewLoad = error?.name === 'AbortError' && load.abortReason === 'superseded';
         const abortedByClose = error?.name === 'AbortError' && load.abortReason === 'closed';
-        if (seq !== renderSeq || abortedByNewLoad || abortedByClose) return;
+        if (!current() || abortedByNewLoad || abortedByClose) return;
+        if (background) {
+            const badge = body.querySelector('.chamber-badge');
+            if (badge) quietlySyncHtml(badge, 'Delayed');
+            return;
+        }
         console.warn('Ledger Flow failed', error);
         activeTarget = previous.target;
         activeLabel = previous.label;
@@ -1524,6 +1551,7 @@ async function loadLedgerFlow(rawTarget) {
             renderLedgerFlow(activeData, { quiet: true });
             setLoadStatus(`Could not load ${target}; still showing the last-good ${String(activeData.coverage?.windowKey || '').toUpperCase()} view. ${reason}`, 'error');
         } else {
+            if (isTezosAccount(target) || isTezDomainName(target)) retryTarget = target;
             renderError('Ledger Flow data is delayed', `${reason} Try again in a moment.`);
         }
     } finally {
@@ -1615,6 +1643,12 @@ export async function openLedgerFlowChamber(target = '', { isCurrent = () => tru
     const content = overlay.querySelector('.ledger-flow-content');
     if (content) content.scrollTop = 0;
 
+    stopLedgerPolling?.();
+    stopLedgerPolling = startChamberPolling({
+        intervalMs: LEDGER_REFRESH_MS,
+        isOpen: () => overlay.classList.contains('active'),
+        refresh: ({ isCurrent }) => loadLedgerFlow(activeLabel || activeTarget || retryTarget, { isCurrent })
+    });
     const explicitTarget = String(target || '').trim();
     let nextTarget = explicitTarget || defaultTarget();
     initialSelection = explicitTarget ? null : {
@@ -1639,6 +1673,9 @@ export function closeLedgerFlowChamber() {
     const overlay = document.getElementById('ledger-flow-modal');
     if (!requestChamberClose(overlay)) return;
     chamberOpenGeneration += 1;
+    stopLedgerPolling?.();
+    stopLedgerPolling = null;
+    retryTarget = '';
     window.clearTimeout(thresholdReloadTimer);
     thresholdReloadTimer = null;
     abortActiveLoad('closed');
@@ -1817,6 +1854,7 @@ function openLedgerFlowEntryHero() {
 
 function updateLedgerFlowEntry(state = peekWhaleWatchArtifactState()) {
     whaleArtifactState = state;
+    if (document.visibilityState !== 'visible') return;
     const resume = storedEntryResume();
     const projection = buildLedgerFlowEntryProjection(state?.artifact, {
         resumeAddress: resume.address,
@@ -1917,3 +1955,5 @@ export function initLedgerFlowChamber() {
         });
     }
 }
+
+export { getWhaleWatchArtifact as refreshChamberPreview };

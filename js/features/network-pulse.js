@@ -1,6 +1,6 @@
 import { setPendingFields } from '../ui/text-loading.js';
 import { renderChamberVerdict, syncChamberVerdict, settleChamberArrival } from '../ui/chamber-reading.js';
-import { requestChamberClose, bindChamberVisibility } from '../ui/chamber-accessibility.js';
+import { requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Network Pulse Chamber
  * A categorized chamber surface for live stats, historical deltas, and the
@@ -16,7 +16,8 @@ import {
 import { versionedAsset } from '../core/asset-version.js';
 import { siteMapCanonicalRoute, siteMapRoute } from '../core/site-map.js';
 import { siteMapJourneyLinks } from '../core/site-journey.js';
-import { quietlySyncHtml } from '../core/quiet-refresh.js';
+import { startChamberPolling } from '../core/chamber-polling.js';
+import { quietlyMutate, quietlySyncHtml } from '../core/quiet-refresh.js';
 import { getPulseDomainReceipt, getPulseHistoryRows } from '../core/pulse-history.mjs';
 import { loadStats, loadStatsTimestamp, saveStats } from '../core/storage.js';
 import { escapeHtml, formatFreshnessStamp, formatLarge, formatPercentage, formatSupply, formatUtcDateTime, pluralize } from '../core/utils.js';
@@ -53,7 +54,9 @@ const EMPTY_DOMAIN_ROWS = Object.freeze({
     governance: []
 });
 
-let chamberTimer = null;
+let stopPulsePolling;
+let pulseRequest = 0;
+let lastDomainCheckAt = 0;
 let activeFetch = null;
 let activeHistoryFetch = null;
 let activeDomainHistoryFetch = null;
@@ -631,7 +634,7 @@ async function getFreshStats({ force = false } = {}) {
 
     activeFetch = fetchAllStats()
         .then((stats) => {
-            statsDelayed = false;
+            statsDelayed = Boolean(stats._quality?.failedCategories?.length);
             lastStats = stats;
             lastStatsAt = Date.now();
             saveStats(stats);
@@ -666,8 +669,13 @@ async function getHistoryRows() {
 
 async function getDomainHistoryRows() {
     if (activeDomainHistoryFetch) return activeDomainHistoryFetch;
-    activeDomainHistoryFetch = getPulseDomainReceipt()
+    // The launcher can reuse the 30-minute session cache. The open room
+    // checks each history source alongside the heavier full-stat read.
+    const force = !lastDomainCheckAt || Date.now() - lastDomainCheckAt >= STATS_STALE_MS
+        || [...DOMAIN_SOURCES].some(source => delayedHistory.has(source));
+    activeDomainHistoryFetch = getPulseDomainReceipt({ force })
         .then(({ sources }) => {
+            lastDomainCheckAt = Date.now();
             const next = { ...lastDomainRows };
             for (const source of DOMAIN_SOURCES) {
                 const receipt = sources?.[source];
@@ -906,12 +914,13 @@ function scheduleEntryPriceObserver() {
 
 function updateEntryCard(stats = lastKnownStats()) {
     const card = document.getElementById('network-pulse-entry-card');
-    if (!card) return;
+    if (!card || document.visibilityState !== 'visible') return;
     const value = card.querySelector('#network-pulse-entry-value');
     const metrics = card.querySelector('#network-pulse-entry-metrics');
     const freshness = card.querySelector('#network-pulse-entry-freshness');
 
-    if (value) value.textContent = stats ? entryTopMover(stats, lastEntryHistoryRows) : 'Opening pulse';
+    const headline = stats || lastEntryHistoryRows.length ? entryTopMover(stats || {}, lastEntryHistoryRows) : 'Opening pulse';
+    if (value && value.textContent !== headline) value.textContent = headline;
     if (metrics) quietlySyncHtml(metrics, renderEntryMetrics(stats || {}, lastEntryHistoryRows));
     if (freshness) freshness.textContent = entryFreshnessLabel(stats || {});
     delete card.dataset.updatedLabel;
@@ -954,7 +963,10 @@ function handleStatsUpdated(event) {
     lastStats = event?.detail?.source === 'hero'
         ? { ...(previous || {}), ...stats }
         : stats;
-    lastStatsAt = loadStatsTimestamp() || Date.now();
+    if (event?.detail?.source !== 'hero' || !lastStatsAt) {
+        lastStatsAt = loadStatsTimestamp() || Date.now();
+        statsDelayed = Boolean(stats._quality?.failedCategories?.length);
+    }
     updateEntryCard(lastStats);
 }
 
@@ -1239,7 +1251,7 @@ function pulseAnswer(stats = {}) {
         const deltaSuffix = metric.format === formatPct ? ' pp' : '%';
         return `${metric.topLabel} ${formatDeltaValue(delta, { deltaDecimals: 1, deltaSuffix })}`;
     });
-    if (statsDelayed) return 'Stats refresh delayed. Showing the last successful readings.';
+    if (statsDelayed) return 'Stats refresh delayed. Some readings may be stale or unavailable.';
     if (delayedHistory.has('stats')) return 'History refresh delayed. The 24h comparison is unavailable.';
     return changes.length ? `Largest tracked changes over 24h · ${changes.join(' · ')}` : 'No comparable 24h changes to show.';
 }
@@ -1324,37 +1336,25 @@ function patchNetworkPulseChamber(stats, rows = lastHistoryRows, { loading = fal
     const overlay = document.getElementById('network-pulse-modal');
     const body = overlay?.querySelector('.network-pulse-body');
     if (!body || body.dataset.networkPulseRendered !== '1') return false;
-    syncChamberVerdict(body, pulseReading(stats));
-    if (!loading || hasSeedStats(stats)) setPendingFields(body, '[data-text-pending]', false);
+    quietlyMutate(body, () => {
+        syncChamberVerdict(body, pulseReading(stats));
+        if (!loading || hasSeedStats(stats)) setPendingFields(body, '[data-text-pending]', false);
 
-    const seeded = hasSeedStats(stats);
-    body.querySelector('[data-pulse-live-badge]')?.replaceChildren(document.createTextNode(loading ? (seeded ? 'Warming' : 'Syncing') : statsDelayed ? 'Delayed' : 'Live'));
-    body.querySelector('[data-pulse-refresh-pill]')?.replaceChildren(document.createTextNode(refreshWindowLabel()));
-    body.querySelector('[data-pulse-header-meta]')?.replaceChildren(document.createTextNode(headerMeta(stats)));
-    const field = body.querySelector('.network-pulse-field');
-    field?.classList.toggle('is-loading', loading && !seeded);
-    field?.classList.toggle('is-refreshing', loading && seeded);
+        const seeded = hasSeedStats(stats);
+        const badge = loading ? (seeded ? 'Warming' : 'Syncing') : statsDelayed ? 'Delayed' : 'Live';
+        quietlySyncHtml(body.querySelector('[data-pulse-live-badge]'), badge);
+        quietlySyncHtml(body.querySelector('[data-pulse-header-meta]'), escapeHtml(headerMeta(stats)));
+        const field = body.querySelector('.network-pulse-field');
+        field?.classList.toggle('is-loading', loading && !seeded);
+        field?.classList.toggle('is-refreshing', loading && seeded);
 
-    METRIC_BY_KEY.forEach((metric, key) => {
-        const card = body.querySelector(`[data-network-pulse-metric="${CSS.escape(key)}"]`);
-        if (!card) return;
-        const presentation = metricPresentation(metric, stats || {}, rows, domainRows);
-        const value = card.querySelector('[data-pulse-value]');
-        if (value && value.textContent !== presentation.value) quietlySyncHtml(value, escapeHtml(presentation.value));
-        const detail = card.querySelector('[data-pulse-detail]');
-        if (detail) quietlySyncHtml(detail, renderDetailContent(presentation));
-        const top = card.querySelector('.network-pulse-card-top');
-        if (top) quietlySyncHtml(top, `<span class="network-pulse-card-label">${escapeHtml(metric.label)}</span>${renderDeltaChip(metric, stats || {}, rows, domainRows)}`);
-        const spark = card.querySelector('[data-pulse-sparkline]');
-        const context = metricContext(stats || {}, rows, domainRows);
-        if (spark) quietlySyncHtml(spark, metricIsQuiet(metric, stats, context) ? '' : renderSparkline(metric, rowsForMetric(metric, context)));
+        // Reconcile once for the field instead of capturing/restoring the same
+        // scrollers several times for each metric. The scroll spy and nav survive.
+        quietlySyncHtml(field, `
+                ${GROUPS.map((group) => renderGroup(group, stats || {}, rows, domainRows)).join('')}
+                ${renderChamberLinks()}
+            `);
     });
-
-    chamberLinks().forEach((item) => {
-        const room = body.querySelector(`[data-network-pulse-room="${CSS.escape(item.id)}"] [data-pulse-room-value]`);
-        if (room) room.textContent = cleanText(item.value()) || 'Open chamber';
-    });
-
     return true;
 }
 
@@ -1530,10 +1530,13 @@ function stopScrollSpy() {
     pulseObserver = null;
 }
 
-async function refreshNetworkPulseChamber({ force = false } = {}) {
+async function refreshNetworkPulseChamber({ force = false, isCurrent = () => true } = {}) {
     const overlay = document.getElementById('network-pulse-modal');
     const body = overlay?.querySelector('.network-pulse-body');
-    if (!body) return;
+    const request = ++pulseRequest;
+    const current = () => request === pulseRequest && isCurrent() && document.visibilityState === 'visible'
+        && overlay?.classList.contains('active');
+    if (!body || !current()) return;
 
     const cached = lastKnownStats();
     if (cached && body.dataset.networkPulseRendered !== '1') {
@@ -1546,11 +1549,13 @@ async function refreshNetworkPulseChamber({ force = false } = {}) {
             getHistoryRows(),
             getDomainHistoryRows()
         ]);
+        if (!current()) return;
         if (!patchNetworkPulseChamber(stats, rows, { domainRows })) {
             renderNetworkPulseChamber(stats, body, { rows, domainRows });
         }
         updateEntryCard(stats);
     } catch (error) {
+        if (!current()) return;
         console.warn('Network Pulse chamber refresh failed:', error);
         statsDelayed = true;
         if (cached) {
@@ -1559,18 +1564,6 @@ async function refreshNetworkPulseChamber({ force = false } = {}) {
             renderNetworkPulseError(body);
         }
     }
-}
-
-function startChamberRefresh() {
-    if (chamberTimer) return;
-    chamberTimer = window.setInterval(() => {
-        if (document.visibilityState === 'visible') refreshNetworkPulseChamber();
-    }, CHAMBER_REFRESH_MS);
-}
-
-function stopChamberRefresh() {
-    if (chamberTimer) window.clearInterval(chamberTimer);
-    chamberTimer = null;
 }
 
 async function openNetworkPulseSection(sectionId) {
@@ -1616,7 +1609,6 @@ function wireEntryLauncher(card) {
 
 export async function openNetworkPulseChamber({ isCurrent = () => true } = {}) {
     if (!isCurrent()) return;
-    bindChamberVisibility('network-pulse-modal', () => refreshNetworkPulseChamber());
     await ensureNetworkPulseCss();
     if (!isCurrent()) return;
     const overlay = ensureOverlay();
@@ -1633,15 +1625,21 @@ export async function openNetworkPulseChamber({ isCurrent = () => true } = {}) {
     lockPageScroll();
     const content = overlay.querySelector('.network-pulse-content');
     if (content) content.scrollTop = 0;
-    await refreshNetworkPulseChamber({ force: true });
-    if (!isCurrent() || !overlay.classList.contains('active')) return;
-    startChamberRefresh();
+    stopPulsePolling?.();
+    stopPulsePolling = startChamberPolling({
+        intervalMs: CHAMBER_REFRESH_MS,
+        isOpen: () => overlay.classList.contains('active'),
+        refresh: refreshNetworkPulseChamber
+    });
+    await refreshNetworkPulseChamber({ force: true, isCurrent });
 }
 
 export function closeNetworkPulseChamber() {
     const overlay = document.getElementById('network-pulse-modal');
     if (!requestChamberClose(overlay)) return;
-    stopChamberRefresh();
+    pulseRequest++;
+    stopPulsePolling?.();
+    stopPulsePolling = null;
     stopScrollSpy();
     overlay?.classList.remove('active');
     deactivateChamberDialog(overlay);
@@ -1692,3 +1690,5 @@ export function initNetworkPulseChamber() {
     updateEntryCard(lastKnownStats());
     scheduleEntryHistoryRefresh();
 }
+
+export { getEntryHistoryRows as refreshChamberPreview };

@@ -34,6 +34,10 @@ import { smokeChamberUx } from './lib/chamber-ux-smoke.mjs';
 import { fundingFixtures } from './fixtures/community-funding.mjs';
 import { buildFundingPreview } from '../js/core/community-funding.mjs';
 import { smokeCommunityFunding } from './lib/community-funding-smoke.mjs';
+import { smokeArchivePolling } from './archive-polling-smoke.mjs';
+import { smokeMaxisPolling } from './maxis-polling-smoke.mjs';
+import { smokeAnalyticsPolling } from './analytics-polling-smoke.mjs';
+import { smokeStakingCtezPolling } from './staking-ctez-polling-smoke.mjs';
 import { smokeChamberReading } from './lib/chamber-reading-smoke.mjs';
 import { smokeTezosCrpCompaction } from './lib/tezoscrp-compaction-smoke.mjs';
 import { smokeStandaloneChamberCompletion } from './lib/standalone-chamber-completion-smoke.mjs';
@@ -6112,6 +6116,10 @@ function getSuiteCatalog(browser, baseUrl) {
     } },
     { name: 'ux-regressions', description: 'Clean theme contrast, deep-linked utility sections, share picker contrast, widget utility', run: () => smokeUxChanges(browser, baseUrl) },
     { name: 'live-number-motion', extended: true, description: 'Only factual live deltas animate, with concurrent quiet updates, newest-value cancellation, reduced motion, stable accessibility, and every theme personality', run: () => smokeLiveNumberMotion(browser, baseUrl) },
+    { name: 'archive-polling', description: 'Tezos X, Protocol Anthology and recognition archives quietly refresh at independent rates', run: () => smokeArchivePolling(browser, baseUrl, { installFeatureMocks }) },
+    { name: 'analytics-polling', description: 'Analytics rooms preserve reading state across visible data refreshes', run: () => smokeAnalyticsPolling(browser, baseUrl, { installFeatureMocks, attachIssueCollectors, assert, log, SAMPLE_ADDRESS }) },
+    { name: 'staking-ctez-polling', description: 'Staking and ctez quietly update their active read-only data', run: () => smokeStakingCtezPolling(browser, baseUrl, { installFeatureMocks, attachIssueCollectors, assert, log, installOctezConnectMock, SAMPLE_ADDRESS }) },
+    { name: 'maxis-polling', description: 'Maxis revalidates mutable season data while retaining position and view', run: () => smokeMaxisPolling(browser, baseUrl, { installFeatureMocks, attachIssueCollectors, assert, log }) },
     { name: 'quiet-refresh', description: 'Background data reconciliation preserves page, rail, chamber, focus, selection, and animation state', run: () => smokeQuietRefresh(browser, baseUrl) },
     { name: 'live-time-labels', description: 'Unchanged time labels preserve text nodes and selection while age, countdown, duration, and stale transitions remain accurate', run: () => smokeLiveTimeLabels(browser, baseUrl, { artifactsDir: ARTIFACTS_DIR }) },
     { name: 'chain-continuity', description: 'Shared observations replace hidden clocks while visible continuity, finality, reader state and standalone ownership remain intact', run: () => smokeChainContinuity(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },

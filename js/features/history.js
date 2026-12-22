@@ -12,6 +12,8 @@ import {
     fetchHistoricalDataReceipt,
     fetchSupabaseHistoryFreshness
 } from '../core/api.js';
+import { startChamberPolling } from '../core/chamber-polling.js';
+import { quietlyMutate, quietlySyncHtml } from '../core/quiet-refresh.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { ensureChartLibraries } from '../ui/chart-loader.js';
 import { navigateSiteMapEntry } from '../core/site-map.js';
@@ -26,6 +28,8 @@ import {
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 import { activateOverlayDialog, deactivateOverlayDialog } from '../ui/overlay-stack.js';
 
+const HISTORY_REFRESH_MS = 5 * 60 * 1000;
+const HISTORY_RECHECK_MS = 30 * 60 * 1000;
 const CYCLE_HISTORY_CSS_URL = versionedAsset('/css/history-chamber.min.css');
 const CYCLE_HISTORY_RANGES = new Set(['24h', '7d', '30d', 'all']);
 const DEFAULT_CYCLE_HISTORY_RANGE = 'all';
@@ -244,6 +248,9 @@ let cycleHistoryRenderedRange = '';
 let cycleHistoryLastFailureSources = [];
 let cycleHistoryCurrentMetric = '';
 let cycleHistoryRequestId = 0;
+let stopHistoryPolling;
+let historyClocks = null;
+let historyReadAt = 0;
 let cycleHistorySavedBodyOverflow = null;
 let cycleHistorySavedHtmlOverflow = null;
 let cycleHistoryFocusedBeforeOpen = null;
@@ -878,7 +885,7 @@ function renderHistoryDigest(data, domainData, range, receipts = {}) {
             : buildGovernanceDigest(domainData?.governance || [])
     ];
 
-    el.innerHTML = `
+    quietlySyncHtml(el, `
         <section class="history-digest-panel">
             <div class="history-digest-head">
                 <span>Captured Signals</span>
@@ -888,7 +895,7 @@ function renderHistoryDigest(data, domainData, range, receipts = {}) {
                 ${cards.map(renderDigestCard).join('')}
             </div>
         </section>
-    `;
+    `);
 }
 
 function renderHistoryFreshness(rows, receipts = {}) {
@@ -896,7 +903,7 @@ function renderHistoryFreshness(rows, receipts = {}) {
     if (!el) return;
 
     const items = new Map((Array.isArray(rows) ? rows : []).map(item => [item.table, item]));
-    el.innerHTML = Object.entries(FRESHNESS_LABELS).map(([table, label]) => {
+    quietlySyncHtml(el, Object.entries(FRESHNESS_LABELS).map(([table, label]) => {
         const item = items.get(table);
         const source = HISTORY_SOURCE_TABLES[table];
         const receipt = receipts?.[source];
@@ -914,7 +921,7 @@ function renderHistoryFreshness(rows, receipts = {}) {
                 <span>${escapeHtml(value)}</span>
             </span>
         `;
-    }).join('');
+    }).join(''));
 }
 
 function chartContainerFor(canvas) {
@@ -953,11 +960,11 @@ function renderChartEmptyState(canvas, options = {}) {
         canvas.insertAdjacentElement('afterend', emptyState);
     }
 
-    emptyState.innerHTML = `
+    quietlySyncHtml(emptyState, `
         <div class="history-chart-empty-kicker">${escapeHtml(kicker)}</div>
         <strong class="history-chart-empty-title">${escapeHtml(title)}</strong>
         <p>${escapeHtml(body)}</p>
-    `;
+    `);
 }
 
 function clearChartStatus(canvasId, options = {}) {
@@ -965,7 +972,7 @@ function clearChartStatus(canvasId, options = {}) {
     const text = config.statusText || 'Collecting';
     const statsEl = document.getElementById(`stats-${canvasId}`);
     if (statsEl) {
-        statsEl.innerHTML = `<span class="stat-item"><span class="stat-label">Status</span><span class="stat-value neutral">${text}</span></span>`;
+        quietlySyncHtml(statsEl, `<span class="stat-item"><span class="stat-label">Status</span><span class="stat-value neutral">${text}</span></span>`);
     }
     const canvas = document.getElementById(canvasId);
     if (canvas) {
@@ -1302,8 +1309,9 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
 
-    // Destroy existing chart if any
-    destroyChartInstance(canvasId);
+    // A background receipt updates the mounted plot, including the live marker.
+    const retained = options.quiet && chartInstances[canvasId];
+    if (!retained) destroyChartInstance(canvasId);
 
     // Extract values and timestamps
     const points = capturedMetricPoints(data, metric);
@@ -1328,7 +1336,8 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
         x: point.timestamp.getTime(),
         y: point.value
     }));
-    const fastRender = points.length > FAST_RENDER_POINT_THRESHOLD || chartPoints.length > FAST_RENDER_POINT_THRESHOLD;
+    const dense = points.length > FAST_RENDER_POINT_THRESHOLD || chartPoints.length > FAST_RENDER_POINT_THRESHOLD;
+    const fastRender = dense || options.quiet;
     const timeScale = getFullChartTimeScale(range);
     
     // Calculate stats for this metric
@@ -1339,7 +1348,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
     if (statsEl && stats) {
         const changeClass = stats.change > 0 ? 'positive' : stats.change < 0 ? 'negative' : 'neutral';
         const changeArrow = stats.change > 0 ? '↑' : stats.change < 0 ? '↓' : '→';
-        statsEl.innerHTML = `
+        quietlySyncHtml(statsEl, `
             <span class="stat-item">
                 <span class="stat-label">Change</span>
                 <span class="stat-value ${changeClass}">${changeArrow} ${Math.abs(stats.change).toFixed(2)}${stats.changeUnit}</span>
@@ -1352,7 +1361,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
                 <span class="stat-label">Low</span>
                 <span class="stat-value">${stats.low.toFixed(2)}${unit}</span>
             </span>
-        `;
+        `);
     }
 
     // Check theme for colors
@@ -1386,7 +1395,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
     gradient.addColorStop(0.5, primaryColor + Math.round(tc.fill[1] * 255).toString(16).padStart(2, '0'));
     gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
-    chartInstances[canvasId] = new Chart(ctx, {
+    const config = {
         type: 'line',
         data: {
             datasets: [{
@@ -1401,7 +1410,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
                 pointHoverBackgroundColor: primaryColor,
                 pointHoverBorderColor: '#fff',
                 pointHoverBorderWidth: 2,
-                tension: fastRender ? 0.15 : 0.4,
+                tension: dense ? 0.15 : 0.4,
                 // Glow effect via shadow
                 borderCapStyle: 'round',
                 borderJoinStyle: 'round'
@@ -1505,7 +1514,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
                 }
             }
         },
-        plugins: fastRender ? [] : [{
+        plugins: dense ? [] : [{
             // Custom plugin for glow effect
             id: 'glowEffect',
             beforeDatasetsDraw: (chart) => {
@@ -1520,7 +1529,14 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
                 chart.ctx.restore();
             }
         }]
-    });
+    };
+    if (retained) {
+        retained.data = config.data;
+        retained.options = config.options;
+        retained.update('none');
+    } else {
+        chartInstances[canvasId] = new Chart(ctx, config);
+    }
 }
 
 // Calculate 7-day trend from data
@@ -2034,6 +2050,14 @@ export async function openCycleHistoryChamber(options = {}) {
         initialFocusSelector: '#history-modal-close'
     });
 
+    stopHistoryPolling?.();
+    stopHistoryPolling = startChamberPolling({
+        intervalMs: HISTORY_REFRESH_MS,
+        isOpen: () => modal.classList.contains('active'),
+        refresh: ({ isCurrent }) => {
+            if (!modal.hasAttribute('aria-busy')) return updateHistoryCharts(cycleHistoryCurrentRange, { isCurrent });
+        }
+    });
     const updated = await updateHistoryCharts(range);
     if (!updated) restoreCycleHistoryRangeAfterFailure(modal, range, retainedRange);
     if (metric && modal.classList.contains('active')) {
@@ -2049,6 +2073,8 @@ export function closeCycleHistoryChamber(options = {}) {
     const modal = document.getElementById('history-modal');
     if (!modal?.classList.contains('active')) return false;
     const preserveRoute = Boolean(options?.preserveRoute);
+    stopHistoryPolling?.();
+    stopHistoryPolling = null;
     cycleHistoryRequestId += 1;
     modal.classList.remove('active');
     modal.removeAttribute('aria-busy');
@@ -2159,112 +2185,69 @@ export function initHistoryModal() {
     return initCycleHistoryChamber();
 }
 
-// Update all charts in history modal
-async function updateHistoryCharts(range) {
+// Poll five tiny latest-row receipts first. Re-read the selected window on
+// change, on recovery, or every 30 minutes for expiry and corrected samples.
+async function updateHistoryCharts(range, { isCurrent } = {}) {
     const modal = document.getElementById('history-modal');
     const normalizedRange = normalizeCycleHistoryRange(range, cycleHistoryCurrentRange);
+    const quiet = Boolean(isCurrent);
     const requestId = ++cycleHistoryRequestId;
-    modal?.setAttribute('aria-busy', 'true');
-    setCycleHistoryStatus(`Reading ${rangeLabel(normalizedRange)} snapshots across five source ledgers…`);
-    setTextPending(modal?.querySelector('#cycle-history-route-status'), !cycleHistoryRenderedRange);
-    if (!cycleHistoryRenderedRange) modal?.querySelectorAll('.chart-stats').forEach(node => {
-        node.innerHTML = ['Change', 'High', 'Low'].map(label => `<span class="stat-item"><span class="stat-label">${label}</span>${loadingText(`Reading ${label.toLowerCase()}`)}</span>`).join('');
-    });
+    const current = () => requestId === cycleHistoryRequestId && modal?.classList.contains('active')
+        && modal.dataset.historyRange === normalizedRange && (!quiet || isCurrent());
+    if (!quiet) {
+        modal?.setAttribute('aria-busy', 'true');
+        setCycleHistoryStatus(`Reading ${rangeLabel(normalizedRange)} snapshots across five source ledgers…`);
+        setTextPending(modal?.querySelector('#cycle-history-route-status'), !cycleHistoryRenderedRange);
+        if (!cycleHistoryRenderedRange) modal?.querySelectorAll('.chart-stats').forEach(node => {
+            node.innerHTML = ['Change', 'High', 'Low'].map(label => `<span class="stat-item"><span class="stat-label">${label}</span>${loadingText(`Reading ${label.toLowerCase()}`)}</span>`).join('');
+        });
+    }
     try {
-        const [globalReceipt, domainReceipts, freshness] = await Promise.all([
+        const freshness = quiet ? await fetchSupabaseHistoryFreshness() : null;
+        if (!current()) return false;
+        if (quiet && cycleHistoryRenderedRange === normalizedRange && !cycleHistoryLastFailureSources.length
+            && Date.now() - historyReadAt < HISTORY_RECHECK_MS && historyClocks
+            && freshness.length === HISTORY_SOURCE_DISCLOSURES.length
+            && freshness.every(row => row.timestamp && Date.parse(row.timestamp) === historyClocks[HISTORY_SOURCE_TABLES[row.table]])) {
+            updateCycleHistoryEntryFreshness(freshness);
+            renderHistoryFreshness(freshness);
+            return true;
+        }
+
+        const [globalReceipt, domainReceipts, clocks] = await Promise.all([
             fetchHistoricalDataReceipt(normalizedRange),
             fetchChamberHistoricalDataReceipts(normalizedRange),
-            fetchSupabaseHistoryFreshness()
+            freshness || fetchSupabaseHistoryFreshness()
         ]);
-        updateCycleHistoryEntryFreshness(freshness);
-        if (
-            requestId !== cycleHistoryRequestId
-            || !modal?.classList.contains('active')
-            || modal.dataset.historyRange !== normalizedRange
-        ) return false;
-
+        if (!current()) return false;
+        updateCycleHistoryEntryFreshness(clocks);
         const receipts = { global: globalReceipt, ...domainReceipts };
         const failedSources = unavailableHistorySources(receipts);
         cycleHistoryLastFailureSources = failedSources;
 
-        // A range change is all-or-nothing once charts exist. Mixing freshly
-        // fetched ledgers with an unavailable one would make the selected range
-        // and URL lie about what the reader is seeing, so retain the complete
-        // last-good view and let the caller restore its range state.
+        // Never mix a partial response into a previously rendered range.
         if (failedSources.length && cycleHistoryRenderedRange) {
             debugLog(`Cycle History retained ${cycleHistoryRenderedRange}; unavailable ledgers: ${failedSources.join(', ')}`);
+            if (quiet) showHistoryDelay(modal);
             return false;
         }
 
-        const data = historyReceiptRows(globalReceipt);
-        const domainData = Object.fromEntries(
-            Object.entries(domainReceipts).map(([source, receipt]) => [source, historyReceiptRows(receipt)])
-        );
-        renderHistoryFreshness(freshness, receipts);
-        renderHistoryDigest(data, domainData, normalizedRange, receipts);
-        renderHistorySourceCoverage(receipts, normalizedRange);
-
-        if (historyReceiptUnavailable(globalReceipt)) {
-            CORE_HISTORY_CHARTS.forEach(({ canvasId, label }) => {
-                clearChartStatus(canvasId, {
-                    label,
-                    range: normalizedRange,
-                    statusText: 'Unavailable',
-                    emptyKicker: 'Source unavailable',
-                    emptyTitle: `${label} history unavailable`,
-                    emptyBody: `The Global ledger did not answer for ${rangeLabel(normalizedRange)}. This failed query is not shown as an empty range.`
-                });
-            });
-        } else if (data.length === 0) {
-            debugLog('No historical data available yet');
-            CORE_HISTORY_CHARTS.forEach(({ canvasId, label }) => {
-                clearChartStatus(canvasId, { label, range: normalizedRange });
-            });
-        } else {
-            CORE_HISTORY_CHARTS.forEach(({ canvasId, metric, label, unit }) => {
-                createFullChart(canvasId, data, metric, label, unit, { range: normalizedRange });
-            });
-        }
-
-        DOMAIN_HISTORY_CHARTS.forEach(({ source, canvasId, metric, label, unit, statusText, emptyTitle, emptyBody }) => {
-            if (historyReceiptUnavailable(receipts[source])) {
-                clearChartStatus(canvasId, {
-                    label,
-                    range: normalizedRange,
-                    statusText: 'Unavailable',
-                    emptyKicker: 'Source unavailable',
-                    emptyTitle: `${label} history unavailable`,
-                    emptyBody: `The ${HISTORY_SOURCE_LABELS[source] || source} ledger did not answer for ${rangeLabel(normalizedRange)}. This failed query is not shown as an empty range.`
-                });
-                return;
-            }
-            createFullChart(canvasId, domainData?.[source] || [], metric, label, unit, {
-                range: normalizedRange,
-                statusText,
-                emptyTitle,
-                emptyBody
-            });
-        });
-
-        debugLog(`Updated ${CORE_HISTORY_CHARTS.length + DOMAIN_HISTORY_CHARTS.length} history charts with ${data.length} core data points`);
-        const allSourcesUnavailable = failedSources.length === Object.keys(receipts).length;
-        if (!allSourcesUnavailable) cycleHistoryRenderedRange = normalizedRange;
-        if (allSourcesUnavailable) {
-            setCycleHistoryStatus(`${rangeLabel(normalizedRange)} · all five history ledgers unavailable · no empty data inferred`);
-        } else if (failedSources.length) {
-            setCycleHistoryStatus(`${rangeLabel(normalizedRange)} · ${historySourceList(failedSources)} unavailable · successful ledgers shown without inferring empty data`);
-        } else {
-            cycleHistoryLastFailureSources = [];
-            setCycleHistoryStatus(`${rangeLabel(normalizedRange)} · ${data.length.toLocaleString('en-US')} global snapshots · five source ledgers`);
-        }
+        const render = () => renderHistoryCharts(receipts, clocks, normalizedRange, failedSources, quiet);
+        if (quiet) quietlyMutate(modal, render);
+        else render();
+        historyReadAt = Date.now();
+        historyClocks = Object.fromEntries(Object.entries(receipts).map(([source, receipt]) =>
+            [source, Date.parse(historyReceiptRows(receipt).at(-1)?.timestamp)]
+        ));
         return true;
     } catch (error) {
-        if (requestId !== cycleHistoryRequestId) return false;
+        if (!current()) return false;
         cycleHistoryLastFailureSources = ['history'];
-        console.error('Failed to update history charts:', error);
+        if (quiet) showHistoryDelay(modal);
+        console.warn('Failed to update history charts:', error);
         return false;
     } finally {
-        if (requestId === cycleHistoryRequestId) {
+        if (!quiet && requestId === cycleHistoryRequestId) {
             modal?.querySelectorAll('[data-text-pending]').forEach(node => {
                 setTextPending(node, false);
                 node.textContent = 'Unavailable';
@@ -2272,6 +2255,77 @@ async function updateHistoryCharts(range) {
             modal?.removeAttribute('aria-busy');
             setTextPending(modal?.querySelector('#cycle-history-route-status'), false);
         }
+    }
+}
+
+function showHistoryDelay(modal) {
+    quietlyMutate(modal, () => setCycleHistoryStatus(cycleHistoryRenderedRange
+        ? `Refresh delayed · showing last-good ${rangeLabel(cycleHistoryRenderedRange)} charts`
+        : 'History delayed · retrying automatically'));
+}
+
+function renderHistoryCharts(receipts, freshness, normalizedRange, failedSources, quiet) {
+    const { global: globalReceipt, ...domainReceipts } = receipts;
+    const data = historyReceiptRows(globalReceipt);
+    const domainData = Object.fromEntries(
+        Object.entries(domainReceipts).map(([source, receipt]) => [source, historyReceiptRows(receipt)])
+    );
+    renderHistoryFreshness(freshness, receipts);
+    renderHistoryDigest(data, domainData, normalizedRange, receipts);
+    renderHistorySourceCoverage(receipts, normalizedRange);
+
+    if (historyReceiptUnavailable(globalReceipt)) {
+        CORE_HISTORY_CHARTS.forEach(({ canvasId, label }) => {
+            clearChartStatus(canvasId, {
+                label,
+                range: normalizedRange,
+                statusText: 'Unavailable',
+                emptyKicker: 'Source unavailable',
+                emptyTitle: `${label} history unavailable`,
+                emptyBody: `The Global ledger did not answer for ${rangeLabel(normalizedRange)}. This failed query is not shown as an empty range.`
+            });
+        });
+    } else if (data.length === 0) {
+        debugLog('No historical data available yet');
+        CORE_HISTORY_CHARTS.forEach(({ canvasId, label }) => {
+            clearChartStatus(canvasId, { label, range: normalizedRange });
+        });
+    } else {
+        CORE_HISTORY_CHARTS.forEach(({ canvasId, metric, label, unit }) => {
+            createFullChart(canvasId, data, metric, label, unit, { range: normalizedRange, quiet });
+        });
+    }
+
+    DOMAIN_HISTORY_CHARTS.forEach(({ source, canvasId, metric, label, unit, statusText, emptyTitle, emptyBody }) => {
+        if (historyReceiptUnavailable(receipts[source])) {
+            clearChartStatus(canvasId, {
+                label,
+                range: normalizedRange,
+                statusText: 'Unavailable',
+                emptyKicker: 'Source unavailable',
+                emptyTitle: `${label} history unavailable`,
+                emptyBody: `The ${HISTORY_SOURCE_LABELS[source] || source} ledger did not answer for ${rangeLabel(normalizedRange)}. This failed query is not shown as an empty range.`
+            });
+            return;
+        }
+        createFullChart(canvasId, domainData?.[source] || [], metric, label, unit, {
+            range: normalizedRange, quiet,
+            statusText,
+            emptyTitle,
+            emptyBody
+        });
+    });
+
+    debugLog(`Updated ${CORE_HISTORY_CHARTS.length + DOMAIN_HISTORY_CHARTS.length} history charts with ${data.length} core data points`);
+    const allSourcesUnavailable = failedSources.length === Object.keys(receipts).length;
+    if (!allSourcesUnavailable) cycleHistoryRenderedRange = normalizedRange;
+    if (allSourcesUnavailable) {
+        setCycleHistoryStatus(`${rangeLabel(normalizedRange)} · all five history ledgers unavailable · no empty data inferred`);
+    } else if (failedSources.length) {
+        setCycleHistoryStatus(`${rangeLabel(normalizedRange)} · ${historySourceList(failedSources)} unavailable · successful ledgers shown without inferring empty data`);
+    } else {
+        cycleHistoryLastFailureSources = [];
+        setCycleHistoryStatus(`${rangeLabel(normalizedRange)} · ${data.length.toLocaleString('en-US')} global snapshots · five source ledgers`);
     }
 }
 
@@ -2562,3 +2616,5 @@ function createCardHistoryModal() {
 
     return modal;
 }
+
+export { refreshCycleHistoryEntryFreshness as refreshChamberPreview };

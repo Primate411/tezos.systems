@@ -106,6 +106,16 @@ const RULES = [
     tags: ['chamber', 'data-integrity'],
     risk: 'high'
   },
+  { suites: /^archive-polling$/, files: ['js/core/app.js', 'js/features/tezlink.js', 'js/features/tezoscrp.js', 'js/features/governance.js', 'tests/archive-polling-smoke.mjs'], tags: ['visual'], risk: 'high' },
+  { suites: /^analytics-polling$/, files: ['js/features/history.js', 'js/features/ledger-flow.js', 'js/features/network-pulse.js', 'js/features/tezos-domains.js', 'tests/analytics-polling-smoke.mjs'], tags: ['chart'], risk: 'high' },
+  { suites: /^staking-ctez-polling$/, files: ['js/features/ctez.js', 'js/features/staking-chamber.js', 'tests/staking-ctez-polling-smoke.mjs'], tags: ['wallet'], risk: 'high' },
+  { suites: /^maxis-polling$/, files: ['js/features/maxis.js', 'tests/maxis-polling-smoke.mjs'], tags: ['data-integrity'], risk: 'high' },
+  {
+    suites: /^(archive|analytics|staking-ctez|maxis)-polling$/,
+    files: ['js/core/chamber-polling.js', 'js/core/quiet-refresh.js', 'js/ui/chamber-reading.js', 'css/shell-extras.css', 'tests/lib/chamber-clock.mjs'],
+    tags: ['chamber', 'quiet-refresh', 'live-data'],
+    risk: 'high'
+  },
   {
     suites: /^(chamber-ux|chamber-reading|standalone-chamber-completion|chamber-first-paint|quiet-refresh)$/,
     files: ['js/ui/chamber-reading.js', 'js/ui/chamber-accessibility.js', 'css/shell-extras.css', 'tests/lib/chamber-reading-smoke.mjs', 'tests/lib/chamber-ux-smoke.mjs'],

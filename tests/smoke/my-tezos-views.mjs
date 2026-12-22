@@ -1187,6 +1187,15 @@ export function createMyTezosViewsSmokeSuites({
         }
       ]));
       window.__MY_TEZOS_VIEW_REFRESH_MS__ = 1000;
+      // Keep the automatic view clock running, and retain these exact callbacks
+      // for a deterministic hide between starting and settling the two reads.
+      window.__MY_TEZOS_DRAWER_REFRESH_MS__ = 29_996;
+      const schedule = window.setInterval.bind(window);
+      window.setInterval = (callback, ms, ...args) => {
+        if (ms === 29_996) window.__drawerTick = callback;
+        if (ms === 1000 && String(callback).includes('refreshActiveMyTezosView')) window.__viewTick = callback;
+        return schedule(callback, ms, ...args);
+      };
     }, { l1: SAMPLE_ADDRESS, l2: SAMPLE_ETHERLINK_ADDRESS });
 
     const page = await context.newPage();
@@ -1423,6 +1432,31 @@ export function createMyTezosViewsSmokeSuites({
         && Math.abs(portfolioAfter.scrollTop - portfolioBefore.scrollTop) <= 1,
       `my tezos live Portfolio reset its chart, focus, or reader state ${JSON.stringify({ portfolioBefore, portfolioAfter })}`
     );
+
+    const hiddenRead = await page.evaluate(async () => {
+      const button = document.querySelector('#portfolio-refresh');
+      const freshness = document.querySelector('#portfolio-freshness');
+      const snapshot = () => JSON.stringify({
+        read: window._myTezosData?.lastReadAt,
+        balance: document.querySelector('[data-portfolio-total="total"] strong').textContent,
+        freshness: freshness.textContent,
+        button: button.textContent,
+        brief: document.querySelector('#drawer-brief').textContent
+      });
+      const before = snapshot();
+      const pending = Promise.all([window.__drawerTick(), window.__viewTick()]);
+      const quiet = !button.disabled && button.getAttribute('aria-busy') !== 'true'
+        && freshness.dataset.state === 'complete' && snapshot() === before;
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await pending;
+      const unchanged = before === snapshot();
+      delete document.visibilityState;
+      document.dispatchEvent(new Event('visibilitychange'));
+      return { quiet, unchanged };
+    });
+    assert(hiddenRead.quiet && hiddenRead.unchanged,
+      'Warm Portfolio reads must leave the controls usable and neither brief nor balances may publish while hidden ' + JSON.stringify(hiddenRead));
 
     await page.locator('#my-tezos-tab-collection').click();
     await page.waitForFunction(() => document.querySelector('#collection-status')?.dataset.state === 'complete', null, { timeout: 30000 });

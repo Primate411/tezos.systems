@@ -196,15 +196,15 @@ async function fetchVotingEpoch(epochIndex) {
 /**
  * Fetch all protocol upgrades
  */
-export async function fetchProtocols() {
-    if (_protocolsCache && (Date.now() - _protocolsCacheTime) < PROTOCOLS_CACHE_TTL) {
+export async function fetchProtocols({ revalidate = false } = {}) {
+    if (!revalidate && _protocolsCache && (Date.now() - _protocolsCacheTime) < PROTOCOLS_CACHE_TTL) {
         return _protocolsCache;
     }
     try {
         const [response, lore, report] = await Promise.all([
-            fetch(`${TZKT_BASE}/protocols?sort.asc=code`, { cache: 'no-store' }),
-            loadProtocolLore(),
-            loadGovernanceReport()
+            fetch(`${TZKT_BASE}/protocols?sort.asc=code`, { cache: 'no-store', signal: AbortSignal.timeout(15_000) }),
+            revalidate ? loadDataAsset('protocolData', { force: true }).then(data => data.protocols) : loadProtocolLore(),
+            revalidate ? loadDataAsset('governanceReport', { force: true }) : loadGovernanceReport()
         ]);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const protocols = await response.json();
@@ -213,16 +213,26 @@ export async function fetchProtocols() {
         const namedProtocols = protocols.filter(p => p.code >= 4);
         if (!namedProtocols.length) throw new Error('No protocols in response');
         
+        if (revalidate && (!Array.isArray(lore) || !lore.length || !report?.currentProtocol
+            || namedProtocols.length < (_protocolsCache?.length || 0))) throw new Error('Incomplete protocol refresh');
+
         const result = namedProtocols.map(p => {
             const name = p.extras?.alias || p.metadata?.alias || p.alias || `Protocol ${p.code}`;
             const loreEntry = findProtocolLore({ name, hash: p.hash }, lore);
             return normalizeProtocol({ ...p, name }, loreEntry, report?.currentProtocol || null);
         });
 
+        if (revalidate) {
+            _protocolLoreCache = lore;
+            _governanceReportCache = report;
+            _protocolLoreCacheTime = _governanceReportCacheTime = Date.now();
+        }
         _protocolsCache = result;
         _protocolsCacheTime = Date.now();
         return result;
     } catch (error) {
+        // A fallback is useful on a cold open, but never displaces a complete reading.
+        if (revalidate) throw error;
         console.error('Failed to fetch protocols:', error);
         const fallback = await buildStaticProtocolFallback();
         if (fallback.length) {

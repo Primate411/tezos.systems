@@ -343,7 +343,7 @@ function refreshHealthAgeLabels(root = document) {
         const status = chamberStatus(chamberHeadData);
         const badge = document.getElementById('health-header-badge');
         if (badge && badge.textContent !== status.label) {
-            setTextIfChanged(badge, status.label, { pulse: false });
+            setTextIfChanged(badge, status.label);
             badge.className = `chamber-badge ${status.className}`;
             updateHealthVerdictPanel(chamberHeadData);
         }
@@ -5030,17 +5030,12 @@ async function refreshNetworkHealthTape({ force = false } = {}) {
     return rows;
 }
 
-function setTextIfChanged(target, value, { pulse = true } = {}) {
+function setTextIfChanged(target, value) {
     const element = typeof target === 'string' ? document.querySelector(target) : target;
     if (!element) return false;
     const next = String(value ?? '');
     if (element.textContent === next) return false;
     element.textContent = next;
-    if (pulse) {
-        element.classList.remove('health-value-updated');
-        void element.offsetWidth;
-        element.classList.add('health-value-updated');
-    }
     return true;
 }
 
@@ -5051,18 +5046,13 @@ function setClassNameIfChanged(target, className) {
     return true;
 }
 
-function setHtmlIfSignatureChanged(target, html, signature, { softClass = 'health-soft-updated', pulse = false } = {}) {
+function setHtmlIfSignatureChanged(target, html, signature) {
     const element = typeof target === 'string' ? document.querySelector(target) : target;
     if (!element) return false;
     const nextSignature = String(signature ?? html);
     if (element.dataset.healthSignature === nextSignature) return false;
     element.dataset.healthSignature = nextSignature;
     quietlySyncHtml(element, html);
-    if (pulse) {
-        element.classList.remove(softClass);
-        void element.offsetWidth;
-        element.classList.add(softClass);
-    }
     return true;
 }
 
@@ -5691,7 +5681,7 @@ function updateNakamotoCoefficientPanel(data) {
         if (small) {
             setTextIfChanged(small, threshold
                 ? `${formatPct(threshold.cumulativeShare)}% crossed by ${formatCount(threshold.count)} addresses`
-                : 'Live calculation unavailable', { pulse: false });
+                : 'Live calculation unavailable');
         }
     });
     setHtmlIfSignatureChanged(
@@ -6220,7 +6210,7 @@ function updateHealthHeader(data) {
         setTextIfChanged(badge, status.label);
         badge.className = `chamber-badge ${status.className}`;
     }
-    setTextIfChanged('#health-refresh-state', `auto-refresh ${Math.round(CHAMBER_REFRESH_INTERVAL / 1000)}s`, { pulse: false });
+    setTextIfChanged('#health-refresh-state', `auto-refresh ${Math.round(CHAMBER_REFRESH_INTERVAL / 1000)}s`);
     const metaHtml = latest
         ? `Head block ${formatCount(latest.level)} · ${headAge} · avg ${formatSeconds(data.timing.avgSeconds)}`
         : 'Live TzKT block feed';
@@ -6237,7 +6227,7 @@ function updateHealthScorePanel(data) {
     const headTimestamp = getHeadTimestamp(data);
     setTextIfChanged('#health-hero-score', `${formatPct(data.summary.score)}%`);
     setClassNameIfChanged('#health-hero-score', `health-hero-number ${cls}`);
-    setTextIfChanged('#health-hero-copy', `Last ${formatCount(data.summary.count)} blocks recorded ${formatCompactPower(data.summary.totalPower)} / ${formatCompactPower(data.summary.totalCommittee)} attestation power.`, { pulse: false });
+    setTextIfChanged('#health-hero-copy', `Last ${formatCount(data.summary.count)} blocks recorded ${formatCompactPower(data.summary.totalPower)} / ${formatCompactPower(data.summary.totalCommittee)} attestation power.`);
     const fill = document.getElementById('health-score-fill');
     if (fill) {
         fill.className = `health-score-fill ${cls}`;
@@ -6248,7 +6238,7 @@ function updateHealthScorePanel(data) {
     const updated = document.getElementById('health-summary-updated');
     if (updated) {
         updated.dataset.healthAge = headTimestamp || '';
-        setTextIfChanged(updated, formatAge(headTimestamp), { pulse: false });
+        setTextIfChanged(updated, formatAge(headTimestamp));
     }
 }
 
@@ -6270,7 +6260,7 @@ function updateHealthTimingPanel(data) {
         cells,
         data.blocks.slice(0, -1).map((block) => `${block.level}:${formatSeconds(block.intervalSeconds)}`).join('|')
     );
-    setTextIfChanged('#health-timing-note', `Max round ${formatCount(data.timing.maxRound)} across the live sample.`, { pulse: false });
+    setTextIfChanged('#health-timing-note', `Max round ${formatCount(data.timing.maxRound)} across the live sample.`);
 }
 
 function updateMyTezosBakerPanel(data) {
@@ -6295,7 +6285,7 @@ function updateMyTezosBakerPanel(data) {
         setTextIfChanged(status, baker.label);
         status.className = `health-my-baker-status ${baker.className}`;
     }
-    setTextIfChanged('#health-my-baker-copy', baker.copy, { pulse: false });
+    setTextIfChanged('#health-my-baker-copy', baker.copy);
     setTextIfChanged('#health-my-baker-attestations', formatCount(baker.missedSlots));
     setTextIfChanged('#health-my-baker-blocks', formatCount(baker.missedBlockCount));
     setTextIfChanged('#health-my-baker-latest', baker.latestBlock ? formatCount(baker.latestBlock.level) : 'Not in sample');
@@ -6303,7 +6293,7 @@ function updateMyTezosBakerPanel(data) {
 }
 
 function updateListIfChanged(selector, html, signature) {
-    const changed = setHtmlIfSignatureChanged(selector, html, signature, { pulse: true });
+    const changed = setHtmlIfSignatureChanged(selector, html, signature);
     const root = typeof selector === 'string' ? document.querySelector(selector) : selector;
     if (changed) initHealthBakerProfileLinks(root || document);
 }
@@ -6451,14 +6441,15 @@ async function refreshNetworkHealthChamber({ initial = false } = {}) {
 
     try {
         const data = await fetchNetworkHealthChamberData();
+        if (!overlay.classList.contains('active') || (!initial && document.visibilityState !== 'visible')) return;
         confirmLiveHeadObservation(data);
-        if (!overlay.classList.contains('active')) return;
         chamberHeadData = data;
         chamberReadDelayed = false;
         if (initial) renderNetworkHealthChamber(data, body);
         else updateNetworkHealthInPlace(data, body);
     } catch (error) {
         if (initial) throw error;
+        if (document.hidden || !overlay.classList.contains('active')) return;
         console.warn('Network Health chamber refresh failed', error);
         chamberReadDelayed = true;
         if (chamberHeadData) refreshHealthAgeLabels(body);

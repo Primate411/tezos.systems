@@ -1351,6 +1351,17 @@ export function createNavigationSmokeSuites({
       `overlay stack topmost Escape closed/orphaned the parent ${JSON.stringify(childClosed)}`
     );
 
+    const earlyFocusKept = await page.evaluate(async () => {
+      const child = window.__overlayFixture.openChild();
+      const chosen = child.querySelector('.fixture-last');
+      chosen.focus({ preventScroll: true });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return document.activeElement === chosen;
+    });
+    assert(earlyFocusKept, 'Opening frame stole focus from a reader who already chose a control');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.activeElement?.matches('#overlay-fixture-parent .fixture-opener'));
+
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.getElementById('overlay-fixture-parent'));
     await page.waitForFunction(() => document.activeElement?.id === 'overlay-fixture-fallback');

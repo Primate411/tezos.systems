@@ -1116,9 +1116,6 @@ function setTextIfChanged(selector, value) {
     const el = typeof selector === 'string' ? document.querySelector(selector) : selector;
     if (!el || el.textContent === value) return;
     el.textContent = value;
-    el.classList.remove('lb-value-updated');
-    void el.offsetWidth;
-    el.classList.add('lb-value-updated');
 }
 
 function updateVoteBar(key, count, total) {
@@ -1128,8 +1125,9 @@ function updateVoteBar(key, count, total) {
     const fill = row.querySelector('.lb-vote-bar-fill');
     const value = row.querySelector('.lb-vote-bar-value');
     if (fill) fill.style.width = `${pct.toFixed(2)}%`;
-    setTextIfChanged(value, `${formatCount(count)} ${pct.toFixed(1)}%`);
-    if (value) value.innerHTML = `${formatCount(count)} <span>${pct.toFixed(1)}%</span>`;
+    if (value && value.textContent !== `${formatCount(count)} ${pct.toFixed(1)}%`) {
+        quietlySyncHtml(value, `${formatCount(count)} <span>${pct.toFixed(1)}%</span>`);
+    }
 }
 
 function updateGlobalMetrics(data) {
@@ -1332,6 +1330,7 @@ async function refreshLiquidityBakingMonitor({ resetScroll = false, initial = fa
         }
     } catch (err) {
         if (initial) throw err;
+        if (document.hidden || !overlay.classList.contains('active')) return;
         console.warn('Liquidity Baking live refresh failed', err);
         const state = document.getElementById('lb-refresh-state');
         if (state) state.textContent = 'refresh delayed';

@@ -1201,6 +1201,9 @@ function onMagicMutations(mutations) {
     const previousMutationText = new Map();
     for (const m of mutations) {
         const node = m.target.nodeType === 3 ? m.target.parentElement : m.target;
+        // Open rooms own a paint-only settle. A second writer here would
+        // replace actual receipts with transient glyphs during reconciliation.
+        if (node?.closest?.('.chamber-overlay.active, #my-tezos-drawer.open')) continue;
         addMagicTouch(touched, node);
         if (node && !previousMutationText.has(node)) {
             const previous = m.type === 'characterData'
@@ -1217,7 +1220,7 @@ function onMagicMutations(mutations) {
         }
     }
     for (const el of touched) {
-        if (el.children.length > 0) continue; // leaf text only
+        if (el.children.length > 0 || el.closest('.chamber-overlay.active, #my-tezos-drawer.open')) continue;
         const text = el.textContent.trim();
         if (isPlaceholderText(text)) continue;
         if (el.__dmExplicitMagic) {
@@ -1343,7 +1346,7 @@ const AMBIENT_SELECTORS = [
 
 function ambientTargets() {
     return Array.from(document.querySelectorAll(AMBIENT_SELECTORS)).filter((el) => {
-        if (el.children.length > 0 || el.matches(MAGIC_EXCLUDE)) return false;
+        if (el.children.length > 0 || el.matches(MAGIC_EXCLUDE) || el.closest('.chamber-overlay.active, #my-tezos-drawer.open')) return false;
         const text = el.textContent.trim();
         if (isPlaceholderText(text)) return false;
         // Loading copy can outlive its class (cached-stats path): real stat values

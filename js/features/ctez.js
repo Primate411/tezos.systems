@@ -7,6 +7,9 @@ import { requestChamberClose, activateChamberDialog, deactivateChamberDialog } f
  */
 
 import { API_URLS } from '../core/config.js';
+import { fetchWithDeadline } from '../core/api.js';
+import { startChamberPolling } from '../core/chamber-polling.js';
+import { quietlySyncElement } from '../core/quiet-refresh.js';
 import { escapeHtml } from '../core/utils.js';
 import {
     connectOctezWallet,
@@ -22,6 +25,7 @@ const CTEZ_CONTRACT = 'KT1GWnsoFZVHGh7roXEER3qeCcgJgrXT3de2';
 const CTEZ_COMMUNITY_TOOL_URL = 'https://purplematter.com/ctez-tool/';
 const CTEZ_COMMUNITY_BUILDER_URL = 'https://x.com/webidente';
 const CTEZ_OVENS_LIMIT = 50;
+const CTEZ_REFRESH_MS = 30_000;
 const TZKT = API_URLS.tzkt;
 
 let _savedBodyOverflow = null;
@@ -35,6 +39,7 @@ let _ctezState = {
     mode: 'idle'
 };
 let _ctezWalletBusy = false;
+let stopOvenPolling;
 
 function lockPageScroll() {
     _savedBodyOverflow = document.body.style.overflow || '';
@@ -126,17 +131,21 @@ function renderMetric(label, value) {
     `;
 }
 
-async function fetchJson(url) {
+async function fetchJson(url, background) {
     // User reads precede dashboard work while preserving the shared rate budget.
-    const response = await fetch(url, { cache: 'no-store', __tezosSystemsSurface: '#ctez-modal.active, #ctez-launcher', __tezosSystemsPriority: 'interactive' });
-    if (!response.ok) {
-        throw new Error(`TzKT returned HTTP ${response.status}`);
-    }
-    return response.json();
+    return fetchWithDeadline(url, {
+        cache: 'no-store',
+        __tezosSystemsSurface: '#ctez-modal.active, #ctez-launcher',
+        __tezosSystemsPriority: background ? 'enrichment' : 'interactive'
+    }, 15_000, response => {
+        if (!response.ok) throw new Error(`TzKT returned HTTP ${response.status}`);
+        return response.json();
+    });
 }
 
-async function fetchCtezOvens(address) {
-    const storage = await fetchJson(`${TZKT}/contracts/${CTEZ_CONTRACT}/storage`);
+async function fetchCtezOvens(address, isCurrent) {
+    const storage = await fetchJson(`${TZKT}/contracts/${CTEZ_CONTRACT}/storage`, Boolean(isCurrent));
+    if (isCurrent && !isCurrent()) return null;
     const ovensPtr = normalizeMicroInput(storage?.ovens);
     if (!isPositiveNatString(ovensPtr)) {
         throw new Error('Could not locate the ctez ovens map');
@@ -148,7 +157,7 @@ async function fetchCtezOvens(address) {
         select: 'key,value,lastLevel',
         limit: String(CTEZ_OVENS_LIMIT)
     });
-    const rows = await fetchJson(`${TZKT}/bigmaps/${ovensPtr}/keys?${params.toString()}`);
+    const rows = await fetchJson(`${TZKT}/bigmaps/${ovensPtr}/keys?${params.toString()}`, Boolean(isCurrent));
     if (!Array.isArray(rows)) throw new Error('Invalid ctez oven response');
 
     return rows.map((row) => {
@@ -404,6 +413,8 @@ function setWalletReview(root, message) {
 }
 
 function setWalletButtonsBusy(root, busy) {
+    // Invalidate a pending read even if pairing or approval finishes first.
+    if (busy && !_ctezState.loading) _ctezState = { ..._ctezState };
     _ctezWalletBusy = busy;
     updateCtezActionButtons(root);
 }
@@ -427,7 +438,7 @@ function renderOvenCard(oven, index) {
     const utilization = formatOvenUtilization(oven);
     const withdrawable = !debt && balance ? formatMicroAmount(oven.tezBalance, 'tez') : '0 tez';
     return `
-        <button class="ctez-oven-card ${index === _ctezState.selectedIndex ? 'is-selected' : ''} ${debt || balance ? 'has-action' : 'is-clear'}" type="button" data-oven-index="${index}">
+        <button class="ctez-oven-card ${index === _ctezState.selectedIndex ? 'is-selected' : ''} ${debt || balance ? 'has-action' : 'is-clear'}" type="button" data-oven-index="${index}" data-quiet-key="oven-${escapeHtml(oven.id)}">
             <span class="ctez-oven-cell ctez-oven-id">
                 <strong>#${escapeHtml(oven.id || String(index + 1))}</strong>
                 <small>ID</small>
@@ -471,12 +482,14 @@ function updateCtezActionButtons(root) {
     const connectButton = root.querySelector('#ctez-wallet-connect');
     if (connectButton) connectButton.disabled = busy;
     if (closeButton) {
-        closeButton.disabled = busy || !oven || (!debt && !balance) || !walletMatchesScan;
+        closeButton.disabled = busy || _ctezState.delayed || !oven || (!debt && !balance) || !walletMatchesScan;
         closeButton.textContent = walletMatchesScan ? getCloseButtonLabel(oven) : 'Connect matching wallet to close';
     }
 }
 
 function renderCtezOvenState(root) {
+    const badge = root.querySelector('.ctez-badge');
+    if (badge) badge.textContent = _ctezState.delayed ? 'Scan delayed' : 'Oven recovery';
     const panel = root.querySelector('#ctez-oven-panel');
     const status = root.querySelector('#ctez-oven-status');
     const list = root.querySelector('#ctez-oven-list');
@@ -551,14 +564,9 @@ function renderCtezOvenState(root) {
     }
     if (list) {
         list.innerHTML = _ctezState.ovens.map((item, index) => renderOvenCard(item, index)).join('');
-        list.querySelectorAll('.ctez-oven-card').forEach((button) => {
-            button.addEventListener('click', () => {
-                _ctezState.selectedIndex = Number(button.dataset.ovenIndex || 0);
-                renderCtezOvenState(root);
-            });
-        });
     }
-    if (actionPanel) actionPanel.hidden = false;
+    if (actionPanel) actionPanel.hidden = !oven;
+    if (!oven && status) status.textContent = 'The selected oven is no longer listed. Select another oven to review it.';
     if (summary && oven) {
         const debt = hasOutstandingDebt(oven);
         const balance = hasRecoverableBalance(oven);
@@ -613,21 +621,58 @@ function renderCtezOvenState(root) {
     updateCtezActionButtons(root);
 }
 
-async function loadCtezOvens(root, address, { force = false, mode = 'wallet' } = {}) {
+function syncOvenState(root) {
+    const body = root.querySelector('.ctez-body');
+    const next = body.cloneNode(true);
+    renderCtezOvenState(next);
+    quietlySyncElement(body, next.outerHTML);
+}
+
+// The poll is a public read. Never pair, submit or change which oven a user
+// is reviewing, including when TzKT reorders the list after a balance change.
+async function refreshOvens(root, { isCurrent }) {
+    if (_ctezWalletBusy || _ctezState.loading || !isCurrent()) return;
+    const stored = getStoredWalletAddress();
+    if (_ctezState.mode !== 'readonly' && (stored || '') !== _ctezState.address) {
+        return loadCtezOvens(root, stored, { isCurrent });
+    }
+    const scan = _ctezState;
+    const current = () => isCurrent() && scan === _ctezState && !_ctezWalletBusy;
+    if (!scan.address) return;
+    let ovens;
+    try {
+        ovens = await fetchCtezOvens(scan.address, current);
+    } catch {
+        if (!current() || scan.delayed) return;
+        _ctezState = { ...scan, delayed: true };
+        syncOvenState(root);
+        return;
+    }
+    if (!current() || !ovens) return;
+    if (!scan.error && !scan.delayed && JSON.stringify(ovens) === JSON.stringify(scan.ovens)) return;
+    const selected = selectedOven();
+    const selectedIndex = selected ? ovens.findIndex(oven => oven.id === selected.id)
+        : scan.ovens.length ? -1 : 0;
+    _ctezState = { ...scan, ovens, selectedIndex, delayed: false, error: '' };
+    syncOvenState(root);
+}
+
+async function loadCtezOvens(root, address, { force = false, mode = 'wallet', isCurrent } = {}) {
+    const render = isCurrent ? syncOvenState : renderCtezOvenState;
     const owner = String(address || '').trim();
     if (!isTezosAccountAddress(owner)) {
         _ctezState = { address: '', ovens: [], selectedIndex: 0, loading: false, error: '', mode: 'idle' };
-        renderCtezOvenState(root);
+        render(root);
         return;
     }
     if (_ctezState.loading && _ctezState.address === owner && !force) return;
 
     _ctezState = { address: owner, ovens: [], selectedIndex: 0, loading: true, error: '', mode };
     setWalletFeedback(root, '', 'neutral');
-    renderCtezOvenState(root);
+    render(root);
     const request = _ctezState;
     try {
-        const ovens = await fetchCtezOvens(owner);
+        const ovens = await fetchCtezOvens(owner, isCurrent);
         if (_ctezState !== request) return;
         _ctezState = { address: owner, ovens, selectedIndex: 0, loading: false, error: '', mode };
     } catch (error) {
@@ -641,7 +686,11 @@ async function loadCtezOvens(root, address, { force = false, mode = 'wallet' } =
             error: `Could not check ctez ovens: ${error?.message || error}`
         };
     }
-    renderCtezOvenState(root);
+    if (isCurrent && !isCurrent()) {
+        _ctezState = { address: '', ovens: [], selectedIndex: 0, loading: false, error: '', mode: 'idle' };
+        return;
+    }
+    render(root);
 }
 
 function wireCtezWalletActions(root) {
@@ -649,6 +698,12 @@ function wireCtezWalletActions(root) {
     const refreshButton = root.querySelector('#ctez-wallet-refresh');
     const closeButton = root.querySelector('#ctez-wallet-close');
     const scanForm = root.querySelector('#ctez-readonly-scan');
+    root.querySelector('#ctez-oven-list')?.addEventListener('click', event => {
+        const button = event.target.closest('.ctez-oven-card');
+        if (!button || _ctezWalletBusy) return;
+        _ctezState.selectedIndex = Number(button.dataset.ovenIndex);
+        renderCtezOvenState(root);
+    });
 
     updateCtezWalletStatus(root);
     renderCtezOvenState(root);
@@ -705,6 +760,7 @@ function wireCtezWalletActions(root) {
     });
 
     closeButton?.addEventListener('click', async () => {
+        if (_ctezWalletBusy || _ctezState.delayed) return;
         const oven = selectedOven();
         const to = getStoredWalletAddress();
         if (!to || to !== _ctezState.address) {
@@ -733,6 +789,7 @@ function wireCtezWalletActions(root) {
     });
 
     window.addEventListener('tezos-wallet-updated', (event) => {
+        if (_ctezWalletBusy || !root.classList.contains('active') || document.visibilityState !== 'visible') return;
         const address = event.detail?.address || '';
         updateCtezWalletStatus(root, address);
         if (address && address !== _ctezState.address) {
@@ -741,16 +798,11 @@ function wireCtezWalletActions(root) {
             });
         } else if (address && address === _ctezState.address) {
             _ctezState.mode = 'wallet';
-            renderCtezOvenState(root);
+            syncOvenState(root);
+        } else {
+            updateCtezActionButtons(root);
         }
     });
-
-    const stored = getStoredWalletAddress();
-    if (stored) {
-        loadCtezOvens(root, stored, { mode: 'wallet' }).catch((error) => {
-            console.warn('ctez stored wallet refresh failed', error);
-        });
-    }
 }
 
 function closeFeatureLauncher() {
@@ -798,11 +850,19 @@ export function openCtezChamber({ isCurrent = () => true } = {}) {
     activateChamberDialog(overlay, { close: closeCtezChamber, dialogSelector: '.ctez-content', label: 'ctez Chamber', restoreFocusSelector: '#ctez-launcher' });
     const content = overlay.querySelector('.ctez-content');
     if (content) content.scrollTop = 0;
+    stopOvenPolling?.();
+    stopOvenPolling = startChamberPolling({
+        intervalMs: CTEZ_REFRESH_MS,
+        isOpen: () => overlay.classList.contains('active'),
+        immediate: true,
+        refresh: context => refreshOvens(overlay, context)
+    });
 }
 
 export function closeCtezChamber() {
     const overlay = document.getElementById('ctez-modal');
     if (!requestChamberClose(overlay)) return;
+    stopOvenPolling?.();
     if (overlay) overlay.classList.remove('active');
     deactivateChamberDialog(overlay);
     document.getElementById('tooltip-ctez')?.classList.remove('is-open');

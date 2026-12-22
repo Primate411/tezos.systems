@@ -2301,6 +2301,7 @@ let _operatorSignalSeq = 0;
 let _operatorDrawerObserver = null;
 let _drawerStatsTimer = null;
 let _drawerStatsInFlight = false;
+let _drawerCatchUp = false;
 let _activeViewRefreshTimer = null;
 let latestRewardsChart = null;
 let rewardsChartIntent = 0;
@@ -2507,7 +2508,8 @@ async function renderDelegationGuidance(data, requestSeq) {
     try {
         const state = await fetchDelegationGuidanceState();
         if (
-            requestSeq !== _briefRequestSeq
+            document.visibilityState !== 'visible'
+            || requestSeq !== _briefRequestSeq
             || localStorage.getItem(STORAGE_KEY) !== data.fullAddress
             || window._myTezosData?.bakerAddr
         ) return;
@@ -2573,6 +2575,8 @@ async function renderDelegationGuidance(data, requestSeq) {
             };
         }
     } catch {
+        if (document.visibilityState !== 'visible' || requestSeq !== _briefRequestSeq
+            || localStorage.getItem(STORAGE_KEY) !== data.fullAddress) return;
         if (container.querySelector('.my-tezos-builder-baker strong')) return;
         const fallback = `
             <section class="my-tezos-delegation-guide" data-quiet-key="my-tezos-delegation-guide">
@@ -2757,12 +2761,13 @@ function finishBriefRender(address, requestSeq) {
     _briefRendering = false;
     const pending = _pendingBriefAddr;
     _pendingBriefAddr = null;
-    if (pending && pending === localStorage.getItem(STORAGE_KEY)) {
+    if (pending && pending === localStorage.getItem(STORAGE_KEY) && isDrawerOpen() && document.visibilityState === 'visible') {
         renderMorningBrief(pending, true).catch(() => {});
     }
 }
 
 async function renderMorningBrief(address, force = false) {
+    if (document.visibilityState !== 'visible') return;
     // Coalesce same-address refreshes so a late force refresh cannot invalidate
     // a completed model milliseconds before it publishes. Address switches
     // still supersede the current request immediately.
@@ -2773,6 +2778,8 @@ async function renderMorningBrief(address, force = false) {
     if (!force && _briefRenderedAddr === address) return;
     
     const requestSeq = ++_briefRequestSeq;
+    const current = () => requestSeq === _briefRequestSeq && document.visibilityState === 'visible'
+        && localStorage.getItem(STORAGE_KEY) === address;
     _briefRendering = true;
     _briefRenderedAddr = address;
 
@@ -2783,6 +2790,7 @@ async function renderMorningBrief(address, force = false) {
             getStakingAPY()
         ]);
 
+        if (!current()) return;
         const account = accountResp;
 
         const balance = (account.balance || 0) / 1e6;
@@ -2800,18 +2808,17 @@ async function renderMorningBrief(address, force = false) {
             ? fetchJsonWithTimeout(`${TZKT}/delegates/${encodeURIComponent(bakerAddr)}`, null, 8000)
             : Promise.resolve(null);
         const operatorStatusPromise = bakerAddr
-            ? participationPromise.then((participation) => fetchBakerOperatorStatus(bakerAddr, participation))
+            ? participationPromise.then((participation) => current() ? fetchBakerOperatorStatus(bakerAddr, participation) : null)
             : Promise.resolve(null);
         operatorStatusPromise.then((status) => {
-            if (requestSeq !== _briefRequestSeq || localStorage.getItem(STORAGE_KEY) !== address) return;
-            if (document.visibilityState !== 'visible') return;
+            if (!current()) return;
             renderBakerOperatorStatus(status, isBaker, bakerName);
         }).catch(() => {});
         const bakerActivityPromise = isBaker
             ? fetchRecentBakerActivity(address)
             : Promise.resolve(null);
         bakerActivityPromise.then((activity) => {
-            if (requestSeq !== _briefRequestSeq || localStorage.getItem(STORAGE_KEY) !== address) return;
+            if (!current()) return;
             renderBakerActivity(activity);
         }).catch(() => {});
 
@@ -2825,6 +2832,7 @@ async function renderMorningBrief(address, force = false) {
             resolveTezName(address, account),
             rewardBakerPromise,
         ]);
+        if (!current()) return;
 
         const bakerActive = Boolean(bakerAddr)
             && account.delegate?.active !== false
@@ -2901,6 +2909,7 @@ async function renderMorningBrief(address, force = false) {
             } catch {}
         }
 
+        if (!current()) return;
         // Save portfolio for deltas
         try {
             localStorage.setItem(LAST_PORTFOLIO_KEY, JSON.stringify({ address, balance: totalXTZ, ts: Date.now() }));
@@ -2916,14 +2925,6 @@ async function renderMorningBrief(address, force = false) {
             isStaker, hasRewardRole, story, activeProposal, bakerVote, bakerActivity, greetingName,
             operatorStatus: _latestOperatorSignal?.address === address ? _latestOperatorSignal.status : operatorStatus,
         };
-
-        if (
-            requestSeq !== _briefRequestSeq
-            || localStorage.getItem(STORAGE_KEY) !== address
-        ) {
-            finishBriefRender(address, requestSeq);
-            return;
-        }
 
         // Publish the data contract before optional drawer embellishments.
         data.lastReadAt = Date.now();
@@ -2989,13 +2990,8 @@ async function renderMorningBrief(address, force = false) {
         updateMinibar(data);
 
         window.dispatchEvent(new Event('my-tezos-data-ready'));
-        finishBriefRender(address, requestSeq);
-
     } catch (err) {
-        if (requestSeq !== _briefRequestSeq || localStorage.getItem(STORAGE_KEY) !== address) {
-            finishBriefRender(address, requestSeq);
-            return;
-        }
+        if (!current()) return;
         console.warn('Morning Brief error:', err);
         renderActiveAccountSignal(window._myTezosData, true);
         renderNetworkUnavailable();
@@ -3038,6 +3034,7 @@ async function renderMorningBrief(address, force = false) {
         }
         renderBakerSignalUnavailable();
         renderBakerActivity(null);
+    } finally {
         finishBriefRender(address, requestSeq);
     }
 }
@@ -3092,18 +3089,20 @@ async function getOperatorSignalContext(address) {
     }
 }
 
-async function refreshOperatorSignal({ force = false } = {}) {
+async function refreshOperatorSignal() {
     const address = localStorage.getItem(STORAGE_KEY);
     if (!address) return;
-    if (!force && (!isDrawerOpen() || document.visibilityState !== 'visible')) return;
+    if (!isDrawerOpen() || document.visibilityState !== 'visible') return;
     if (_operatorSignalInFlight) return;
 
     const requestSeq = ++_operatorSignalSeq;
+    const current = () => requestSeq === _operatorSignalSeq && localStorage.getItem(STORAGE_KEY) === address
+        && isDrawerOpen() && document.visibilityState === 'visible';
     _operatorSignalInFlight = true;
 
     try {
         const context = await getOperatorSignalContext(address);
-        if (requestSeq !== _operatorSignalSeq || localStorage.getItem(STORAGE_KEY) !== address) return;
+        if (!current()) return;
         if (!context) {
             renderBakerSignalUnavailable();
             return;
@@ -3114,9 +3113,9 @@ async function refreshOperatorSignal({ force = false } = {}) {
         }
 
         const participation = await fetchParticipation(context.bakerAddr);
+        if (!current()) return;
         const operatorStatus = await fetchBakerOperatorStatus(context.bakerAddr, participation);
-        if (requestSeq !== _operatorSignalSeq || localStorage.getItem(STORAGE_KEY) !== address) return;
-        if (!isDrawerOpen() || document.visibilityState !== 'visible') return;
+        if (!current()) return;
 
         renderBakerOperatorStatus(operatorStatus, context.isBaker, context.bakerName);
         if (window._myTezosData?.fullAddress === address) {
@@ -3136,20 +3135,22 @@ async function refreshOperatorSignal({ force = false } = {}) {
         updateFreshness({ signalLive: true });
         window.dispatchEvent(new Event('my-tezos-operator-signal-ready'));
     } catch (error) {
-        if (requestSeq === _operatorSignalSeq && localStorage.getItem(STORAGE_KEY) === address) {
-            renderBakerSignalUnavailable();
-        }
+        if (!current()) return;
+        renderBakerSignalUnavailable();
         console.warn('My Tezos operator signal refresh failed:', error);
     } finally {
-        _operatorSignalInFlight = false;
+        if (requestSeq === _operatorSignalSeq) _operatorSignalInFlight = false;
     }
 }
 
 async function refreshDrawerStats({ force = false } = {}) {
     const address = localStorage.getItem(STORAGE_KEY);
     if (!address) return;
-    if (!force && (!isDrawerOpen() || document.visibilityState !== 'visible')) return;
-    if (_drawerStatsInFlight) return;
+    if (!isDrawerOpen() || document.visibilityState !== 'visible') return;
+    if (_drawerStatsInFlight) {
+        if (force) _drawerCatchUp = true;
+        return;
+    }
 
     _drawerStatsInFlight = true;
     try {
@@ -3172,7 +3173,20 @@ async function refreshDrawerStats({ force = false } = {}) {
         }
     } finally {
         _drawerStatsInFlight = false;
+        if (_drawerCatchUp) {
+            _drawerCatchUp = false;
+            void refreshDrawerStats({ force: true });
+        }
     }
+}
+
+function invalidateDrawerReads() {
+    _briefRequestSeq++;
+    _briefRendering = false;
+    _pendingBriefAddr = null;
+    _operatorSignalSeq++;
+    _operatorSignalInFlight = false;
+    _drawerCatchUp = false;
 }
 
 function initDrawerLiveRefresh() {
@@ -3184,30 +3198,31 @@ function initDrawerLiveRefresh() {
 
     if (!_drawerStatsTimer) {
         _drawerStatsTimer = setInterval(() => {
-            refreshDrawerStats().catch(() => {});
+            return refreshDrawerStats().catch(() => {});
         }, getDrawerStatsRefreshMs());
     }
 
     if (!_activeViewRefreshTimer) {
         _activeViewRefreshTimer = setInterval(() => {
-            refreshActiveMyTezosView().catch(() => {});
+            return refreshActiveMyTezosView().catch(() => {});
         }, getActiveViewRefreshMs());
     }
 
     const drawer = document.getElementById('my-tezos-drawer');
     if (drawer && !_operatorDrawerObserver) {
         _operatorDrawerObserver = new MutationObserver(() => {
-            if (!isDrawerOpen()) return;
+            if (!isDrawerOpen()) return invalidateDrawerReads();
             refreshDrawerStats({ force: true }).catch(() => {});
-            refreshOperatorSignal({ force: true }).catch(() => {});
+            refreshOperatorSignal().catch(() => {});
         });
         _operatorDrawerObserver.observe(drawer, { attributes: true, attributeFilter: ['class'] });
     }
 
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && isDrawerOpen()) {
+        if (document.visibilityState !== 'visible') return invalidateDrawerReads();
+        if (isDrawerOpen()) {
             refreshDrawerStats({ force: true }).catch(() => {});
-            refreshOperatorSignal({ force: true }).catch(() => {});
+            refreshOperatorSignal().catch(() => {});
             refreshActiveMyTezosView().catch(() => {});
         }
     }, { once: false });
@@ -3553,6 +3568,7 @@ export function initMyTezos() {
         renderMyTezosJourneys();
     });
     window.addEventListener('my-tezos-current-account-ready', (event) => {
+        if (document.visibilityState !== 'visible') return;
         const address = String(event.detail?.address || '');
         const account = event.detail?.account;
         const current = window._myTezosData;

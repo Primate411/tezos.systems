@@ -1117,3 +1117,8 @@ export function initWhaleChamber() {
             });
     } else refreshDeferred = true;
 }
+
+export async function refreshChamberPreview({ isCurrent }) {
+    await fetchWhaleArtifact();
+    if (isCurrent()) updateWhaleWatchEntry({ quiet: true });
+}

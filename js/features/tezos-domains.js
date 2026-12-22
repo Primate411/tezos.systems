@@ -1,5 +1,5 @@
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
-import { requestChamberClose, bindChamberVisibility } from '../ui/chamber-accessibility.js';
+import { requestChamberClose, getChamberScrollContainer } from '../ui/chamber-accessibility.js';
 /**
  * Tezos Domains Chamber
  * Live identity, auction, market, and expiration pulse for .tez names.
@@ -7,13 +7,14 @@ import { requestChamberClose, bindChamberVisibility } from '../ui/chamber-access
 
 import { debounce, escapeHtml, formatFreshnessStamp, formatLiveDuration, startLiveTimeTicker } from '../core/utils.js';
 import { versionedAsset } from '../core/asset-version.js';
-import { quietlyMutate } from '../core/quiet-refresh.js';
+import { startChamberPolling } from '../core/chamber-polling.js';
+import { quietlySyncHtml, quietlySyncElement } from '../core/quiet-refresh.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 
 const TEZOS_DOMAINS_ENDPOINT = 'https://api.tezos.domains/graphql';
 const TEZOS_DOMAINS_CSS_URL = versionedAsset('/css/tezos-domains.min.css');
-const CHAMBER_REFRESH_MS = 10 * 60 * 1000;
+const CHAMBER_REFRESH_MS = 2 * 60 * 1000;
 const ENTRY_REFRESH_MS = 15 * 60 * 1000;
 const MIN_HIGH_VALUE_MUTEZ = '25000000';
 const ASPIRATIONAL_ASK_MUTEZ = 100000 * 1e6;
@@ -39,10 +40,9 @@ const BLOCKED_NAME_PARTS = Object.freeze([
 ]);
 
 let entryTimer = null;
-let chamberTimer = null;
-let chamberRefreshInFlight = false;
-let entryRefreshInFlight = false;
-let lastData = null;
+let stopDomainsPolling;
+let chamberRequest = 0;
+let activeDataFetch = null;
 let lookupState = { status: 'idle', name: '' };
 let lookupToken = 0;
 let savedBodyOverflow = null;
@@ -543,7 +543,8 @@ async function fetchTezosDomainsGraphql(body) {
     const response = await fetch(TEZOS_DOMAINS_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000)
     });
     if (!response.ok) throw new Error(`Tezos Domains GraphQL ${response.status}`);
     const payload = await response.json();
@@ -551,12 +552,20 @@ async function fetchTezosDomainsGraphql(body) {
     return payload.data || {};
 }
 
-async function fetchTezosDomainsData() {
-    const [data, recentData] = await Promise.all([
-        fetchTezosDomainsGraphql(gqlQuery()),
-        fetchTezosDomainsGraphql(gqlRecentEventsQuery()).catch(() => ({ recentEvents: null }))
-    ]);
-    return normalizeData({ ...data, recentEvents: recentData.recentEvents || data.recentEvents });
+function fetchTezosDomainsData() {
+    if (!activeDataFetch) {
+        activeDataFetch = Promise.all([
+            fetchTezosDomainsGraphql(gqlQuery()),
+            fetchTezosDomainsGraphql(gqlRecentEventsQuery())
+        ]).then(([data, { recentEvents }]) => {
+            // A failed feed is not an empty market. Publish both reads together.
+            if (!data.block?.level || !Array.isArray(recentEvents?.items) || !data.liveAuctions?.items) {
+                throw new Error('Tezos Domains snapshot incomplete');
+            }
+            return normalizeData({ ...data, recentEvents });
+        }).finally(() => { activeDataFetch = null; });
+    }
+    return activeDataFetch;
 }
 
 function safeItems(connection, limit = Infinity) {
@@ -767,7 +776,7 @@ function updateEntryCard(data) {
     const featureReasonEl = card.querySelector('#tezos-domains-entry-feature-reason');
     if (featureReasonEl) featureReasonEl.textContent = featuredReason(featured);
     const statusEl = card.querySelector('#tezos-domains-entry-status');
-    if (statusEl) statusEl.innerHTML = `<span class="entry-live-dot"></span>${escapeHtml(status.label)} · ${escapeHtml(status.detail)}`;
+    if (statusEl) quietlySyncHtml(statusEl, `<span class="entry-live-dot"></span>${escapeHtml(status.label)} · ${escapeHtml(status.detail)}`);
     const metricEls = card.querySelectorAll('.td-entry-metric');
     buildPulseMetrics(data).forEach((metric, index) => {
         const el = metricEls[index];
@@ -781,7 +790,7 @@ function updateEntryCard(data) {
         if (noteEl) noteEl.textContent = note;
     });
     const tape = card.querySelector('#tezos-domains-entry-tape');
-    if (tape) tape.innerHTML = renderEntryTape(data);
+    if (tape) quietlySyncHtml(tape, renderEntryTape(data));
     card.dataset.updatedLabel = formatFreshnessStamp(data.freshTimestamp, { source: 'Tezos Domains' });
     card.classList.toggle('chamber-data-stale', Date.now() - new Date(data.freshTimestamp).getTime() > STALE_MS);
     window.syncChamberEntryFooters?.(card);
@@ -940,10 +949,12 @@ function renderLookupPanel() {
 
 function updateLookupResult(root = document) {
     const result = root.querySelector?.('#tezos-domains-lookup-result');
-    if (result) result.outerHTML = renderLookupResult(lookupState);
+    if (result && document.visibilityState === 'visible') quietlySyncElement(result, renderLookupResult(lookupState));
 }
 
 async function runDomainLookup(value, { silentEmpty = false } = {}) {
+    if (document.visibilityState !== 'visible' || !document.getElementById('tezos-domains-modal')?.classList.contains('active')) return;
+    const token = ++lookupToken;
     const { name, error } = normalizeDomainInput(value);
     if (!name) {
         lookupState = { status: 'idle', name: '' };
@@ -957,7 +968,6 @@ async function runDomainLookup(value, { silentEmpty = false } = {}) {
         return;
     }
 
-    const token = ++lookupToken;
     lookupState = { status: 'loading', name };
     updateLookupResult(document);
     try {
@@ -972,16 +982,15 @@ async function runDomainLookup(value, { silentEmpty = false } = {}) {
     }
 }
 
-function renderEventRows(events, empty = 'No matching Tezos Domains events returned.', options = {}) {
+function renderEventRows(events, empty = 'No matching Tezos Domains events returned.') {
     if (!events?.length) return `<div class="td-empty">${escapeHtml(empty)}</div>`;
     return events.map((event) => {
         const name = domainNameFromEvent(event);
         const op = event.operationGroupHash;
         const key = eventKey(event);
-        const isNew = options.newEventKeys?.has(key);
         const tone = eventTone(event);
         return `
-            <article class="td-event-row${isNew ? ' is-new' : ''}" data-tone="${escapeHtml(tone)}" data-event-key="${escapeHtml(key)}">
+            <article class="td-event-row" data-quiet-key="${escapeHtml(key)}" data-tone="${escapeHtml(tone)}" data-event-key="${escapeHtml(key)}">
                 <div class="td-event-main">
                     <a class="td-name-link" href="${escapeHtml(domainUrl(name))}" target="_blank" rel="noopener">${escapeHtml(name)}</a>
                     <span class="td-type-chip" data-tone="${escapeHtml(tone)}">${escapeHtml(eventTypeChip(event))}</span>
@@ -1076,9 +1085,9 @@ function renderExpiringRows(rows) {
     `).join('');
 }
 
-function renderRegistrationRows(events, newEventKeys = new Set()) {
+function renderRegistrationRows(events) {
     if (!events?.length) return '<div class="td-empty">No fresh registrations in the latest event page; broader identity tape below.</div>';
-    return renderEventRows(events, 'No fresh registrations in the latest event page.', { newEventKeys });
+    return renderEventRows(events, 'No fresh registrations in the latest event page.');
 }
 
 function renderUrgentSurface(data) {
@@ -1138,15 +1147,10 @@ function renderPanelVerdict(text) {
     return `<div class="td-panel-verdict">${escapeHtml(text)}</div>`;
 }
 
-function collectEventKeys(root) {
-    return new Set([...root.querySelectorAll?.('.td-event-row[data-event-key]') || []].map((row) => row.dataset.eventKey).filter(Boolean));
-}
-
-function renderChamber(data, options = {}) {
+function renderChamber(data) {
     const status = chamberStatus(data);
     const featured = featuredName(data);
     const feature = featuredNameText(featured);
-    const newEventKeys = options.newEventKeys || new Set();
     const registrationEvents = recentRegistrations(data);
     const registrationCount = registrationEvents.length;
     const premiumCount = data.highValueRecent?.length || 0;
@@ -1192,12 +1196,12 @@ function renderChamber(data, options = {}) {
             <section id="td-history" class="td-panel td-panel-wide chamber-anim-fade" style="animation-delay:120ms">
                 <div class="td-panel-title">Live Registration Feed <span>new claims and settled auctions</span></div>
                 ${renderPanelVerdict(registrationCount ? `${registrationCount} fresh registration${registrationCount === 1 ? '' : 's'} in the latest event page.` : 'No new registrations in the latest event page; broader identity moves are below.')}
-                <div class="td-event-list td-registration-feed">${renderRegistrationRows(registrationEvents, newEventKeys)}</div>
+                <div class="td-event-list td-registration-feed">${renderRegistrationRows(registrationEvents)}</div>
             </section>
 
             <section class="td-panel chamber-anim-fade" style="animation-delay:135ms">
                 <div class="td-panel-title">Identity Tape <span>records, renewals, offers, transfers</span></div>
-                <div class="td-event-list td-compact-list">${renderEventRows(data.recentEvents, 'No matching Tezos Domains events returned.', { newEventKeys })}</div>
+                <div class="td-event-list td-compact-list">${renderEventRows(data.recentEvents, 'No matching Tezos Domains events returned.')}</div>
             </section>
 
             <section class="td-panel chamber-anim-fade" style="animation-delay:150ms">
@@ -1252,7 +1256,11 @@ function wireChamberControls(root) {
     const input = root.querySelector('#tezos-domains-lookup-input');
     if (form && input && !form.dataset.tdLookupWired) {
         form.dataset.tdLookupWired = '1';
-        const debouncedLookup = debounce(() => runDomainLookup(input.value, { silentEmpty: true }), 420);
+        const debouncedLookup = debounce(() => {
+            if (input.isConnected && lookupState.name !== normalizeDomainInput(input.value).name) {
+                runDomainLookup(input.value, { silentEmpty: true });
+            }
+        }, 420);
         input.addEventListener('input', debouncedLookup);
         form.addEventListener('submit', (event) => {
             event.preventDefault();
@@ -1261,15 +1269,19 @@ function wireChamberControls(root) {
     }
 }
 
-async function refreshEntryCard({ force = false } = {}) {
-    if (entryRefreshInFlight && !force) return;
-    entryRefreshInFlight = true;
+function mayReadEntry() {
+    return document.visibilityState === 'visible' && !document.getElementById('tezos-domains-modal')?.classList.contains('active');
+}
+
+async function refreshEntryCard() {
+    if (!mayReadEntry()) return;
     try {
-        const data = force || !lastData ? await fetchTezosDomainsData() : lastData;
-        lastData = data;
+        const data = await fetchTezosDomainsData();
+        if (!mayReadEntry()) return;
         updateEntryCard(data);
         dispatchTezosDomainsHotSignals(data);
     } catch (error) {
+        if (!mayReadEntry()) return;
         console.debug('Tezos Domains entry refresh failed', error);
         const card = document.getElementById('tezos-domains-entry-card');
         if (card) {
@@ -1277,49 +1289,64 @@ async function refreshEntryCard({ force = false } = {}) {
             card.classList.add('chamber-data-stale');
             window.syncChamberEntryFooters?.(card);
         }
-    } finally {
-        entryRefreshInFlight = false;
     }
 }
 
-async function refreshChamber({ initial = false, force = false } = {}) {
+// A bounded tape can prepend and retire rows at once without changing height.
+// Keep the same visible event in place in the room and each nested tape.
+function syncDomains(body, data) {
+    const room = getChamberScrollContainer(body);
+    const anchors = [room, ...body.querySelectorAll('.td-compact-list')].map(scroller => {
+        const top = scroller.getBoundingClientRect().top;
+        const rows = scroller === room
+            ? '.td-registration-feed .td-event-row, .td-main-grid > .td-panel:not(#td-history), .tezos-domains-footer'
+            : '.td-event-row';
+        const row = [...scroller.querySelectorAll(rows)].find(item => {
+            const rect = item.getBoundingClientRect();
+            return rect.top < top + scroller.clientHeight && rect.bottom > top;
+        });
+        return row && { scroller, row, offset: row.getBoundingClientRect().top - top };
+    });
+    quietlySyncHtml(body, renderChamber(data));
+    for (const anchor of anchors) {
+        if (!anchor?.row.isConnected) continue;
+        const { scroller, row, offset } = anchor;
+        const delta = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - offset;
+        if (Math.abs(delta) >= 1) scroller.scrollTop += delta;
+    }
+}
+
+async function refreshChamber({ initial = false, isCurrent = () => true } = {}) {
     const overlay = document.getElementById('tezos-domains-modal');
     const body = overlay?.querySelector('.tezos-domains-body');
-    if (!overlay?.classList.contains('active') || !body || (chamberRefreshInFlight && !force)) return;
-    chamberRefreshInFlight = true;
+    const request = ++chamberRequest;
+    const current = () => request === chamberRequest && isCurrent() && document.visibilityState === 'visible'
+        && overlay?.classList.contains('active');
+    if (!body || !current()) return;
+    const lookup = lookupState;
+    const refreshName = !initial && (lookup.status === 'success' || lookup.deferred);
     try {
-        const content = overlay.querySelector('.tezos-domains-content');
-        const scrollTop = content?.scrollTop || 0;
-        const lookupWasFocused = document.activeElement?.id === 'tezos-domains-lookup-input';
-        const previousEventKeys = initial ? new Set() : collectEventKeys(body);
-        const data = force || !lastData ? await fetchTezosDomainsData() : lastData;
-        lastData = data;
+        const [data, result] = await Promise.all([
+            fetchTezosDomainsData(),
+            refreshName ? fetchTezosDomainsGraphql(gqlNameLookupQuery(lookup.name)) : null
+        ]);
+        if (!current()) return;
+        if (refreshName && lookup === lookupState) {
+            if (!result?.block?.level) throw new Error('Tezos Domains lookup delayed');
+            lookupState = { status: 'success', name: lookup.name, result: normalizeLookupData(lookup.name, result) };
+        }
         dispatchTezosDomainsHotSignals(data);
-        const newEventKeys = initial
-            ? new Set()
-            : new Set((data.recentEvents || []).map(eventKey).filter((key) => key && !previousEventKeys.has(key)));
-        if (initial || !body.querySelector('.tezos-domains-header')) {
-            body.innerHTML = renderChamber(data, { newEventKeys });
-            wireChamberControls(body);
-        } else {
-            quietlyMutate(body, () => {
-                body.innerHTML = renderChamber(data, { newEventKeys });
-                wireChamberControls(body);
-            });
-        }
+        if (initial || !body.querySelector('.tezos-domains-header')) body.innerHTML = renderChamber(data);
+        else syncDomains(body, data);
+        wireChamberControls(body);
         startLiveTimeTicker(body);
-        if (!initial && content) {
-            requestAnimationFrame(() => {
-                content.scrollTop = scrollTop;
-                if (lookupWasFocused) body.querySelector('#tezos-domains-lookup-input')?.focus({ preventScroll: true });
-            });
-        }
         updateEntryCard(data);
     } catch (error) {
+        if (!current()) return;
         console.warn('Tezos Domains chamber refresh failed', error);
-        if (!initial && body.querySelector('.tezos-domains-header')) {
-            const state = body.querySelector('.lb-refresh-pill');
-            if (state) state.textContent = 'refresh delayed';
+        const badge = body.querySelector('.tezos-domains-badge');
+        if (badge && !initial) {
+            quietlySyncHtml(badge, 'Delayed');
             return;
         }
         body.innerHTML = `
@@ -1330,48 +1357,24 @@ async function refreshChamber({ initial = false, force = false } = {}) {
                 <button class="chamber-retry-btn" id="tezos-domains-retry">Retry</button>
             </div>
         `;
-        body.querySelector('#tezos-domains-retry')?.addEventListener('click', () => refreshChamber({ initial: true, force: true }));
-    } finally {
-        chamberRefreshInFlight = false;
+        body.querySelector('#tezos-domains-retry')?.addEventListener('click', () => refreshChamber({ initial: true }));
     }
 }
 
 function startEntryRefresh() {
-    stopEntryRefresh();
-    entryTimer = window.setInterval(() => {
-        if (document.visibilityState === 'visible') refreshEntryCard({ force: true });
-    }, ENTRY_REFRESH_MS);
-}
-
-function stopEntryRefresh() {
-    if (entryTimer) {
-        window.clearInterval(entryTimer);
-        entryTimer = null;
-    }
-}
-
-function startChamberRefresh() {
-    stopChamberRefresh();
-    chamberTimer = window.setInterval(() => {
-        if (document.visibilityState === 'visible') refreshChamber({ force: true });
-    }, CHAMBER_REFRESH_MS);
-}
-
-function stopChamberRefresh() {
-    if (chamberTimer) {
-        window.clearInterval(chamberTimer);
-        chamberTimer = null;
-    }
+    if (entryTimer) return;
+    entryTimer = window.setInterval(refreshEntryCard, ENTRY_REFRESH_MS);
+    document.addEventListener('visibilitychange', refreshEntryCard);
 }
 
 export async function openTezosDomainsChamber(initialName = '', { isCurrent = () => true } = {}) {
     if (!isCurrent()) return;
-    bindChamberVisibility('tezos-domains-modal', () => refreshChamber({ force: true }));
     await ensureTezosDomainsStyles();
     if (!isCurrent()) return;
+    lookupToken++;
     const normalizedInitial = normalizeDomainInput(initialName);
     if (normalizedInitial.name && !normalizedInitial.error) {
-        lookupState = { status: 'loading', name: normalizedInitial.name };
+        lookupState = { status: 'loading', name: normalizedInitial.name, deferred: true };
     } else if (!initialName) {
         lookupState = { status: 'idle', name: '' };
     }
@@ -1410,7 +1413,13 @@ export async function openTezosDomainsChamber(initialName = '', { isCurrent = ()
     savedHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
-    await refreshChamber({ initial: true, force: true });
+    stopDomainsPolling?.();
+    stopDomainsPolling = startChamberPolling({
+        intervalMs: CHAMBER_REFRESH_MS,
+        isOpen: () => overlay.classList.contains('active'),
+        refresh: refreshChamber
+    });
+    await refreshChamber({ initial: true, isCurrent });
     if (!isCurrent() || !overlay.classList.contains('active')) return;
     if (normalizedInitial.name && !normalizedInitial.error) {
         runDomainLookup(normalizedInitial.name);
@@ -1418,13 +1427,15 @@ export async function openTezosDomainsChamber(initialName = '', { isCurrent = ()
         lookupState = { status: 'error', name: normalizedInitial.name, error: normalizedInitial.error };
         updateLookupResult(document);
     }
-    startChamberRefresh();
 }
 
 export function closeTezosDomainsChamber() {
     const overlay = document.getElementById('tezos-domains-modal');
     if (!requestChamberClose(overlay)) return;
-    stopChamberRefresh();
+    lookupToken++;
+    chamberRequest++;
+    stopDomainsPolling?.();
+    stopDomainsPolling = null;
     if (overlay) {
         overlay.classList.remove('active');
         deactivateChamberDialog(overlay);
@@ -1468,6 +1479,6 @@ export function initTezosDomainsChamber() {
     wireEntryCard(card);
     window.openTezosDomainsChamber = openTezosDomainsChamber;
     window.closeTezosDomainsChamber = closeTezosDomainsChamber;
-    refreshEntryCard({ force: true });
+    refreshEntryCard();
     startEntryRefresh();
 }

@@ -1,5 +1,6 @@
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
-import { requestChamberClose, bindChamberVisibility } from '../ui/chamber-accessibility.js';
+import { startChamberPolling } from '../core/chamber-polling.js';
+import { requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Tezos X Chamber
  * Atomic L2 rollup surface backed by current mainnet L2 data sources.
@@ -17,15 +18,15 @@ const EXPLORER = API_URLS.tezlinkExplorer;
 const RPC = API_URLS.tezlinkRpc;
 const TZKT = API_URLS.tzkt;
 const ENTRY_REFRESH_MS = 60 * 1000;
-const CHAMBER_REFRESH_MS = 60 * 1000;
-const CACHE_TTL = 45 * 1000;
+const CHAMBER_REFRESH_MS = 15_000;
+const CONTEXT_REFRESH_MS = 15 * 60_000;
 const CHAIN_NAME = 'Etherlink';
 
 let cachedData = null;
-let cachedAt = 0;
+let dataInFlight = null;
 let entryTimer = null;
 let chamberTimer = null;
-let chamberInFlight = false;
+let chamberRead = 0;
 
 function getChamberRefreshMs() {
     const override = Number(window.__TEZLINK_CHAMBER_REFRESH_MS__);
@@ -40,7 +41,7 @@ async function fetchJson(url, options = {}) {
 
 async function rpcCall(method, params = []) {
     const response = await fetch(RPC, {
-        method: 'POST',
+        method: 'POST', signal: AbortSignal.timeout(10_000),
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         cache: 'no-store',
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
@@ -58,7 +59,7 @@ function toNumber(value) {
 }
 
 function hexToNumber(value) {
-    if (typeof value !== 'string') return null;
+    if (typeof value !== 'string' || !/^0x[0-9a-f]+$/i.test(value)) return null;
     const parsed = Number.parseInt(value, 16);
     return Number.isFinite(parsed) ? parsed : null;
 }
@@ -351,20 +352,38 @@ function activeAccountsUrl(now = Date.now()) {
     return new URL(`/stats-service/api/v1/lines/activeAccounts?resolution=DAY&from=${day(30)}&to=${day(1)}`, EXPLORER).href;
 }
 
+// Keep the visible tape current without re-downloading the global DeFi
+// protocol catalog or completed-day charts with every new block.
 async function fetchTezlinkData({ force = false } = {}) {
-    if (!force && cachedData && Date.now() - cachedAt < CACHE_TTL) return cachedData;
+    if (dataInFlight) return dataInFlight;
+    if (!force && cachedData && Date.now() - cachedData.statsReadAt < ENTRY_REFRESH_MS) return cachedData;
+    dataInFlight = readTezlinkData().finally(() => { dataInFlight = null; });
+    return dataInFlight;
+}
 
+async function readTezlinkData() {
+    const now = Date.now();
+    const transactions = fetchJson(`${EXPLORER}/transactions?filter=validated`);
+    const head = rpcCall('eth_blockNumber');
+    if (cachedData && now - cachedData.statsReadAt < ENTRY_REFRESH_MS) {
+        const [latest, payload] = await Promise.all([head, transactions]);
+        const rpcHead = hexToNumber(latest);
+        if (!Number.isSafeInteger(rpcHead) || !Array.isArray(payload?.items)) throw new Error('Incomplete Tezos X tape');
+        cachedData = { ...cachedData, rpcHead, tapeAt: Date.now(), txs: payload.items.slice(0, 8).map(normalizeTx) };
+        return cachedData;
+    }
+    const contextDue = !cachedData || now - cachedData.contextAt >= CONTEXT_REFRESH_MS;
     const [chainsResult, protocolsResult, statsResult, txsResult, headResult, gasResult, tvlHistoryResult, txChartResult, activeAccountsResult, tokensResult, anchorResult] = await Promise.allSettled([
-        fetchJson(`${DEFILLAMA}/v2/chains`),
-        fetchJson(`${DEFILLAMA}/protocols`),
+        contextDue && fetchJson(`${DEFILLAMA}/v2/chains`),
+        contextDue && fetchJson(`${DEFILLAMA}/protocols`),
         fetchJson(`${EXPLORER}/stats`),
-        fetchJson(`${EXPLORER}/transactions?filter=validated`),
-        rpcCall('eth_blockNumber'),
+        transactions,
+        head,
         rpcCall('eth_gasPrice'),
-        fetchJson(`${DEFILLAMA}/v2/historicalChainTvl/${CHAIN_NAME}`),
-        fetchJson(`${EXPLORER}/stats/charts/transactions`),
-        fetchJson(activeAccountsUrl()),
-        fetchJson(`${EXPLORER}/tokens?type=ERC-20&sort=holders_count&order=desc`),
+        contextDue && fetchJson(`${DEFILLAMA}/v2/historicalChainTvl/${CHAIN_NAME}`),
+        contextDue && fetchJson(`${EXPLORER}/stats/charts/transactions`),
+        contextDue && fetchJson(activeAccountsUrl()),
+        contextDue && fetchJson(`${EXPLORER}/tokens?type=ERC-20&sort=holders_count&order=desc`),
         fetchJson(`${TZKT}/smart_rollups?address=${ETHERLINK_ROLLUP_ADDRESS}&limit=1`)
     ]);
 
@@ -372,19 +391,27 @@ async function fetchTezlinkData({ force = false } = {}) {
     const protocolsRaw = protocolsResult.status === 'fulfilled' ? protocolsResult.value : [];
     const stats = statsResult.status === 'fulfilled' ? statsResult.value : {};
     const txPayload = txsResult.status === 'fulfilled' ? txsResult.value : {};
-    const protocols = normalizeProtocols(protocolsRaw);
-    const chainTvls = normalizeChainTvls(chains);
+    const protocols = contextDue ? normalizeProtocols(protocolsRaw) : cachedData.protocols;
+    const chainTvls = contextDue ? normalizeChainTvls(chains) : cachedData.chainTvls;
 
     const data = normalizeStats(stats, txPayload, {
         head: headResult.status === 'fulfilled' ? headResult.value : null,
         gasPrice: gasResult.status === 'fulfilled' ? gasResult.value : null
     }, chainTvls, protocols);
-    data.tvlHistory = tvlHistoryResult.status === 'fulfilled' ? normalizeTvlHistory(tvlHistoryResult.value) : [];
-    data.txHistory = txChartResult.status === 'fulfilled' ? normalizeChartRows(txChartResult.value, ['transactions_count', 'transactions', 'value', 'count']) : [];
-    data.activeAccountsHistory = activeAccountsResult.status === 'fulfilled' && activeAccountsResult.value?.info?.id === 'activeAccounts'
-        ? normalizeChartRows(activeAccountsResult.value.chart, ['value'])
-        : [];
-    data.tokens = tokensResult.status === 'fulfilled' ? normalizeTokens(tokensResult.value) : [];
+    data.statsReadAt = now;
+    data.tapeAt = data.updatedAt;
+    data.chainTvls = chainTvls;
+    data.contextAt = contextDue ? now : cachedData.contextAt;
+    if (contextDue) {
+        data.tvlHistory = tvlHistoryResult.status === 'fulfilled' ? normalizeTvlHistory(tvlHistoryResult.value) : [];
+        data.txHistory = txChartResult.status === 'fulfilled' ? normalizeChartRows(txChartResult.value, ['transactions_count', 'transactions', 'value', 'count']) : [];
+        data.activeAccountsHistory = activeAccountsResult.status === 'fulfilled' && activeAccountsResult.value?.info?.id === 'activeAccounts'
+            ? normalizeChartRows(activeAccountsResult.value.chart, ['value'])
+            : [];
+        data.tokens = tokensResult.status === 'fulfilled' ? normalizeTokens(tokensResult.value) : [];
+    } else {
+        for (const key of ['tvlHistory', 'txHistory', 'activeAccountsHistory', 'tokens']) data[key] = cachedData[key];
+    }
     data.anchor = anchorResult.status === 'fulfilled' ? normalizeAnchor(anchorResult.value) : null;
     data.gasPrices = stats?.gas_prices || {};
 
@@ -392,8 +419,25 @@ async function fetchTezlinkData({ force = false } = {}) {
         throw new Error('Tezos X data unavailable');
     }
 
+    if (cachedData) {
+        if (!Array.isArray(txPayload?.items) || !Number.isSafeInteger(data.rpcHead)) throw new Error('Incomplete Tezos X tape');
+        // A single delayed secondary endpoint cannot empty the rest of the room.
+        const missing = value => value == null || (Array.isArray(value) && !value.length);
+        const contextual = ['tvl', 'tezosTvl', 'tvlShare', 'protocols', 'tvlHistory', 'txHistory', 'activeAccountsHistory', 'tokens'];
+        for (const key of [...contextual, 'transactionsToday', 'totalTransactions', 'totalAddresses', 'averageBlockTime', 'gasGwei', 'anchor']) {
+            if (missing(data[key]) && !missing(cachedData[key])) {
+                data[key] = cachedData[key];
+                data.delayed = true;
+                if (contextual.includes(key)) data.contextAt = cachedData.contextAt;
+            }
+        }
+        if (!stats?.gas_prices && Object.keys(cachedData.gasPrices).length) {
+            data.gasPrices = cachedData.gasPrices;
+            data.gasUpdatedAt = cachedData.gasUpdatedAt;
+            data.delayed = true;
+        }
+    }
     cachedData = data;
-    cachedAt = Date.now();
     return data;
 }
 
@@ -447,7 +491,7 @@ function renderEntryCard(data) {
     if (tape) quietlySyncHtml(tape, renderEntryTape(data.txs));
     if (mini) {
         const head = data.rpcHead;
-        mini.textContent = head ? `Head ${compactNumber(head)} · live L2 feed` : 'RPC head unavailable';
+        mini.textContent = head ? `Head ${head.toLocaleString('en-US')} · live L2 feed` : 'RPC head unavailable';
     }
     if (card) {
         const updatedAt = data.updatedAt || Date.now();
@@ -518,9 +562,9 @@ function renderThroughputPanel(data) {
                 <div><span>Gas</span><strong>${formatGas(data.gasGwei)}</strong></div>
                 <div><span>Block time</span><strong>${formatMs(data.averageBlockTime)}</strong></div>
                 <div><span>Total tx</span><strong>${compactNumber(data.totalTransactions)}</strong></div>
-                <div><span>RPC head</span><strong>${compactNumber(data.rpcHead)}</strong></div>
+                <div><span>RPC head</span><strong>${data.rpcHead?.toLocaleString('en-US') ?? '--'}</strong></div>
             </div>
-            <div class="health-timing-note">Explorer stats plus JSON-RPC head and gas price.</div>
+            <div class="health-timing-note">Head and transfers every 15s · stats, gas and L1 anchor every minute · market and daily charts every 15 min.</div>
         </section>
     `;
 }
@@ -638,7 +682,7 @@ function renderTokensPanel(data) {
 
 function renderTezlinkChamber(data, container, { quiet = false } = {}) {
     const head = data.rpcHead;
-    const partial = [head, data.transactionsToday, data.tvl, data.gasGwei].some((value) => !Number.isFinite(value));
+    const partial = data.delayed || [head, data.transactionsToday, data.tvl, data.gasGwei].some((value) => !Number.isFinite(value));
     const html = `
         <div class="chamber-header lb-header tezlink-header chamber-anim-fade">
             <div class="lb-system-strip">
@@ -649,14 +693,14 @@ function renderTezlinkChamber(data, container, { quiet = false } = {}) {
             <div class="chamber-title-row">
                 <h2 class="chamber-title" id="tezlink-title">Tezos X Chamber</h2>
                 <span class="chamber-badge ${partial ? 'current' : 'live'}">${partial ? 'Partial L2' : 'Live L2'}</span>
-                <span class="lb-live-pill lb-refresh-pill" id="tezlink-refresh-state">auto-refresh ${Math.round(getChamberRefreshMs() / 1000)}s</span>
+                <span class="lb-live-pill lb-refresh-pill" id="tezlink-refresh-state">auto-refresh ${Math.round(getChamberRefreshMs() / 1000)}s${data.delayed ? ' · some readings delayed' : ''}</span>
             </div>
             <div class="chamber-proposal-info">
                 <div class="proposal-name">${window.location.pathname === '/tezlink/' ? 'Tezlink now opens Tezos X' : 'Etherlink mainnet'}</div>
-                <div class="proposal-hash">${head ? `Head ${compactNumber(head)} · ${formatUsd(data.tvl)} TVL · ${compactNumber(data.transactionsToday)} tx today` : 'DefiLlama + Blockscout + JSON-RPC'}</div>
+                <div class="proposal-hash">${head ? `Head ${head.toLocaleString('en-US')} · ${formatUsd(data.tvl)} TVL · ${compactNumber(data.transactionsToday)} tx today` : 'DefiLlama + Blockscout + JSON-RPC'}</div>
             </div>
         </div>
-        ${renderChamberVerdict({ key: 'tezosx', state: partial ? 'partial' : 'observed', sentence: head ? `Latest reported L2 head ${compactNumber(head)}${data.tvl === null ? ' · TVL unavailable' : ` · ${formatUsd(data.tvl)} in tracked TVL`}.` : 'An L2 head has not been returned yet.', note: head ? 'Activity, TVL, and gas keep their separate source scopes.' : 'Missing telemetry is not evidence of a stopped chain.', receipts: [['Head', head ? compactNumber(head) : 'Unavailable'], ['TVL', formatUsd(data.tvl)]] })}
+        ${renderChamberVerdict({ key: 'tezosx', state: partial ? 'partial' : 'observed', sentence: head ? `Latest reported L2 head ${head.toLocaleString('en-US')}${data.tvl === null ? ' · TVL unavailable' : ` · ${formatUsd(data.tvl)} in tracked TVL`}.` : 'An L2 head has not been returned yet.', note: head ? 'Head and transactions refresh first. Gas and L1 update each minute, markets and charts every 15 minutes.' : 'Missing telemetry is not evidence of a stopped chain.', receipts: [['Head', head ? head.toLocaleString('en-US') : 'Unavailable'], ['TVL', formatUsd(data.tvl)]] })}
         <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="tezosx-guide"><summary>About the L2 execution surface</summary><div class="chamber-disclosure-content"><section class="lb-explainer tezlink-explainer chamber-anim-fade">
             <div class="lb-explainer-main">
                 <div class="lb-explainer-kicker">Right now</div>
@@ -708,25 +752,29 @@ function unlockPageScroll() {
 
 function stopChamberRefresh() {
     if (!chamberTimer) return;
-    window.clearInterval(chamberTimer);
+    chamberTimer();
     chamberTimer = null;
 }
 
-async function refreshTezlinkChamber({ force = false } = {}) {
-    if (chamberInFlight) return;
+async function refreshTezlinkChamber({ isCurrent = () => Boolean(document.querySelector('#tezlink-modal.active')) } = {}) {
     const body = document.getElementById('tezlink-chamber-body');
     const state = document.getElementById('tezlink-refresh-state');
     if (!body) return;
 
-    chamberInFlight = true;
+    // A quick close and reopen may share the same pending network read.
+    // Only its newest reader still owns the dialog.
+    const read = ++chamberRead;
+    const current = () => read === chamberRead && isCurrent() && document.visibilityState === 'visible';
     try {
-        const data = await fetchTezlinkData({ force });
+        const data = await fetchTezlinkData({ force: true });
+        if (!current()) return;
         renderEntryCard(data);
         renderTezlinkChamber(data, body, { quiet: body.dataset.rendered === 'true' });
         body.dataset.rendered = 'true';
-        body.dataset.lastRead = new Date(data.updatedAt).toISOString().slice(11, 19);
+        body.dataset.lastRead = new Date(data.tapeAt).toISOString().slice(11, 19);
         dispatchTezlinkHotSignals(data);
     } catch (error) {
+        if (!current()) return;
         console.warn('Tezlink chamber refresh failed:', error);
         if (state && body.dataset.rendered) state.textContent = `Refresh delayed · last read ${body.dataset.lastRead} UTC`;
         if (!body.dataset.rendered) {
@@ -736,16 +784,14 @@ async function refreshTezlinkChamber({ force = false } = {}) {
                     <button type="button" class="primary-btn" id="tezlink-retry-open">Retry</button>
                 </div>
             `;
-            body.querySelector('#tezlink-retry-open')?.addEventListener('click', () => refreshTezlinkChamber({ force: true }));
+            body.querySelector('#tezlink-retry-open')?.addEventListener('click', () => refreshTezlinkChamber());
         }
-    } finally {
-        chamberInFlight = false;
     }
 }
 
 export async function openTezlinkChamber({ isCurrent = () => true } = {}) {
     if (!isCurrent()) return;
-    bindChamberVisibility('tezlink-modal', () => refreshTezlinkChamber({ force: true }));
+    stopChamberRefresh();
     let overlay = document.getElementById('tezlink-modal');
     if (!overlay) {
         overlay = document.createElement('div');
@@ -779,13 +825,17 @@ export async function openTezlinkChamber({ isCurrent = () => true } = {}) {
         titleId: 'tezlink-title',
         label: 'Tezos X Chamber'
     });
-    await refreshTezlinkChamber({ force: true });
+    if (document.visibilityState === 'visible') {
+        await refreshTezlinkChamber({ isCurrent: () => isCurrent() && overlay.classList.contains('active') });
+    }
     if (!isCurrent() || !overlay.classList.contains('active')) return;
 
     stopChamberRefresh();
-    chamberTimer = window.setInterval(() => {
-        if (document.visibilityState === 'visible') refreshTezlinkChamber();
-    }, getChamberRefreshMs());
+    chamberTimer = startChamberPolling({
+        intervalMs: getChamberRefreshMs(),
+        isOpen: () => overlay.classList.contains('active'),
+        refresh: refreshTezlinkChamber
+    });
 }
 
 export function closeTezlinkChamber() {
@@ -800,11 +850,14 @@ export function closeTezlinkChamber() {
 }
 
 async function refreshEntryCard({ force = false } = {}) {
+    if (document.visibilityState !== 'visible' || document.querySelector('#tezlink-modal.active')) return;
     try {
         const data = await fetchTezlinkData({ force });
+        if (document.visibilityState !== 'visible') return;
         renderEntryCard(data);
         dispatchTezlinkHotSignals(data);
     } catch (error) {
+        if (document.visibilityState !== 'visible') return;
         console.warn('Tezlink entry refresh failed:', error);
         renderEntryError();
     }

@@ -1864,6 +1864,7 @@ async function refreshChamber({ force = false, retryKey = '' } = {}) {
         const data = retryKey
             ? await retryGovernanceTrack(retryKey)
             : await hydrateBakerVoteLedgers(await fetchEtherlinkGovernanceData({ force }), { force });
+        if (body.dataset.rendered && document.visibilityState !== 'visible') return;
         if (selectActiveTrackOnNextRender) {
             activeTrackKey = topTrack(data)?.key || activeTrackKey;
             selectActiveTrackOnNextRender = false;
@@ -1876,6 +1877,7 @@ async function refreshChamber({ force = false, retryKey = '' } = {}) {
         void hydrateHistoricalProposals(data).then((enriched) => {
             if (
                 enriched?.historyReady
+                && document.visibilityState === 'visible'
                 && lastRenderedChamberData === data
                 && enriched.updatedAt === currentUpdatedAt
                 && overlay.classList.contains('active')
@@ -1884,6 +1886,7 @@ async function refreshChamber({ force = false, retryKey = '' } = {}) {
             }
         });
     } catch (error) {
+        if (!overlay.classList.contains('active') || (body.dataset.rendered && document.visibilityState !== 'visible')) return;
         console.warn('Tezos X governance chamber refresh failed:', error);
         if (body.dataset.rendered) {
             const state = document.getElementById('etherlink-governance-refresh-state');

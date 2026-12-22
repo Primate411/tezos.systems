@@ -358,6 +358,39 @@ Current refresh and cache intervals from `js/core/config.js`:
 - Memory cache TTL: 1 minute.
 - Storage cache TTL: 4 hours.
 
+### Open Chamber refresh intervals
+
+These are browser checks while a room is visible. The source timestamp tells
+you when the underlying data changed. Scheduled reports keep their publication
+dates, and completed periods stay put while you read them.
+
+| Chamber | What refreshes |
+| --- | --- |
+| Network Health, Liquidity Baking | Blocks and votes every 6 seconds. An open block inspector holds the latest update until you dismiss it. |
+| L1 Governance | Votes every 15 seconds. Cooldown and Adoption check the current period every minute. |
+| Tezos X | Head and validated transactions every 15 seconds, statistics, gas and L1 anchor every minute, markets and daily charts every 15 minutes. |
+| My Tezos | Baker signals every 15 seconds, totals and the active view every 30 seconds. |
+| Whale Watch | Live activity every 20 seconds, archive and dormant account checks every 5 minutes. |
+| ctez | Selected public oven data every 30 seconds. Reads pause during wallet actions. |
+| Staking | Recent moves and the selected mover every minute, overview every 5 minutes. |
+| tz4 Adoption | Changes every minute, active baker set every 10 minutes or at cycle change. |
+| L2 Governance | Active tracks every minute, historical proposals on a 15-minute cache. |
+| Network Pulse, Tezos Domains | Recent readings and active domain lookups use a 2-minute interval. Pulse reuses aggregate statistics for up to 10 minutes. |
+| Ledger Flow, Cycle History | Selected account and history source timestamps every 5 minutes. History reloads changed ranges and checks for corrections every 30 minutes. |
+| Capital, Ecosystem, Critical Minerals, Precious Metals, Uranium | Check publication summaries every 5 minutes. Fetch the full report when it changes. Uranium also listens for Kraken price updates. |
+| Community Funding | Independent platform snapshots every 5 minutes. |
+| Baker Directory | Baker data and governance signals every 10 minutes. |
+| Maxis | Current rankings, season and relevant Passport records every 15 minutes. |
+| Protocol Anthology, TezosCRP | Protocol list every 30 minutes and award summary hourly. An unchanged award summary skips the full archive. |
+| Chamber directory | Cards load on demand. Visible previews without a dedicated timer check every 5 minutes, with longer intervals for the Baker Directory, Maxis and TezosCRP. |
+
+The shared clock in `js/core/chamber-polling.js` stops in hidden tabs and
+coalesces missed checks into one catch-up. Rooms update the existing page
+through `js/core/quiet-refresh.js` so the reader can keep scrolling, selecting
+text and using controls. Changed figures show their final value immediately.
+A subtle color change fades over 480 ms on visible figures. Reduced motion
+and forced colors skip the effect.
+
 Statistics, protocol constants, issuance rate, and CoinGecko callers share each
 pending request until it settles; the existing data caches own freshness.
 Price and API deadlines include response-body parsing, so a stalled read remains

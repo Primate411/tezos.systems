@@ -569,6 +569,7 @@ function renderTz4EntryPreviewRows(bakers, mode) {
 }
 
 function renderTz4EntryPreview(data) {
+    if (document.visibilityState !== 'visible') return;
     const card = document.querySelector('.stat-card[data-stat="tz4-adoption"]');
     const target = document.getElementById('tz4-entry-preview');
     if (!card || !target || !data) return;
@@ -1111,6 +1112,7 @@ async function refreshTz4AdoptionChamber({ initial = false } = {}) {
         renderTz4Adoption(data, body);
     } catch (error) {
         if (initial) throw error;
+        if (document.hidden || !overlay.classList.contains('active')) return;
         console.warn('tz4 Adoption refresh failed', error);
         const state = document.getElementById('tz4-refresh-state');
         if (state) state.textContent = 'refresh delayed';
@@ -1254,3 +1256,5 @@ export function initTz4AdoptionChamber() {
         });
     }
 }
+
+export { fetchTz4AdoptionData as refreshChamberPreview };

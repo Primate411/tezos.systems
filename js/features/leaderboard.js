@@ -2147,7 +2147,11 @@ function bindBakerDirectoryVisibility() {
     if (bakerDirectoryVisibilityWired) return;
     bakerDirectoryVisibilityWired = true;
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState !== 'visible' || !bakerDirectoryRefreshDeferred) return;
+        if (document.visibilityState !== 'visible') {
+            if (document.getElementById('baker-directory-modal')?.classList.contains('active')) bakerDirectoryRefreshDeferred = true;
+            return;
+        }
+        if (!bakerDirectoryRefreshDeferred) return;
         bakerDirectoryRefreshDeferred = false;
         const overlayOpen = document.getElementById('baker-directory-modal')?.classList.contains('active');
         refreshBakerDirectoryChamber({ quiet: true, includeGovernance: overlayOpen });
@@ -2237,6 +2241,10 @@ export async function refreshBakerDirectoryChamber({ quiet = true, includeGovern
     if (includeGovernance) requests.push(fetchGovernanceSignals());
 
     bakerDirectoryRefreshInFlight = Promise.all(requests).then(([raw, limit]) => {
+        if (document.visibilityState !== 'visible') {
+            bakerDirectoryRefreshDeferred = true;
+            return bakersData;
+        }
         const enriched = raw.map((baker) => enrichBaker(baker, limit));
         bakersData = enriched;
         reconcileGovernanceSignalCoverage(enriched);
@@ -2250,6 +2258,10 @@ export async function refreshBakerDirectoryChamber({ quiet = true, includeGovern
         }
         return bakersData;
     }).catch((error) => {
+        if (document.visibilityState !== 'visible') {
+            bakerDirectoryRefreshDeferred = true;
+            return bakersData;
+        }
         console.warn('Baker Directory Chamber refresh failed:', error);
         bakerDirectoryLastError = error?.message || String(error);
         const overlayOpen = document.getElementById('baker-directory-modal')?.classList.contains('active');
@@ -2354,4 +2366,9 @@ export function initBakerDirectoryChamber() {
         refreshBakerDirectoryChamber({ quiet: false, includeGovernance: false });
     }
     else bakerDirectoryRefreshDeferred = true;
+}
+
+export const previewIntervalMs = BAKER_DIRECTORY_REFRESH_MS;
+export function refreshChamberPreview() {
+    return refreshBakerDirectoryChamber({ quiet: true, includeGovernance: false });
 }

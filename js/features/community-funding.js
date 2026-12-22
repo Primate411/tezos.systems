@@ -16,12 +16,14 @@ let view = 'support';
 let query = '';
 let refreshWork = null;
 let pending = null;
+let lastReadAt = 0;
 let timer = null;
 let initialized = false;
 const previews = sourceMap(null);
 const previewErrors = sourceMap(false);
 let previewWork = null;
 let pendingPreview = null;
+let lastPreviewReadAt = 0;
 let entryInView = false;
 
 const e = escapeHtml;
@@ -92,6 +94,8 @@ async function refreshFundingPreview() {
     if (previewWork) return previewWork;
     previewWork = (async () => {
         const sources = Object.keys(FUNDING_SOURCES);
+        if (Date.now() - lastPreviewReadAt >= REFRESH_MS) pendingPreview = null;
+        if (!pendingPreview) lastPreviewReadAt = Date.now();
         const results = pendingPreview || await Promise.allSettled(sources.map(source => readSnapshot(source, true)));
         if (!mayPreview()) { pendingPreview = results; return; }
         pendingPreview = null;
@@ -297,6 +301,9 @@ export async function refreshCommunityFunding() {
     if (refreshWork) return refreshWork;
     refreshWork = (async () => {
         const sources = Object.keys(FUNDING_SOURCES);
+        // A response held across a long absence is already due for another read.
+        if (Date.now() - lastReadAt >= REFRESH_MS) pending = null;
+        if (!pending) lastReadAt = Date.now();
         const results = pending || await Promise.allSettled(sources.map(source => readSnapshot(source)));
         if (!mayRefresh()) { pending = results; return; }
         pending = null;

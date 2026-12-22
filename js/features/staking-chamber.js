@@ -1,5 +1,6 @@
 import { loadingText, loadingRows } from '../ui/text-loading.js';
 import { quietlySyncHtml, quietlySyncElement } from '../core/quiet-refresh.js';
+import { startChamberPolling } from '../core/chamber-polling.js';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
@@ -10,7 +11,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 
 import { API_URLS } from '../core/config.js';
 import { versionedAsset } from '../core/asset-version.js';
-import { fetchHistoricalData, fetchIssuance, fetchStakingAPY, fetchStakingRatio } from '../core/api.js';
+import { fetchHistoricalData, fetchIssuance, fetchStakingAPY, fetchStakingRatio, fetchWithDeadline } from '../core/api.js';
 import { siteMapRoute } from '../core/site-map.js';
 import { siteMapJourneyLinks } from '../core/site-journey.js';
 import { STAKING_GUIDE_COPY } from '../core/staking-guide-content.mjs';
@@ -27,7 +28,8 @@ const ENTRY_SCAN_LIMIT = 1_000;
 const ARCHIVE_SCAN_LIMIT = 10_000;
 const TABLE_PAGE_SIZE = 50;
 const ENTRY_REFRESH_MS = 2 * 60 * 1000;
-const ARCHIVE_CACHE_MS = 5 * 60 * 1000;
+const MOVES_REFRESH_MS = 60_000;
+const OVERVIEW_REFRESH_MS = 5 * 60_000;
 const ARCHIVE_STORAGE_KEY = 'tezos-systems-staking-large-moves-v2';
 const ENTRY_STALE_MS = 10 * 60 * 1000;
 const STAKING_HOT_SIGNAL_TTL_MS = 24 * 60 * 60 * 1000;
@@ -35,17 +37,18 @@ const STAKING_HOT_SIGNAL_TTL_MS = 24 * 60 * 60 * 1000;
 let entryPromise = null;
 let entryData = null;
 let entryCheckedAt = 0;
-let entryTimer = null;
+let stopEntryPolling;
 let entryStatsBound = false;
 let archivePromise = null;
 let archiveRows = null;
 let archiveCheckedAt = 0;
-let archiveProgress = null;
+let stopRoomPolling;
+let movesDelayed = false;
+let overviewDelayed = false;
 let archiveViewCount = TABLE_PAGE_SIZE;
 let archiveAction = 'all';
 let archiveSort = 'newest';
 let archiveQuery = '';
-let archiveTableRequest = 0;
 let archiveCacheLoaded = false;
 let archiveBoundaries = { stake: 0, unstake: 0 };
 let overviewData = null;
@@ -56,6 +59,7 @@ let moverTrail = null;
 let moverTrailRequest = 0;
 let moverTrailReturnFocus = null;
 let guideOpen = false;
+let guideFirst = false;
 const richRowCache = new Map();
 const moverTrailCache = new Map();
 
@@ -147,6 +151,7 @@ function guideFreshness(overview) {
     const quality = overview?.stakingAPYQuality || {};
     const status = quality.status || 'unavailable';
     const observedAt = quality.observedAt || quality.checkedAt || null;
+    if (overviewDelayed) return { status: 'stale', label: 'Rate inputs delayed' };
     if (status === 'live') return { status, label: `live inputs · ${formatAge(observedAt)}` };
     if (status === 'stale') return { status, label: `last good inputs · ${formatAge(observedAt)}` };
     return { status: 'unavailable', label: 'rate inputs unavailable' };
@@ -229,7 +234,7 @@ function renderStakingGuide(overview = null) {
 
                 <section class="staking-guide-faq" aria-labelledby="staking-guide-faq-title">
                     <div class="staking-guide-section-head"><div><span>Common questions</span><h2 id="staking-guide-faq-title">Staking FAQ</h2></div></div>
-                    <div>${copy.faq.map((item) => `<details><summary>${escapeHtml(item.question)}</summary><p>${escapeHtml(item.answer)}</p></details>`).join('')}</div>
+                    <div>${copy.faq.map((item, index) => `<details data-chamber-disclosure data-quiet-key="staking-faq-${index}"><summary>${escapeHtml(item.question)}</summary><p>${escapeHtml(item.answer)}</p></details>`).join('')}</div>
                 </section>
 
                 <nav class="staking-guide-actions" aria-label="Staking next steps">
@@ -342,6 +347,17 @@ function normalizeCompactRow(row, action) {
     };
 }
 
+function readStakingOperations(params) {
+    return fetchWithDeadline(`${API_URLS.tzkt}/operations/staking?${params}`, {
+        cache: 'no-store', __tezosSystemsSurface: '#staking-chamber-modal.active, #staking-entry-card'
+    }, 20_000, async response => {
+        if (!response.ok) throw new Error(`TzKT staking HTTP ${response.status}`);
+        const rows = await response.json();
+        if (!Array.isArray(rows)) throw new Error('TzKT staking response was not an array');
+        return rows;
+    });
+}
+
 async function fetchStakingPage({ action, limit, cursor = null, afterId = 0, rich = false, staker = '' }) {
     const params = new URLSearchParams();
     params.set('action', action);
@@ -354,11 +370,7 @@ async function fetchStakingPage({ action, limit, cursor = null, afterId = 0, ric
     params.set('select', rich
         ? 'id,level,timestamp,hash,staker,sender,baker,action,amount,status'
         : 'id,timestamp,amount');
-    const response = await fetch(`${API_URLS.tzkt}/operations/staking?${params}`, { cache: 'no-store', __tezosSystemsSurface: '#staking-chamber-modal.active, #staking-entry-card' });
-    if (!response.ok) throw new Error(`TzKT staking HTTP ${response.status}`);
-    const rows = await response.json();
-    if (!Array.isArray(rows)) throw new Error('TzKT staking response was not an array');
-    return rows;
+    return readStakingOperations(params);
 }
 
 async function scanLatestLargeMove(action) {
@@ -396,25 +408,25 @@ async function fetchLatestLargeMoves({ force = false } = {}) {
 }
 
 function emitArchiveProgress(progress) {
-    archiveProgress = progress;
     const status = document.getElementById('staking-archive-progress');
     if (!status) return;
     const mode = progress.incremental ? 'Checking new' : 'Scanning';
     status.textContent = `${mode} ${formatCount(progress.scanned)} applied ${pluralize(progress.scanned, 'operation')} · ${formatCount(progress.matches)} moves over 10K found`;
 }
 
-async function scanActionArchive(action, sharedProgress, afterId = 0) {
+async function scanActionArchive(action, sharedProgress, afterId, isCurrent) {
     const rows = [];
     let cursor = null;
     let newestId = afterId;
     while (true) {
+        if (isCurrent && !isCurrent()) return;
         const page = await fetchStakingPage({ action, limit: ARCHIVE_SCAN_LIMIT, cursor, afterId });
         const normalized = page.map((row) => normalizeCompactRow(row, action));
         rows.push(...normalized.filter(isLargeMove));
         newestId = Math.max(newestId, ...normalized.map((row) => row.id));
         sharedProgress.scanned += normalized.length;
         sharedProgress.matches += normalized.filter(isLargeMove).length;
-        emitArchiveProgress(sharedProgress);
+        if (!isCurrent) emitArchiveProgress(sharedProgress);
         if (page.length < ARCHIVE_SCAN_LIMIT) break;
         const next = Number(page.at(-1)?.id) || 0;
         if (!next || next === cursor) throw new Error(`TzKT ${action} cursor did not advance`);
@@ -457,51 +469,50 @@ function saveStoredArchive() {
     }
 }
 
-async function fetchLargeMoveArchive({ force = false } = {}) {
+async function fetchLargeMoveArchive({ force = false, isCurrent } = {}) {
     loadStoredArchive();
-    if (!force && archiveRows && Date.now() - archiveCheckedAt < ARCHIVE_CACHE_MS) return archiveRows;
-    if (archivePromise) return archivePromise;
+    if (!force && archiveRows && Date.now() - archiveCheckedAt < MOVES_REFRESH_MS) return archiveRows;
+    if (archivePromise && !isCurrent) return archivePromise;
     const hasStoredArchive = Array.isArray(archiveRows) && (archiveBoundaries.stake > 0 || archiveBoundaries.unstake > 0);
     const progress = { scanned: 0, matches: 0, incremental: hasStoredArchive };
-    emitArchiveProgress(progress);
-    archivePromise = Promise.all([
-        scanActionArchive('stake', progress, hasStoredArchive ? archiveBoundaries.stake : 0),
-        scanActionArchive('unstake', progress, hasStoredArchive ? archiveBoundaries.unstake : 0)
+    if (!isCurrent) emitArchiveProgress(progress);
+    const request = Promise.all([
+        scanActionArchive('stake', progress, hasStoredArchive ? archiveBoundaries.stake : 0, isCurrent),
+        scanActionArchive('unstake', progress, hasStoredArchive ? archiveBoundaries.unstake : 0, isCurrent)
     ]).then(async ([stakes, unstakes]) => {
-        const additions = await hydrateRows([...stakes.rows, ...unstakes.rows]);
-        const unique = new Map();
-        [...(archiveRows || []), ...additions].forEach((row) => {
-            const normalized = normalizeRichRow(row, row.action);
-            if (normalized.id && !unique.has(normalized.id)) unique.set(normalized.id, normalized);
-        });
-        archiveRows = [...unique.values()].sort((a, b) => b.id - a.id);
+        if (isCurrent && !isCurrent()) return;
+        const additions = await hydrateRows([...stakes.rows, ...unstakes.rows], isCurrent);
+        if (isCurrent && !isCurrent()) return;
+        if (!archiveRows || additions.length) {
+            const unique = new Map((archiveRows || []).map(row => [row.id, row]));
+            for (const row of additions) unique.set(row.id, row);
+            archiveRows = [...unique.values()].sort((a, b) => b.id - a.id);
+        }
         archiveCheckedAt = Date.now();
+        const advanced = stakes.newestId > archiveBoundaries.stake || unstakes.newestId > archiveBoundaries.unstake;
         archiveBoundaries = {
             stake: Math.max(archiveBoundaries.stake, stakes.newestId),
             unstake: Math.max(archiveBoundaries.unstake, unstakes.newestId)
         };
-        archiveProgress = { ...progress, complete: true };
-        archiveRows.forEach((row) => richRowCache.set(row.id, row));
-        saveStoredArchive();
+        if (advanced || !isCurrent) saveStoredArchive();
         return archiveRows;
     }).finally(() => {
-        archivePromise = null;
+        if (archivePromise === request) archivePromise = null;
     });
-    return archivePromise;
+    if (!isCurrent) archivePromise = request;
+    return request;
 }
 
-async function hydrateRows(rows) {
+async function hydrateRows(rows, isCurrent) {
     const missing = rows.filter((row) => row?.id && !richRowCache.has(row.id));
     for (let offset = 0; offset < missing.length; offset += TABLE_PAGE_SIZE) {
+        if (isCurrent && !isCurrent()) return;
         const ids = missing.slice(offset, offset + TABLE_PAGE_SIZE).map((row) => row.id);
         if (!ids.length) continue;
         const params = new URLSearchParams();
         params.set('id.in', ids.join(','));
         params.set('select', 'id,level,timestamp,hash,staker,sender,baker,action,amount,status');
-        const response = await fetch(`${API_URLS.tzkt}/operations/staking?${params}`, { cache: 'no-store', __tezosSystemsSurface: '#staking-chamber-modal.active, #staking-entry-card' });
-        if (!response.ok) throw new Error(`TzKT staking receipts HTTP ${response.status}`);
-        const payload = await response.json();
-        if (!Array.isArray(payload)) throw new Error('TzKT staking receipts response was not an array');
+        const payload = await readStakingOperations(params);
         payload.forEach((row) => {
             const normalized = normalizeRichRow(row);
             if (normalized.id) richRowCache.set(normalized.id, normalized);
@@ -612,7 +623,7 @@ function renderEntryMove(action, row) {
 
 function renderEntryData(card, data) {
     const tape = card.querySelector('#staking-entry-tape');
-    if (tape) tape.innerHTML = `${renderEntryMove('stake', data?.stake)}${renderEntryMove('unstake', data?.unstake)}`;
+    if (tape) quietlySyncHtml(tape, `${renderEntryMove('stake', data?.stake)}${renderEntryMove('unstake', data?.unstake)}`);
     card.dataset.updatedLabel = formatFreshnessStamp(entryCheckedAt, { source: 'TzKT' });
     card.setAttribute('aria-busy', 'false');
     setDataFreshnessState(card, entryCheckedAt, ENTRY_STALE_MS);
@@ -628,7 +639,7 @@ function renderEntryError(card) {
         return;
     }
     const tape = card.querySelector('#staking-entry-tape');
-    if (tape) tape.innerHTML = '<div class="staking-entry-state">Large-move tape is temporarily unavailable.</div>';
+    if (tape) quietlySyncHtml(tape, '<div class="staking-entry-state">Large-move tape is temporarily unavailable.</div>');
     card.dataset.updatedLabel = 'TzKT delayed · tap to retry';
     card.setAttribute('aria-busy', 'false');
     card.classList.add('chamber-data-stale');
@@ -637,13 +648,14 @@ function renderEntryError(card) {
 
 async function refreshEntryCard({ force = false } = {}) {
     const card = document.getElementById('staking-entry-card');
-    if (!card) return;
+    if (!card || document.visibilityState !== 'visible') return;
     card.setAttribute('aria-busy', 'true');
     try {
-        renderEntryData(card, await fetchLatestLargeMoves({ force }));
+        const latest = await fetchLatestLargeMoves({ force });
+        if (document.visibilityState === 'visible') renderEntryData(card, latest);
     } catch (error) {
         console.warn('Staking Chamber entry refresh failed', error);
-        renderEntryError(card);
+        if (document.visibilityState === 'visible') renderEntryError(card);
     }
 }
 
@@ -703,10 +715,12 @@ function bindEntryStats() {
 }
 
 function startEntryRefresh() {
-    if (entryTimer) return;
-    entryTimer = window.setInterval(() => {
-        if (!document.hidden) refreshEntryCard({ force: true });
-    }, ENTRY_REFRESH_MS);
+    if (stopEntryPolling) return;
+    stopEntryPolling = startChamberPolling({
+        intervalMs: ENTRY_REFRESH_MS,
+        isOpen: () => !document.querySelector('#staking-chamber-modal.active'),
+        refresh: () => refreshEntryCard({ force: true })
+    });
 }
 
 function lockPageScroll() {
@@ -778,10 +792,10 @@ function renderLoadingRoom() {
     // Only the archive is pending. Readers can already inspect independently fetched moves.
     body.innerHTML = `
         ${stakingHeader({ chip: 'Scanning', tone: 'current', meta: 'Building the complete &gt;10,000 ꜩ stake / unstake tape' })}
-        ${guideOpen ? renderStakingGuide(overviewData) : ''}
+        ${guideFirst ? renderStakingGuide(overviewData) : ''}
         ${latestSection(null, true)}
         <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
-        ${guideOpen ? '' : renderStakingGuide(overviewData)}
+        ${guideFirst ? '' : renderStakingGuide(overviewData)}
         <section class="chamber-stats staking-overview-grid" aria-label="Staking overview">
             ${ratioCard(null, true)}
             <div class="staking-overview-card"><span>History scan</span><strong>Opening</strong><small id="staking-archive-progress">Scanning applied operations</small></div>
@@ -806,7 +820,7 @@ function patchLoadingOverview(overview) {
 }
 
 function archiveSummary(rows) {
-    const now = Date.now();
+    const now = archiveCheckedAt || Date.now();
     const cutoff24h = now - 24 * 60 * 60 * 1000;
     const last24h = rows.filter((row) => new Date(row.timestamp).getTime() >= cutoff24h);
     const stakes24h = last24h.filter((row) => row.action === 'stake');
@@ -921,7 +935,7 @@ function renderOperationRow(row, { moverTrailRow = false } = {}) {
     const action = row.action === 'unstake' ? 'unstake' : 'stake';
     const ownStake = row.staker?.address && row.staker.address === row.baker?.address;
     return `
-        <article class="staking-operation-row${moverTrailRow ? ' is-mover-trail' : ''}" data-staking-operation="${row.id}" data-staking-action="${action}">
+        <article class="staking-operation-row${moverTrailRow ? ' is-mover-trail' : ''}" data-quiet-key="${moverTrailRow ? 'trail' : 'move'}-${row.id}" data-staking-operation="${row.id}" data-staking-action="${action}">
             <span class="staking-action-badge">${action}</span>
             <strong class="staking-operation-amount" title="${escapeHtml(formatExactXtz(row.amount))}">${escapeHtml(formatExactXtz(row.amount))}</strong>
             <div class="staking-operation-actor">
@@ -942,41 +956,33 @@ function renderArchiveState(message, className = '') {
     return `<div class="staking-archive-state ${className}" role="status">${className === 'is-loading' ? loadingRows(message) : escapeHtml(message)}</div>`;
 }
 
-async function updateArchiveTable({ reset = false } = {}) {
-    const container = document.getElementById('staking-archive-rows');
-    const count = document.getElementById('staking-archive-count');
-    const more = document.getElementById('staking-load-more');
-    if (!container || !archiveRows) return;
-    const request = ++archiveTableRequest;
-    if (reset) archiveViewCount = TABLE_PAGE_SIZE;
+// The archive commits only after every new receipt hydrates. Use those same
+// rich rows for filtering and polling so no refresh flashes a loading panel.
+function archiveTable() {
     const filtered = filteredArchiveRows();
     const visible = filtered.slice(0, archiveViewCount);
-    container.setAttribute('aria-busy', 'true');
-    container.innerHTML = renderArchiveState('Hydrating visible TzKT receipts…', 'is-loading');
-    try {
-        const rich = await hydrateRows(visible);
-        if (request !== archiveTableRequest || !document.getElementById('staking-archive-rows')) return;
-        container.innerHTML = rich.length
-            ? rich.map((row) => renderOperationRow(normalizeRichRow(row, row.action))).join('')
-            : renderArchiveState(`No ${archiveAction === 'all' ? '' : `${archiveAction} `}moves match this view.`);
-        container.setAttribute('aria-busy', 'false');
-        if (count) {
-            count.textContent = `Showing ${formatCount(Math.min(visible.length, filtered.length))} of ${formatCount(filtered.length)} complete >10K ${pluralize(filtered.length, 'move')}`;
-        }
-        if (more) {
-            more.hidden = visible.length >= filtered.length;
-            more.textContent = `Load ${formatCount(Math.min(TABLE_PAGE_SIZE, filtered.length - visible.length))} older`;
-            more.disabled = false;
-        }
-        wireInternalRoomLinks(container);
-    } catch (error) {
-        if (request !== archiveTableRequest) return;
-        console.warn('Staking Chamber receipt hydration failed', error);
-        container.setAttribute('aria-busy', 'false');
-        container.innerHTML = `${renderArchiveState('Visible receipt identities are temporarily unavailable. The complete amount scan is preserved.', 'is-error')}<button class="staking-retry-inline" type="button" id="staking-retry-visible">Retry visible receipts</button>`;
-        document.getElementById('staking-retry-visible')?.addEventListener('click', () => updateArchiveTable());
-        if (more) more.disabled = false;
-    }
+    const remaining = filtered.length - visible.length;
+    return {
+        html: visible.length
+            ? visible.map(row => renderOperationRow(row)).join('')
+            : renderArchiveState(`No ${archiveAction === 'all' ? '' : `${archiveAction} `}moves match this view.`),
+        count: `Showing ${formatCount(visible.length)} of ${formatCount(filtered.length)} complete >10K ${pluralize(filtered.length, 'move')}`,
+        remaining,
+        more: `Load ${formatCount(Math.min(TABLE_PAGE_SIZE, remaining))} older`
+    };
+}
+
+function updateArchiveTable({ reset = false } = {}) {
+    const container = document.getElementById('staking-archive-rows');
+    if (!container || !archiveRows) return;
+    if (reset) archiveViewCount = TABLE_PAGE_SIZE;
+    const table = archiveTable();
+    quietlySyncHtml(container, table.html);
+    document.getElementById('staking-archive-count').textContent = table.count;
+    const more = document.getElementById('staking-load-more');
+    more.hidden = !table.remaining;
+    more.textContent = table.more;
+    wireInternalRoomLinks(container);
 }
 
 function renderLatestMoveCard(action, row) {
@@ -1041,11 +1047,11 @@ function renderMoverTrailPanel() {
     const rows = moverTrail.rows || [];
     const totalStake = rows.filter((row) => row.action === 'stake').reduce((sum, row) => sum + row.amount, 0);
     const totalUnstake = rows.filter((row) => row.action === 'unstake').reduce((sum, row) => sum + row.amount, 0);
-    const visible = rows.slice(0, 50);
+    const visible = rows.slice(0, moverTrail.viewCount || TABLE_PAGE_SIZE);
     return `
         <section class="staking-mover-panel" id="staking-mover-panel">
             <div class="staking-panel-head">
-                <div><span>Complete mover trail</span><h2>${escapeHtml(moverTrail.label)}</h2><small title="${escapeHtml(moverTrail.address)}">${escapeHtml(moverTrail.address)}</small></div>
+                <div><span>${moverTrail.delayed ? 'Mover trail delayed' : 'Complete mover trail'}</span><h2>${escapeHtml(moverTrail.label)}</h2><small title="${escapeHtml(moverTrail.address)}">${escapeHtml(moverTrail.address)}</small></div>
                 <button type="button" data-staking-close-mover>Close</button>
             </div>
             <div class="staking-mover-summary">
@@ -1060,21 +1066,36 @@ function renderMoverTrailPanel() {
     `;
 }
 
-function renderRoom() {
-    const body = document.querySelector('#staking-chamber-modal .staking-chamber-body');
-    if (!body || !archiveRows || !overviewData) return;
-    body.setAttribute('aria-busy', 'false');
-    const summary = archiveSummary(archiveRows);
-    const latest = {
+function latestFromArchive() {
+    return {
         stake: archiveRows.find(row => row.action === 'stake'),
         unstake: archiveRows.find(row => row.action === 'unstake')
     };
+}
+
+function renderRoom() {
+    const body = document.querySelector('#staking-chamber-modal .staking-chamber-body');
+    if (!body || !archiveRows || !overviewData) return;
+    const quiet = Boolean(body.querySelector('#staking-archive-rows'));
+    body.setAttribute('aria-busy', 'false');
+    const summary = archiveSummary(archiveRows);
+    const latest = latestFromArchive();
+    const content = body.closest('.staking-chamber-content');
+    const top = content.getBoundingClientRect().top;
+    // Compensate for new rows only when reading below the insertion point.
+    const anchor = quiet && content.scrollTop > 0 && [...body.querySelectorAll(':scope > *, .staking-operation-row, .staking-archive-foot, .staking-archive-controls, .staking-mover-summary')]
+        .filter(node => !node.matches('.staking-archive-panel, #staking-mover-slot'))
+        .find(node => node.getBoundingClientRect().bottom > top);
+    const anchorTop = anchor && anchor.getBoundingClientRect().top;
+    if (!quiet) archiveViewCount = TABLE_PAGE_SIZE;
+    const table = archiveTable();
+    const delayed = movesDelayed || overviewDelayed;
     quietlySyncHtml(body, `
-        ${stakingHeader({ chip: 'Complete tape', tone: 'live', meta: `${formatCount(archiveRows.length)} moves over 10,000 ꜩ since staking began` })}
-        ${guideOpen ? renderStakingGuide(overviewData) : ''}
+        ${stakingHeader({ chip: movesDelayed ? 'Tape delayed' : overviewDelayed ? 'Rates delayed' : 'Complete tape', tone: delayed ? 'historical' : 'live', meta: `${formatCount(archiveRows.length)} moves over 10,000 ꜩ since staking began` })}
+        ${guideFirst ? renderStakingGuide(overviewData) : ''}
         ${latestSection(latest)}
         <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
-        ${guideOpen ? '' : renderStakingGuide(overviewData)}
+        ${guideFirst ? '' : renderStakingGuide(overviewData)}
         ${renderChamberVerdict({ key: 'staking-chamber', state: 'observed', sentence: `In the last 24 hours ${formatCount(summary.stakeCount24h)} ${pluralize(summary.stakeCount24h, 'stake')} and ${formatCount(summary.unstakeCount24h)} ${pluralize(summary.unstakeCount24h, 'unstake')} moved more than 10,000 ꜩ.`, note: 'Large explicit moves show gross activity, not total inflows from all holders or a change in ownership.', receipts: [['Stake operations · 24h', summary.stakeCount24h], ['Unstake operations · 24h', summary.unstakeCount24h]] })}
         <section class="chamber-stats staking-overview-grid chamber-anim-fade" aria-label="Staking overview">
             ${ratioCard(overviewData)}
@@ -1125,10 +1146,10 @@ function renderRoom() {
                 <button type="button" id="staking-export-csv">Export CSV</button>
             </div>
             <div class="staking-table-head" aria-hidden="true"><span>Action</span><span>Amount</span><span>Staker</span><span>Baker</span><span>When</span><span>Proof</span></div>
-            <div class="staking-archive-rows" id="staking-archive-rows" aria-live="polite"></div>
+            <div class="staking-archive-rows" id="staking-archive-rows" aria-live="polite">${table.html}</div>
             <div class="staking-archive-foot">
-                <span id="staking-archive-count"></span>
-                <button type="button" id="staking-load-more">Load older</button>
+                <span id="staking-archive-count">${escapeHtml(table.count)}</span>
+                <button type="button" id="staking-load-more"${table.remaining ? '' : ' hidden'}>${table.more}</button>
             </div>
         </section>
 
@@ -1147,8 +1168,12 @@ function renderRoom() {
 
         ${renderNativeWayfinder()}
     `);
-    wireRoomInteractions();
-    updateArchiveTable({ reset: true });
+    if (anchor?.isConnected) {
+        const shift = anchor.getBoundingClientRect().top - anchorTop;
+        if (Math.abs(shift) >= 0.5) content.scrollTop += shift;
+    }
+    if (quiet) wireInternalRoomLinks(body);
+    else wireRoomInteractions();
 }
 
 function renderRoomError(error, latest) {
@@ -1157,10 +1182,10 @@ function renderRoomError(error, latest) {
     body.setAttribute('aria-busy', 'false');
     quietlySyncHtml(body, `
         ${stakingHeader({ chip: 'Tape unavailable', tone: 'historical', meta: 'The stake / unstake tape could not be completed' })}
-        ${guideOpen ? renderStakingGuide(overviewData) : ''}
+        ${guideFirst ? renderStakingGuide(overviewData) : ''}
         ${latest ? latestSection(latest) : ''}
         <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
-        ${guideOpen ? '' : renderStakingGuide(overviewData)}
+        ${guideFirst ? '' : renderStakingGuide(overviewData)}
         <section class="chamber-stats staking-overview-grid">
             ${ratioCard(overviewData)}
         </section>
@@ -1205,25 +1230,24 @@ function wireRoomInteractions() {
         openCardHistoryModal('staking-ratio', 'all');
     });
     document.querySelectorAll('[data-staking-filter]').forEach((button) => {
-        button.addEventListener('click', async () => {
+        button.addEventListener('click', () => {
             archiveAction = button.dataset.stakingFilter || 'all';
             document.querySelectorAll('[data-staking-filter]').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
-            await updateArchiveTable({ reset: true });
+            updateArchiveTable({ reset: true });
         });
     });
-    document.getElementById('staking-archive-sort')?.addEventListener('change', async (event) => {
+    document.getElementById('staking-archive-sort')?.addEventListener('change', (event) => {
         archiveSort = event.target.value || 'newest';
-        await updateArchiveTable({ reset: true });
+        updateArchiveTable({ reset: true });
     });
-    document.getElementById('staking-archive-search')?.addEventListener('input', async (event) => {
+    document.getElementById('staking-archive-search')?.addEventListener('input', (event) => {
         archiveQuery = event.target.value || '';
-        await updateArchiveTable({ reset: true });
+        updateArchiveTable({ reset: true });
     });
     document.getElementById('staking-export-csv')?.addEventListener('click', exportArchiveCsv);
-    document.getElementById('staking-load-more')?.addEventListener('click', async (event) => {
-        event.currentTarget.disabled = true;
+    document.getElementById('staking-load-more')?.addEventListener('click', () => {
         archiveViewCount += TABLE_PAGE_SIZE;
-        await updateArchiveTable();
+        updateArchiveTable();
     });
     wireInternalRoomLinks(document.getElementById('staking-chamber-modal'));
     wireMoverTrailControls();
@@ -1231,6 +1255,7 @@ function wireRoomInteractions() {
 
 function wireMoverTrailControls() {
     document.querySelector('[data-staking-close-mover]')?.addEventListener('click', () => {
+        moverTrailRequest++;
         const returnFocus = moverTrailReturnFocus;
         moverTrail = null;
         const slot = document.getElementById('staking-mover-slot');
@@ -1244,16 +1269,19 @@ function wireMoverTrailControls() {
     });
 }
 
-async function fetchMoverTrail(address, { force = false } = {}) {
-    if (!force && moverTrailCache.has(address)) return moverTrailCache.get(address);
+async function fetchMoverTrail(address, { force = false, isCurrent } = {}) {
+    const previous = force ? [] : moverTrailCache.get(address) || [];
     async function scanMoverAction(action) {
         const rows = [];
         let cursor = null;
+        const afterId = previous.find(row => row.action === action)?.id || 0;
         while (true) {
+            if (isCurrent && !isCurrent()) return;
             const page = await fetchStakingPage({
                 action,
                 limit: ARCHIVE_SCAN_LIMIT,
                 cursor,
+                afterId,
                 rich: true,
                 staker: address
             });
@@ -1268,7 +1296,8 @@ async function fetchMoverTrail(address, { force = false } = {}) {
         scanMoverAction('stake'),
         scanMoverAction('unstake')
     ]);
-    const unique = new Map();
+    if (isCurrent && !isCurrent()) return;
+    const unique = new Map(previous.map(row => [row.id, row]));
     [...stakes, ...unstakes].forEach((row) => {
         const normalized = normalizeRichRow(row);
         if (normalized.id && !unique.has(normalized.id)) unique.set(normalized.id, normalized);
@@ -1302,8 +1331,12 @@ async function loadMoverTrail(address, label, { force = false } = {}) {
 }
 
 async function loadRoom({ force = false } = {}) {
+    stopRoomPolling?.();
     const request = ++roomRequest;
     const active = () => request === roomRequest && document.getElementById('staking-chamber-modal')?.classList.contains('active');
+    guideFirst = guideOpen;
+    movesDelayed = false;
+    overviewDelayed = false;
     overviewData = null;
     renderLoadingRoom();
     // Resolve the two latest receipts independently of the complete historical scan.
@@ -1341,6 +1374,75 @@ async function loadRoom({ force = false } = {}) {
         const [latest] = await Promise.all([latestPromise, overviewPromise.catch(() => null)]);
         if (active()) renderRoomError(error, latest);
     }
+    if (!active()) return;
+    const stopMoves = startChamberPolling({ intervalMs: MOVES_REFRESH_MS, isOpen: active, refresh: refreshMoves });
+    const stopOverview = startChamberPolling({ intervalMs: OVERVIEW_REFRESH_MS, isOpen: active, refresh: refreshOverview });
+    stopRoomPolling = () => { stopMoves(); stopOverview(); };
+}
+
+async function refreshMoves({ isCurrent }) {
+    const trail = moverTrail?.loading ? null : moverTrail;
+    const currentTrail = () => isCurrent() && moverTrail === trail;
+    const before = archiveRows?.length || 0;
+    const [archive, detail] = await Promise.allSettled([
+        fetchLargeMoveArchive({ force: true, isCurrent }),
+        trail && fetchMoverTrail(trail.address, { isCurrent: currentTrail })
+    ]);
+    if (!isCurrent()) return;
+    movesDelayed = archive.status === 'rejected';
+    if (trail && currentTrail()) {
+        trail.delayed = detail.status === 'rejected';
+        if (!trail.delayed) {
+            if (trail.rows) trail.viewCount = (trail.viewCount || TABLE_PAGE_SIZE) + detail.value.length - trail.rows.length;
+            trail.rows = detail.value;
+            trail.error = false;
+        }
+    }
+    // Keep every already displayed row mounted when new receipts prepend.
+    if (!movesDelayed) {
+        archiveViewCount += Math.max(0, archiveRows.length - before);
+        const card = document.getElementById('staking-entry-card');
+        if (card) {
+            entryCheckedAt = archiveCheckedAt;
+            const previous = entryData;
+            entryData = latestFromArchive();
+            for (const action of ['stake', 'unstake']) {
+                if (entryData[action] && previous?.[action]?.id !== entryData[action].id) dispatchLargeMoveHotSignal(entryData[action]);
+            }
+            renderEntryData(card, entryData);
+        }
+    }
+    renderRoom();
+}
+
+async function refreshOverview({ isCurrent }) {
+    const next = await fetchOverview().catch(() => null);
+    if (!isCurrent()) return;
+    // API fallbacks may resolve successfully with unavailable or cached fields.
+    overviewDelayed = !next;
+    if (next) {
+        // A late rate provider must not freeze independently observed totals.
+        const retain = keys => {
+            overviewDelayed = true;
+            if (overviewData) for (const key of keys) next[key] = overviewData[key];
+        };
+        if (next.ratioCached || !Number.isFinite(next.stakingRatio)) {
+            retain(['stakingRatio', 'statsTimestamp', 'ratioCached', 'totalStaked', 'totalStakers', 'stakersCachedAt', 'totalDelegated', 'ratioDelta7d', 'ratioFrom']);
+        } else {
+            if (overviewData?.ratioDelta7d != null && next.ratioDelta7d == null) retain(['ratioDelta7d', 'ratioFrom']);
+            if (overviewData?.totalStakers != null && (next.totalStakers == null || next.stakersCachedAt)) {
+                retain(['totalStakers']);
+                next.stakersCachedAt = overviewData.stakersCachedAt || overviewData.statsTimestamp;
+            }
+            if (overviewData?.totalDelegated != null && next.totalDelegated == null) retain(['totalDelegated']);
+        }
+        if (next.stakingAPYQuality?.status !== 'live') retain(['stakeAPY', 'delegateAPY', 'stakingAPYQuality']);
+        if (next.issuanceQuality?.status !== 'live') retain(['currentIssuanceRate', 'protocolIssuanceRate', 'lbIssuanceRate', 'lbSubsidyDisabled', 'issuanceQuality']);
+        overviewData = next;
+        updateEntryRatio(next, next.ratioCached ? next.statsTimestamp : null);
+    }
+    if (archiveRows) renderRoom();
+    else if (overviewData) patchLoadingOverview(overviewData);
 }
 
 export async function openStakingChamber({ isCurrent = () => true } = {}) {
@@ -1360,13 +1462,14 @@ export async function openStakingChamber({ isCurrent = () => true } = {}) {
     const content = overlay.querySelector('.staking-chamber-content');
     if (content) content.scrollTop = 0;
     await loadRoom();
-    if (!isCurrent() || !overlay.classList.contains('active')) return;
 }
 
 export function closeStakingChamber() {
     const overlay = document.getElementById('staking-chamber-modal');
     if (!requestChamberClose(overlay)) return;
     if (!overlay?.classList.contains('active')) return;
+    stopRoomPolling?.();
+    roomRequest++;
     overlay.classList.remove('active');
     deactivateChamberDialog(overlay);
     moverTrailRequest += 1;

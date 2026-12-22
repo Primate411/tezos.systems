@@ -208,6 +208,8 @@ function scheduleRestoreFocus(state, remainingFrames = 24, interactionAtClose = 
 function scheduleInitialFocus(state, remainingFrames = 6) {
     window.requestAnimationFrame(() => {
         if (topState() !== state || state.closing) return;
+        // Fast readers can reach a control before the opening frame runs.
+        if (document.activeElement !== state.dialog && state.dialog.contains(document.activeElement)) return;
         const target = resolveInitialFocus(state);
         target?.focus({ preventScroll: true });
         const settledOnRequestedControl = target !== state.dialog

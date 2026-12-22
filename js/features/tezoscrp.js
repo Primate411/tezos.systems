@@ -6,6 +6,8 @@ import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js'
  * Human-identity recognition archive sourced from official Tezos Commons posts.
  */
 
+import { startChamberPolling } from '../core/chamber-polling.js';
+import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { escapeHtml } from '../core/utils.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { decodeTezosCrpDataset } from '../core/tezoscrp-codec.mjs';
@@ -26,7 +28,9 @@ const VIEW_LABELS = {
 const PAGE_SIZE = 50;
 
 let summaryPromise = null;
-let dataPromise = null;
+let stopPolling;
+let opening = 0;
+const ARCHIVE_CHECK_MS = 60 * 60 * 1000;
 let summaryData = null;
 let fullData = null;
 let savedBodyOverflow = null;
@@ -148,37 +152,29 @@ function articleForPeriod(period) {
         || null;
 }
 
-function loadSummary({ force = false } = {}) {
-    if (force) summaryPromise = null;
-    if (!summaryPromise) {
-        summaryPromise = fetch(SUMMARY_URL, { cache: force ? 'reload' : 'default' }).then(async (response) => {
-            if (!response.ok) throw new Error(`TezosCRP summary HTTP ${response.status}`);
-            const data = await response.json();
-            if (!data?.totals || !Array.isArray(data?.latest?.awards)) throw new Error('TezosCRP summary is malformed');
-            summaryData = data;
-            return data;
-        }).catch((error) => {
-            summaryPromise = null;
-            throw error;
-        });
+async function readSummary() {
+    const response = await fetch(SUMMARY_URL, { cache: 'no-cache', signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) throw new Error(`TezosCRP summary HTTP ${response.status}`);
+    const data = await response.json();
+    if (!Number.isFinite(Date.parse(data?.generated_at)) || !data.totals || !Array.isArray(data.latest?.awards)) {
+        throw new Error('TezosCRP summary is malformed');
     }
+    return data;
+}
+
+function loadSummary() {
+    if (!summaryPromise) summaryPromise = readSummary().finally(() => { summaryPromise = null; });
     return summaryPromise;
 }
 
-function loadDataset({ force = false } = {}) {
-    if (force) dataPromise = null;
-    if (!dataPromise) {
-        dataPromise = fetch(DATA_URL, { cache: force ? 'reload' : 'default' }).then(async (response) => {
-            if (!response.ok) throw new Error(`TezosCRP archive HTTP ${response.status}`);
-            const data = decodeTezosCrpDataset(await response.json());
-            fullData = data;
-            return data;
-        }).catch((error) => {
-            dataPromise = null;
-            throw error;
-        });
-    }
-    return dataPromise;
+async function readArchive(summary) {
+    const response = await fetch(DATA_URL, { cache: 'no-cache', signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) throw new Error(`TezosCRP archive HTTP ${response.status}`);
+    const archive = decodeTezosCrpDataset(await response.json());
+    if (archive.generated_at !== summary.generated_at || archive.program?.latest_award_period !== summary.latest.period
+        || archive.awards.length !== summary.totals.awards || archive.people_summary.length !== summary.totals.people
+        || !Array.isArray(archive.category_summary)) throw new Error('TezosCRP archive and summary disagree');
+    return archive;
 }
 
 function renderEntryCard(summary) {
@@ -196,7 +192,7 @@ function renderEntryCard(summary) {
     )).join('') || '';
     const front = card.querySelector('.tezoscrp-entry-front');
     if (front) {
-        front.innerHTML = `
+        quietlySyncHtml(front, `
             <div class="tezoscrp-entry-main">
                 <span class="tezoscrp-entry-label">✦ Official community recognition</span>
                 <h2 class="stat-label chamber-entry-title" id="tezoscrp-entry-title">TezosCRP Recognition Hall</h2>
@@ -219,7 +215,7 @@ function renderEntryCard(summary) {
                 <div class="tezoscrp-entry-pulse-line"><span>${latestYearRecord ? `${escapeHtml(String(latestYearRecord.year))} record` : 'Archive begins'}</span><strong>${escapeHtml(yearRecordLabel)}</strong></div>
                 <div class="tezoscrp-entry-icons" aria-label="Nine current TezosCRP categories">${icons}</div>
             </aside>
-        `;
+        `);
     }
     card.dataset.updatedLabel = `${summary.totals?.periods || '—'} months · through ${shortPeriod(latest.period)} · Tezos Commons`;
     card.setAttribute('aria-busy', 'false');
@@ -333,7 +329,7 @@ function roomHeader() {
                 title: 'TezosCRP Recognition Hall',
                 titleId: 'tezoscrp-title',
                 titleTag: 'h1',
-                chips: renderChamberChip('Official archive', { tone: 'live' }),
+                chips: renderChamberChip('Official archive', { tone: 'live', id: 'tezoscrp-status' }),
                 summary: 'Category awards and recognized months',
                 meta: 'Tezos Commons · monthly since October 2020',
                 actions: '<a class="tezoscrp-official-link" href="https://tezoscommons.org/rewards/" target="_blank" rel="noopener noreferrer">Official program ↗</a>',
@@ -346,7 +342,7 @@ function roomHeader() {
         <nav class="tezoscrp-tabs chamber-tabs" role="tablist" aria-label="TezosCRP Chamber views">
             ${VIEW_KEYS.map((view) => `<button type="button" class="chamber-tab" id="tezoscrp-tab-${view}" role="tab" aria-selected="${state.view === view}" aria-controls="tezoscrp-view" tabindex="${state.view === view ? '0' : '-1'}" data-tezoscrp-view="${view}">${escapeHtml(VIEW_LABELS[view])}</button>`).join('')}
         </nav>
-        <div class="tezoscrp-view" id="tezoscrp-view" role="tabpanel" aria-labelledby="tezoscrp-tab-${state.view}" tabindex="0"></div>
+        <div class="tezoscrp-view" id="tezoscrp-view" role="tabpanel" aria-labelledby="tezoscrp-tab-${state.view}" tabindex="0">${viewMarkup()}</div>
         <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="tezoscrp-method"><summary>Archive totals &amp; counting method</summary>${renderChamberStamp(summaryData?.generated_at, 'Archive generated')}        ${overviewMetrics()}
         <div class="tezoscrp-truth-note"><strong>What is counted:</strong> one official category listing equals one award. Monthly recognitions and known published amounts remain separate; most posts do not state a per-person XTZ payout. <strong>Identity continuity:</strong> verified aliases share one record, every published name stays on its receipt, and uncertain lookalikes remain separate.</div></details>
     `;
@@ -414,18 +410,16 @@ function sortedPeople() {
     return people;
 }
 
-function renderHallResults() {
-    const slot = document.getElementById('tezoscrp-hall-results');
-    if (!slot) return;
+function hallResults() {
     const people = sortedPeople();
     const visible = people.slice(0, state.hallLimit);
-    slot.innerHTML = people.length ? `
+    return people.length ? `
         <div class="tezoscrp-ranking-head"><span>Rank</span><span>Identity</span><span>Awards</span><span>Months</span><span>Latest</span></div>
         <ol class="tezoscrp-ranking">
             ${visible.map((person, index) => {
                 const name = displayPerson(person);
                 const topCategory = Object.entries(person.categories || {}).sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))[0];
-                return `<li data-tezoscrp-place="${index + 1}" class="${index < 3 ? 'is-podium ' : ''}${state.selectedPersonId === person.person_id ? 'is-selected' : ''}">
+                return `<li data-quiet-key="crp-${escapeHtml(person.person_id)}" data-tezoscrp-place="${index + 1}" class="${index < 3 ? 'is-podium ' : ''}${state.selectedPersonId === person.person_id ? 'is-selected' : ''}">
                     <button type="button" data-tezoscrp-person="${escapeHtml(person.person_id)}" aria-expanded="${state.selectedPersonId === person.person_id}">
                         <span class="tezoscrp-rank">${index + 1}</span>
                         <span class="tezoscrp-person"><span>${escapeHtml(name)}</span><small>${topCategory ? `${escapeHtml(topCategory[0])} · ${formatNumber(topCategory[1])}` : 'Recognition archive'}</small></span>
@@ -438,32 +432,15 @@ function renderHallResults() {
         </ol>
         ${visible.length < people.length ? `<button class="tezoscrp-load-more" type="button" id="tezoscrp-hall-more">Show ${formatNumber(Math.min(PAGE_SIZE, people.length - visible.length))} more</button>` : ''}
     ` : '<div class="tezoscrp-empty"><strong>No recognition record matched.</strong><span>Try a handle, display name, alias, or category.</span></div>';
-    slot.querySelectorAll('[data-tezoscrp-person]').forEach((button) => button.addEventListener('click', () => {
-        state.selectedPersonId = state.selectedPersonId === button.dataset.tezoscrpPerson ? '' : button.dataset.tezoscrpPerson;
-        renderHallResults();
-        renderPersonDetail();
-        if (state.selectedPersonId) document.getElementById('tezoscrp-person-detail')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }));
-    slot.querySelector('#tezoscrp-hall-more')?.addEventListener('click', () => {
-        state.hallLimit += PAGE_SIZE;
-        renderHallResults();
-    });
 }
 
-function renderPersonDetail() {
-    const slot = document.getElementById('tezoscrp-person-detail');
-    if (!slot) return;
-    if (!state.selectedPersonId) {
-        slot.innerHTML = '';
-        slot.hidden = true;
-        return;
-    }
+function personDetail() {
+    if (!state.selectedPersonId) return '';
     const person = fullData.people_summary.find(({ person_id }) => person_id === state.selectedPersonId);
-    if (!person) return;
+    if (!person) return '';
     const rows = fullData.awards.filter(({ person_id }) => person_id === person.person_id).sort((left, right) => right.period.localeCompare(left.period));
     const latest = rows[0];
-    slot.hidden = false;
-    slot.innerHTML = `
+    return `
         <div class="tezoscrp-person-detail-head">
             <div><span>Recognition record</span><h2>${profileLink(person, displayPerson(person))}</h2><p>${formatNumber(person.total_awards)} awards across ${formatNumber(person.distinct_periods)} ${person.distinct_periods === 1 ? 'month' : 'months'} and ${formatNumber(Object.keys(person.categories || {}).length)} ${Object.keys(person.categories || {}).length === 1 ? 'category' : 'categories'}.</p></div>
             <button type="button" id="tezoscrp-person-close" aria-label="Close recognition record">×</button>
@@ -473,39 +450,20 @@ function renderPersonDetail() {
             ${rows.map((award) => `<article><div>${categoryMark(award.category)}<span><strong>${escapeHtml(award.category)}</strong><small>${escapeHtml(formatPeriod(award.period))}${hasPublishedAmount(award) ? ` · ${formatNumber(award.amount_tez)} ꜩ published` : ''}</small></span></div>${sourceLink(award)}</article>`).join('')}
         </div>
     `;
-    slot.querySelector('#tezoscrp-person-close')?.addEventListener('click', () => {
-        state.selectedPersonId = '';
-        renderHallResults();
-        renderPersonDetail();
-    });
 }
 
 function renderHall() {
-    const view = document.getElementById('tezoscrp-view');
-    view.innerHTML = `
+    return `
         <section class="tezoscrp-panel tezoscrp-hall-panel">
             <div class="tezoscrp-panel-head"><div><p>Ranked by category awards, with recognized months shown separately.</p></div></div>
             <div class="tezoscrp-controls">
                 <label><span>Find a person or category</span><input id="tezoscrp-hall-search" type="search" value="${escapeHtml(state.hallQuery)}" placeholder="Handle, name, alias, category…" autocomplete="off"></label>
                 <label><span>Order</span><select id="tezoscrp-hall-sort"><option value="awards" ${state.hallSort === 'awards' ? 'selected' : ''}>Most awards</option><option value="months" ${state.hallSort === 'months' ? 'selected' : ''}>Most months</option><option value="recent" ${state.hallSort === 'recent' ? 'selected' : ''}>Most recent</option></select></label>
             </div>
-            <div id="tezoscrp-hall-results"></div>
+            <div id="tezoscrp-hall-results">${hallResults()}</div>
         </section>
-        <section class="tezoscrp-panel tezoscrp-person-detail" id="tezoscrp-person-detail" hidden></section>
+        <section class="tezoscrp-panel tezoscrp-person-detail" id="tezoscrp-person-detail" ${state.selectedPersonId ? '' : 'hidden'}>${personDetail()}</section>
     `;
-    const search = view.querySelector('#tezoscrp-hall-search');
-    search?.addEventListener('input', () => {
-        state.hallQuery = search.value;
-        state.hallLimit = PAGE_SIZE;
-        renderHallResults();
-    });
-    view.querySelector('#tezoscrp-hall-sort')?.addEventListener('change', (event) => {
-        state.hallSort = event.target.value;
-        state.hallLimit = PAGE_SIZE;
-        renderHallResults();
-    });
-    renderHallResults();
-    renderPersonDetail();
 }
 
 function groupAwardsByCategory(awards) {
@@ -519,12 +477,11 @@ function groupAwardsByCategory(awards) {
 }
 
 function renderLatest() {
-    const view = document.getElementById('tezoscrp-view');
     const period = fullData.program.latest_award_period;
     const awards = fullData.awards.filter((award) => award.period === period);
     const article = articleForPeriod(period);
     const articleUrl = safeUrl(article?.url);
-    view.innerHTML = `
+    return `
         <section class="tezoscrp-latest-hero">
             <div><span>Latest official round</span><h2>${escapeHtml(formatPeriod(period))}</h2><p>${formatNumber(awards.length)} category recognitions across ${formatNumber(new Set(awards.map(({ person_id }) => person_id)).size)} community identities.</p></div>
             ${articleUrl ? `<a href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener noreferrer">Read the official announcement ↗</a>` : ''}
@@ -569,7 +526,6 @@ function openRecordIdentity(personId) {
 }
 
 function renderRecords() {
-    const view = document.getElementById('tezoscrp-view');
     const years = summaryData?.records?.years || [];
     const availableYears = new Set(years.map(({ year }) => String(year)));
     if (!availableYears.has(state.recordYear)) state.recordYear = String(years[0]?.year || '');
@@ -597,7 +553,7 @@ function renderRecords() {
     let previousAwards = null;
     let competitionRank = 0;
 
-    view.innerHTML = `
+    return `
         <section class="tezoscrp-record-hero">
             <div><span>Recognition record desk</span><h2>Category and yearly records</h2><p>Official category listings are compared within their natural category or calendar year. Ties stay ties; no wallet score, payout estimate, or subjective points are added.</p></div>
             <label><span>Year</span><select id="tezoscrp-record-year">${years.map(({ year }) => `<option value="${year}" ${String(year) === state.recordYear ? 'selected' : ''}>${year}</option>`).join('')}</select></label>
@@ -628,27 +584,9 @@ function renderRecords() {
         <section class="tezoscrp-record-section">
             <div class="tezoscrp-record-section-head"><div><span>All-time category records</span><h3>Current category record holders</h3></div><p>Open a record to inspect every source-receipted recognition in that category.</p></div>
             <div class="tezoscrp-record-holder-grid">${currentCategories.map(holderCard).join('')}</div>
-            <details class="tezoscrp-record-history"><summary>${formatNumber(historicalCategories.length)} historical and special category records</summary><div class="tezoscrp-record-holder-grid">${historicalCategories.map(holderCard).join('')}</div></details>
+            <details class="tezoscrp-record-history" data-chamber-disclosure data-quiet-key="crp-record-history"><summary>${formatNumber(historicalCategories.length)} historical and special category records</summary><div class="tezoscrp-record-holder-grid">${historicalCategories.map(holderCard).join('')}</div></details>
         </section>
     `;
-    view.querySelector('#tezoscrp-record-year')?.addEventListener('change', (event) => {
-        state.recordYear = event.target.value;
-        syncRoute();
-        renderRecords();
-    });
-    view.querySelectorAll('[data-tezoscrp-record-year]').forEach((button) => button.addEventListener('click', () => {
-        state.recordYear = button.dataset.tezoscrpRecordYear;
-        syncRoute();
-        renderRecords();
-    }));
-    view.querySelectorAll('[data-tezoscrp-record-person]').forEach((button) => button.addEventListener('click', () => openRecordIdentity(button.dataset.tezoscrpRecordPerson)));
-    view.querySelectorAll('[data-tezoscrp-record-category]').forEach((button) => button.addEventListener('click', () => {
-        state.archiveCategory = button.dataset.tezoscrpRecordCategory;
-        state.archivePeriod = '';
-        state.archiveQuery = '';
-        state.archiveLimit = PAGE_SIZE;
-        selectView('archive');
-    }));
 }
 
 function categoryLeader(category) {
@@ -658,7 +596,6 @@ function categoryLeader(category) {
 }
 
 function renderCategories() {
-    const view = document.getElementById('tezoscrp-view');
     const current = categoryDefinitions();
     const currentNames = new Set(current.map(({ category }) => category));
     const historical = fullData.category_summary.filter(({ category }) => !currentNames.has(category));
@@ -674,18 +611,11 @@ function renderCategories() {
             ${leader ? `<em>Most recognized: ${escapeHtml(displayPerson(leader))} · ${formatNumber(leader.categories[row.category])}</em>` : ''}
         </button>`;
     };
-    view.innerHTML = `
+    return `
         <section class="tezoscrp-panel-head tezoscrp-categories-head"><div><span>Category map</span><h2>Nine current badges, full historical memory</h2><p>The official Tezos Commons icons belong to the current category set. Retired and one-off categories keep a neutral archive seal so history is not rewritten.</p></div></section>
         <div class="tezoscrp-category-grid">${current.map((row) => card(row, true)).join('')}</div>
-        <details class="tezoscrp-historical-categories"><summary>${formatNumber(historical.length)} historical and special categories</summary><div class="tezoscrp-category-grid">${historical.map((row) => card(row, false)).join('')}</div></details>
+        <details class="tezoscrp-historical-categories" data-chamber-disclosure data-quiet-key="crp-categories"><summary>${formatNumber(historical.length)} historical and special categories</summary><div class="tezoscrp-category-grid">${historical.map((row) => card(row, false)).join('')}</div></details>
     `;
-    view.querySelectorAll('[data-tezoscrp-category]').forEach((button) => button.addEventListener('click', () => {
-        state.archiveCategory = button.dataset.tezoscrpCategory;
-        state.archivePeriod = '';
-        state.archiveQuery = '';
-        state.archiveLimit = PAGE_SIZE;
-        selectView('archive');
-    }));
 }
 
 function archiveRows() {
@@ -700,12 +630,10 @@ function archiveRows() {
     }).sort((left, right) => right.period.localeCompare(left.period) || left.category.localeCompare(right.category) || left.recipient_name.localeCompare(right.recipient_name));
 }
 
-function renderArchiveRows() {
-    const slot = document.getElementById('tezoscrp-archive-results');
-    if (!slot) return;
+function archiveResults() {
     const rows = archiveRows();
     const visible = rows.slice(0, state.archiveLimit);
-    slot.innerHTML = rows.length ? `
+    return rows.length ? `
         <div class="tezoscrp-archive-count">Showing ${formatNumber(visible.length)} of ${formatNumber(rows.length)} matching recognitions</div>
         <div class="tezoscrp-archive-list">${visible.map((award) => `<article>
             <time datetime="${escapeHtml(award.period)}">${escapeHtml(shortPeriod(award.period))}</time>
@@ -715,17 +643,12 @@ function renderArchiveRows() {
         </article>`).join('')}</div>
         ${visible.length < rows.length ? `<button class="tezoscrp-load-more" id="tezoscrp-archive-more" type="button">Show ${formatNumber(Math.min(PAGE_SIZE, rows.length - visible.length))} more</button>` : ''}
     ` : '<div class="tezoscrp-empty"><strong>No award rows matched.</strong><span>Clear a filter or try a different identity.</span></div>';
-    slot.querySelector('#tezoscrp-archive-more')?.addEventListener('click', () => {
-        state.archiveLimit += PAGE_SIZE;
-        renderArchiveRows();
-    });
 }
 
 function renderArchive() {
-    const view = document.getElementById('tezoscrp-view');
     const periods = [...new Set(fullData.awards.map(({ period }) => period))].sort().reverse();
     const categories = fullData.category_summary.map(({ category }) => category).sort((left, right) => left.localeCompare(right));
-    view.innerHTML = `
+    return `
         <section class="tezoscrp-panel tezoscrp-archive-panel">
             <div class="tezoscrp-panel-head"><div><span>Source-receipted record</span><h2>Monthly Archive</h2><p>Every attached award row retains its official Tezos Commons article or X-post source.</p></div></div>
             <div class="tezoscrp-controls tezoscrp-archive-controls">
@@ -733,38 +656,86 @@ function renderArchive() {
                 <label><span>Category</span><select id="tezoscrp-archive-category"><option value="">All categories</option>${categories.map((category) => `<option value="${escapeHtml(category)}" ${state.archiveCategory === category ? 'selected' : ''}>${escapeHtml(category)}</option>`).join('')}</select></label>
                 <label class="tezoscrp-archive-search"><span>Identity</span><input id="tezoscrp-archive-search" type="search" value="${escapeHtml(state.archiveQuery)}" placeholder="Handle, name, or alias…" autocomplete="off"></label>
             </div>
-            <div id="tezoscrp-archive-results"></div>
+            <div id="tezoscrp-archive-results">${archiveResults()}</div>
         </section>
     `;
-    view.querySelector('#tezoscrp-archive-period')?.addEventListener('change', (event) => {
-        state.archivePeriod = event.target.value;
-        syncChamberVerdict(document.getElementById('tezoscrp-modal'), tezoscrpReading());
-        state.archiveLimit = PAGE_SIZE;
-        syncRoute();
-        renderArchiveRows();
-    });
-    view.querySelector('#tezoscrp-archive-category')?.addEventListener('change', (event) => {
-        state.archiveCategory = event.target.value;
-        state.archiveLimit = PAGE_SIZE;
-        syncRoute();
-        renderArchiveRows();
-    });
-    const search = view.querySelector('#tezoscrp-archive-search');
-    search?.addEventListener('input', () => {
-        state.archiveQuery = search.value;
-        state.archiveLimit = PAGE_SIZE;
-        syncRoute();
-        renderArchiveRows();
-    });
-    renderArchiveRows();
 }
 
-function renderView() {
-    if (state.view === 'records') renderRecords();
-    else if (state.view === 'latest') renderLatest();
-    else if (state.view === 'categories') renderCategories();
-    else if (state.view === 'archive') renderArchive();
-    else renderHall();
+function viewMarkup() {
+    if (state.view === 'records') return renderRecords();
+    if (state.view === 'latest') return renderLatest();
+    if (state.view === 'categories') return renderCategories();
+    if (state.view === 'archive') return renderArchive();
+    return renderHall();
+}
+
+// Bind once to the retained panel. New or reordered results remain interactive
+// without duplicating a handler every time an archive generation arrives.
+function wireView() {
+    const view = document.getElementById('tezoscrp-view');
+    const hall = () => quietlySyncHtml(view.querySelector('#tezoscrp-hall-results'), hallResults());
+    const archive = () => quietlySyncHtml(view.querySelector('#tezoscrp-archive-results'), archiveResults());
+    view.oninput = ({ target }) => {
+        if (target.id === 'tezoscrp-hall-search') {
+            state.hallQuery = target.value;
+            state.hallLimit = PAGE_SIZE;
+            hall();
+        } else if (target.id === 'tezoscrp-archive-search') {
+            state.archiveQuery = target.value;
+            state.archiveLimit = PAGE_SIZE;
+            syncRoute();
+            archive();
+        }
+    };
+    view.onchange = ({ target }) => {
+        if (target.id === 'tezoscrp-hall-sort') {
+            state.hallSort = target.value;
+            state.hallLimit = PAGE_SIZE;
+            hall();
+        } else if (target.id === 'tezoscrp-record-year') {
+            state.recordYear = target.value;
+            syncRoute();
+            quietlySyncHtml(view, renderRecords());
+        } else if (target.id === 'tezoscrp-archive-period' || target.id === 'tezoscrp-archive-category') {
+            if (target.id === 'tezoscrp-archive-period') state.archivePeriod = target.value;
+            else state.archiveCategory = target.value;
+            state.archiveLimit = PAGE_SIZE;
+            syncChamberVerdict(document.getElementById('tezoscrp-modal'), tezoscrpReading());
+            syncRoute();
+            archive();
+        }
+    };
+    view.onclick = ({ target }) => {
+        const button = target.closest('button');
+        if (!button) return;
+        const data = button.dataset;
+        if (button.id === 'tezoscrp-hall-more') {
+            state.hallLimit += PAGE_SIZE;
+            hall();
+        } else if (button.id === 'tezoscrp-archive-more') {
+            state.archiveLimit += PAGE_SIZE;
+            archive();
+        } else if (data.tezoscrpPerson || button.id === 'tezoscrp-person-close') {
+            state.selectedPersonId = state.selectedPersonId === data.tezoscrpPerson ? '' : data.tezoscrpPerson || '';
+            hall();
+            const detail = view.querySelector('#tezoscrp-person-detail');
+            detail.hidden = !state.selectedPersonId;
+            quietlySyncHtml(detail, personDetail());
+            if (state.selectedPersonId) detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else if (data.tezoscrpRecordYear) {
+            state.recordYear = data.tezoscrpRecordYear;
+            syncRoute();
+            quietlySyncHtml(view, renderRecords());
+        } else if (data.tezoscrpRecordPerson) {
+            openRecordIdentity(data.tezoscrpRecordPerson);
+        } else if (data.tezoscrpRecordCategory || data.tezoscrpCategory) {
+            state.archiveCategory = data.tezoscrpRecordCategory || data.tezoscrpCategory;
+            state.archivePeriod = '';
+            state.archiveQuery = '';
+            state.archiveLimit = PAGE_SIZE;
+            selectView('archive');
+        }
+    };
 }
 
 function selectView(view) {
@@ -778,7 +749,7 @@ function selectView(view) {
         tab.tabIndex = selected ? 0 : -1;
     });
     document.getElementById('tezoscrp-view')?.setAttribute('aria-labelledby', `tezoscrp-tab-${view}`);
-    renderView();
+    document.getElementById('tezoscrp-view').innerHTML = viewMarkup();
 }
 
 function wireTabs() {
@@ -824,23 +795,64 @@ function renderError(error) {
             <button class="chamber-retry-btn" id="tezoscrp-retry" type="button">Retry</button>
         </div>
     `;
-    body.querySelector('#tezoscrp-retry')?.addEventListener('click', () => loadRoom({ force: true }));
+    body.querySelector('#tezoscrp-retry')?.addEventListener('click', () => loadRoom());
 }
 
-async function loadRoom({ force = false } = {}) {
-    renderLoading();
-    try {
-        await Promise.all([loadSummary({ force }), loadDataset({ force })]);
-        const body = document.querySelector('#tezoscrp-modal .tezoscrp-body');
-        if (!body || !document.getElementById('tezoscrp-modal')?.classList.contains('active')) return;
+async function loadRoom() {
+    stopPolling?.();
+    const epoch = ++opening;
+    const overlay = document.getElementById('tezoscrp-modal');
+    const body = overlay.querySelector('.tezoscrp-body');
+    const isOpen = () => epoch === opening && overlay.classList.contains('active');
+    function paint() {
         body.innerHTML = roomHeader();
         wireTabs();
-        renderView();
+        wireView();
         renderEntryCard(summaryData);
-    } catch (error) {
-        console.warn('TezosCRP archive load failed', error);
-        renderError(error);
     }
+    async function refresh({ isCurrent }) {
+        try {
+            const summary = await loadSummary();
+            if (!isCurrent()) return;
+            if (fullData && summary.generated_at === fullData.generated_at) {
+                const badge = body.querySelector('#tezoscrp-status');
+                if (badge && badge.textContent !== 'Official archive') badge.textContent = 'Official archive';
+                return;
+            }
+            if (fullData && Date.parse(summary.generated_at) < Date.parse(fullData.generated_at)) {
+                throw new Error('Older TezosCRP publication');
+            }
+            const archive = await readArchive(summary);
+            if (!isCurrent()) return;
+            const initial = !fullData;
+            const previous = { summaryData, fullData };
+            summaryData = summary;
+            fullData = archive;
+            try {
+                if (initial) paint();
+                else {
+                    quietlySyncHtml(body, roomHeader());
+                    renderEntryCard(summary);
+                }
+            } catch (error) {
+                ({ summaryData, fullData } = previous);
+                throw error;
+            }
+        } catch (error) {
+            if (!isCurrent()) return;
+            if (!fullData) renderError(error);
+            else body.querySelector('#tezoscrp-status').textContent = 'Update delayed';
+        }
+    }
+    const cached = Boolean(fullData);
+    if (cached) paint();
+    else {
+        renderLoading();
+        await refresh({ isCurrent: isOpen });
+    }
+    if (isOpen()) stopPolling = startChamberPolling({
+        intervalMs: ARCHIVE_CHECK_MS, isOpen, refresh, immediate: cached
+    });
 }
 
 export async function openTezosCrpChamber({ isCurrent = () => true } = {}) {
@@ -872,6 +884,8 @@ export function closeTezosCrpChamber() {
     // A standalone boot owner can prepare the dashboard before releasing the
     // reader's existing room. Normal dashboard launches have no interceptor.
     if (!requestChamberClose(overlay)) return;
+    opening++;
+    stopPolling?.();
     overlay.classList.remove('active');
     deactivateChamberDialog(overlay);
     document.body.style.overflow = savedBodyOverflow || '';
@@ -884,7 +898,13 @@ export function initTezosCrpChamber() {
     window.openTezosCrpChamber = openTezosCrpChamber;
     window.closeTezosCrpChamber = closeTezosCrpChamber;
     if (summaryData) { renderEntryCard(summaryData); return; }
-    const queue = () => loadSummary().then(renderEntryCard).catch(renderEntryError);
+    const queue = () => loadSummary().then(summary => renderEntryCard(summaryData || summary)).catch(renderEntryError);
     if ('requestIdleCallback' in window) window.requestIdleCallback(queue, { timeout: 5000 });
     else window.setTimeout(queue, 1800);
+}
+
+export const previewIntervalMs = ARCHIVE_CHECK_MS;
+export async function refreshChamberPreview({ isCurrent }) {
+    const summary = await loadSummary();
+    if (isCurrent()) renderEntryCard(summary);
 }

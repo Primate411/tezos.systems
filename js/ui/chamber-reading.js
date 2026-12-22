@@ -92,7 +92,66 @@ export function updateChamberStamps(root, now = Date.now()) {
     }));
 }
 
+// Commit the exact receipt immediately. Only the ink on changed, visible
+// readings settles. No intermediate numbers, duplicate text, or moving boxes.
+const valueObservers = new Map();
+const valueSettles = new Map();
+const readingValue = /^(?:[~≈<>+−–$€£¥ꜩ#-]\s*)*\d[\d.,\s]*[KMBT]?(?:\s*(?:%|ꜩ|xtz|ctez|ms|s|gwei|tzbtc|pp|votes?|blocks?|bakers?))?$/i;
+
+function settleChangedValues(records) {
+    if (document.visibilityState !== 'visible' || quietMotion.matches) return;
+    const previous = new Map();
+    for (const record of records) {
+        const text = record.type === 'characterData';
+        const node = text ? record.target.parentElement : record.target;
+        if (!node?.isConnected || node.childElementCount || previous.has(node)) continue;
+        const old = text ? record.oldValue : record.removedNodes.length === 1 && record.removedNodes[0].nodeValue;
+        if (old && readingValue.test(old.trim())) previous.set(node, old.trim());
+    }
+    // Finish all layout reads before starting any effects.
+    const visible = [];
+    const selection = document.getSelection();
+    for (const [node, old] of previous) {
+        const value = node.textContent.trim();
+        if (value === old || !readingValue.test(value) || !node.matches('strong, b, output, [data-chamber-arrival="value"], [class*="value"], [class*="number"]')
+            || node.closest('time, [hidden], [aria-hidden="true"], [inert], [data-live-countdown], [data-health-age], [aria-busy="true"], input, select, button, a, [contenteditable]')
+            || selection?.containsNode(node, true)) continue;
+        const rect = node.getBoundingClientRect();
+        if (!rect.width || !rect.height || rect.bottom <= 0 || rect.right <= 0 || rect.top >= innerHeight || rect.left >= innerWidth) continue;
+        const hit = document.elementFromPoint((Math.max(0, rect.left) + Math.min(innerWidth, rect.right)) / 2,
+            (Math.max(0, rect.top) + Math.min(innerHeight, rect.bottom)) / 2);
+        if (hit !== node && !hit?.contains(node)) continue;
+
+        const { color } = getComputedStyle(node);
+        visible.push({ node, color });
+        if (visible.length === 6) break;
+    }
+    for (const { node, color } of visible) {
+        valueSettles.get(node)?.cancel();
+        const settle = node.animate([
+            { offset: 0, easing: 'ease-out' },
+            { offset: .2, color: `color-mix(in srgb, ${color} 65%, var(--accent-cyan, ${color}))`,
+                textShadow: `0 0 .38em color-mix(in srgb, ${color} 26%, transparent)`,
+                easing: 'cubic-bezier(.2,.65,.28,1)' },
+            { offset: 1 }
+        ], { id: 'chamber-value-settle', duration: 480 });
+        valueSettles.set(node, settle);
+        settle.onfinish = settle.oncancel = () => {
+            if (valueSettles.get(node) === settle) valueSettles.delete(node);
+        };
+    }
+}
+
+function stopValueSettles(root) {
+    for (const [node, animation] of valueSettles) {
+        if (!root || root.contains(node)) animation.cancel();
+    }
+}
+
+let quietMotion;
+
 function syncReadingClock() {
+    if (document.visibilityState !== 'visible') stopValueSettles();
     if (stampTimer !== null) clearInterval(stampTimer);
     stampTimer = null;
     if (document.visibilityState !== 'visible' || !readingRooms.size) return;
@@ -102,7 +161,17 @@ function syncReadingClock() {
 
 export function startChamberReading(root) {
     if (!root) return;
+    if (readingRooms.has(root)) return;
     readingRooms.add(root);
+    if (root.animate) {
+        if (!quietMotion) {
+            quietMotion = window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
+            quietMotion.addEventListener('change', () => { if (quietMotion.matches) stopValueSettles(); });
+        }
+        const observer = new MutationObserver(settleChangedValues);
+        observer.observe(root, { childList: true, characterData: true, characterDataOldValue: true, subtree: true });
+        valueObservers.set(root, observer);
+    }
     if (!visibilityBound) {
         visibilityBound = true;
         document.addEventListener('visibilitychange', syncReadingClock);
@@ -111,6 +180,9 @@ export function startChamberReading(root) {
 }
 
 export function stopChamberReading(root) {
+    valueObservers.get(root)?.disconnect();
+    valueObservers.delete(root);
+    stopValueSettles(root);
     readingRooms.delete(root);
     syncReadingClock();
 }

@@ -1,6 +1,7 @@
 // Browser workflows owned by governance. Shared dependencies remain explicit.
 import { waitForSettledAnimations } from '../lib/smoke-animation-ready.mjs';
 import { installChamberClock, smokeL1Proposals } from '../lib/l1-proposals-smoke.mjs';
+import { installChamberClock as installPollingClock } from '../lib/chamber-clock.mjs';
 export function createGovernanceSmokeSuites({
   ETHERLINK_FAST_CONTRACT,
   ETHERLINK_FAST_PROPOSAL,
@@ -215,6 +216,84 @@ export function createGovernanceSmokeSuites({
         votes = 10;
         await page.evaluate(() => window.__chamberTick());
         assert(reads === closed && !errors.length, `${kind}: close must stop updates cleanly ${errors.join(', ')}`);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
+  async function smokeQuietPeriodClock(browser, baseUrl, issues) {
+    for (const [width, kind, index] of [[1440, 'testing', 174], [390, 'adoption', 175]]) {
+      const context = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
+      try {
+        await installFeatureMocks(context, { governanceAdoptionPeriod: kind === 'adoption' });
+        await installPollingClock(context);
+        await context.addInitScript(theme => {
+          localStorage.setItem('tezos-systems-theme', theme);
+          localStorage.setItem('tezos-toured', '1');
+          localStorage.setItem('tezos-welcomed', '1');
+        }, width === 390 ? 'clean' : 'matrix');
+        const page = await context.newPage();
+        attachIssueCollectors(page, 'L1 ' + kind, issues);
+        let period = { index, kind, status: 'active', epoch: 91, endTime: new Date(Date.now() + 86400000).toISOString() };
+        let checks = 0;
+        let receipts = 0;
+        await page.route('**/v1/voting/periods/current', route => {
+          checks++;
+          return route.fulfill({ json: period });
+        });
+        page.on('request', request => {
+          if (/\/(?:voting\/epochs\/|operations\/ballots|voters)/.test(request.url())) receipts++;
+        });
+        const tick = () => page.evaluate(() => window.__pollChamber(60_000));
+        await page.goto(`${baseUrl}/chamber/`, { waitUntil: 'domcontentloaded' });
+        await page.locator('#chamber-current-vote-order .current-vote-row').first().waitFor();
+        await page.locator('#chamber-vote-log .vote-log-row').first().waitFor();
+        await page.locator('#chamber-vote-log select').selectOption('oldest');
+        await page.locator('[data-voter-search]').fill('Baker');
+        await page.evaluate(() => {
+          const input = document.querySelector('[data-voter-search]');
+          input.setSelectionRange(1, 4);
+          const modal = input.closest('.chamber-content');
+          modal.scrollTop = 245;
+          window.__phaseReader = { input, modal, top: modal.scrollTop, href: location.href, y: scrollY,
+            row: modal.querySelector('.vote-log-row'), chart: modal.querySelector('.gauge-svg') };
+        });
+        const ledgerReads = receipts;
+        const before = checks;
+        period.endTime = new Date(Date.now() + 3 * 86400000).toISOString();
+        assert(await tick() === 1 && checks === before + 1 && receipts === ledgerReads,
+          kind + ' must recheck only the current period');
+        const hero = page.locator('.governance-phase-main strong');
+        assert(await hero.getAttribute('data-live-countdown') === period.endTime, kind + ' must update the estimated end');
+        const preserved = await page.evaluate(async () => {
+          const { input, modal, top, href, y, row, chart } = window.__phaseReader;
+          const kept = input === document.activeElement && input.selectionStart === 1 && input.selectionEnd === 4
+            && row === modal.querySelector('.vote-log-row') && chart === modal.querySelector('.gauge-svg')
+            && modal.querySelector('#chamber-vote-log select').value === 'oldest'
+            && modal.scrollTop === top && top > 0 && href === location.href && y === scrollY;
+          modal.scrollTop += 35;
+          const after = modal.scrollTop;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          return kept && after === modal.scrollTop && getComputedStyle(modal.querySelector('#governance-phase-hero')).opacity === '1';
+        });
+        assert(preserved, kind + ' clock displaced a reader');
+        period.index--;
+        await tick();
+        assert(/delayed/.test(await page.locator('.governance-phase-main .feature-kicker').textContent())
+          && await hero.getAttribute('data-live-countdown') === period.endTime, kind + ' must retain last good timing on an older response');
+        await page.evaluate(() => window.__setChamberVisible(false));
+        assert(await tick() === 0, kind + ' polled in a hidden tab');
+        period = { ...period, index: index + 1, kind: kind === 'testing' ? 'promotion' : 'proposal', epoch: kind === 'testing' ? 91 : 92 };
+        await page.evaluate(() => window.__setChamberVisible(true));
+        await page.getByRole('button', { name: 'View current period' }).waitFor();
+        assert(/closed/.test(await hero.textContent()) && await tick() === 0 && checks === before + 3
+          && receipts === ledgerReads && await page.locator('#chamber-modal [data-live-countdown]').count() === 0
+          && await page.evaluate(() => window.__phaseReader.input === document.activeElement && window.__phaseReader.row.isConnected),
+        kind + ' rollover must stop the clock and preserve the ledger until requested');
+        await page.locator('#chamber-prev-epoch').click();
+        await page.locator('#chamber-modal .chamber-badge.historical').waitFor();
+        assert(await tick() === 0 && checks === before + 3, kind + ' historical epoch must not poll the current period');
       } finally {
         await context.close();
       }
@@ -1644,6 +1723,7 @@ export function createGovernanceSmokeSuites({
     }
 
     if (section === 'all' || section === 'quiet') {
+    await smokeQuietPeriodClock(browser, baseUrl, issues);
     const { smokeGovernancePeriods } = await import('../lib/governance-period-smoke.mjs');
     await smokeGovernancePeriods(browser, baseUrl, { installFeatureMocks });
     const quietContext = await browser.newContext({
