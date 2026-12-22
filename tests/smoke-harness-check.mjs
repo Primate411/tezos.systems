@@ -15,9 +15,11 @@ import {
   summarizeSuiteResults,
   SmokeInfrastructureError,
   withSmokeSuiteDeadline,
+  flakySuiteResults,
   unstableSuiteResults
 } from './lib/smoke-harness.mjs';
 import { selectAffectedSmokeSuites, smokeGlobMatches } from './lib/smoke-affected.mjs';
+import { chooseSmokeSelection } from '../scripts/select-ci-smoke.mjs';
 import { SmokeCancelledError } from './lib/smoke-lifecycle.mjs';
 import { checkSmokeProcessCancellation } from './lib/smoke-cancellation-check.mjs';
 import { checkAsyncBrowserWork } from './lib/smoke-browser-work-check.mjs';
@@ -195,6 +197,9 @@ async function main() {
   });
   assert.equal(formatSuiteSummary(results), '2 passed, 1 flaky, 1 failed, 0 not run (4 selected)');
   assert.deepEqual(unstableSuiteResults(results).map((result) => result.name), ['flake', 'fail']);
+  assert.deepEqual(unstableSuiteResults(results, { acceptFlaky: true }).map((result) => result.name), ['fail'],
+    'the release gate may accept a pass-on-retry, never a suite that failed every attempt');
+  assert.deepEqual(flakySuiteResults(results).map((result) => result.name), ['flake']);
 
   const failFastRuns = [];
   const failFast = await executeSuiteCatalog(executionCatalog, {
@@ -285,6 +290,33 @@ async function main() {
   assert.equal(selectAffectedSmokeSuites(ownershipCatalog, ['tests/smoke.mjs']).mode, 'full');
   assert.equal(selectAffectedSmokeSuites(ownershipCatalog, ['js/core/chamber-features.mjs']).mode, 'full');
   assert.equal(selectAffectedSmokeSuites(ownershipCatalog, ['js/features/unmapped.js']).mode, 'full');
+
+  // Data-only CI selection: only generated data narrows the gate; any other
+  // file, or no change at all, keeps the full gate.
+  assert.equal(chooseSmokeSelection(['data/whale-watch.json', 'version.json', 'feed.xml']).selection, 'data');
+  assert.equal(chooseSmokeSelection(['data/whale-watch.json', 'js/features/whale-chamber.js']).selection, 'gate');
+  assert.equal(chooseSmokeSelection(['README.md']).selection, 'gate');
+  assert.equal(chooseSmokeSelection([]).selection, 'gate');
+  const selectionDir = await mkdtemp(path.join(os.tmpdir(), 'tezos-smoke-selection-'));
+  try {
+    const listAffected = async (files, shard = '') => {
+      const listPath = path.join(selectionDir, 'changed-files.txt');
+      await writeFile(listPath, `${files.join('\n')}\n`);
+      const result = spawnSync(process.execPath, ['tests/smoke.mjs', '--list', '--gate', '--affected-files', listPath, ...(shard ? ['--shard', shard] : [])], { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr || result.stdout);
+      return result.stdout.trim().split('\n').filter(Boolean).map((line) => line.split(' - ')[0]);
+    };
+    const gateNames = spawnSync(process.execPath, ['tests/smoke.mjs', '--list', '--gate'], { encoding: 'utf8' }).stdout.trim().split('\n').map((line) => line.split(' - ')[0]);
+    const radar = await listAffected(['data/release-radar.json', 'version.json']);
+    assert.deepEqual(radar.sort(), ['app-shell', 'release-radar-pulse'], 'a Release Radar review runs only the suites that render it');
+    assert(radar.every((name) => gateNames.includes(name)), 'data-only selection must stay inside the release gate');
+    assert.deepEqual(await listAffected(['data/unowned-new-artifact.json']), gateNames, 'an unowned data file runs the full gate');
+    const sharded = [];
+    for (let shard = 1; shard <= 6; shard += 1) sharded.push(...await listAffected(['data/release-radar.json', 'version.json'], `${shard}/6`));
+    assert.deepEqual(sharded.sort(), radar, 'a narrow selection is split across shards exactly once');
+  } finally {
+    await rm(selectionDir, { recursive: true, force: true });
+  }
 
   let overrideRuns = 0;
   const suiteRepeatOverride = await executeSuiteCatalog([{ name: 'high-risk', repeatEach: 3 }], {

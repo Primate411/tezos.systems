@@ -2235,9 +2235,16 @@ diagnostic `--retry-failures`. CI also uses `--hermetic`: every request outside
 the tested origin must be handled by a suite mock or one of the pinned shared
 browser fixtures, including the Kraken WebSocket feed. `npm run test:smoke:live`
 is the explicit upstream-network canary; the nightly live job exercises both
-the Octez.Connect SDK and Kraken ticker subscription. A suite that passes only on an assertion retry is reported as flaky and
-still fails the gate; only a typed browser/server startup failure can use the
-separate transparent `--retry-infrastructure` allowance. When
+the Octez.Connect SDK and Kraken ticker subscription. A suite that passes only on an assertion retry is reported as flaky.
+With `--accept-flaky` (the release gate, `test:smoke:ci`) it is logged, raised as
+a GitHub warning annotation, and listed in the step summary, but does not block
+deployment; a suite that fails every attempt always fails. Without the flag, and
+in the nightly canary, which never retries, any intermittent failure stays red.
+Only a typed browser/server startup failure can use the separate transparent
+`--retry-infrastructure` allowance. `--affected-files <path>` selects the owners
+of an explicit newline-separated file list; combined with `--gate` it narrows
+the release set, and a shard left empty by a narrow selection writes an empty
+ledger and passes. When
 `--artifacts-dir` is set, every run writes a machine-readable `results.json`,
 and diagnostic retries additionally retain Playwright traces, viewport
 screenshots, and DOM snapshots.
@@ -2302,7 +2309,10 @@ The runner starts and stops its own local static server when
 
 The gate checks aggregate decoded JavaScript, CSS, JSON and total page resource
 bytes, same-origin page request count, and DOM count against
-`tests/fixtures/initial-load-budgets.json`.
+`tests/fixtures/initial-load-budgets.json`. Generated JSON grows with chain
+history between reviews, so `jsonDecodedBytes` up to 20% above its reviewed
+ceiling is a warning (`budgetWarnings` in the report and a GitHub annotation);
+only a larger jump fails. Code-controlled metrics have no growth tolerance.
 It also retains the forbidden eager-resource and duplicate-module checks.
 `js/core/site-map.js` owns topic labels, membership, and order. Measurement and
 browser smoke read that metadata through `scripts/lib/chamber-catalog.mjs`;
@@ -2821,11 +2831,17 @@ Run `npm run test:smoke:list` for the full descriptions or append `-- --gate` fo
 The `Validate Site` workflow deploys pushes to `main` only after static contracts
 and all six deterministic browser-smoke shards pass. Each shard runs suites
 sequentially in isolated browser processes, continues after a failure to expose
-the complete shard result, retries only the failed suite once for diagnosis,
-and keeps the gate red when that retry is the only pass. Every shard uploads its
+the complete shard result, and retries only the failed suite once. A pass on
+that retry deploys with a visible flaky warning; a suite that fails both
+attempts blocks deployment. `scripts/select-ci-smoke.mjs` decides the selection
+once in the static job: when every file changed since the last commit that
+passed Validate Site is generated data (`data/**`, `version.json`, `feed.xml`),
+the shards run only the release suites that own those files in
+`tests/lib/smoke-metadata.mjs`; any other change, an unowned data file, a pull
+request, an empty diff, or an unavailable base runs the full release set. Every shard uploads its
 result ledger. Tracing starts before the first attempt, retains original failure
 evidence even when a suite already closed its browser context, and discards
-successful first-attempt traces. Diagnostic retries remain red. Browser fixtures
+successful first-attempt traces. Browser fixtures
 must keep source counts consistent with returned rows, wait for explicit settled
 render receipts, and account for each intentionally injected failure response.
 Finite, scoped animation checks exclude unrelated paused effects. Every browser

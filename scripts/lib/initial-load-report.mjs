@@ -1,6 +1,9 @@
 import { MATRIX_PROFILES } from './initial-load-config.mjs';
 
 export const BUDGET_METRICS = Object.freeze(['sameOriginDecodedBytes', 'eagerJsDecodedBytes', 'styleDecodedBytes', 'jsonDecodedBytes', 'sameOriginRequests', 'domNodes']);
+// Generated JSON grows with chain history between reviews. Growth past the
+// reviewed ceiling is a warning; only a jump beyond this fraction fails.
+export const DATA_GROWTH_TOLERANCE = Object.freeze({ jsonDecodedBytes: 0.2 });
 const POSITIVE_WORKLOAD_METRICS = BUDGET_METRICS.filter(metric => metric !== 'jsonDecodedBytes');
 
 // A broken page or missing resource timing cannot qualify as a smaller workload.
@@ -51,7 +54,7 @@ export function summarizeInitialLoadRuns(runs) {
 }
 
 /** Deterministic budgets cover EVERY run, never just a median that can hide a regression. */
-export function checkInitialLoadBudgets(report, budgets) {
+export function checkInitialLoadBudgets(report, budgets, { warnings = [] } = {}) {
   const errors = [];
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   if (!object(budgets) || budgets.schemaVersion !== 1 || !object(budgets.profiles) || !object(budgets.profileContract)) {
@@ -156,7 +159,10 @@ export function checkInitialLoadBudgets(report, budgets) {
       for (const [index, run] of measurement.runs.entries()) {
         const value = run?.[metric];
         if (!Number.isFinite(value) || value < 0 || value > limits[metric]) {
-          errors.push(`${id} run ${run?.run ?? index + 1}: ${metric} ${value} exceeds reviewed limit ${limits[metric]}`);
+          const tolerated = Number.isFinite(value) && Object.hasOwn(DATA_GROWTH_TOLERANCE, metric)
+            && value <= limits[metric] * (1 + DATA_GROWTH_TOLERANCE[metric]);
+          (tolerated ? warnings : errors).push(`${id} run ${run?.run ?? index + 1}: ${metric} ${value} exceeds reviewed limit ${limits[metric]}`
+            + (tolerated ? ` (within ${DATA_GROWTH_TOLERANCE[metric] * 100}% data-growth tolerance)` : ''));
         }
       }
     }

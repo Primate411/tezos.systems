@@ -78,7 +78,8 @@ export async function runInitialLoadMeasurement(options, { root = ROOT, transfor
     }
     if (budgets) {
       report.budgetFile = options.budgets;
-      report.budgetErrors = checkInitialLoadBudgets(report, budgets);
+      report.budgetWarnings = [];
+      report.budgetErrors = checkInitialLoadBudgets(report, budgets, { warnings: report.budgetWarnings });
       report.errors.push(...report.budgetErrors);
     }
   } catch (error) {
@@ -109,7 +110,13 @@ async function main() {
     return;
   }
   const report = await runInitialLoadMeasurement(options);
-  console.log(JSON.stringify(options.output ? { passed: report.passed, profiles: report.profiles.length, output: options.output, errors: report.errors } : report, null, 2));
+  console.log(JSON.stringify(options.output ? { passed: report.passed, profiles: report.profiles.length, output: options.output, errors: report.errors, budgetWarnings: report.budgetWarnings || [] } : report, null, 2));
+  if (report.budgetWarnings?.length) {
+    console.error(`warn - ${report.budgetWarnings.length} measurement(s) exceeded a data ceiling within tolerance; review tests/fixtures/initial-load-budgets.json`);
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      console.log(`::warning title=Initial load data growth::${report.budgetWarnings[0]}${report.budgetWarnings.length > 1 ? ` (+${report.budgetWarnings.length - 1} more)` : ''}. Raise the reviewed JSON ceiling when convenient.`);
+    }
+  }
   process.exitCode = report.exitCode;
 }
 

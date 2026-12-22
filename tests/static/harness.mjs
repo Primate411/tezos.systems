@@ -33,7 +33,8 @@ export function createHarnessStaticChecks({
     const upstream = jobSource(canaryWorkflow, 'live-upstream');
     for (const [label, source, required] of [
       ['CI', ciWorkflow, ['pull_request:', 'branches: [main]', 'workflow_dispatch:', "github.event_name == 'workflow_dispatch'", 'npm run test:static']],
-      ['release', release, ['npm run test:smoke:ci']],
+      ['release', release, ['npm run test:smoke:ci', 'scripts/select-ci-smoke.mjs files', '$SMOKE_SELECTION_ARGS', "needs.static-contracts.outputs.smoke-selection == 'data'"]],
+      ['smoke selection', jobSource(ciWorkflow, 'static-contracts'), ['actions: read', 'node scripts/select-ci-smoke.mjs choose', 'smoke-selection: ${{ steps.smoke-selection.outputs.selection }}', 'smoke-base: ${{ steps.smoke-selection.outputs.base }}']],
       ['upstream', upstream, ['--allow-live-network', '--strict-external', 'octez-connect-sdk-loader,kraken-websocket-canary', 'if: always()']],
       ['nightly canary', canaryWorkflow, ["cron: '17 9 * * *'", 'actions/cache/restore@v5', 'actions/download-artifact@v7', 'name: nightly-smoke-costs', 'include-hidden-files: true', 'cp tests/fixtures/smoke-suite-costs.json .cache/smoke-suite-costs.json']],
       ['adaptive timings', jobSource(ciWorkflow, 'update-smoke-costs'), ['needs: browser-smoke', "needs.browser-smoke.result == 'success'", 'scripts/update-smoke-costs.mjs', 'actions/cache/save@v5']],
@@ -42,6 +43,14 @@ export function createHarnessStaticChecks({
       for (const snippet of required) {
         if (!source.includes(snippet)) fail(`${label} workflow must include ${snippet}`);
       }
+    }
+    // The release gate deploys a pass-on-retry as a warning; the nightly canary
+    // never retries, so any intermittent failure there stays red.
+    if (!smoke.includes('reportAcceptedFlakes') || !smoke.includes("acceptFlaky: ACCEPT_FLAKY") || !smoke.includes('::warning title=Flaky smoke suite')) {
+      fail('browser smoke runner must surface accepted flakes as warnings and annotations');
+    }
+    if (/--retry-failures|--accept-flaky/.test(nightly)) {
+      fail('nightly canary must not retry or accept flaky suites; it is the intermittent-failure detector');
     }
     for (const [label, source] of [['release', release], ['nightly', nightly]]) {
       for (const snippet of ['fail-fast: false', 'shard: [1, 2, 3, 4, 5, 6]', '--suite-costs .cache/smoke-suite-costs.json', '--shard ${{ matrix.shard }}/6', 'if: always()', './.github/actions/upload-artifact']) {

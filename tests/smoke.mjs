@@ -20,6 +20,7 @@ import {
   SmokeInfrastructureError,
   withSmokeSuiteDeadline,
   summarizeSuiteResults,
+  flakySuiteResults,
   unstableSuiteResults
 } from './lib/smoke-harness.mjs';
 import { selectAffectedSmokeSuites } from './lib/smoke-affected.mjs';
@@ -118,12 +119,14 @@ const ONLY_RISKS = cli.onlyRisks;
 const ARTIFACTS_DIR_VALUE = cli.artifactsDir || process.env.SMOKE_ARTIFACTS_DIR || '';
 const ARTIFACTS_DIR = ARTIFACTS_DIR_VALUE ? path.resolve(ROOT, ARTIFACTS_DIR_VALUE) : '';
 const CONTINUE_ON_FAILURE = cli.continueOnFailure || process.env.SMOKE_CONTINUE_ON_FAILURE === '1';
+const ACCEPT_FLAKY = cli.acceptFlaky;
 const ISOLATE_SUITES = cli.isolateSuites || process.env.SMOKE_ISOLATE_SUITES === '1';
 const REPEAT_EACH = cli.repeatEach;
 const RETRY_FAILURES = cli.retryFailures;
 const RETRY_INFRASTRUCTURE = cli.retryInfrastructure;
 const SHARD = cli.shard;
 const AFFECTED_SINCE = cli.affectedSince;
+const AFFECTED_FILES = cli.affectedFiles;
 const AFFECTED_HIGH_RISK_REPEAT = cli.affectedHighRiskRepeat;
 const SUITE_COSTS_PATH = cli.suiteCostsPath ? path.resolve(ROOT, cli.suiteCostsPath) : '';
 const smokeSuiteCosts = SUITE_COSTS_PATH
@@ -402,6 +405,8 @@ Usage: node tests/smoke.mjs [options]
 Options:
   --base-url <url>             Test an existing local or remote server instead of starting one
   --affected-since <git-ref>   Run static-selected owners of files changed since a Git reference
+  --affected-files <path>      Run owners of the newline-separated files listed in <path>; with --gate,
+                               only gate suites (CI uses this for data-only commits)
   --affected-high-risk-repeat <count>
                                 Repeat selected high-risk suites this many times
   --headed                     Run Chromium visibly
@@ -416,6 +421,7 @@ Options:
   --suite-costs <path>         Use an adaptive hosted timing ledger instead of the committed baseline
   --repeat-each <count>        Repeat every selected suite to expose intermittent behavior
   --retry-failures <count>     Re-run a failed suite in a fresh browser for diagnosis
+  --accept-flaky               Report a suite that passes only on retry as a warning, not a failure
   --retry-infrastructure <n>   Transparently retry pre-test browser/server startup failures
   --continue-on-failure        Run every selected suite and report all failures together
   --isolate-suites             Give every suite a fresh browser process
@@ -444,9 +450,11 @@ function parseArgs(argv) {
     artifactsDir: '',
     allowLiveNetwork: false,
     affectedHighRiskRepeat: 1,
+    affectedFiles: '',
     affectedSince: '',
     baseUrl: '',
     browserExecutablePath: '',
+    acceptFlaky: false,
     continueOnFailure: false,
     gate: false,
     headed: false,
@@ -480,6 +488,8 @@ function parseArgs(argv) {
     } else if (arg === '--allow-live-network') {
       options.allowLiveNetwork = true;
       options.hermetic = false;
+    } else if (arg === '--accept-flaky') {
+      options.acceptFlaky = true;
     } else if (arg === '--continue-on-failure') {
       options.continueOnFailure = true;
     } else if (arg === '--isolate-suites') {
@@ -494,6 +504,11 @@ function parseArgs(argv) {
       index += 1;
     } else if (arg.startsWith('--affected-since=')) {
       options.affectedSince = arg.slice('--affected-since='.length);
+    } else if (arg === '--affected-files') {
+      options.affectedFiles = readArg(argv, index, arg);
+      index += 1;
+    } else if (arg.startsWith('--affected-files=')) {
+      options.affectedFiles = arg.slice('--affected-files='.length);
     } else if (arg === '--affected-high-risk-repeat') {
       options.affectedHighRiskRepeat = readIntegerOption(readArg(argv, index, arg), arg, { min: 1, max: 20 });
       index += 1;
@@ -550,6 +565,7 @@ function parseArgs(argv) {
   }
 
   if (options.gate && options.affectedSince) throw new Error('--gate and --affected-since select different test sets');
+  if (options.affectedFiles && options.affectedSince) throw new Error('--affected-files and --affected-since are alternative change sources');
   options.baseUrl = options.baseUrl.replace(/\/$/, '');
   options.onlyRisks = options.onlyRisks.map((risk) => risk.trim()).filter(Boolean);
   const unknownRisks = options.onlyRisks.filter((risk) => !['low', 'normal', 'high'].includes(risk));
@@ -5649,6 +5665,7 @@ async function writeSmokeResults({ results, selectedSuites, baseUrl, cancelled =
     shard: SHARD?.value || '',
     suiteCostsSource: SUITE_COSTS_PATH || 'tests/fixtures/smoke-suite-costs.json',
     options: {
+      acceptFlaky: ACCEPT_FLAKY,
       continueOnFailure: CONTINUE_ON_FAILURE,
       isolateSuites: ISOLATE_SUITES,
       hermeticNetwork: HERMETIC_NETWORK,
@@ -5691,13 +5708,27 @@ async function writeSmokeResults({ results, selectedSuites, baseUrl, cancelled =
   }
 }
 
+function firstFailedAttemptMessage(result) {
+  const failedAttempts = result.iterations.flatMap((iteration) => iteration.attempts.filter((attempt) => attempt.status === 'failed'));
+  return failedAttempts[0]?.error?.message || 'unknown failure';
+}
+
+// Accepted flakes stay visible: a log line, a GitHub warning annotation, and
+// their row in the step summary. They do not block the release.
+function reportAcceptedFlakes(results) {
+  const flaky = flakySuiteResults(results);
+  if (!ACCEPT_FLAKY || !flaky.length) return;
+  log(`warn - accepted ${flaky.length} flaky suite(s) that passed only after a fresh-browser retry: ${flaky.map((result) => result.name).join(', ')}`);
+  if (process.env.GITHUB_ACTIONS !== 'true') return;
+  for (const result of flaky) {
+    const message = firstFailedAttemptMessage(result).split('\n')[0].replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A').slice(0, 400);
+    console.log(`::warning title=Flaky smoke suite ${result.name}::Passed only after a fresh-browser retry. First failure: ${message}`);
+  }
+}
+
 function aggregateSmokeFailure(results, selectedCount) {
-  const unstable = unstableSuiteResults(results);
-  const lines = unstable.map((result) => {
-    const failedAttempts = result.iterations.flatMap((iteration) => iteration.attempts.filter((attempt) => attempt.status === 'failed'));
-    const firstMessage = failedAttempts[0]?.error?.message || 'unknown failure';
-    return `- ${result.name}: ${result.status} - ${firstMessage}`;
-  });
+  const unstable = unstableSuiteResults(results, { acceptFlaky: ACCEPT_FLAKY });
+  const lines = unstable.map((result) => `- ${result.name}: ${result.status} - ${firstFailedAttemptMessage(result)}`);
   return new Error([
     `smoke harness rejected ${unstable.length} unstable suite(s): ${formatSuiteSummary(results, selectedCount)}`,
     ...lines,
@@ -6183,12 +6214,17 @@ function collectAffectedFiles(ref) {
   }
 }
 
+function readAffectedFileList(file) {
+  return readFileSync(path.resolve(ROOT, file), 'utf8').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
 function selectSuites(catalog) {
   // New suites block releases unless explicitly assigned to the full run.
   let candidates = cli.gate ? catalog.filter(suite => !suite.extended) : catalog;
   if (ONLY_RISKS.length) candidates = candidates.filter(suite => ONLY_RISKS.includes(suite.risk));
-  if (AFFECTED_SINCE) {
-    affectedSelectionReport = selectAffectedSmokeSuites(candidates, collectAffectedFiles(AFFECTED_SINCE));
+  if (AFFECTED_SINCE || AFFECTED_FILES) {
+    const changedFiles = AFFECTED_FILES ? readAffectedFileList(AFFECTED_FILES) : collectAffectedFiles(AFFECTED_SINCE);
+    affectedSelectionReport = selectAffectedSmokeSuites(candidates, changedFiles);
     candidates = affectedSelectionReport.suites.map((suite) => (
       suite.risk === 'high' && AFFECTED_HIGH_RISK_REPEAT > 1
         ? { ...suite, repeatEach: AFFECTED_HIGH_RISK_REPEAT }
@@ -6231,6 +6267,13 @@ async function main() {
     }
     if (!suites.length && affectedSelectionReport?.mode === 'none') {
       log('Smoke suites: none; static checks cover the changed files');
+      await writeSmokeResults({ results: [], selectedSuites: [], baseUrl: server.baseUrl });
+      return;
+    }
+    if (!suites.length && affectedSelectionReport?.mode === 'affected' && SHARD) {
+      // A narrow affected selection does not fill every shard.
+      log(`Smoke suites: none in shard ${SHARD.value} of the affected selection`);
+      await writeSmokeResults({ results: [], selectedSuites: [], baseUrl: server.baseUrl });
       return;
     }
     if (!suites.length) throw new Error(`smoke selection is empty${SHARD ? ` for shard ${SHARD.value}` : ''}`);
@@ -6356,7 +6399,7 @@ async function main() {
         } else if (type === 'infrastructure-retry') {
           log(`infra-retry - ${suite.name} pre-test startup ${infrastructureRetry}/${infrastructureRetries}: ${error.message}`);
         } else if (type === 'suite-complete' && result.status === 'flaky') {
-          log(`flaky - ${suite.name} passed only after a fresh-browser retry; the harness will remain red`);
+          log(`flaky - ${suite.name} passed only after a fresh-browser retry; ${ACCEPT_FLAKY ? 'accepted as a warning' : 'the harness will remain red'}`);
         } else if (type === 'suite-complete' && result.status === 'failed') {
           log(`failed - ${suite.name} remained broken after ${result.iterations.at(-1)?.attempts.length || 1} attempt(s)`);
         }
@@ -6364,7 +6407,8 @@ async function main() {
     });
     await writeSmokeResults({ results, selectedSuites: suites, baseUrl: server.baseUrl });
     log(`Smoke summary: ${formatSuiteSummary(results, suites.length)}`);
-    if (unstableSuiteResults(results).length) {
+    reportAcceptedFlakes(results);
+    if (unstableSuiteResults(results, { acceptFlaky: ACCEPT_FLAKY }).length) {
       throw aggregateSmokeFailure(results, suites.length);
     }
   } catch (error) {

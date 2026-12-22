@@ -3,6 +3,13 @@ import { SMOKE_MODULE_RULES } from './smoke-module-owners.mjs';
 const RULES = [
   { suites: /^throughput-capacity$/, files: ['js/core/throughput.mjs', 'js/features/network-health.js', 'css/hero-search*', 'index.html', 'tests/throughput-smoke.mjs', 'tests/fixtures/throughput-*-receipt.json'], tags: ['live-data', 'quiet-refresh', 'visual'], risk: 'high' },
   ...SMOKE_MODULE_RULES,
+  // Generated data reaches the browser only through these suites. Data-only CI
+  // runs select from this ownership; an unmapped data file runs the full gate.
+  { suites: /^network-health$/, files: ['data/nakamoto-sources.json'], tags: ['live-data', 'network-health'], risk: 'normal' },
+  { suites: /^release-radar-pulse$/, files: ['data/release-radar.json'], tags: ['live-data'], risk: 'normal' },
+  { suites: /^(route-search-state|hero-command-bar-(desktop|mobile))$/, files: ['data/search-catalog.json'], tags: ['navigation'], risk: 'normal' },
+  { suites: /^cycle-milestone$/, files: ['data/milestone-catalog.json'], tags: ['live-data'], risk: 'normal' },
+  { suites: /^(baker-directory|staking-chamber)$/, files: ['data/baker-governance-signals.json'], tags: ['live-data'], risk: 'normal' },
   { suites: /^ux-regressions$/, files: ['tests/lib/chamber-overhaul-smoke.mjs'], tags: ['visual', 'responsive'], risk: 'normal' },
   { suites: /^capital-chamber$/, files: ['tests/lib/serialization-upgrade-smoke.mjs'], tags: ['cache', 'deployment'], risk: 'normal' },
   { suites: /^baker-directory$/, files: ['tests/lib/baker-directory-contrast-smoke.mjs'], tags: ['visual'], risk: 'normal' },
@@ -355,7 +362,17 @@ export const NO_BROWSER_IMPACT_PATTERNS = [
   'LICENSE',
   'NOTICE',
   'docs/**',
-  '*.md'
+  '*.md',
+  // The governance RSS feed is linked, never rendered; its generator validates it.
+  'feed.xml'
+];
+
+// Commits that change only these generated files (scheduled data lanes and
+// receipt reviews) run the gate suites that own them instead of the full gate.
+export const DATA_ONLY_SMOKE_PATTERNS = [
+  'data/**',
+  'version.json',
+  'feed.xml'
 ];
 
 const RISK_WEIGHT = { low: 0, normal: 1, high: 2 };

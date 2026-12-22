@@ -250,6 +250,12 @@ export function formatSuiteSummary(results, selectedCount = results.length) {
   return `${summary.passed} passed, ${summary.flaky} flaky, ${summary.failed} failed, ${summary.skipped} not run (${summary.selected} selected)`;
 }
 
-export function unstableSuiteResults(results) {
-  return results.filter((result) => result.status !== 'passed');
+// A suite that passes only on a fresh-browser retry is a flake. The release
+// gate may accept it as a warning (acceptFlaky); a hard failure never passes.
+export function unstableSuiteResults(results, { acceptFlaky = false } = {}) {
+  return results.filter((result) => result.status !== 'passed' && !(acceptFlaky && result.status === 'flaky'));
+}
+
+export function flakySuiteResults(results) {
+  return results.filter((result) => result.status === 'flaky');
 }

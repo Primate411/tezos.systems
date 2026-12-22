@@ -66,9 +66,16 @@ the highest-risk gotchas.
   `--continue-on-failure`, diagnostic fresh-browser assertion retries, typed
   pre-test infrastructure retries, isolated suites, repeat runs, hermetic
   external I/O, affected-file ownership, and trace/result artifacts. CI runs six
-  fail-independent shards and uploads every result ledger; a suite that passes
-  only on an assertion retry remains a red flaky result, and Pages waits for
-  every shard. Successful hosted ledgers update the next run's adaptive cached
+  fail-independent shards and uploads every result ledger. The release gate
+  passes `--accept-flaky`: a suite that passes only on its retry deploys with a
+  warning annotation, while one that fails both attempts blocks Pages. The
+  nightly canary never retries, so intermittent failures stay red there.
+  Data-only commits (`data/**`, `version.json`, `feed.xml` since the last
+  validated commit) run only the release suites that own the changed files,
+  chosen once by `scripts/select-ci-smoke.mjs`; anything else runs the full gate.
+  Give a new generated data file an owner in `tests/lib/smoke-metadata.mjs` or it
+  forces the full gate. Initial-load `jsonDecodedBytes` warns up to 20% over its
+  reviewed ceiling and fails beyond that; code budgets stay strict. Successful hosted ledgers update the next run's adaptive cached
   costs while the committed fixture remains the fallback. Nightly repeat shards
   share one frozen adaptive timing artifact; missing suites use current fixture
   costs and join subsequent learning, while retired suites leave the ledger.

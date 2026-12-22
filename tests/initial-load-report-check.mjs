@@ -98,7 +98,15 @@ assert.equal(once.maxima.sameOriginDecodedBytes, 80);
 assert.equal(once.stability.decodedBytesMaxAdjacentDeltaPct, null, 'one sample cannot measure variation');
 assert.equal(once.stability.decodedBytesWithinFivePct, false);
 single.profiles[0].runs[0].jsonDecodedBytes = 101;
-assert(checkInitialLoadBudgets(single, makeBudgets()).some(error => error.includes('jsonDecodedBytes 101 exceeds')));
+const growthWarnings = [];
+assert.deepEqual(checkInitialLoadBudgets(single, makeBudgets(), { warnings: growthWarnings }), [], 'gradual generated-data growth warns instead of failing');
+assert(growthWarnings.some(warning => warning.includes('jsonDecodedBytes 101 exceeds') && warning.includes('data-growth tolerance')));
+single.profiles[0].runs[0].jsonDecodedBytes = 121;
+assert(checkInitialLoadBudgets(single, makeBudgets()).some(error => error.includes('jsonDecodedBytes 121 exceeds')), 'a jump beyond the data-growth tolerance fails');
+single.profiles[0].runs[0].jsonDecodedBytes = 80;
+single.profiles[0].runs[0].eagerJsDecodedBytes = 101;
+assert(checkInitialLoadBudgets(single, makeBudgets()).some(error => error.includes('eagerJsDecodedBytes 101 exceeds')), 'code budgets have no growth tolerance');
+single.profiles[0].runs[0].eagerJsDecodedBytes = 80;
 for (const runs of [[], [{ run: 1, errors: ['Renderer unavailable'] }], [run(1), { ...run(2), sameOriginDecodedBytes: NaN, longTaskDurationMs: Infinity, totalBlockingTimeMs: undefined }]]) {
   const summary = summarizeInitialLoadRuns(runs);
   assert.deepEqual(JSON.parse(JSON.stringify(summary)), summary, 'failure summaries have identical returned and persisted values');
