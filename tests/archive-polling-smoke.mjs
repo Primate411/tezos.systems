@@ -180,8 +180,11 @@ async function checkDirectory(page, baseUrl) {
     if (path === '/data/capital-snapshot.json') full++;
   });
   await page.goto(baseUrl + '/chambers/', { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-chamber-category="capital"] .chamber-category-toggle').click();
+  // /chambers/ ships its topic shell as static HTML; a click before the
+  // directory boot wires it is dropped and leaves the card collapsed.
+  await page.locator('[data-chamber-category="capital"] .chamber-category-toggle[data-chamber-category-wired="1"]').click();
   const card = page.locator('#capital-entry-card');
+  await card.waitFor({ state: 'visible' });
   await card.dispatchEvent('pointerenter');
   await card.locator('.capital-entry-price-line').waitFor({ state: 'attached' });
   await card.evaluate(async node => {
