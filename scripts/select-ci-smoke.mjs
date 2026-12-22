@@ -28,14 +28,26 @@ export function chooseSmokeSelection(changedFiles, patterns = DATA_ONLY_SMOKE_PA
   return { selection: 'data', reason: `only generated data changed (${files.length} file(s))`, files };
 }
 
-function git(args) {
-  return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+function git(args, cwd) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
-export function changedFilesSince(base) {
+// CI checks out one commit, so the base usually has to be fetched. Fetch only
+// a missing commit, and pass --depth only to an already-shallow checkout:
+// --depth in a complete clone would truncate its history.
+function ensureCommit(sha, cwd) {
+  try {
+    git(['cat-file', '-e', `${sha}^{commit}`], cwd);
+    return;
+  } catch {}
+  const shallow = git(['rev-parse', '--is-shallow-repository'], cwd).trim() === 'true';
+  git(['fetch', '--no-tags', ...(shallow ? ['--depth=1'] : []), 'origin', sha], cwd);
+}
+
+export function changedFilesSince(base, { cwd } = {}) {
   if (!SHA.test(base)) throw new Error(`invalid base commit: ${base}`);
-  git(['fetch', '--no-tags', '--depth=1', 'origin', base]);
-  return git(['diff', '--name-only', base, 'HEAD']).split(/\r?\n/).filter(Boolean);
+  ensureCommit(base, cwd);
+  return git(['diff', '--name-only', base, 'HEAD'], cwd).split(/\r?\n/).filter(Boolean);
 }
 
 async function lastValidatedCommit({ repository, token }) {

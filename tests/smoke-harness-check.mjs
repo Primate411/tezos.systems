@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -19,7 +19,7 @@ import {
   unstableSuiteResults
 } from './lib/smoke-harness.mjs';
 import { selectAffectedSmokeSuites, smokeGlobMatches } from './lib/smoke-affected.mjs';
-import { chooseSmokeSelection } from '../scripts/select-ci-smoke.mjs';
+import { changedFilesSince, chooseSmokeSelection } from '../scripts/select-ci-smoke.mjs';
 import { SmokeCancelledError } from './lib/smoke-lifecycle.mjs';
 import { checkSmokeProcessCancellation } from './lib/smoke-cancellation-check.mjs';
 import { checkAsyncBrowserWork } from './lib/smoke-browser-work-check.mjs';
@@ -314,6 +314,23 @@ async function main() {
     const sharded = [];
     for (let shard = 1; shard <= 6; shard += 1) sharded.push(...await listAffected(['data/release-radar.json', 'version.json'], `${shard}/6`));
     assert.deepEqual(sharded.sort(), radar, 'a narrow selection is split across shards exactly once');
+
+    // Diffing against a base must never truncate a complete local clone.
+    const repo = path.join(selectionDir, 'repo');
+    const run = (...args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
+    spawnSync('git', ['init', '-q', repo]);
+    for (const [file, message] of [['data/a.json', 'base'], ['data/b.json', 'refresh'], ['data/c.json', 'refresh again']]) {
+      await mkdir(path.dirname(path.join(repo, file)), { recursive: true });
+      await writeFile(path.join(repo, file), '{}\n');
+      run('add', file);
+      assert.equal(run('-c', 'user.name=smoke', '-c', 'user.email=smoke@localhost', 'commit', '-q', '-m', message).status, 0);
+    }
+    spawnSync('git', ['clone', '-q', '--bare', repo, path.join(selectionDir, 'origin.git')]);
+    run('remote', 'add', 'origin', path.join(selectionDir, 'origin.git'));
+    const base = run('rev-list', '--max-parents=0', 'HEAD').stdout.trim();
+    assert.deepEqual(changedFilesSince(base, { cwd: repo }).sort(), ['data/b.json', 'data/c.json']);
+    assert.equal(run('rev-parse', '--is-shallow-repository').stdout.trim(), 'false', 'a complete clone must stay complete');
+    assert.equal(run('rev-list', '--count', 'HEAD').stdout.trim(), '3', 'build stamping counts the full history');
   } finally {
     await rm(selectionDir, { recursive: true, force: true });
   }
