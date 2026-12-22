@@ -952,7 +952,6 @@
 }
 
 .staking-action-filter button,
-.staking-archive-controls select,
 .staking-archive-controls input,
 #staking-export-csv,
 #staking-load-more,
@@ -1029,10 +1028,16 @@
 
 .staking-archive-controls select {
     min-width: 7.4rem;
-    padding: 0.35rem 1.8rem 0.35rem 0.55rem;
-    border-color: color-mix(in srgb, var(--glass-border) 100%, transparent);
-    background: var(--bg-secondary, #111827);
+    min-height: 36px;
+    padding-block: 0.35rem;
+    padding-left: 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--glass-border) 100%, transparent);
+    border-radius: 6px;
+    background-color: var(--bg-secondary, #111827);
     color: var(--text-primary);
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 800;
     text-transform: none;
 }
 

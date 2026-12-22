@@ -506,7 +506,7 @@
     padding: 0.65rem 0.75rem;
     border: 1px solid var(--tezoscrp-line);
     border-radius: 9px;
-    background: color-mix(in srgb, var(--bg-primary, #080b13) 86%, transparent);
+    background-color: color-mix(in srgb, var(--bg-primary, #080b13) 86%, transparent);
     color: var(--text-primary);
     font: inherit;
     font-size: 0.78rem;
@@ -1033,9 +1033,11 @@
 
 .tezoscrp-record-hero select {
     min-height: 42px;
+    padding-block: 0.55rem;
+    padding-left: 0.75rem;
     border: 1px solid rgba(var(--tezoscrp-accent-rgb), 0.35);
     border-radius: 9px;
-    background: color-mix(in srgb, var(--bg-primary, #080b13) 88%, transparent);
+    background-color: color-mix(in srgb, var(--bg-primary, #080b13) 88%, transparent);
     color: var(--text-primary);
     font: inherit;
     font-weight: 850;
@@ -1451,8 +1453,10 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    /* minmax(0, …): the one-line leader list must ellipsize, not widen the
+       column past the panel and clip the record tiles. */
     .tezoscrp-record-year-summary {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .tezoscrp-record-years,

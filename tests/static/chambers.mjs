@@ -11,7 +11,8 @@ export function createChambersStaticChecks({
   routeUrl,
   stableJsonHash,
   standaloneFeatureForRoute,
-  vm
+  vm,
+  walk
 }) {
   async function checkMetalsIntegrationContracts() {
     const [
@@ -847,6 +848,76 @@ export function createChambersStaticChecks({
     pass(`${categoryIds.length} persistent Chamber categories, ${expectedEntries.length} individually hideable entry facets, progressive recovery, and risk-only attention checked`);
   }
 
+  // Chrome pins the native menulist arrow against the border whatever the
+  // author padding. One shared rule draws an inset chevron for every dropdown;
+  // rooms colour the surface and own the leading padding, never the arrow.
+  async function checkDropdownAnatomyContracts() {
+    const shell = await readText('css/shell-extras.css');
+    const primitive = shell.match(/\nselect:not\(\[multiple\]\):not\(\[size\]\) \{([^}]*)\}/)?.[1] || '';
+    for (const declaration of [
+      'appearance: none;',
+      'padding-right: calc(var(--select-chevron-inset) + var(--select-chevron-width) + var(--select-chevron-gap));',
+      'background-image: var(--select-chevron);',
+      'background-repeat: no-repeat;',
+      'background-position: right var(--select-chevron-inset) center;',
+      'background-size: var(--select-chevron-width) auto;'
+    ]) {
+      if (!primitive.includes(declaration)) fail(`Shared dropdown rule in css/shell-extras.css must declare ${declaration}`);
+    }
+    for (const token of ['--select-chevron-on-dark', '--select-chevron-on-light', '--select-chevron-inset', '--select-chevron-width', '--select-chevron-gap']) {
+      if (!new RegExp(`${token}:`).test(shell)) fail(`css/shell-extras.css must define ${token}`);
+    }
+
+    // Identify dropdowns from their markup: ids, plus classes used only on selects.
+    const markupFiles = [...await walk('js', file => file.endsWith('.js')), 'index.html', 'my/index.html'];
+    const markup = (await Promise.all(markupFiles.map(file => readText(file)))).join('\n');
+    const selectTags = markup.match(/<select\b[^>]*>/g) || [];
+    const otherTags = markup.match(/<(?!select\b)[a-z][\w-]*\b[^>]*\bclass="[^"$]*"[^>]*>/g) || [];
+    const classesOf = tag => (tag.match(/\bclass="([^"]*)"/)?.[1] || '').split(/\s+/).filter(name => /^[\w-]+$/.test(name));
+    const otherClasses = new Set(otherTags.flatMap(classesOf));
+    const selectIds = new Set(selectTags.map(tag => tag.match(/\bid="([\w-]+)"/)?.[1]).filter(Boolean));
+    const selectClasses = new Set(selectTags.flatMap(classesOf).filter(name => !otherClasses.has(name)));
+    if (!selectIds.has('proposal-filter') || !selectIds.has('baker-maintenance-duration')) fail('Dropdown contract must discover select ids from room markup');
+    for (const tag of selectTags) {
+      const inline = tag.match(/\bstyle="([^"]*)"/)?.[1] || '';
+      if (/(^|;)\s*(background|padding|appearance|-webkit-appearance)\b/.test(inline)) fail(`Inline dropdown style must not restyle the shared chevron: ${tag}`);
+    }
+
+    const splitTop = (text, separators) => {
+      const parts = [];
+      let depth = 0, current = '';
+      for (const char of text) {
+        if (char === '(' || char === '[') depth++;
+        if (char === ')' || char === ']') depth--;
+        if (!depth && separators.test(char)) { parts.push(current); current = ''; } else current += char;
+      }
+      return [...parts, current].map(part => part.trim()).filter(Boolean);
+    };
+    const subject = item => splitTop(item.replace(/\s*([>+~])\s*/g, ' '), /\s/).at(-1) || '';
+    const targetsSelect = compound => /^select(?![\w-])/.test(compound)
+      || /:(?:is|where)\([^)]*(?:^|[\s,(])select(?![\w-])/.test(compound)
+      || [...selectIds].some(id => new RegExp(`#${id}(?![\\w-])`).test(compound))
+      || [...selectClasses].some(name => new RegExp(`\\.${name}(?![\\w-])`).test(compound));
+    const sources = [...await walk('css', file => file.endsWith('.css') && !file.endsWith('.min.css'))];
+    let checked = 0;
+    for (const file of sources) {
+      const css = (await readText(file)).replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const [, selectorText, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (/^\s*@/.test(selectorText)) continue;
+        const items = splitTop(selectorText, /,/).filter(item => targetsSelect(subject(item)));
+        if (!items.length) continue;
+        if (file === 'css/shell-extras.css' && /^select:not\(\[multiple\]\):not\(\[size\]\)/.test(items[0])) continue;
+        checked++;
+        const properties = [...body.matchAll(/(?:^|;)\s*([-\w]+)\s*:/g)].map(match => match[1]);
+        const owned = properties.filter(property => /^(background|appearance|-webkit-appearance|-moz-appearance|background-(image|position|position-x|size|repeat)|padding-(right|inline|inline-end))$/.test(property));
+        if (owned.length) fail(`${file}: dropdown rule "${items.join(', ')}" sets ${owned.join(', ')}; use background-color and leading padding so the shared chevron stays inset`);
+        if (properties.includes('padding') && items.some(item => item.includes('#'))) fail(`${file}: id-specific dropdown rule "${items.join(', ')}" must not use the padding shorthand, which outranks the chevron's reserved space`);
+      }
+    }
+    if (checked < 10) fail(`Dropdown contract inspected only ${checked} room rules; selector discovery is broken`);
+    pass(`Dropdown anatomy contract checked (${selectIds.size} select ids, ${checked} room rules)`);
+  }
+
   async function checkPromotedChamberContracts() {
     const [
       artifactText,
@@ -1194,5 +1265,5 @@ export function createChambersStaticChecks({
     pass(`Whale Watch, Baker Directory, and Cycle History full-Chamber contracts checked (${artifact.transfers24h.operationCount} complete-window transfers)`);
   }
 
-  return { checkMetalsIntegrationContracts, checkCapitalContracts, checkEcosystemActivityContracts, checkChamberCategoryContracts, checkPromotedChamberContracts };
+  return { checkMetalsIntegrationContracts, checkCapitalContracts, checkEcosystemActivityContracts, checkChamberCategoryContracts, checkPromotedChamberContracts, checkDropdownAnatomyContracts };
 }

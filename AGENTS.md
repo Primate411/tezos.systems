@@ -605,6 +605,13 @@ Stamping gotchas:
   vocabulary in `css/shell-extras.css`; set `--chamber-room-accent` for the
   room's identity instead of restyling the parts. Chambers stay dark under the
   light Clean theme; do not add light Clean room surfaces.
+- Dropdowns: the shared `select:not([multiple]):not([size])` rule in
+  `css/shell-extras.css` owns the arrow. Chrome pins its native arrow against
+  the border whatever the padding, so never restore `appearance`, a per-room
+  chevron, trailing padding, or the `background` shorthand on a select; use
+  `background-color` and leading padding. Light surfaces set
+  `--select-chevron: var(--select-chevron-on-light)`. Guarded by the static
+  dropdown contract and the `select-affordances` smoke.
 - `js/ui/theme.js`: theme registry, picker, first-visit landing redirect.
 - `js/ui/wayfinder.js`: injects four semantic next steps into chamber overlays
   that do not already provide a native adjacent-room map. Keep contextual

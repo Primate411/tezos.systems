@@ -16865,13 +16865,14 @@ body {
 
 .archive-vote-controls select {
     min-height: 44px;
-    padding: 6px 8px;
+    padding-block: 6px;
+    padding-left: 10px;
     font: inherit;
     font-size: 16px;
     border: 1px solid var(--text-secondary);
     border-radius: 8px;
     color: var(--text-primary);
-    background: var(--bg-primary);
+    background-color: var(--bg-primary);
 }
 
 .chamber-live-ballots .current-vote-context {
@@ -24488,7 +24489,8 @@ body[data-theme="nerv"]::after {
     width: auto;
     min-width: 0;
     min-height: 40px;
-    padding: 0.48rem 2.2rem 0.48rem 0.7rem;
+    padding-block: 0.48rem;
+    padding-left: 0.7rem;
     font-size: 0.74rem;
     letter-spacing: 0;
     text-transform: none;
@@ -25050,17 +25052,13 @@ body[data-theme="nerv"]::after {
     min-width: min(100%, 17rem);
     max-width: 100%;
     min-height: 42px;
-    padding: 0.58rem 2.65rem 0.58rem 0.9rem;
+    padding-block: 0.58rem;
+    padding-left: 0.9rem;
     overflow: hidden;
     border: 1px solid rgba(174,185,227,0.2);
     border-radius: 9px;
-    appearance: none;
     color: var(--text-primary);
     background-color: var(--bg-primary, #0a0e1a);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.25 6 6.25 11 1.25' stroke='%23AEB9E3' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.9rem center;
-    background-size: 0.75rem 0.5rem;
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.045);
     font-family: var(--font-ui, system-ui, sans-serif);
     font-size: 0.76rem;
@@ -25086,6 +25084,10 @@ body[data-theme="nerv"]::after {
 .my-tezos-drawer .my-tezos-scope-select:disabled {
     opacity: 0.62;
     cursor: not-allowed;
+}
+/* The Clean drawer is a light surface: its dropdowns take the dark chevron. */
+[data-theme="clean"] .my-tezos-drawer {
+    --select-chevron: var(--select-chevron-on-light);
 }
 [data-theme="clean"] .my-tezos-drawer .my-tezos-scope-select {
     border-color: #cbd5e1;
@@ -26820,7 +26822,7 @@ body[data-theme="hen"]::after {
 .drawer-maintenance { min-width: 0; display: grid; align-content: start; gap: 6px; padding: 12px; border: 1px solid var(--my-edge); border-radius: 7px; background: var(--my-surface); }
 #my-tezos-drawer .drawer-maintenance h4 { margin: 0; min-height: 2.4em; font: 700 0.61rem/1.4 var(--font-ui); color: var(--text-secondary); letter-spacing: .08em; text-transform: uppercase; }
 .drawer-maintenance-buffer { color: var(--text-secondary); font: 400 0.65rem/1.5 var(--font-ui); }
-#baker-maintenance-duration { min-height: 44px; max-width: 100%; padding: 7px; border: 1px solid var(--my-edge); border-radius: 7px; background: var(--my-surface); color: var(--text-primary); font: inherit; }
+#baker-maintenance-duration { min-height: 44px; max-width: 100%; padding-block: 7px; padding-left: 10px; border: 1px solid var(--my-edge); border-radius: 7px; background-color: var(--my-surface); color: var(--text-primary); font: inherit; }
 #baker-maintenance-duration:focus-visible, .drawer-baker-schedule summary:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
 .drawer-maintenance-result { display: grid; align-content: start; gap: 6px; }
 #my-tezos-drawer .drawer-maintenance-result > strong { font: 600 1.05rem/1.4 var(--font-ui); color: var(--text-primary); }

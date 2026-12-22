@@ -46,6 +46,17 @@ function proposalFixture(revision, now) {
     return { period, epoch: { index: 103, status: 'voting', periods: [period], proposals }, operations };
 }
 
+// A settled two-variant Proposal window for suites that only need it rendered.
+export async function installProposalWindow(context) {
+    const fixture = proposalFixture(0, Date.now());
+    await context.route(/\/v1\/(voting\/periods\/current|voting\/epochs\/(current|103)|operations\/proposals)(\?|$)/, route => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.has('level.ge')) return route.fallback();
+        if (url.pathname.endsWith('/proposals')) return route.fulfill({ json: fixture.operations });
+        return route.fulfill({ json: url.pathname.includes('/epochs/') ? fixture.epoch : fixture.period });
+    });
+}
+
 export function installChamberClock() {
     let visibility = 'visible';
     Object.defineProperty(document, 'visibilityState', { get: () => visibility });

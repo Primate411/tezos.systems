@@ -1,4 +1,5 @@
 // Browser workflows owned by my-tezos-baking. Shared dependencies remain explicit.
+import { assertSelectAffordances } from '../lib/select-affordances-smoke.mjs';
 export function createMyTezosBakingSmokeSuites({
   ARTIFACTS_DIR,
   OVERDELEGATED_ADDRESS,
@@ -537,6 +538,8 @@ export function createMyTezosBakingSmokeSuites({
       const rewardNotice = await page.locator('.drawer-schedule-reward-note').innerText();
       assert(rewardNotice.includes('2/3') && rewardNotice.includes('64%') && rewardNotice.toLowerCase().includes('cycle rewards'), 'Reward notice must use the separate current consensus and DAL thresholds');
       assert((await page.locator('.drawer-maintenance-result').innerText()).includes('Available now'), 'The current 20-minute opening fits 15 minutes and the two-minute return buffer');
+      // The Outage picker and wallet scope share the Chamber dropdown anatomy.
+      await assertSelectAffordances(page, `Baker Signal ${label}`, { expect: 1 });
       await page.locator('#baker-maintenance-duration').selectOption('30');
       await page.locator('[data-quiet-key="schedule-method"] summary').click();
       const scheduleBefore = await page.evaluate(() => {

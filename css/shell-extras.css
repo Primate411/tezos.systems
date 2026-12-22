@@ -4384,6 +4384,35 @@
     --motion-room-enter: 550ms;
     --ease-emphasis: cubic-bezier(0.22, 1, 0.36, 1);
     --type-room-title: clamp(1.15rem, 3.4vw, 1.6rem);
+    /* One dropdown chevron. Light surfaces switch --select-chevron to the
+       dark stroke; the inset, size, and reserved gap are never room-local. */
+    --select-chevron-on-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.25 6 6.25 11 1.25' stroke='%23ffffff' stroke-opacity='.72' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --select-chevron-on-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.25 6 6.25 11 1.25' stroke='%230f172a' stroke-opacity='.64' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --select-chevron: var(--select-chevron-on-dark);
+    --select-chevron-inset: 14px;
+    --select-chevron-width: 11px;
+    --select-chevron-gap: 10px;
+}
+
+/* One dropdown anatomy for every room and drawer. Chrome pins its native
+   menulist arrow against the border whatever the author padding, so selects
+   draw this inset chevron and reserve room for it. The selector deliberately
+   outranks room class rules: rooms colour the surface with background-color
+   (never the background shorthand) and own the leading padding only. */
+select:not([multiple]):not([size]) {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: calc(var(--select-chevron-inset) + var(--select-chevron-width) + var(--select-chevron-gap));
+    background-image: var(--select-chevron);
+    background-repeat: no-repeat;
+    background-position: right var(--select-chevron-inset) center;
+    background-size: var(--select-chevron-width) auto;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+select:not([multiple]):not([size]):disabled {
+    cursor: not-allowed;
 }
 
 /* Normalized first-class Chamber viewport. Room palettes and internal spacing

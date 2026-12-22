@@ -1242,7 +1242,7 @@
     padding: 0 0.68rem;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 7px;
-    background: rgba(0, 0, 0, 0.18);
+    background-color: rgba(0, 0, 0, 0.18);
     color: var(--text-primary);
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.72rem;
@@ -1820,7 +1820,6 @@
 [data-theme="clean"] .ledger-flow-timeline,
 [data-theme="clean"] .ledger-flow-timeline-unavailable,
 [data-theme="clean"] .ledger-flow-counterparty-controls input,
-[data-theme="clean"] .ledger-flow-counterparty-controls select,
 [data-theme="clean"] .ledger-flow-counterparty-status,
 [data-theme="clean"] .ledger-flow-counterparty-row,
 [data-theme="clean"] .ledger-flow-row-directions small,
@@ -1832,6 +1831,12 @@
 [data-theme="clean"] .ledger-flow-origin-row,
 [data-theme="clean"] .ledger-flow-detail-metrics span {
     background: rgba(37, 99, 235, 0.04);
+    border-color: rgba(37, 99, 235, 0.14);
+}
+
+/* Colour only: the shared dropdown rule owns the chevron image. */
+[data-theme="clean"] .ledger-flow-counterparty-controls select {
+    background-color: rgba(37, 99, 235, 0.04);
     border-color: rgba(37, 99, 235, 0.14);
 }
 

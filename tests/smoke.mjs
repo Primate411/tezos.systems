@@ -31,6 +31,7 @@ import { smokeTallScreen } from './tall-screen-smoke.mjs';
 import { smokeChamberFirstPaint } from './lib/chamber-first-paint-smoke.mjs';
 import { smokeStandaloneChamberExpansion } from './lib/standalone-chamber-expansion-smoke.mjs';
 import { smokeChamberUx } from './lib/chamber-ux-smoke.mjs';
+import { smokeSelectAffordances } from './lib/select-affordances-smoke.mjs';
 import { fundingFixtures } from './fixtures/community-funding.mjs';
 import { buildFundingPreview } from '../js/core/community-funding.mjs';
 import { smokeCommunityFunding } from './lib/community-funding-smoke.mjs';
@@ -6047,6 +6048,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'launcher-projections', description: 'Capital, Ecosystem Activity, and Maxis hydrate from compact summaries, defer reviewed full artifacts until room open, preserve parity, and fall back safely', run: () => smokeLauncherProjections(browser, baseUrl) },
     { name: 'chamber-first-paint', description: 'Six snapshot rooms finish hidden first render, paint verified saved receipts before network, and revalidate without moving desktop or mobile readers', run: () => smokeChamberFirstPaint(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'chamber-ux', description: 'Chambers keep one scroller, a reachable exit, retained disclosures and view positions, and primary controls near the entrance', run: () => smokeChamberUx(browser, baseUrl, { installFeatureMocks }) },
+    { name: 'select-affordances', description: 'Every Chamber dropdown draws the shared inset chevron, reserves room for it, and keeps it legible on desktop and phone themes', run: () => smokeSelectAffordances(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'community-funding', description: 'Campaign and project semantics, safe source links, responsive routing, isolated failures and quiet source refresh', run: () => smokeCommunityFunding(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'chamber-reading', description: 'Room summaries and source clocks stay contained, truthful, visible-only, and quiet across desktop/mobile reader updates', run: () => smokeChamberReading(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'standalone-chamber-expansion', extended: true, description: 'Five independent rooms defer dashboard startup, preserve direct state and failed-exit readers, and hand off once across desktop/mobile navigation and cancelled loads', run: () => smokeStandaloneChamberExpansion(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },

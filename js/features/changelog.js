@@ -7,7 +7,8 @@ export const CHANGELOG = [
     {
         date: '2026-12-22',
         entries: [
-            { type: '📊', text: 'Open Chambers now check for new data at different intervals. Changed numbers settle gently while your scroll position, filters and selection stay in place.' }
+            { type: '📊', text: 'Open Chambers now check for new data at different intervals. Changed numbers settle gently while your scroll position, filters and selection stay in place.' },
+            { type: '🎨', text: 'Dropdowns in every Chamber and My Tezos share one arrow with room around it, instead of an arrow pressed against the edge.' }
         ]
     },
     {

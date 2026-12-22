@@ -1410,8 +1410,11 @@ export function createMaxisSmokeSuites({
         currentCategoryRecords: document.querySelectorAll('.tezoscrp-record-holder-card.is-current').length,
         historicalCategoryRecords: document.querySelectorAll('.tezoscrp-record-holder-card.is-historical').length,
         summary: document.querySelector('.tezoscrp-record-year-lead')?.textContent.replace(/\s+/g, ' ').trim() || '',
-        overflow: document.querySelector('#tezoscrp-modal .tezoscrp-body').scrollWidth > document.querySelector('#tezoscrp-modal .tezoscrp-body').clientWidth + 1
+        overflow: document.querySelector('#tezoscrp-modal .tezoscrp-body').scrollWidth > document.querySelector('#tezoscrp-modal .tezoscrp-body').clientWidth + 1,
+        // The summary clips its overflow, so body overflow alone cannot see cut-off tiles.
+        clipped: [...document.querySelectorAll('.tezoscrp-record-year-summary')].map((node) => node.scrollWidth - node.clientWidth).filter((excess) => excess > 1)
       }));
+      assert(recordState.clipped.length === 0, `TezosCRP ${label}: annual record tiles are cut off at the summary edge ${JSON.stringify(recordState.clipped)}`);
       assert(recordState.yearOptions === tezosCrpSummary.records.years.length && recordState.annualCards === tezosCrpSummary.records.years.length && recordState.selectedYear === String(latestYear), `TezosCRP ${label}: annual record selector is incomplete ${JSON.stringify(recordState)}`);
       assert(recordState.leaderRows === currentYearRecord.leaders.length && recordState.summary.includes(String(currentYearRecord.record)), `TezosCRP ${label}: current annual record is not explicit ${JSON.stringify(recordState)}`);
       assert(recordState.currentCategoryRecords === 9 && recordState.historicalCategoryRecords >= 24, `TezosCRP ${label}: category record holders are incomplete ${JSON.stringify(recordState)}`);

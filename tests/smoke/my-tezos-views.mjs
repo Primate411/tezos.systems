@@ -1,4 +1,5 @@
 // Browser workflows owned by my-tezos-views. Shared dependencies remain explicit.
+import { assertSelectAffordances } from '../lib/select-affordances-smoke.mjs';
 export function createMyTezosViewsSmokeSuites({
   ARTIFACTS_DIR,
   SAMPLE_ADDRESS,
@@ -938,10 +939,11 @@ export function createMyTezosViewsSmokeSuites({
         && collected.scope.barOverflow <= 1
         && collected.scope.metricTops.every(top => top === 0)
         && collected.scope.overflow <= 1
-        && collected.scope.paddingRight >= 36
         && !/mono/i.test(collected.scope.fontFamily),
       `my tezos collection: wallet scope selector is clipped or still styled like an address field ${JSON.stringify(collected.scope)}`
     );
+    // Chevron room is the shared dropdown anatomy: inset, size, gap and contrast.
+    await assertSelectAffordances(page, 'my tezos collection wallet scope');
     assert(Number(collected.assets) === 137 && Number(collected.editions) === 139 && collected.cards === 100, `my tezos collection: complete multi-wallet holdings did not aggregate beyond the first page ${JSON.stringify(collected)}`);
     assert(collected.images === 100 && collected.imageFallbacks === 0, `my tezos collection: HEN/Objkt media fallback path did not keep thumbnails available ${JSON.stringify(collected)}`);
     assert(collected.firstCard === 'Shared Smoke Artifact', `my tezos collection: multi-page aggregation did not keep the newest holding first ${JSON.stringify(collected)}`);

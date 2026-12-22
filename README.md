@@ -2548,6 +2548,19 @@ Aurora, and every Chamber stays a dark room under the light Clean theme; only
 home cards and My Tezos follow Clean's light surface. The `ux-regressions`
 smoke asserts this frame, dark-room contract and first-screen answers.
 
+Every single-choice `<select>` shares one dropdown anatomy from
+`css/shell-extras.css`. Chrome's native arrow ignores author padding and sits
+against the border, so the shared rule removes it and draws an inset chevron
+(`--select-chevron-inset`, `--select-chevron-width`, `--select-chevron-gap`),
+reserving trailing room for it. Room rules colour dropdowns with
+`background-color` and set only the leading padding; light surfaces such as
+the Clean My Tezos drawer switch `--select-chevron` to
+`--select-chevron-on-light`. The static dropdown contract rejects room rules
+that set the `background` shorthand, `appearance`, the chevron's background
+properties or trailing padding. The `select-affordances` smoke measures every
+Chamber dropdown at desktop and phone widths, including inset, reserved room,
+leading padding and chevron contrast.
+
 TezosCRP's browser uses `data/tezoscrp-awards.compact.json`, decoded once at the
 read boundary by `js/core/tezoscrp-codec.mjs`. Schema `2.0.0` stores each complete
 source record and raw category label once; `category_raw_id` and ordered

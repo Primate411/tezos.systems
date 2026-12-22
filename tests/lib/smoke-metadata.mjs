@@ -117,6 +117,15 @@ const RULES = [
     risk: 'high'
   },
   {
+    suites: /^select-affordances$/,
+    files: [
+      'css/shell-extras.css', 'css/governance-proposals*', 'css/history-chamber*', 'css/whale-chamber*', 'css/staking-chamber*',
+      'css/tezoscrp*', 'css/minerals-chamber*', 'css/ledger-flow*', 'tests/lib/select-affordances-smoke.mjs', 'tests/lib/l1-proposals-smoke.mjs'
+    ],
+    tags: ['chamber', 'visual', 'responsive'],
+    risk: 'normal'
+  },
+  {
     suites: /^(chamber-ux|chamber-reading|standalone-chamber-completion|chamber-first-paint|quiet-refresh)$/,
     files: ['js/ui/chamber-reading.js', 'js/ui/chamber-accessibility.js', 'css/shell-extras.css', 'tests/lib/chamber-reading-smoke.mjs', 'tests/lib/chamber-ux-smoke.mjs'],
     tags: ['chamber', 'quiet-refresh', 'accessibility'],

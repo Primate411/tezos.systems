@@ -387,6 +387,7 @@ async function main() {
   await checkNetworkContextNavigationContracts();
   await checkChamberCategoryContracts();
   await checkPromotedChamberContracts();
+  await checkDropdownAnatomyContracts();
   await checkMyTezosPortfolioContracts();
   await checkCapitalContracts();
   await checkEcosystemActivityContracts();
@@ -638,7 +639,7 @@ const { checkLiveNumberMotionContracts, checkQuietRefreshContracts } = createQui
   readText
 });
 
-const { checkMetalsIntegrationContracts, checkCapitalContracts, checkEcosystemActivityContracts, checkChamberCategoryContracts, checkPromotedChamberContracts } = createChambersStaticChecks({
+const { checkMetalsIntegrationContracts, checkCapitalContracts, checkEcosystemActivityContracts, checkChamberCategoryContracts, checkPromotedChamberContracts, checkDropdownAnatomyContracts } = createChambersStaticChecks({
   CHAMBER_FEATURES,
   CHAMBER_ROUTES,
   assert,
@@ -649,7 +650,8 @@ const { checkMetalsIntegrationContracts, checkCapitalContracts, checkEcosystemAc
   routeUrl,
   stableJsonHash,
   standaloneFeatureForRoute,
-  vm
+  vm,
+  walk
 });
 
 main().catch((error) => {
