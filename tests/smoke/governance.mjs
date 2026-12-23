@@ -2235,10 +2235,13 @@ export function createGovernanceSmokeSuites({
     const feedback = mobilePage.locator('#ctez-wallet-feedback[role="status"]');
     assert(await feedback.isVisible() && /valid tz1/i.test(await feedback.innerText()) && scanBox.y + scanBox.height <= 844,
       `ctez invalid scan feedback must be visible with input on first screen ${JSON.stringify(scanBox)}`);
+    // Only the ctez ledger: the header's L2 vote check reads other big maps and
+    // must not spend these one-shot replies.
+    const ctezLedger = '**/bigmaps/20919/keys?**';
     const summary = mobilePage.locator('#ctez-summary-strip');
     let release;
     const paused = new Promise(resolve => { release = resolve; });
-    await mobilePage.route('**/bigmaps/*/keys?**', async route => {
+    await mobilePage.route(ctezLedger, async route => {
       await paused;
       await route.fulfill({ json: { error: 'no usable rows' } });
     }, { times: 1 });
@@ -2249,7 +2252,7 @@ export function createGovernanceSmokeSuites({
     release();
     await mobilePage.locator('#ctez-oven-panel[data-state="error"]').waitFor({ timeout: 5000 });
     assert(!pending.includes('0 tez') && !(await summary.textContent()).includes('0 tez'), 'unknown ctez balances must stay unknown');
-    await mobilePage.route('**/bigmaps/*/keys?**', route => route.fulfill({ json: [] }), { times: 1 });
+    await mobilePage.route(ctezLedger, route => route.fulfill({ json: [] }), { times: 1 });
     await address.press('Enter');
     await mobilePage.locator('#ctez-oven-panel[data-state="empty"]').waitFor({ timeout: 5000 });
     assert((await summary.textContent()).includes('0 tez'), 'a successful empty read reports zero');
