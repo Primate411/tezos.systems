@@ -95,6 +95,7 @@ const RULES = [
     tags: ['startup', 'navigation', 'share'],
     risk: 'high'
   },
+  { suites: /^share-actions$/, files: ['js/ui/share*.js', 'js/ui/capture-support.js', 'tests/lib/section-capture-smoke.mjs'], tags: ['share', 'visual'], risk: 'normal' },
   {
     suites: /^widget-refresh$/,
     files: ['widgets/**', 'tests/lib/widget-refresh-smoke.mjs', 'tests/widget-refresh-check.mjs'],

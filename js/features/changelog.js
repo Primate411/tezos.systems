@@ -10,7 +10,8 @@ export const CHANGELOG = [
             { type: '🗳️', text: 'Live L1 and L2 votes now glow beside the protocol name instead of dropping a bar into the page. Each ring fills as its voting window runs out; open it for support levels, your baker\'s vote and reminders. On phones the two sit centred as a pair. Page content stays put when a vote appears.' },
             { type: '🎮', text: 'Play Higher or Lower in XTZ Market Watch. Trace seven real price charts, pick the next three-day move and double one round. Live cycle calls now wait for a fresh quote, and ties preserve your streak.' },
             { type: '❄️', text: 'The Valley is a Snowy Wonderland from December 1 through January 7, every year. Snow settles on the firs, the bench and your panels; the hamlet lights its windows and the great fir its garlands. The same live data still moves the scene: on-chain activity brings snow and aurora, staking lights the bulbs and the cycle carries the moon. The meadow returns by itself on January 8.' },
-            { type: '🔧', text: 'The link preview for Tezos Systems names the live protocol, Ushuaia2, instead of saying "Current protocol".' }
+            { type: '🔧', text: 'The link preview for Tezos Systems names the live protocol, Ushuaia2, instead of saying "Current protocol".' },
+            { type: '🔧', text: 'Share snapshot in Setup makes an image again, in every theme and down to the last row. Network Health cards share again too, and shared cards lose the grey slabs and frames that covered them.' }
         ]
     },
     {

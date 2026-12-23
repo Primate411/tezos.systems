@@ -6182,7 +6182,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'feature-workflows-desktop', description: 'Desktop baker lifecycle, Baker Directory, calculator, price intelligence, comparison, Whale Watch, Cycle History, and share cards', run: () => smokeFeatureWorkflows(browser, baseUrl, 'desktop') },
     { name: 'feature-workflows-mobile', description: 'Mobile baker lifecycle roster, price chronology, touch actions, and in-flow geometry', run: () => smokeFeatureWorkflows(browser, baseUrl, 'mobile') },
     { name: 'price-replay', description: 'XTZ replay scoring, keyboard and touch controls, quiet quotes and live cycle settlement', run: () => smokePriceReplay(browser, baseUrl, { installFeatureMocks, assert, log, attachIssueCollectors }) },
-    { name: 'share-actions', description: 'Share modal copy, post, download, native share, and mobile photo fallback buttons', run: () => smokeShareActions(browser, baseUrl) },
+    { name: 'share-actions', description: 'Share modal copy, post, download, native share, mobile photo fallback, and real section capture', run: () => smokeShareActions(browser, baseUrl) },
     { name: 'info-modals', extended: true, description: 'All section info modals and About Tezos launch-date copy', run: () => smokeInfoModals(browser, baseUrl) },
     { name: 'valley-theme', extended: true, description: 'Valley lazy renderer, data motion, lifecycle, reading-state preservation, reduced motion, and responsive geometry', run: () => smokeValleyTheme(browser, baseUrl) },
     { name: 'valley-winter', extended: true, description: 'Snowy Wonderland season turns in an open tab, lazy winter files, complete and still scenes, and readable Live Blocks', run: () => smokeValleyWinter(browser, baseUrl) },

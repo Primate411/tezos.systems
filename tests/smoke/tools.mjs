@@ -1,4 +1,5 @@
 // Browser workflows owned by tools. Shared dependencies remain explicit.
+import { smokeSectionCapture } from '../lib/section-capture-smoke.mjs';
 import { waitForSettledAnimations } from '../lib/smoke-animation-ready.mjs';
 export function createToolsSmokeSuites({
   assert,
@@ -844,6 +845,10 @@ export function createToolsSmokeSuites({
     await mobileContext.close();
 
     assert(issues.length === 0, `share actions browser issues:\n${issues.join('\n')}`);
+
+    await smokeSectionCapture(browser, baseUrl, {
+      assert, attachIssueCollectors, ensureDropdownOpen, installFeatureMocks, log, waitForShareModal
+    });
     log('ok - share actions smoke');
   }
 

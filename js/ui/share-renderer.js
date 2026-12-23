@@ -7,6 +7,7 @@ import { loadDataAsset } from '../core/data-assets.js';
 import { findSiteMapDestination, siteMapCanonicalRoute } from '../core/site-map.js';
 import { appendCardSeal, CARD_SHARE_ICON_SVG, liveShareAPY as _liveAPY, shareSlug, trackedTezosUrl } from './share-state.js';
 import { getPaletteTheme } from './theme.js';
+import { installCaptureSupport } from './capture-support.js';
 import { activateOverlayDialog, deactivateOverlayDialog } from './overlay-stack.js';
 import { releaseToastSafeArea, reserveToastSafeArea } from './toast-queue.js';
 
@@ -160,9 +161,14 @@ const TWEET_SUFFIX = '\n\ntezos.systems';
 const DASHBOARD_TWEET = 'Real-time Tezos network stats — bakers, staking, governance, burns, and more.\n\ntezos.systems';
 
 /**
- * Load html2canvas dynamically
+ * Load html2canvas dynamically, adapted to the site's current CSS
  */
 export async function loadHtml2Canvas() {
+    await loadHtml2CanvasScript();
+    installCaptureSupport();
+}
+
+async function loadHtml2CanvasScript() {
     if (window.html2canvas) {
         html2canvasLoaded = true;
         _html2canvasPromise = null;
@@ -1301,15 +1307,7 @@ async function doCaptureAndShare(selectedSections) {
         wrapper.appendChild(header);
         wrapper.appendChild(clone);
 
-        // Trim bottom padding — measure actual content
-        clone.style.paddingBottom = '0';
-        clone.style.marginBottom = '0';
-
         document.body.appendChild(wrapper);
-
-        // Trim wrapper height to actual content (avoid dead space)
-        const actualHeight = wrapper.scrollHeight;
-        wrapper.style.height = actualHeight + 'px';
         restoreSpacing = await fixWordSpacing(wrapper);
 
         const canvas = await html2canvas(wrapper, {
@@ -1317,8 +1315,9 @@ async function doCaptureAndShare(selectedSections) {
             scale: CAPTURE_SCALE,
             useCORS: true,
             logging: false,
+            // No height: the clone lays out at windowWidth, where media queries can
+            // make it taller than the live wrapper, so html2canvas must measure it.
             width: 600,
-            height: actualHeight,
             windowWidth: 600
         });
 
