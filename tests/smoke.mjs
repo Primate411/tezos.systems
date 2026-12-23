@@ -89,6 +89,7 @@ import { createGovernanceSmokeSuites } from './smoke/governance.mjs';
 import { createStakingSmokeSuites } from './smoke/staking.mjs';
 import { createActivitySmokeSuites } from './smoke/activity.mjs';
 import { createToolsSmokeSuites } from './smoke/tools.mjs';
+import { smokeShareLibrary } from './lib/share-library-smoke.mjs';
 import { createThemesSmokeSuites } from './smoke/themes.mjs';
 import { createHenSmokeSuites } from './smoke/hen.mjs';
 import { createPublicRoutesSmokeSuites } from './smoke/public-routes.mjs';
@@ -6163,6 +6164,9 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'feature-workflows-mobile', description: 'Mobile baker lifecycle roster, price chronology, touch actions, and in-flow geometry', run: () => smokeFeatureWorkflows(browser, baseUrl, 'mobile') },
     { name: 'price-replay', description: 'XTZ replay scoring, keyboard and touch controls, quiet quotes and live cycle settlement', run: () => smokePriceReplay(browser, baseUrl, { installFeatureMocks, assert, log, attachIssueCollectors }) },
     { name: 'share-actions', description: 'Share modal copy, post, download, native share, mobile photo fallback, and real section capture', run: () => smokeShareActions(browser, baseUrl) },
+    { name: 'share-library-cards', description: 'Every launcher card share image in winter Valley, painted by the real library with nothing cut off, overprinted or missing', run: () => smokeShareLibrary(browser, baseUrl, { part: 'cards', address: SAMPLE_ADDRESS, assert, attachIssueCollectors, installFeatureMocks, log, waitForShareModal }) },
+    { name: 'share-library-features', description: 'My Tezos, rewards, streak, calculator, Baker Report, Nakamoto and Cycle History share images, painted by the real library', run: () => smokeShareLibrary(browser, baseUrl, { part: 'features', address: SAMPLE_ADDRESS, assert, attachIssueCollectors, installFeatureMocks, log, waitForShareModal }) },
+    { name: 'share-library-clean', description: 'My Tezos, rewards, streak, calculator, Baker Report, Nakamoto, vote and Cycle History share images plus every launcher card, painted on a phone in the light Clean theme', run: () => smokeShareLibrary(browser, baseUrl, { part: 'clean', address: SAMPLE_ADDRESS, assert, attachIssueCollectors, installFeatureMocks, log, waitForShareModal }) },
     { name: 'info-modals', description: 'All section info modals and About Tezos launch-date copy', run: () => smokeInfoModals(browser, baseUrl) },
     { name: 'valley-theme', description: 'Valley lazy renderer, data motion, lifecycle, reading-state preservation, reduced motion, and responsive geometry', run: () => smokeValleyTheme(browser, baseUrl) },
     { name: 'valley-winter', description: 'Snowy Wonderland season turns in an open tab, lazy winter files, complete and still scenes, and readable Live Blocks', run: () => smokeValleyWinter(browser, baseUrl) },

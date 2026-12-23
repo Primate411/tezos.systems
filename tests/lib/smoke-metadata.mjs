@@ -95,6 +95,16 @@ const RULES = [
     tags: ['startup', 'navigation', 'share'],
     risk: 'high'
   },
+  {
+    suites: /^share-library-(?:cards|features|clean)$/,
+    files: [
+      'js/ui/share*.js', 'js/ui/capture-support.js', 'js/features/my-tezos.js', 'js/features/streak.js', 'js/features/calculator.js',
+      'js/features/baker-report-card.js', 'js/features/rewards-tracker.js', 'js/features/history.js', 'js/features/network-health.js',
+      'tests/lib/share-library-smoke.mjs'
+    ],
+    tags: ['share', 'visual'],
+    risk: 'normal'
+  },
   { suites: /^share-actions$/, files: ['js/ui/share*.js', 'js/ui/capture-support.js', 'tests/lib/section-capture-smoke.mjs'], tags: ['share', 'visual'], risk: 'normal' },
   {
     suites: /^widget-refresh$/,

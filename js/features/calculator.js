@@ -565,7 +565,7 @@ async function shareProjection(showAmounts, overlay) {
                 <div style="font-family:Orbitron,sans-serif;font-size:22px;font-weight:900;color:#00ff88;text-transform:uppercase;letter-spacing:0;">TEZOS SYSTEMS</div>
                 <div style="width:220px;height:1px;background:#00ff88;opacity:0.5;margin:14px 0 28px;"></div>
                 <div style="font-size:13px;color:rgba(255,255,255,0.42);text-transform:uppercase;font-weight:850;letter-spacing:0;">${modeLabel}</div>
-                <h1 style="margin:12px 0 10px;font-size:58px;line-height:1;font-weight:900;color:#ffffff;">${gainText} over 5 years</h1>
+                <h1 style="margin:12px 0 10px;font-size:58px;line-height:1;font-weight:900;color:#ffffff !important;">${gainText} over 5 years</h1>
                 <p style="margin:0 0 24px;font-size:19px;line-height:1.38;color:rgba(255,255,255,0.62);">Current network context · ${assumptionText}. Model assumes reinvestment every ~${cycleLabel} from ${cycleSource}; returns are not promised. ${showAmounts ? 'Amounts included by request.' : 'Percentages only.'}</p>
                 <div style="display:grid;gap:0;margin-top:8px;">${rowsHtml}</div>
             </div>

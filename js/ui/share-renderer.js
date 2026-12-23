@@ -509,6 +509,102 @@ function cloneChamberPanel(card) {
     return clone;
 }
 
+/** A seal clear of the inset frame line, and dark on the light Clean cards. */
+function appendFramedCardSeal(wrapper) {
+    const seal = appendCardSeal(wrapper);
+    seal.style.bottom = '26px';
+    if (getThemeColors().isClean) {
+        seal.style.color = 'rgba(0,0,0,0.55)';
+        seal.style.borderTopColor = 'rgba(0,0,0,0.10)';
+    }
+}
+
+// Entry cards are laid out for dashboard rows of very different widths, and
+// their breakpoints hide or stack content. Each capture tries these viewports
+// and card widths in the clone and keeps the layout that reads best once the
+// whole card is scaled into the share panel.
+const CHAMBER_SHARE_VIEWPORTS = [640, 1024, 1200];
+const CHAMBER_SHARE_CARD_WIDTHS = [480, 540, 600, 660, 720, 800, 880, 960];
+
+function isShareTextClipped(node, view) {
+    return node.scrollWidth > node.clientWidth
+        && node.clientWidth > 0
+        && view.getComputedStyle(node).overflowX !== 'visible';
+}
+
+/** The box, up to the card face, that cuts this text off, if any does. */
+function findShareTextCrop(node, front, view) {
+    const text = node.getBoundingClientRect();
+    for (let box = node.parentElement; box; box = box.parentElement) {
+        if (box === front || view.getComputedStyle(box).overflowX !== 'visible') {
+            const frame = box.getBoundingClientRect();
+            if (text.top < frame.top - 1 || text.left < frame.left - 1
+                || text.right > frame.right + 1 || text.bottom > frame.bottom + 1) return box;
+        }
+        if (box === front) break;
+    }
+    return null;
+}
+
+function fitChamberSharePanel(panel, view) {
+    const fit = panel.querySelector('.chamber-share-fit');
+    const card = fit.querySelector('.chamber-share-source-card');
+    const front = card.querySelector('.card-front');
+    const boxes = [card, card.querySelector('.card-inner'), front].filter(Boolean);
+    const text = [...front.querySelectorAll('*')].filter((node) => !node.childElementCount && node.textContent.trim());
+    const padding = parseFloat(view.getComputedStyle(panel).paddingLeft) * 2;
+    const roomWidth = panel.clientWidth - padding;
+    const roomHeight = panel.clientHeight - padding;
+    const layOut = (viewport, width, height) => {
+        view.frameElement.style.width = `${viewport}px`;
+        card.style.setProperty('width', `${width}px`, 'important');
+        boxes.forEach((node) => node.style.setProperty('height', height, 'important'));
+    };
+
+    let best = null;
+    CHAMBER_SHARE_VIEWPORTS.forEach((viewport) => CHAMBER_SHARE_CARD_WIDTHS.forEach((width) => {
+        layOut(viewport, width, 'auto');
+        const scale = Math.min(roomWidth / width, roomHeight / card.offsetHeight);
+        layOut(viewport, roomWidth / scale, `${roomHeight / scale}px`);
+        const shown = text.filter((node) => node.offsetWidth > 0 && !findShareTextCrop(node, front, view));
+        const characters = shown.reduce((total, node) => total + node.textContent.trim().length, 0);
+        const clipped = shown.filter((node) => isShareTextClipped(node, view)).length;
+        const overflows = front.scrollWidth > front.clientWidth || front.scrollHeight > front.clientHeight;
+        // Showing the content matters more than its size.
+        const score = (characters ** 1.5) * scale * (0.9 ** clipped) * (overflows ? 0.01 : 1);
+        if (!best || score > best.score) best = { viewport, scale, score };
+    }));
+
+    layOut(best.viewport, roomWidth / best.scale, `${roomHeight / best.scale}px`);
+    fit.style.transform = `scale(${best.scale})`;
+
+    // A scrolling rail or list still ends mid-item. Leave the partial one out.
+    text.forEach((node) => {
+        const crop = node.offsetWidth > 0 && findShareTextCrop(node, front, view);
+        if (!crop || crop === front) return;
+        let item = node;
+        while (item.parentElement !== crop && !text.some((other) => (
+            item.parentElement.contains(other) && !findShareTextCrop(other, front, view)
+        ))) item = item.parentElement;
+        item.style.setProperty('visibility', 'hidden', 'important');
+    });
+
+    // html2canvas paints no ellipsis, so text that still does not fit gets one here.
+    text.filter((node) => node.offsetWidth > 0 && isShareTextClipped(node, view)).forEach((node) => {
+        const characters = [...node.textContent.trim()];
+        while (characters.length > 1 && isShareTextClipped(node, view)) {
+            characters.pop();
+            node.textContent = `${characters.join('').trimEnd()}…`;
+        }
+    });
+}
+
+/** Keep the date and link in frame: drop trailing highlights first. */
+function fitChamberShareSummary(summary) {
+    const highlights = [...summary.querySelectorAll('.chamber-share-highlight')];
+    while (summary.scrollHeight > summary.clientHeight && highlights.length) highlights.pop().remove();
+}
+
 /**
  * Capture a Chamber entry card with the visible panel content preserved.
  */
@@ -535,7 +631,7 @@ async function captureChamberCard(card) {
         const panelBorder = isClean ? 'rgba(37,99,235,0.16)' : isDark ? 'rgba(255,255,255,0.12)' : `rgba(${brandRgb},0.22)`;
         const highlightHtml = summary.highlights.length
             ? summary.highlights.map((line) => `
-                <div style="padding:12px 14px;border:1px solid ${panelBorder};border-radius:10px;background:${panelBg};font-size:17px;line-height:1.25;color:${softText};font-family:'JetBrains Mono',monospace;overflow-wrap:anywhere;">${escapeHtml(line)}</div>
+                <div class="chamber-share-highlight" style="padding:12px 14px;border:1px solid ${panelBorder};border-radius:10px;background:${panelBg};font-size:17px;line-height:1.25;color:${softText};font-family:'JetBrains Mono',monospace;overflow-wrap:anywhere;">${escapeHtml(line)}</div>
             `).join('')
             : `<div style="padding:12px 14px;border:1px solid ${panelBorder};border-radius:10px;background:${panelBg};font-size:17px;line-height:1.25;color:${softText};">Live Chamber panel snapshot</div>`;
 
@@ -555,6 +651,7 @@ async function captureChamberCard(card) {
             .chamber-share-panel *,
             .chamber-share-panel *::before,
             .chamber-share-panel *::after {
+                transition: none !important;
                 filter: none !important;
                 text-shadow: none !important;
                 box-shadow: none !important;
@@ -614,6 +711,23 @@ async function captureChamberCard(card) {
             }
             .chamber-share-panel .stat-value {
                 max-width: 100% !important;
+            }
+            ${isClean ? `
+            .chamber-share-panel .stat-card:has(.metals-entry-front, .minerals-entry-front, .uranium-entry-front) {
+                background: #10151f !important;
+            }
+            .chamber-share-panel :is(.metals-entry-front, .minerals-entry-front, .uranium-entry-front) :is(.stat-label, .stat-value, .stat-description) {
+                color: #f4f7fb !important;
+            }` : ''}
+            .chamber-share-panel :is(.metals-entry-front, .minerals-entry-front, .uranium-entry-front) {
+                grid-template-rows: none !important;
+                grid-auto-rows: auto !important;
+            }
+            .chamber-share-panel :is(.metals-entry-chart, .minerals-entry-chart, .uranium-entry-chart) {
+                height: 56px !important;
+            }
+            .chamber-share-panel :is(.metals-entry-freshness, .minerals-entry-freshness, .uranium-entry-freshness) {
+                display: none !important;
             }
             .chamber-share-panel .chamber-entry-footer {
                 left: 36px !important;
@@ -681,11 +795,12 @@ async function captureChamberCard(card) {
         const content = document.createElement('div');
         content.style.cssText = `
             position:relative;z-index:1;width:100%;height:100%;box-sizing:border-box;
-            display:grid;grid-template-columns:390px minmax(0,1fr);gap:34px;
-            padding:44px 52px 40px;
+            display:grid;grid-template-columns:390px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:34px;
+            padding:44px 52px 60px;
         `;
 
         const left = document.createElement('section');
+        left.className = 'chamber-share-summary';
         left.style.cssText = 'display:flex;flex-direction:column;min-width:0;';
         left.innerHTML = `
             <div style="font-family:'Orbitron',sans-serif;font-size:26px;font-weight:900;letter-spacing:0;text-transform:uppercase;color:${brandColor};text-shadow:${isClean || isDark ? 'none' : `0 0 28px rgba(${brandRgb},0.45)`};">TEZOS SYSTEMS</div>
@@ -718,25 +833,35 @@ async function captureChamberCard(card) {
             border:1px solid ${panelBorder};border-radius:20px;background:${panelBg};
             padding:18px;box-sizing:border-box;overflow:hidden;
         `;
-        panel.appendChild(panelClone);
+        // The library clips a scaled element at its unscaled size, so the scale
+        // sits on a wrapper instead of on the card.
+        const fit = document.createElement('div');
+        fit.className = 'chamber-share-fit';
+        fit.style.cssText = 'flex:none;align-self:flex-start;transform-origin:0 0;';
+        fit.appendChild(panelClone);
+        panel.appendChild(fit);
         right.appendChild(panel);
 
         content.appendChild(left);
         content.appendChild(right);
         wrapper.appendChild(content);
-        appendCardSeal(wrapper);
+        appendFramedCardSeal(wrapper);
         document.body.appendChild(wrapper);
         sanitizeCaptureModernColorStyles(panelClone, { textColor, panelBg, panelBorder });
 
         restoreSpacing = await fixWordSpacing(wrapper);
         const canvas = await window.html2canvas(wrapper, {
             backgroundColor: bgColor,
-            scale: 1,
+            scale: CAPTURE_SCALE,
             useCORS: true,
             logging: false,
             width: 1200,
             height: 630,
-            windowWidth: 1200
+            windowWidth: 1200,
+            onclone: (clonedDocument, clonedWrapper) => {
+                fitChamberShareSummary(clonedWrapper.querySelector('.chamber-share-summary'));
+                fitChamberSharePanel(clonedWrapper.querySelector('.chamber-share-panel'), clonedDocument.defaultView);
+            }
         });
 
         restoreSpacing();
@@ -1413,7 +1538,7 @@ export async function captureBrandedChamberShare(target, details = {}) {
             display: grid;
             grid-template-columns: 430px 1fr;
             gap: 34px;
-            padding: 44px 52px 40px;
+            padding: 44px 52px 60px;
             box-sizing: border-box;
         `;
 
@@ -1468,9 +1593,9 @@ export async function captureBrandedChamberShare(target, details = {}) {
         const stageRail = stageLabels.map(label => {
             const active = activeStage.includes(label.toLowerCase());
             return `
-                <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                <div style="display:flex;align-items:center;gap:7px;min-width:0;">
                     <span style="width:13px;height:13px;border-radius:999px;background:${active ? brandColor : 'transparent'};border:1px solid ${active ? brandColor : panelBorder};box-shadow:${active && !isClean ? `0 0 16px rgba(${brandRgb},0.7)` : 'none'};flex:0 0 auto;"></span>
-                    <span style="font-size:13px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:${active ? brandColor : mutedText};white-space:nowrap;">${escapeHtml(label)}</span>
+                    <span style="font-size:12px;font-weight:800;letter-spacing:0;text-transform:uppercase;color:${active ? brandColor : mutedText};white-space:nowrap;">${escapeHtml(label)}</span>
                 </div>
             `;
         }).join('');
@@ -1499,7 +1624,7 @@ export async function captureBrandedChamberShare(target, details = {}) {
         const smallStats = stats.slice(2, 4).map(stat => `
             <div style="padding:18px;border:1px solid ${panelBorder};border-radius:12px;background:${isClean ? 'rgba(255,255,255,0.76)' : 'rgba(255,255,255,0.045)'};">
                 <div style="font-size:12px;font-weight:850;letter-spacing:1.8px;text-transform:uppercase;color:${mutedText};margin-bottom:9px;">${escapeHtml(stat.label)}</div>
-                <div style="font-size:${String(stat.value || '').length > 18 ? '23px' : '30px'};line-height:1.08;font-weight:900;color:${stat.tone === 'risk' ? '#ff6b7a' : brandColor};overflow-wrap:anywhere;">${escapeHtml(stat.value)}</div>
+                <div style="font-size:${String(stat.value || '').length > 12 ? '23px' : '30px'};line-height:1.08;font-weight:900;color:${stat.tone === 'risk' ? '#ff6b7a' : brandColor};overflow-wrap:anywhere;">${escapeHtml(stat.value)}</div>
             </div>
         `).join('');
 
@@ -1508,8 +1633,8 @@ export async function captureBrandedChamberShare(target, details = {}) {
                 <div style="font-size:13px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:${softText};">Live Vote Room</div>
                 <div style="font-size:13px;color:${mutedText};">Chamber signal card</div>
             </div>
-            <div style="height:496px;border:1px solid ${panelBorder};border-radius:14px;background:${panelBg};box-shadow:${isClean ? '0 20px 54px rgba(17,24,39,0.10)' : `0 24px 64px rgba(0,0,0,0.32), inset 0 0 36px rgba(${brandRgb},0.035)`};overflow:hidden;padding:24px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;">
-                <div style="display:grid;grid-template-columns:repeat(5, minmax(0, 1fr));gap:10px;padding:14px 16px;border:1px solid ${panelBorder};border-radius:12px;background:${isClean ? 'rgba(255,255,255,0.68)' : 'rgba(0,0,0,0.16)'};">
+            <div style="height:490px;border:1px solid ${panelBorder};border-radius:14px;background:${panelBg};box-shadow:${isClean ? '0 20px 54px rgba(17,24,39,0.10)' : `0 24px 64px rgba(0,0,0,0.32), inset 0 0 36px rgba(${brandRgb},0.035)`};overflow:hidden;padding:24px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;">
+                <div style="display:grid;grid-template-columns:repeat(5, auto);justify-content:space-between;gap:10px;padding:14px 16px;border:1px solid ${panelBorder};border-radius:12px;background:${isClean ? 'rgba(255,255,255,0.68)' : 'rgba(0,0,0,0.16)'};">
                     ${stageRail}
                 </div>
                 <div style="display:grid;grid-template-columns:1fr;gap:14px;">
@@ -1524,7 +1649,7 @@ export async function captureBrandedChamberShare(target, details = {}) {
         content.appendChild(left);
         content.appendChild(right);
         wrapper.appendChild(content);
-        appendCardSeal(wrapper);
+        appendFramedCardSeal(wrapper);
         document.body.appendChild(wrapper);
 
         restoreSpacing = await fixWordSpacing(wrapper);
@@ -1675,7 +1800,7 @@ export async function captureNetworkMomentShare(moment = {}) {
         content.style.cssText = `
             position:relative;z-index:1;width:100%;height:100%;box-sizing:border-box;
             display:grid;grid-template-columns:430px minmax(0,1fr);gap:42px;
-            padding:48px 58px 46px;
+            padding:48px 58px 64px;
         `;
 
         const left = document.createElement('section');
@@ -1712,7 +1837,7 @@ export async function captureNetworkMomentShare(moment = {}) {
         content.appendChild(left);
         content.appendChild(right);
         wrapper.appendChild(content);
-        appendCardSeal(wrapper);
+        appendFramedCardSeal(wrapper);
         document.body.appendChild(wrapper);
 
         restoreSpacing = await fixWordSpacing(wrapper);
@@ -2847,7 +2972,7 @@ export async function captureHistoricalData() {
             height: fullHeight,
             windowHeight: fullHeight,
             width: fullWidth,
-            windowWidth: fullWidth
+            windowWidth: window.innerWidth
         });
 
         restoreSpacing();

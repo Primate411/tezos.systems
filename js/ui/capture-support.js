@@ -9,7 +9,12 @@
  *   them, depending on scale. Shadows are removed.
  * - It copies ::before and ::after with the pixel sizes they had in the live
  *   page, then lays the clone out at another width. Their stylesheet sizes are
- *   restored so they follow the element they decorate.
+ *   restored so they follow the element they decorate. SVGs get theirs back too.
+ * - It paints the contents of closed <details> and numbers their summaries.
+ *   Both are removed.
+ * - It paints entrance animations wherever they are in the clone, where they
+ *   have only just restarted. They are finished first.
+ * - It misplaces dropdown arrows. An image has no use for them, so they go.
  */
 
 const MODERN_COLOR_RE = /(?<![\w-])(?:color-mix|color|oklab|oklch|lab|lch)\(/i;
@@ -31,6 +36,7 @@ const CAPTURE_COLOR_PROPERTIES = [
 
 const PSEUDO_TAG = 'html2canvaspseudoelement';
 const PSEUDO_BEFORE_CLASS = '___html2canvas___pseudoelement_before';
+const SVG_SIZE_PROPERTIES = ['width', 'height', 'inline-size', 'block-size'];
 const PSEUDO_GEOMETRY_PROPERTIES = ['width', 'height', 'top', 'right', 'bottom', 'left'];
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
@@ -133,7 +139,43 @@ function prepareCaptureClone(clonedDocument, clonedElement) {
     });
 }
 
-/** Prepare the clone for every html2canvas caller, after any onclone of its own. */
+/**
+ * html2canvas inlines every computed style on an SVG, which pins a fluid chart
+ * at its live-page pixel size. Give each one back the size its page wrote.
+ */
+function releaseSvgSizes(element, clonedElement) {
+    const sources = [...element.querySelectorAll('svg')];
+    const clones = [...clonedElement.querySelectorAll('svg')];
+    if (sources.length !== clones.length) return;
+    clones.forEach((clone, index) => SVG_SIZE_PROPERTIES.forEach((property) => {
+        const { style } = sources[index];
+        clone.style.setProperty(property, style.getPropertyValue(property), style.getPropertyPriority(property));
+    }));
+}
+
+/**
+ * html2canvas paints what a closed <details> hides, on top of whatever follows
+ * it, and numbers each summary as if it were a list item.
+ */
+function settleDetails(clonedElement) {
+    clonedElement.querySelectorAll('summary').forEach((node) => node.style.setProperty('list-style', 'none', 'important'));
+    clonedElement.querySelectorAll('details:not([open]) > :not(summary)').forEach((node) => node.remove());
+}
+
+/** The dropdown arrow is a background placed with calc(), which html2canvas puts mid-field. */
+function removeSelectArrows(clonedElement) {
+    clonedElement.querySelectorAll('select').forEach((node) => node.style.setProperty('background-image', 'none', 'important'));
+}
+
+/** Entrance animations start over in the clone, which can catch a whole room still transparent. */
+function settleAnimations(clonedDocument) {
+    clonedDocument.getAnimations().forEach((animation) => {
+        if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
+        else animation.cancel();
+    });
+}
+
+/** Prepare the clone for every html2canvas caller, around any onclone of its own. */
 export function installCaptureSupport() {
     const render = window.html2canvas;
     if (typeof render !== 'function' || render.isCaptureReady) return;
@@ -141,6 +183,10 @@ export function installCaptureSupport() {
     const renderPreparedClone = (element, options = {}) => render(element, {
         ...options,
         onclone: async (clonedDocument, clonedElement) => {
+            releaseSvgSizes(element, clonedElement);
+            settleDetails(clonedElement);
+            removeSelectArrows(clonedElement);
+            settleAnimations(clonedDocument);
             await options.onclone?.(clonedDocument, clonedElement);
             prepareCaptureClone(clonedDocument, clonedElement);
         }

@@ -5625,7 +5625,7 @@ async function shareNakamotoCoefficient(nakamoto = {}, button = null) {
                     <div style="color:#4dd4ff;font-family:Orbitron,sans-serif;font-size:25px;font-weight:900;">TEZOS SYSTEMS</div>
                     <div style="width:210px;height:1px;margin:14px 0 28px;background:#4dd4ff;opacity:.7;"></div>
                     <div style="color:rgba(220,235,249,.48);font-size:12px;font-weight:850;text-transform:uppercase;">Network Health · Current cycle</div>
-                    <h1 style="margin:11px 0 16px;color:#f7fbff;font-size:48px;line-height:1.02;">Nakamoto<br>Coefficients</h1>
+                    <h1 style="margin:11px 0 16px;color:#f7fbff !important;font-size:48px;line-height:1.02;">Nakamoto<br>Coefficients</h1>
                     <p style="margin:0;color:rgba(220,235,249,.66);font-size:18px;line-height:1.42;">How many of the largest delegate addresses cross Tezos consensus-power boundaries?</p>
                     <div style="margin-top:auto;color:rgba(220,235,249,.48);font-size:14px;line-height:1.45;">${escapeHtml(liveStatus)}<br><span style="color:#4dd4ff;font-weight:850;">tezos.systems/health/</span></div>
                 </section>

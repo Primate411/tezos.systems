@@ -665,9 +665,14 @@ Stamping gotchas:
 - `js/ui/capture-support.js`: installed by `loadHtml2Canvas()` for every capture.
   Converts modern CSS colors html2canvas 1.4.1 cannot parse and drops shadows it
   paints as solid bands, and restores the stylesheet geometry of `::before` and
-  `::after`, which the library freezes at live-page pixels. All in the clone only.
-  Never call html2canvas without it; the real-library `share-actions` section
-  capture guards all three.
+  `::after` and SVG sizes, which the library freezes at live-page pixels. Also
+  finishes entrance animations and drops closed `<details>` content. All in the
+  clone only. Never call html2canvas without it.
+- Share images are guarded by the real library in `share-actions` and the three
+  `share-library-*` suites; every other suite stubs it. Chamber cards are fitted
+  inside the clone by `fitChamberSharePanel()`; its scale must stay on the
+  `.chamber-share-fit` wrapper because the library clips a scaled element at its
+  unscaled size. Give share headings `!important` colors: Clean overrides `h1`.
 - `js/ui/gauge.js`: Stake-O-Meter canvas gauge.
 - `js/ui/title.js`: dynamic rotating page title.
 - `js/effects/matrix-effects.js`: Matrix rain.

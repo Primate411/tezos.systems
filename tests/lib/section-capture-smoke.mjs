@@ -130,7 +130,7 @@ export async function smokeSectionCapture(browser, baseUrl, {
       assert(cardClone.modernColors === 0 && cardClone.shadows === 0, `${label}: single card clone kept unsupported styles: ${JSON.stringify({ modern: cardClone.modernColors, shadows: cardClone.shadows })}`);
       assert(cardClone.clippedText.length === 0, `${label}: single card cuts off text: ${cardClone.clippedText.join('; ')}`);
       const cardImage = await readImage();
-      assert(cardImage.width === 1200 && cardImage.height === 630, `${label}: single card should stay 1200x630, saw ${JSON.stringify(cardImage)}`);
+      assert(cardImage.width === 1200 * scale && cardImage.height === 630 * scale, `${label}: single card should stay 1200x630 at ${scale}x, saw ${JSON.stringify(cardImage)}`);
     }
 
     await context.close();

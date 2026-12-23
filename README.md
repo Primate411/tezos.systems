@@ -2500,7 +2500,11 @@ remain retryable, and first actions are retained while their dependencies load.
 Every capture goes through `loadHtml2Canvas()`, where `js/ui/capture-support.js`
 adapts the cloned document to html2canvas 1.4.1: it rewrites `color-mix()` and
 other modern colors as `rgba()`, removes box shadows the library misdraws, and
-returns `::before`/`::after` to their stylesheet sizes at the capture width.
+returns `::before`/`::after` and SVGs to their authored sizes at the capture
+width. It also finishes entrance animations and drops closed `<details>` content,
+which the library would otherwise paint half transparent or over its neighbors.
+Chamber entry cards try several layouts in that clone and keep the one that shows
+the most content once the whole card is scaled into the share panel.
 
 `tests/lib/static-test-catalog.mjs` declares the standard static gate once.
 `npm run test:static` executes that catalog and `npm run test:static:list` lists it;
@@ -2892,6 +2896,11 @@ Selected checks from the full browser catalog
 - `feature-workflows-desktop` and `feature-workflows-mobile` (independent
   desktop feature-map and mobile lifecycle failure domains)
 - `share-actions` (covers share modal copy, editable X post text, optional handle persistence, download, native share, Network Moment image cards, and mobile photo fallback buttons)
+- `share-library-cards`, `share-library-features`, and `share-library-clean` (run
+  the real html2canvas for every launcher card, My Tezos, rewards, streak,
+  calculator, Baker Report, Nakamoto, network moment, L1 vote, and Cycle History
+  image, in Valley on desktop and phone and in Clean on a phone; fail on blank,
+  cut-off, overprinted, or invisible content)
 - `info-modals`
 - `cycle-history-chamber` (covers direct range/metric routes, focused charts,
   close lifecycle, focus restoration, and collision-free mobile controls)

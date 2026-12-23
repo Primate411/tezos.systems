@@ -355,11 +355,19 @@ function cycleColor(r) {
 // ─── Share / PNG Export ─────────────────────────────────────────────────────
 
 async function shareLifetimeCard(card) {
-  if (typeof html2canvas === 'undefined') {
-    alert('html2canvas not loaded — cannot export image.');
-    return;
-  }
-  const canvas = await html2canvas(card, { backgroundColor: null, scale: 2 });
+  const { loadHtml2Canvas } = await import('../ui/share.js');
+  await loadHtml2Canvas();
+  const canvas = await window.html2canvas(card, {
+    backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg-primary').trim() || '#0a0a0f',
+    scale: 2,
+    onclone: (_, clonedCard) => {
+      clonedCard.querySelector('.rt-card-actions')?.remove();
+      // The grid stretches the card to its tallest neighbour.
+      clonedCard.style.alignSelf = 'start';
+      clonedCard.style.height = 'auto';
+      clonedCard.style.minHeight = '0';
+    }
+  });
   const link = document.createElement('a');
   link.download = 'tezos-lifetime-rewards.png';
   link.href = canvas.toDataURL('image/png');
@@ -820,7 +828,7 @@ export async function initRewardsTracker(stats, xtzPrice, options = {}) {
 
   const lifetimeCard = document.getElementById('rt-lifetime-card');
   const shareButton = document.getElementById('rt-share-btn');
-  if (shareButton) shareButton.onclick = () => shareLifetimeCard(lifetimeCard);
+  if (shareButton) shareButton.onclick = () => shareLifetimeCard(lifetimeCard).catch((error) => console.error('Rewards export failed:', error));
 
   startCountdown(stats);
 

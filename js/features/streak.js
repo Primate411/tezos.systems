@@ -98,7 +98,7 @@ async function shareStreakSignal(count, moment, button) {
         card = document.createElement('div');
         card.style.cssText = `
             position:fixed;left:-9999px;top:-9999px;width:680px;min-height:420px;
-            display:flex;flex-direction:column;gap:24px;padding:34px;
+            display:flex;flex-direction:column;gap:24px;padding:34px 34px 56px;
             color:#f7fbff;background:#0a0e1a;border:1px solid rgba(0,255,136,0.18);
             border-radius:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
             box-shadow:0 22px 80px rgba(0,0,0,0.34);box-sizing:border-box;overflow:hidden;

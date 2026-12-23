@@ -13,7 +13,7 @@
  */
 (function () {
     var DEFAULT = 'valley';
-    var THEME_CSS_VERSION = '725';
+    var THEME_CSS_VERSION = '726';
     var VALID = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
     var THEME_FONTS = {
         aurora: ['Chakra+Petch:wght@400;600;700'],
