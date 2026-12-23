@@ -1919,7 +1919,9 @@ export function createShellStaticChecks({
     if (chainHeartbeatUpdateBlock.includes('stack.innerHTML')) {
       fail('Live Head background updates must not replace the full live stack');
     }
-    if (!chainHeartbeatActivityBlock.includes('Promise.allSettled')
+    if (!chainHeartbeatActivityBlock.includes('Promise.all([preview, votes, rpc])')
+        || !chainHeartbeatActivityBlock.includes('return Array.isArray(rows) ? rows : null')
+        || !chainHeartbeatActivityBlock.includes('fetchHeartbeatGasLimit().catch(() => null)')
         || !chainHeartbeatActivityBlock.includes('story?.complete === true && gas?.complete === true')
         || !health.includes('/operations/ballots?${query}')
         || !health.includes('/operations/proposals?${query}')
@@ -2075,16 +2077,21 @@ export function createShellStaticChecks({
     }
     const heartbeatBaseCacheIndex = chainHeartbeatActivityBlock.indexOf('heartbeatActivityCache.set(level, activity)');
     const heartbeatEnrichmentIndex = chainHeartbeatActivityBlock.indexOf('const needsDelegationEnrichment');
-    const heartbeatEnrichmentBlock = chainHeartbeatActivityBlock.match(/const enrichmentPromise = Promise\.allSettled\([\s\S]*?heartbeatActivityEnrichmentInFlight\.set\(level, enrichmentPromise\);/)?.[0] || '';
+    const heartbeatEnrichmentBlock = chainHeartbeatActivityBlock.match(/async function enrichHeartbeatActivity[\s\S]*?\n\}/)?.[0] || '';
     if (!health.includes('const heartbeatActivityEnrichmentInFlight = new Map()')
         || !(heartbeatBaseCacheIndex >= 0 && heartbeatEnrichmentIndex > heartbeatBaseCacheIndex)
-        || !chainHeartbeatActivityBlock.includes('delegationRows: []')
-        || !chainHeartbeatActivityBlock.includes('originationRows: []')
+        || !chainHeartbeatActivityBlock.includes('delegationRows = []')
+        || !chainHeartbeatActivityBlock.includes('originationRows = []')
         || !chainHeartbeatActivityBlock.includes('heartbeatActivityCache.get(level) !== activity')
         || !heartbeatEnrichmentBlock.includes('/operations/delegations?level=${level}')
         || !heartbeatEnrichmentBlock.includes('/operations/originations?level=${level}')
+        || !heartbeatEnrichmentBlock.includes('heartbeatActivityEnrichmentInFlight.get(level) || Promise.all(')
+        || !heartbeatEnrichmentBlock.includes('heartbeatActivityEnrichmentInFlight.set(level, enrichmentPromise)')
+        || !chainHeartbeatActivityBlock.includes("fetchJson(url, 1, { priority: 'enrichment' })")
         || heartbeatEnrichmentBlock.includes("priority: 'interactive'")
-        || !heartbeatEnrichmentBlock.includes('updateBlockTicker(heartbeatData, { supplemental: true })')) {
+        || !heartbeatEnrichmentBlock.includes('scheduleHeartbeatPaint(level, { activity: true })')
+        || !health.includes('updateBlockTicker(heartbeatData, { supplemental: true, error })')
+        || !health.includes('liveHeadReadingPaused() && liveHeadPendingUpdate')) {
       fail('Optional delegation and origination enrichment must yield to explicit user work, leave the complete base receipt available first, and reconcile only the matching cached block');
     }
     for (const bannedLiveHeadCopy of ['Syncing latest head block', 'Waiting for recent block receipts', 'Receipts syncing', 'Preparing block stories']) {

@@ -11,7 +11,7 @@ import { readDashboardContinuity, subscribeDashboardContinuity } from '../core/c
 import { classifyOctezVersion, fetchOctezVersions, octezVersionsFallback } from '../core/octez-versions.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { escapeHtml, formatFreshnessStamp, refreshDataFreshnessStates, setDataFreshnessState } from '../core/utils.js';
-import { fetchCycleInfo, fetchHeroStats, fetchWithRetry } from '../core/api.js';
+import { fetchCycleInfo, fetchHeroStats, fetchProtocolConstants, fetchWithRetry } from '../core/api.js';
 import { readSavedMyTezosEntries } from '../core/wallet.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
@@ -148,6 +148,10 @@ let heartbeatNextRightInFlight = null;
 const heartbeatActivityInFlight = new Map();
 const heartbeatActivityEnrichmentInFlight = new Map();
 const heartbeatActivityCache = new Map();
+const queueHeartbeatIndex = createHeartbeatQueue();
+const queueHeartbeatRpc = createHeartbeatQueue();
+let heartbeatPaintFrame = null;
+let heartbeatRowSignatures = new Map();
 let heartbeatL1VotingCoverage = null;
 let heartbeatL1VotingInFlight = null;
 const liveHeadMissedStateCache = new Map();
@@ -2336,8 +2340,7 @@ function liveHeadGasState(activity) {
     if (!story) return { state: 'loading', signature: 'gas:loading' };
     if (story.quiet === true) return { state: 'quiet', signature: 'gas:quiet' };
 
-    const gasUsed = Number(activity?.gasUsed);
-    const gasLimit = Number(activity?.gasLimit);
+    const { gasUsed, gasLimit } = activity;
     if (!Number.isFinite(gasUsed) || gasUsed < 0 || !Number.isFinite(gasLimit) || gasLimit <= 0) {
         return { state: 'unavailable', signature: 'gas:unavailable' };
     }
@@ -2494,7 +2497,7 @@ function smoothlyShiftLiveHeadRows(stack, previousTops, { suppressMotion = false
     });
 }
 
-function updateLiveHeadRows(stack, data, { suppressMotion = false } = {}) {
+function updateLiveHeadRows(stack, data, { suppressMotion = false, changedLevels = null } = {}) {
     const nextBlocks = visibleLiveHeadBlocks(data);
     const existingRows = [...stack.querySelectorAll('.live-head-row[data-health-level]')];
     const visibleExistingRows = existingRows.filter((row) => (
@@ -2557,6 +2560,7 @@ function updateLiveHeadRows(stack, data, { suppressMotion = false } = {}) {
             if (!nextLevels.has(row.dataset.healthLevel)) row.remove();
         });
         for (const block of nextBlocks) {
+            if (changedLevels && !changedLevels.has(block.level)) continue;
             const row = stack.querySelector(`.live-head-row[data-health-level="${Number(block.level) || 0}"]`);
             if (!row || freshBlocks.includes(block)) continue;
             quietlySyncElement(row, renderLiveHeadRow(
@@ -2947,183 +2951,242 @@ function managerOperationKindIs(rows, kind) {
     return Array.isArray(rows) && rows.some((row) => String(row?.kind || '') === kind);
 }
 
-async function fetchHeartbeatActivity(level, { block = null, l1VotingCoverage = heartbeatL1VotingCoverage } = {}) {
-    if (!Number.isFinite(level) || level <= 0) return null;
-    const cached = heartbeatActivityCache.get(level);
-    if (cached && (cached.complete || Date.now() - cached.updatedAt < LIVE_REFRESH_INTERVAL)) return cached;
-    if (heartbeatActivityInFlight.has(level)) return heartbeatActivityInFlight.get(level);
+function recentBlockForLevel(level) {
+    if (!document.getElementById('network-health-modal')?.classList.contains('active')) return null;
+    const count = liveHeadExpanded ? expandedChamberBlockLimit() : compactChamberBlockLimit();
+    return recentBlockSupplementBlocks.slice(0, count).find((row) => Number(row.level) === level);
+}
 
-    const txFields = 'id,hash,timestamp,amount,sender,target,parameter,internal';
-    const stakingFields = 'id,hash,timestamp,action,amount,staker,baker';
-    const tokenTransferFields = 'id,token.id as tokenId,token.contract as contract,token.standard as standard,token.metadata.symbol as symbol,token.metadata.name as name,token.metadata.artifactUri as artifactUri,from,to,amount,transactionId';
-    const requests = [
-        fetchJson(`${TZKT}/operations/transactions?level=${level}&status=applied&select=${txFields}&limit=${HEARTBEAT_ACTIVITY_LIMIT}`, 1, { priority: 'enrichment' }),
-        fetchJson(`${TZKT}/operations/staking?level=${level}&status=applied&select=${stakingFields}&limit=${HEARTBEAT_STAKING_LIMIT}`, 1, { priority: 'enrichment' }),
-        fetchHeartbeatGas(level),
-        fetchJson(`${TZKT}/tokens/transfers?level=${level}&select=${encodeURIComponent(tokenTransferFields)}&limit=${HEARTBEAT_TOKEN_TRANSFER_LIMIT}`, 1, { priority: 'enrichment' })
-    ];
-    const promise = Promise.all([loadHeartbeatStoryCatalog(), Promise.allSettled(requests)])
-        .then(([catalog, [transactionsResult, stakingResult, gasResult, tokenTransfersResult]]) => {
-            const transactions = transactionsResult.status === 'fulfilled' && Array.isArray(transactionsResult.value)
-                ? transactionsResult.value
-                : null;
-            const stakingRows = stakingResult.status === 'fulfilled' && Array.isArray(stakingResult.value)
-                ? stakingResult.value
-                : null;
-            const gas = gasResult.status === 'fulfilled' ? gasResult.value : null;
-            const tokenTransfers = tokenTransfersResult.status === 'fulfilled' && Array.isArray(tokenTransfersResult.value)
-                ? tokenTransfersResult.value
-                : null;
-            const managerOperations = Array.isArray(gas?.managerOperations) ? gas.managerOperations : null;
-            const evidenceRows = Array.isArray(gas?.evidenceRows) ? gas.evidenceRows : null;
-            const l1VotingRows = heartbeatL1VotingCoverageIncludes(l1VotingCoverage, level, level)
-                ? (l1VotingCoverage.byLevel.get(level) || [])
-                : null;
-            const l2VotingRows = transactions?.filter(isEtherlinkGovernanceActivity) || null;
-            const resolvedBlock = block
-                || heartbeatData?.blocks?.find((row) => Number(row?.level) === level)
-                || recentBlockSupplementBlocks.find((row) => Number(row?.level) === level)
-                || null;
-            const milestoneRows = heartbeatMilestoneRows(resolvedBlock, l1VotingCoverage);
-            const largestTransfer = transactions?.reduce((largest, row) => (
-                Number(row?.amount) > Number(largest?.amount || 0) ? row : largest
-            ), null) || null;
-            const transactionsClipped = Boolean(transactions && transactions.length >= HEARTBEAT_ACTIVITY_LIMIT);
-            const stakingClipped = Boolean(stakingRows && stakingRows.length >= HEARTBEAT_STAKING_LIMIT);
-            const tokenTransfersClipped = Boolean(tokenTransfers && tokenTransfers.length >= HEARTBEAT_TOKEN_TRANSFER_LIMIT);
-            const l1VotingClipped = l1VotingCoverage?.clipped === true;
-            const story = classifyBlockStory({
-                transactions,
-                stakingRows,
-                l1VotingRows,
-                l2VotingRows,
-                tokenTransfers,
-                managerOperations,
-                evidenceRows,
-                milestoneRows,
-                delegationRows: [],
-                originationRows: [],
-                catalog,
-                transactionsClipped,
-                stakingClipped,
-                l1VotingClipped,
-                l2VotingClipped: transactionsClipped,
-                tokenTransfersClipped,
-                maxFragments: LIVE_HEAD_ACTIVITY_TYPES.length + 3
+function heartbeatRowVisible(level) {
+    return visibleLiveHeadBlocks(heartbeatData).some((row) => Number(row.level) === level);
+}
+
+function heartbeatReceiptNeeded(level) {
+    return document.visibilityState === 'visible' && (heartbeatRowVisible(level) || recentBlockForLevel(level));
+}
+
+// Keep the indexer and node independent. Each may work on two blocks at a
+// time, so expanding to 25 rows doesn't dispatch 75 reads to either source
+// at once. New heads jump ahead of older work that hasn't started yet.
+function createHeartbeatQueue() {
+    const pending = [];
+    let active = 0;
+    function drain() {
+        while (active < 2 && pending.length) {
+            const { level, read, resolve, reject } = pending.pop();
+            if (!heartbeatReceiptNeeded(level)) {
+                resolve(null);
+                continue;
+            }
+            active++;
+            read().then(resolve, reject).finally(() => {
+                active--;
+                drain();
             });
-            const activity = {
-                level,
-                txCount: transactions ? transactions.length : null,
-                contractCalls: transactions ? transactions.filter((row) => row?.parameter != null).length : null,
-                stakingCount: stakingRows ? stakingRows.length : null,
-                stakingRows: stakingRows || [],
-                tokenTransfers: tokenTransfers || [],
-                largestTransfer,
-                actorAddresses: collectHeartbeatActorAddresses(
-                    transactions,
-                    stakingRows,
-                    tokenTransfers,
-                    l1VotingRows,
-                    managerOperations,
-                    evidenceRows,
-                    [],
-                    []
-                ),
-                actorCoverageComplete: transactions !== null
-                    && stakingRows !== null
-                    && l1VotingRows !== null
-                    && tokenTransfers !== null
-                    && managerOperations !== null
-                    && evidenceRows !== null
-                    && !transactionsClipped
-                    && !stakingClipped
-                    && !tokenTransfersClipped
-                    && !l1VotingClipped,
-                gasUsed: Number.isFinite(gas?.gasUsed) ? gas.gasUsed : null,
-                gasLimit: Number.isFinite(gas?.gasLimit) ? gas.gasLimit : null,
-                capacity: gas?.capacity || null,
-                capacityProtocol: gas?.capacityProtocol || null,
-                story,
-                complete: story?.complete === true && gas?.complete === true,
-                updatedAt: Date.now()
-            };
+        }
+    }
+    return (level, read) => new Promise((resolve, reject) => {
+        pending.push({ level, read, resolve, reject });
+        pending.sort((a, b) => a.level - b.level);
+        drain();
+    });
+}
+
+// Paint the current window, even when the requested block has moved down a
+// row. An inspector catch-up already queued will read the latest cache itself.
+function scheduleHeartbeatPaint(level, { activity = false } = {}) {
+    if (document.visibilityState !== 'visible') return;
+    const recentBlock = activity && recentBlockForLevel(level);
+    if (recentBlock) updateRecentBlockReceipt(recentBlock);
+    if (heartbeatPaintFrame !== null || !heartbeatRowVisible(level)) return;
+    heartbeatPaintFrame = requestAnimationFrame(() => {
+        heartbeatPaintFrame = null;
+        if (!heartbeatData || (liveHeadReadingPaused() && liveHeadPendingUpdate)) return;
+        const error = document.getElementById('live-head')?.dataset.feedState === 'stale';
+        updateBlockTicker(heartbeatData, { supplemental: true, error });
+    });
+}
+
+async function fetchHeartbeatActivity(block, getVotingCoverage, retained = null) {
+    const level = Number(block.level);
+    if (!Number.isFinite(level) || level <= 0) return null;
+    if (heartbeatActivityInFlight.has(level)) return heartbeatActivityInFlight.get(level);
+    const cached = heartbeatActivityCache.get(level);
+    if (cached && (!cached.retry || Date.now() - cached.updatedAt < LIVE_REFRESH_INTERVAL)) return cached;
+
+    // A failed source must not force successful, level-specific reads back
+    // through the network. Only incomplete receipts retain their retry inputs.
+    const inputs = retained || cached?.retry || {};
+    const indexed = queueHeartbeatIndex(level, async () => {
+        const txFields = 'id,hash,timestamp,amount,sender,target,parameter,internal';
+        const stakingFields = 'id,hash,timestamp,action,amount,staker,baker';
+        const tokenTransferFields = 'id,token.id as tokenId,token.contract as contract,token.standard as standard,token.metadata.symbol as symbol,token.metadata.name as name,token.metadata.artifactUri as artifactUri,from,to,amount,transactionId';
+        [inputs.transactions, inputs.stakingRows, inputs.tokenTransfers] = await Promise.all([
+            inputs.transactions ?? fetchHeartbeatRows(`${TZKT}/operations/transactions?level=${level}&status=applied&select=${txFields}&limit=${HEARTBEAT_ACTIVITY_LIMIT}`),
+            inputs.stakingRows ?? fetchHeartbeatRows(`${TZKT}/operations/staking?level=${level}&status=applied&select=${stakingFields}&limit=${HEARTBEAT_STAKING_LIMIT}`),
+            inputs.tokenTransfers ?? fetchHeartbeatRows(`${TZKT}/tokens/transfers?level=${level}&select=${encodeURIComponent(tokenTransferFields)}&limit=${HEARTBEAT_TOKEN_TRANSFER_LIMIT}`)
+        ]);
+        return inputs;
+    });
+    let gas = null;
+    const rpc = queueHeartbeatRpc(level, () => fetchHeartbeatGas(level, inputs)).then(result => {
+        gas = result;
+    });
+    const votes = Promise.resolve(inputs.coverage ?? getVotingCoverage()).then(coverage => {
+        if (heartbeatL1VotingCoverageIncludes(coverage, level, level)) inputs.coverage = coverage;
+    });
+    const preview = Promise.all([loadHeartbeatStoryCatalog(), indexed]).then(([catalog, rows]) => {
+        // Classify transactions and token transfers together so artworks
+        // aren't counted twice. Missing votes and manager operations remain
+        // unknown, so this first pass can never label an empty block Quiet.
+        if (rows && (!gas || !inputs.coverage) && !cached) {
+            const activity = buildHeartbeatActivity(block, catalog, rows, gas);
+            // A depth change can drop a queued RPC. Keep even empty reads
+            // for immediate reuse on return, but only paint verified activity.
+            activity.updatedAt = 0;
             heartbeatActivityCache.set(level, activity);
             trimHeartbeatActivityCache();
-
-            const needsDelegationEnrichment = managerOperationKindIs(managerOperations, 'delegation');
-            const needsOriginationEnrichment = managerOperationKindIs(managerOperations, 'origination');
-            if ((needsDelegationEnrichment || needsOriginationEnrichment)
-                && !heartbeatActivityEnrichmentInFlight.has(level)) {
-                const enrichmentPromise = Promise.allSettled([
-                    needsDelegationEnrichment
-                        ? fetchJson(`${TZKT}/operations/delegations?level=${level}&status=applied&select=id,hash,timestamp,sender,prevDelegate,newDelegate&limit=${HEARTBEAT_MANAGER_ENRICHMENT_LIMIT}`, 1)
-                        : Promise.resolve([]),
-                    needsOriginationEnrichment
-                        ? fetchJson(`${TZKT}/operations/originations?level=${level}&status=applied&select=id,hash,timestamp,sender,initiator,originatedContract&limit=${HEARTBEAT_MANAGER_ENRICHMENT_LIMIT}`, 1)
-                        : Promise.resolve([])
-                ]).then(([delegationResult, originationResult]) => {
-                    if (heartbeatActivityCache.get(level) !== activity) return;
-                    const delegationRows = delegationResult.status === 'fulfilled' && Array.isArray(delegationResult.value)
-                        ? delegationResult.value
-                        : [];
-                    const originationRows = originationResult.status === 'fulfilled' && Array.isArray(originationResult.value)
-                        ? originationResult.value
-                        : [];
-                    if (!delegationRows.length && !originationRows.length) return;
-                    const enrichedStory = classifyBlockStory({
-                        transactions,
-                        stakingRows,
-                        l1VotingRows,
-                        l2VotingRows,
-                        tokenTransfers,
-                        managerOperations,
-                        evidenceRows,
-                        milestoneRows,
-                        delegationRows,
-                        originationRows,
-                        catalog,
-                        transactionsClipped,
-                        stakingClipped,
-                        l1VotingClipped,
-                        l2VotingClipped: transactionsClipped,
-                        tokenTransfersClipped,
-                        maxFragments: LIVE_HEAD_ACTIVITY_TYPES.length + 3
-                    });
-                    const enrichedActivity = {
-                        ...activity,
-                        actorAddresses: collectHeartbeatActorAddresses(
-                            transactions,
-                            stakingRows,
-                            tokenTransfers,
-                            l1VotingRows,
-                            managerOperations,
-                            evidenceRows,
-                            delegationRows,
-                            originationRows
-                        ),
-                        story: enrichedStory,
-                        complete: enrichedStory?.complete === true && gas?.complete === true
-                    };
-                    heartbeatActivityCache.set(level, enrichedActivity);
-                    if (heartbeatData?.blocks?.some((row) => Number(row?.level) === level)) {
-                        updateBlockTicker(heartbeatData, { supplemental: true });
-                    }
-                    const recentBlock = recentBlockSupplementBlocks.find((row) => Number(row?.level) === level);
-                    if (recentBlock) updateRecentBlockReceipt(recentBlock);
-                }).finally(() => {
-                    if (heartbeatActivityEnrichmentInFlight.get(level) === enrichmentPromise) {
-                        heartbeatActivityEnrichmentInFlight.delete(level);
-                    }
-                });
-                heartbeatActivityEnrichmentInFlight.set(level, enrichmentPromise);
-            }
-            return activity;
-        })
-        .finally(() => {
-            if (heartbeatActivityInFlight.get(level) === promise) heartbeatActivityInFlight.delete(level);
-        });
+            if (activity.story) scheduleHeartbeatPaint(level, { activity: true });
+        }
+        return { catalog, rows };
+    });
+    const promise = Promise.all([preview, votes, rpc]).then(([{ catalog, rows }]) => {
+        if (!rows || !gas) {
+            // One queue skipped the row while the other was busy. If the
+            // reader reopened it in the meantime, resume only the missing work.
+            if (!heartbeatReceiptNeeded(level)) return null;
+            heartbeatActivityInFlight.delete(level);
+            return fetchHeartbeatActivity(block, getVotingCoverage, inputs);
+        }
+        const activity = buildHeartbeatActivity(block, catalog, rows, gas);
+        heartbeatActivityCache.set(level, activity);
+        trimHeartbeatActivityCache();
+        scheduleHeartbeatPaint(level, { activity: true });
+        enrichHeartbeatActivity(block, catalog, inputs, gas, activity);
+        return activity;
+    }).finally(() => {
+        if (heartbeatActivityInFlight.get(level) === promise) heartbeatActivityInFlight.delete(level);
+    });
     heartbeatActivityInFlight.set(level, promise);
     return promise;
+}
+
+async function fetchHeartbeatRows(url) {
+    const rows = await fetchJson(url, 1, { priority: 'enrichment' }).catch(() => null);
+    return Array.isArray(rows) ? rows : null;
+}
+
+function buildHeartbeatActivity(block, catalog, inputs, gas) {
+    const { transactions, stakingRows, tokenTransfers, coverage: l1VotingCoverage,
+        delegationRows = [], originationRows = [] } = inputs;
+    const level = Number(block.level);
+    const managerOperations = Array.isArray(gas?.managerOperations) ? gas.managerOperations : null;
+    const evidenceRows = Array.isArray(gas?.evidenceRows) ? gas.evidenceRows : null;
+    const l1VotingRows = heartbeatL1VotingCoverageIncludes(l1VotingCoverage, level, level)
+        ? (l1VotingCoverage.byLevel.get(level) || [])
+        : null;
+    const l2VotingRows = transactions?.filter(isEtherlinkGovernanceActivity) || null;
+    const milestoneRows = heartbeatMilestoneRows(block, l1VotingCoverage);
+    const largestTransfer = transactions?.reduce((largest, row) => (
+        Number(row?.amount) > Number(largest?.amount || 0) ? row : largest
+    ), null) || null;
+    const transactionsClipped = Boolean(transactions && transactions.length >= HEARTBEAT_ACTIVITY_LIMIT);
+    const stakingClipped = Boolean(stakingRows && stakingRows.length >= HEARTBEAT_STAKING_LIMIT);
+    const tokenTransfersClipped = Boolean(tokenTransfers && tokenTransfers.length >= HEARTBEAT_TOKEN_TRANSFER_LIMIT);
+    const l1VotingClipped = l1VotingCoverage?.clipped === true;
+    const story = classifyBlockStory({
+        transactions,
+        stakingRows,
+        l1VotingRows,
+        l2VotingRows,
+        tokenTransfers,
+        managerOperations,
+        evidenceRows,
+        milestoneRows,
+        delegationRows,
+        originationRows,
+        catalog,
+        transactionsClipped,
+        stakingClipped,
+        l1VotingClipped,
+        l2VotingClipped: transactionsClipped,
+        tokenTransfersClipped,
+        maxFragments: LIVE_HEAD_ACTIVITY_TYPES.length + 3
+    });
+    const activity = {
+        level,
+        txCount: transactions ? transactions.length : null,
+        contractCalls: transactions ? transactions.filter((row) => row?.parameter != null).length : null,
+        stakingCount: stakingRows ? stakingRows.length : null,
+        stakingRows: stakingRows || [],
+        tokenTransfers: tokenTransfers || [],
+        largestTransfer,
+        actorAddresses: collectHeartbeatActorAddresses(
+            transactions,
+            stakingRows,
+            tokenTransfers,
+            l1VotingRows,
+            managerOperations,
+            evidenceRows,
+            delegationRows,
+            originationRows
+        ),
+        actorCoverageComplete: transactions !== null
+            && stakingRows !== null
+            && l1VotingRows !== null
+            && tokenTransfers !== null
+            && managerOperations !== null
+            && evidenceRows !== null
+            && !transactionsClipped
+            && !stakingClipped
+            && !tokenTransfersClipped
+            && !l1VotingClipped,
+        gasUsed: Number.isFinite(gas?.gasUsed) ? gas.gasUsed : null,
+        gasLimit: Number.isFinite(gas?.gasLimit) ? gas.gasLimit : null,
+        capacity: gas?.capacity || null,
+        capacityProtocol: gas?.capacityProtocol || null,
+        story,
+        complete: story?.complete === true && gas?.complete === true,
+        updatedAt: Date.now()
+    };
+    // Repeating a clipped query cannot improve its lower bound. Only
+    // retain inputs for retries when a required source is actually missing.
+    if (!gas?.complete || !transactions || !stakingRows || !tokenTransfers || !l1VotingRows || !milestoneRows) {
+        activity.retry = inputs;
+    }
+    return activity;
+}
+
+async function enrichHeartbeatActivity(block, catalog, inputs, gas, activity) {
+    const { level } = activity;
+    const needsDelegationEnrichment = !inputs.delegationRows && managerOperationKindIs(gas.managerOperations, 'delegation');
+    const needsOriginationEnrichment = !inputs.originationRows && managerOperationKindIs(gas.managerOperations, 'origination');
+    if (!needsDelegationEnrichment && !needsOriginationEnrichment) return;
+
+    // A retry for an unrelated source can finish while these reads are
+    // outstanding. Share them and apply the result only to the latest receipt.
+    const enrichmentPromise = heartbeatActivityEnrichmentInFlight.get(level) || Promise.all([
+        needsDelegationEnrichment
+            ? fetchHeartbeatRows(`${TZKT}/operations/delegations?level=${level}&status=applied&select=id,hash,timestamp,sender,prevDelegate,newDelegate&limit=${HEARTBEAT_MANAGER_ENRICHMENT_LIMIT}`)
+            : null,
+        needsOriginationEnrichment
+            ? fetchHeartbeatRows(`${TZKT}/operations/originations?level=${level}&status=applied&select=id,hash,timestamp,sender,initiator,originatedContract&limit=${HEARTBEAT_MANAGER_ENRICHMENT_LIMIT}`)
+            : null
+    ]);
+    heartbeatActivityEnrichmentInFlight.set(level, enrichmentPromise);
+    try {
+        const [delegations, originations] = await enrichmentPromise;
+        if (heartbeatActivityCache.get(level) !== activity) return;
+        if (delegations) inputs.delegationRows = delegations;
+        if (originations) inputs.originationRows = originations;
+        if (!delegations?.length && !originations?.length) return;
+        heartbeatActivityCache.set(level, buildHeartbeatActivity(block, catalog, inputs, gas));
+        scheduleHeartbeatPaint(level, { activity: true });
+    } finally {
+        if (heartbeatActivityEnrichmentInFlight.get(level) === enrichmentPromise) {
+            heartbeatActivityEnrichmentInFlight.delete(level);
+        }
+    }
 }
 
 function consumedMilligas(result) {
@@ -3201,7 +3264,7 @@ async function fetchHeartbeatGasLimit() {
         return heartbeatGasLimitCache;
     }
     if (heartbeatGasLimitInFlight) return heartbeatGasLimitInFlight;
-    const promise = fetchJson(`${API_URLS.octez}/chains/main/blocks/head/context/constants`, 1, { priority: 'enrichment' })
+    const promise = fetchProtocolConstants()
         .then((constants) => {
             const limit = Number(constants?.hard_gas_limit_per_block);
             if (!Number.isFinite(limit) || limit <= 0) throw new Error('Current block gas limit is unavailable');
@@ -3216,30 +3279,23 @@ async function fetchHeartbeatGasLimit() {
     return promise;
 }
 
-async function fetchHeartbeatGas(level) {
-    const [managerResult, evidenceResult, gasLimitResult, metadataResult] = await Promise.allSettled([
-        fetchJson(`${API_URLS.octez}/chains/main/blocks/${encodeURIComponent(level)}/operations/3`, 1, { priority: 'enrichment' }),
-        fetchJson(`${API_URLS.octez}/chains/main/blocks/${encodeURIComponent(level)}/operations/2`, 1, { priority: 'enrichment' }),
-        fetchHeartbeatGasLimit(),
-        fetchJson(`${API_URLS.octez}/chains/main/blocks/${encodeURIComponent(level)}/metadata`, 1, { priority: 'enrichment' })
+async function fetchHeartbeatGas(level, inputs) {
+    const base = `${API_URLS.octez}/chains/main/blocks/${encodeURIComponent(level)}`;
+    const [groups, evidenceGroups, gasLimit, metadata] = await Promise.all([
+        inputs.groups ?? fetchHeartbeatRows(`${base}/operations/3`),
+        inputs.evidenceGroups ?? fetchHeartbeatRows(`${base}/operations/2`),
+        fetchHeartbeatGasLimit().catch(() => null),
+        inputs.metadata ?? fetchJson(`${base}/metadata`, 1, { priority: 'enrichment' }).catch(() => null)
     ]);
-    const groups = managerResult.status === 'fulfilled' && Array.isArray(managerResult.value)
-        ? managerResult.value
-        : null;
-    const evidenceGroups = evidenceResult.status === 'fulfilled' && Array.isArray(evidenceResult.value)
-        ? evidenceResult.value
-        : null;
-    const gasLimit = gasLimitResult.status === 'fulfilled' && Number.isFinite(Number(gasLimitResult.value))
-        ? Number(gasLimitResult.value)
-        : null;
+    Object.assign(inputs, { groups, evidenceGroups, metadata });
     return {
         gasUsed: groups ? sumManagerOperationMilligas(groups) / 1000 : null,
         gasLimit,
-        capacity: measureCapacityWorkloads(groups, metadataResult.status === 'fulfilled' ? metadataResult.value : null),
-        capacityProtocol: metadataResult.status === 'fulfilled' ? metadataResult.value?.protocol || null : null,
+        capacity: measureCapacityWorkloads(groups, metadata),
+        capacityProtocol: metadata?.protocol || null,
         managerOperations: groups ? flattenAppliedManagerOperations(groups) : null,
         evidenceRows: evidenceGroups ? flattenAppliedEvidenceOperations(evidenceGroups) : null,
-        complete: groups !== null && evidenceGroups !== null && gasLimit !== null && metadataResult.status === 'fulfilled'
+        complete: groups !== null && evidenceGroups !== null && gasLimit !== null && metadata !== null
     };
 }
 
@@ -3249,12 +3305,12 @@ async function fetchHeartbeatMissedRights(blocks) {
     const startLevel = Math.min(...levels);
     const endLevel = Math.max(...levels);
     const limit = Math.max(MISSED_RIGHTS_LIMIT, levels.length * 40);
-    if (heartbeatMissedRightsCache?.startLevel === startLevel
-        && heartbeatMissedRightsCache?.endLevel === endLevel
+    if (heartbeatMissedRightsCache?.startLevel <= startLevel
+        && heartbeatMissedRightsCache?.endLevel >= endLevel
         && !heartbeatMissedRightsCache.sampleClipped) {
         return heartbeatMissedRightsCache;
     }
-    if (heartbeatMissedRightsInFlight?.startLevel === startLevel && heartbeatMissedRightsInFlight?.endLevel === endLevel) {
+    if (heartbeatMissedRightsInFlight?.startLevel <= startLevel && heartbeatMissedRightsInFlight?.endLevel >= endLevel) {
         return heartbeatMissedRightsInFlight.promise;
     }
     const prior = heartbeatMissedRightsCache;
@@ -3267,6 +3323,10 @@ async function fetchHeartbeatMissedRights(blocks) {
     );
     const queryStart = canIncrement ? prior.endLevel + 1 : startLevel;
     const promise = fetchMissedRights('attestation', queryStart, endLevel, limit, { priority: 'enrichment' }).then((incoming) => {
+        // An older head or a narrower Chamber window can finish last.
+        if (heartbeatMissedRightsCache?.endLevel > endLevel
+            || (heartbeatMissedRightsCache?.endLevel === endLevel && heartbeatMissedRightsCache.startLevel < startLevel
+                && !heartbeatMissedRightsCache.sampleClipped)) return heartbeatMissedRightsCache;
         const retained = canIncrement
             ? (prior.attestations || []).filter((item) => item.level >= startLevel && item.level <= prior.endLevel)
             : [];
@@ -3278,11 +3338,13 @@ async function fetchHeartbeatMissedRights(blocks) {
             sampleClipped: incoming.length >= limit,
             updatedAt: Date.now()
         };
-        heartbeatMissedRightsFailureRange = null;
+        if (!(heartbeatMissedRightsFailureRange?.endLevel > endLevel)) heartbeatMissedRightsFailureRange = null;
         return heartbeatMissedRightsCache;
     }).catch((error) => {
         console.warn('Live Head missed-right sample failed:', error);
-        heartbeatMissedRightsFailureRange = { startLevel, endLevel, updatedAt: Date.now() };
+        if (!(heartbeatMissedRightsFailureRange?.endLevel > endLevel)) {
+            heartbeatMissedRightsFailureRange = { startLevel, endLevel, updatedAt: Date.now() };
+        }
         return heartbeatMissedRightsCache;
     }).finally(() => {
         if (heartbeatMissedRightsInFlight?.promise === promise) heartbeatMissedRightsInFlight = null;
@@ -3295,20 +3357,19 @@ function requestHeartbeatSupplements(data) {
     const latest = data?.blocks?.[0];
     if (!latest || !heartbeatSupplementIsCurrent(latest) || document.visibilityState !== 'visible') return;
     const level = Number(latest.level);
-    const refreshIfCurrent = () => {
-        if (document.visibilityState === 'visible' && Number(heartbeatData?.blocks?.[0]?.level) === level) {
-            updateBlockTicker(heartbeatData, { supplemental: true });
-        }
-    };
-    fetchHeartbeatNextRight(level + 1).then(refreshIfCurrent);
     const visible = visibleLiveHeadBlocks(data);
-    Promise.allSettled([
-        fetchHeartbeatBakingMisses(visible),
-        fetchHeartbeatL1Voting(visible).then((l1VotingCoverage) => Promise.allSettled(
-            visible.map((block) => fetchHeartbeatActivity(Number(block.level), { block, l1VotingCoverage }))
-        )),
-        fetchHeartbeatMissedRights(data.chainHealthBlocks || data.blocks)
-    ]).then(refreshIfCurrent);
+    const refresh = () => scheduleHeartbeatPaint(level);
+    fetchHeartbeatNextRight(level + 1).then(refresh);
+    if (visible.some(block => block.blockRound > 0)) fetchHeartbeatBakingMisses(visible).then(refresh);
+    // Give the newest row the first indexer slots, then share one voting
+    // window. A refresh of already complete rows needs no voting request.
+    let voting;
+    const getVotingCoverage = () => voting ??= fetchHeartbeatL1Voting(visible);
+    for (const block of visible) {
+        fetchHeartbeatActivity(block, getVotingCoverage)
+            .catch(error => console.warn('Live Head activity failed:', error));
+    }
+    fetchHeartbeatMissedRights(data.chainHealthBlocks || data.blocks).then(refresh);
 }
 
 function updateBlockTicker(data, { error = false, supplemental = false, suppressMotion = false } = {}) {
@@ -3372,12 +3433,13 @@ function updateBlockTicker(data, { error = false, supplemental = false, suppress
     const nextRight = heartbeatNextRightCache?.level === latest.level + 1 ? heartbeatNextRightCache : null;
     updateLiveHeadNext(latest, nextRight);
     const visible = visibleLiveHeadBlocks(data);
+    const rowSignatures = new Map(visible.map((block) => {
+        const activity = heartbeatActivityCache.get(Number(block.level)) || null;
+        return [block.level, `${block.level}:${block.intervalSeconds ?? 'unknown'}:${block.blockRound}:${block.power ?? 'unknown'}:${block.committee ?? 'unknown'}:${block.producer?.address || ''}:${buildLiveHeadDetails(block, activity).signature}:${liveHeadGasState(activity).signature}`];
+    }));
     const signature = [
         `depth:${liveHeadBlockLimit()}`,
-        ...visible.map((block) => {
-            const activity = heartbeatActivityCache.get(Number(block.level)) || null;
-            return `${block.level}:${block.intervalSeconds ?? 'unknown'}:${block.blockRound}:${block.power ?? 'unknown'}:${block.committee ?? 'unknown'}:${block.producer?.address || ''}:${buildLiveHeadDetails(block, activity).signature}:${liveHeadGasState(activity).signature}`;
-        }),
+        ...rowSignatures.values(),
         nextRight?.baker?.address || '',
         nextRight?.timestamp || ''
     ].join(':');
@@ -3407,9 +3469,22 @@ function updateBlockTicker(data, { error = false, supplemental = false, suppress
     panel.dataset.heartbeatLevel = String(latest.level);
     const arrivedRecently = heartbeatSupplementIsCurrent(latest);
     const settleWithoutMotion = motionSuppressed || !arrivedRecently;
-    const { freshBlocks } = updateLiveHeadRows(stack, data, { suppressMotion: settleWithoutMotion });
+    // A single late receipt must not reset and remeasure every fitted pill
+    // in an expanded list. Regular head, depth and resize updates still refit all rows.
+    const changedLevels = supplemental && !headChanged && previousSignature
+        ? new Set([...rowSignatures.keys()].filter(level => rowSignatures.get(level) !== heartbeatRowSignatures.get(level)))
+        : null;
+    heartbeatRowSignatures = rowSignatures;
+    updateLiveHeadRows(stack, data, { suppressMotion: settleWithoutMotion, changedLevels });
     syncLiveHeadMyTezosRows();
-    fitLiveHeadPills(panel);
+    if (changedLevels) {
+        for (const level of changedLevels) {
+            const row = stack.querySelector(`[data-live-head-level="${Number(level)}"]`);
+            if (row) fitLiveHeadPills(row);
+        }
+    } else {
+        fitLiveHeadPills(panel);
+    }
     revealLiveHeadFacts(panel, { suppressMotion: settleWithoutMotion });
     refreshLiveHeadInspector();
     if (headChanged) {
@@ -4157,7 +4232,8 @@ async function fetchProtocolCycleTargetSeconds() {
     }
 
     try {
-        const constants = await fetchJson(`${API_URLS.octez}/chains/main/blocks/head/context/constants`, 1);
+        const constants = await fetchProtocolConstants();
+        if (!constants) return protocolConstantsCache || CYCLE_TARGET_SECONDS_FALLBACK;
         const blockDelay = Array.isArray(constants?.minimal_block_delay)
             ? Number(constants.minimal_block_delay[0])
             : Number(constants?.minimal_block_delay);
@@ -5997,18 +6073,15 @@ function requestRecentBlockSupplements(blocks) {
         const renderedLevel = Number(document.querySelector('#health-recent-block-list .health-block-row')?.dataset.healthLevel);
         return document.visibilityState === 'visible' && overlay?.classList.contains('active') && renderedLevel === Number(latest.level);
     };
-    const refreshBlock = (block) => {
-        if (chamberIsCurrent()) updateRecentBlockReceipt(block);
-    };
-
     const missedRights = Promise.allSettled([fetchHeartbeatMissedRights(recent), fetchHeartbeatBakingMisses(recent)]).then(() => {
         if (chamberIsCurrent()) recent.forEach(updateRecentBlockReceipt);
     });
     (async () => {
-        const l1VotingCoverage = await fetchHeartbeatL1Voting(recent);
+        let voting;
+        const getVotingCoverage = () => voting ??= fetchHeartbeatL1Voting(recent);
         for (const block of recent) {
-            await fetchHeartbeatActivity(Number(block.level), { block, l1VotingCoverage });
-            refreshBlock(block);
+            if (!chamberIsCurrent()) break;
+            await fetchHeartbeatActivity(block, getVotingCoverage);
         }
         await missedRights;
     })().finally(() => {

@@ -670,7 +670,12 @@ inline modal styles in `js/core/app.js`.
   Etherlink, a DAL publication does not claim slot availability, and a contract
   origination is not called a new app. Complete empty receipts are marked `Quiet`
   only after every required activity lane is known, never in place of block
-  telemetry. The title row keeps the exact
+  telemetry. Live Blocks shows indexed activity as each row arrives, then adds
+  voting and node receipts in place. Missing gas stays unknown. The indexer and
+  node each work on up to two blocks at a time, newest first. Queued work for
+  rows that leave both views is skipped. Retries reuse successful per-block
+  reads, and raising the row count keeps the same TzKT request limit.
+  The title row keeps the exact
   next round-zero baking right as a right, not a guarantee. Every block below
   6,969 attested power, and every `Quiet` block, owns its own missed-attester
   receipt. Those pills prefer `.tez` or TzKT aliases, fall back to truncated
