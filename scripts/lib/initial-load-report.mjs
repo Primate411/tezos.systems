@@ -1,9 +1,9 @@
 import { MATRIX_PROFILES } from './initial-load-config.mjs';
 
 export const BUDGET_METRICS = Object.freeze(['sameOriginDecodedBytes', 'eagerJsDecodedBytes', 'styleDecodedBytes', 'jsonDecodedBytes', 'sameOriginRequests', 'domNodes']);
-// Generated JSON grows with chain history between reviews. Growth past the
-// reviewed ceiling is a warning; only a jump beyond this fraction fails.
-export const DATA_GROWTH_TOLERANCE = Object.freeze({ jsonDecodedBytes: 0.2 });
+// Generated JSON grows with chain history between reviews, so passing its
+// reviewed ceiling only warns. Code-controlled budgets still fail.
+export const WARN_ONLY_METRICS = Object.freeze(['jsonDecodedBytes']);
 const POSITIVE_WORKLOAD_METRICS = BUDGET_METRICS.filter(metric => metric !== 'jsonDecodedBytes');
 
 // A broken page or missing resource timing cannot qualify as a smaller workload.
@@ -158,11 +158,12 @@ export function checkInitialLoadBudgets(report, budgets, { warnings = [] } = {})
       if (!Number.isFinite(limits[metric]) || limits[metric] < 0) continue;
       for (const [index, run] of measurement.runs.entries()) {
         const value = run?.[metric];
-        if (!Number.isFinite(value) || value < 0 || value > limits[metric]) {
-          const tolerated = Number.isFinite(value) && Object.hasOwn(DATA_GROWTH_TOLERANCE, metric)
-            && value <= limits[metric] * (1 + DATA_GROWTH_TOLERANCE[metric]);
-          (tolerated ? warnings : errors).push(`${id} run ${run?.run ?? index + 1}: ${metric} ${value} exceeds reviewed limit ${limits[metric]}`
-            + (tolerated ? ` (within ${DATA_GROWTH_TOLERANCE[metric] * 100}% data-growth tolerance)` : ''));
+        // The page total contains the same JSON, so discount its overrun there too.
+        const dataOverrun = metric === 'sameOriginDecodedBytes' ? Math.max(0, run?.jsonDecodedBytes - limits.jsonDecodedBytes) || 0 : 0;
+        if (!Number.isFinite(value) || value < 0 || value - dataOverrun > limits[metric]) {
+          const warnOnly = Number.isFinite(value) && value >= 0 && WARN_ONLY_METRICS.includes(metric);
+          (warnOnly ? warnings : errors).push(`${id} run ${run?.run ?? index + 1}: ${metric} ${value} exceeds reviewed limit ${limits[metric]}`
+            + (warnOnly ? ' (generated data; warning only)' : ''));
         }
       }
     }

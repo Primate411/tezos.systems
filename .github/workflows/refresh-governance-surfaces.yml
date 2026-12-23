@@ -65,12 +65,7 @@ jobs:
         continue-on-error: true
         run: npm run refresh:generated:scheduled -- --report "$RUNNER_TEMP/generated-refresh-report.json"
 
-      - name: Audit complete site contracts
-        id: site_contracts
-        if: always() && steps.cadence.outputs.skip != 'true'
-        continue-on-error: true
-        run: npm run test:static
-
+      # Runs the static gate. If new data fails it, only that family is withheld.
       - name: Commit successful lane changes
         id: publish
         if: always() && steps.cadence.outputs.skip != 'true'
@@ -78,10 +73,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GENERATED_REFRESH_LANES: ${{ inputs.lanes }}
         run: |
-          if [ "${{ steps.site_contracts.outcome }}" != "success" ]; then
-            echo "Complete site contracts failed; refusing to publish"
-            exit 1
-          fi
           if [ ! -s "$RUNNER_TEMP/generated-refresh-report.json" ]; then
             echo "Scheduled refresh did not produce a complete report; refusing to publish"
             exit 1
@@ -96,18 +87,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run ci.yml --ref main
 
-      - name: Report failed lanes and contract audits
+      - name: Report lanes that kept their last-good data
         if: always() && steps.cadence.outputs.skip != 'true'
-        run: |
-          failed=0
-          if ! node scripts/refresh-scheduled-data.mjs --check-report "$RUNNER_TEMP/generated-refresh-report.json"; then
-            failed=1
-          fi
-          if [ "${{ steps.site_contracts.outcome }}" != "success" ]; then
-            echo "Complete site contract audit failed"
-            failed=1
-          fi
-          exit "$failed"
+        run: node scripts/refresh-scheduled-data.mjs --check-report "$RUNNER_TEMP/generated-refresh-report.json"
 
       - name: Upload lane attempts and recovery report
         if: always() && !cancelled() && steps.cadence.outputs.skip != 'true'

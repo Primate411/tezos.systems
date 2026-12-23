@@ -281,7 +281,11 @@ try {
   const goodReportCheck = spawnSync(process.execPath, ['scripts/refresh-scheduled-data.mjs', '--check-report', goodReportPath], { cwd: root, encoding: 'utf8' });
   const badReportCheck = spawnSync(process.execPath, ['scripts/refresh-scheduled-data.mjs', '--check-report', badReportPath], { cwd: root, encoding: 'utf8' });
   assert.equal(goodReportCheck.status, 0, goodReportCheck.stderr);
-  assert.notEqual(badReportCheck.status, 0, 'failed lane reports must keep the scheduled Action red after partial publication');
+  assert.equal(badReportCheck.status, 0, 'a failed source keeps last-good data without failing the run');
+  assert.match(badReportCheck.stdout, /::warning title=broken kept its last-good data::injected/);
+  await fs.writeFile(badReportPath, JSON.stringify({ fatal: 'undeclared writes', summary: { succeeded: 1, failed: 0, skipped: 1 }, lanes: [{ id: 'never-ran', status: 'skipped', error: 'fatal' }] }));
+  const fatalReportCheck = spawnSync(process.execPath, ['scripts/refresh-scheduled-data.mjs', '--check-report', badReportPath], { cwd: root, encoding: 'utf8' });
+  assert.notEqual(fatalReportCheck.status, 0, 'an unsafe or incomplete refresh still fails');
   const retiredMonolith = spawnSync(process.execPath, ['scripts/refresh-generated-surfaces.mjs', '--mode', 'scheduled'], { cwd: root, encoding: 'utf8' });
   assert.notEqual(retiredMonolith.status, 0, 'the old all-or-nothing scheduled mode must fail before running generators');
   assert.match(retiredMonolith.stderr, /refresh-scheduled-data\.mjs/);

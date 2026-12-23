@@ -284,14 +284,14 @@ export function createMyTezosNavigationSmokeSuites({
     await revealMyTezosAccountControls(page);
     await page.locator('#my-baker-input').waitFor({ state: 'visible', timeout: 5000 });
     await page.locator('#my-baker-input').fill(domain);
-    await page.waitForFunction(() => document.querySelector('#my-baker-save')?.textContent?.trim() === 'Save', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#my-baker-save')?.textContent?.trim() === 'Save', null, { timeout: 10000 });
     await page.locator('#my-baker-save').click();
     await page.waitForFunction((address) => localStorage.getItem('tezos-systems-my-baker-address') === address, SAMPLE_ADDRESS_2, { timeout: 5000 });
     await page.waitForFunction((address) => (
       window._myTezosData?.fullAddress === address
         && window._myTezosData?.loading !== true
         && window._myTezosData?.isBaker === true
-    ), SAMPLE_ADDRESS_2, { timeout: 15000 });
+    ), SAMPLE_ADDRESS_2, { timeout: 45000 }); // paced requests alone take about 15 seconds
 
     const state = await page.evaluate(() => ({
       stored: localStorage.getItem('tezos-systems-my-baker-address'),

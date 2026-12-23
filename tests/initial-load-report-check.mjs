@@ -100,12 +100,15 @@ assert.equal(once.stability.decodedBytesWithinFivePct, false);
 single.profiles[0].runs[0].jsonDecodedBytes = 101;
 const growthWarnings = [];
 assert.deepEqual(checkInitialLoadBudgets(single, makeBudgets(), { warnings: growthWarnings }), [], 'gradual generated-data growth warns instead of failing');
-assert(growthWarnings.some(warning => warning.includes('jsonDecodedBytes 101 exceeds') && warning.includes('data-growth tolerance')));
-single.profiles[0].runs[0].jsonDecodedBytes = 121;
-assert(checkInitialLoadBudgets(single, makeBudgets()).some(error => error.includes('jsonDecodedBytes 121 exceeds')), 'a jump beyond the data-growth tolerance fails');
+assert(growthWarnings.some(warning => warning.includes('jsonDecodedBytes 101 exceeds') && warning.includes('warning only')));
+Object.assign(single.profiles[0].runs[0], { jsonDecodedBytes: 1000, sameOriginDecodedBytes: 980 });
+assert.deepEqual(checkInitialLoadBudgets(single, makeBudgets()), [], 'generated data never blocks a deploy, alone or in the page total');
+single.profiles[0].runs[0].sameOriginDecodedBytes = 1001;
+assert(checkInitialLoadBudgets(single, makeBudgets()).some(error => error.includes('sameOriginDecodedBytes 1001 exceeds')), 'data growth cannot hide code growth in the page total');
+single.profiles[0].runs[0].sameOriginDecodedBytes = 80;
 single.profiles[0].runs[0].jsonDecodedBytes = 80;
 single.profiles[0].runs[0].eagerJsDecodedBytes = 101;
-assert(checkInitialLoadBudgets(single, makeBudgets()).some(error => error.includes('eagerJsDecodedBytes 101 exceeds')), 'code budgets have no growth tolerance');
+assert(checkInitialLoadBudgets(single, makeBudgets()).some(error => error.includes('eagerJsDecodedBytes 101 exceeds')), 'code budgets still fail');
 single.profiles[0].runs[0].eagerJsDecodedBytes = 80;
 for (const runs of [[], [{ run: 1, errors: ['Renderer unavailable'] }], [run(1), { ...run(2), sameOriginDecodedBytes: NaN, longTaskDurationMs: Infinity, totalBlockingTimeMs: undefined }]]) {
   const summary = summarizeInitialLoadRuns(runs);
@@ -152,7 +155,9 @@ for (const metric of BUDGET_METRICS) {
   const regression = makeReport();
   regression.profiles[0].runs[2][metric] = 150;
   assert.equal(summarizeInitialLoadRuns(regression.profiles[0].runs).medians[metric], 80, 'median alone conceals the regressed run');
-  assert(checkInitialLoadBudgets(regression, makeBudgets()).some(error => error.includes(`run 3: ${metric}`)), `every-run ${metric} ceiling catches the hidden regression`);
+  const warnings = [];
+  const errors = checkInitialLoadBudgets(regression, makeBudgets(), { warnings });
+  assert((metric === 'jsonDecodedBytes' ? warnings : errors).some(message => message.includes(`run 3: ${metric}`)), `every-run ${metric} ceiling catches the hidden regression`);
 }
 const unknownMetric = makeBudgets();
 unknownMetric.profiles[selected.id].unreviewedMetric = 99999999;

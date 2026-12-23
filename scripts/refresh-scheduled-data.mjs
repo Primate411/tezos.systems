@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { selectScheduledRefreshLanes, scheduledRefreshTargets } from './lib/scheduled-refresh-lanes.mjs';
+import { scheduledRefreshGroups, selectScheduledRefreshLanes, scheduledRefreshTargets } from './lib/scheduled-refresh-lanes.mjs';
 import { runRefreshLanes } from './lib/scheduled-refresh-runner.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -51,9 +51,16 @@ async function writeReport(file, report) {
 async function checkReport(file) {
   if (!file) throw new Error('--check-report requires a report path');
   const report = JSON.parse(await fs.readFile(path.resolve(file), 'utf8'));
-  if (report?.fatal || Number(report?.summary?.failed) > 0 || Number(report?.summary?.skipped) > 0) {
-    const failed = (report?.lanes || []).filter((lane) => lane.status !== 'succeeded').map((lane) => `${lane.id}: ${lane.error}`).join('; ');
-    throw new Error(`Scheduled refresh completed with failures${failed ? `: ${failed}` : ''}`);
+  const failed = (report?.lanes || []).filter((lane) => lane.status !== 'succeeded');
+  if (report?.fatal || Number(report?.summary?.skipped) > 0) {
+    throw new Error(`Scheduled refresh stopped early: ${report?.fatal || failed.map((lane) => `${lane.id}: ${lane.error}`).join('; ')}`);
+  }
+  // A failed source keeps its last-good data. That is not a broken run: the
+  // freshness audit alerts once if the data actually goes stale.
+  if (failed.length) {
+    for (const lane of failed) console.log(`::warning title=${lane.id} kept its last-good data::${String(lane.error || 'unknown error').slice(0, 400)}`);
+    console.log(`${report.summary.succeeded} scheduled refresh lanes succeeded; ${failed.length} kept last-good data`);
+    return;
   }
   console.log(`All ${report.summary.succeeded} scheduled refresh lanes succeeded`);
 }
@@ -61,6 +68,10 @@ async function checkReport(file) {
 async function main() {
   if (process.argv.includes('--print-targets')) {
     console.log(scheduledRefreshTargets().join('\n'));
+    return;
+  }
+  if (process.argv.includes('--print-groups')) {
+    console.log(JSON.stringify(scheduledRefreshGroups()));
     return;
   }
   if (process.argv.includes('--check-report')) {

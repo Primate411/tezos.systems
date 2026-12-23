@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { publishScheduledData } from '../scripts/publish-scheduled-data.mjs';
+import { SCHEDULED_REFRESH_LANES, scheduledRefreshGroups } from '../scripts/lib/scheduled-refresh-lanes.mjs';
 
 const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'tezos-publication-check-'));
 const env = { ...process.env, GIT_AUTHOR_NAME: 'Publication test', GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_NAME: 'Publication test', GIT_COMMITTER_EMAIL: 'test@example.invalid' };
@@ -13,13 +14,13 @@ const write = async (cwd, file, value) => { await fs.mkdir(path.dirname(path.joi
 function report(failed = false) {
   return { schemaVersion: 1, fatal: null, summary: { total: 2, succeeded: failed ? 1 : 2, failed: failed ? 1 : 0, skipped: 0 }, lanes: [{ id: 'one', status: 'succeeded' }, { id: 'two', status: failed ? 'failed' : 'succeeded', transient: failed }] };
 }
-async function scenario(name, { advanced = false, race = false, alwaysRace = false, invalid = false, partial = false, unrelated = false, ambiguous = false, denied = false, noop = false, fatal = false } = {}) {
+async function scenario(name, { advanced = false, race = false, alwaysRace = false, invalid = false, partial = false, unrelated = false, ambiguous = false, denied = false, noop = false, fatal = false, badLane = false } = {}) {
   const dir = path.join(temporary, name); await fs.mkdir(dir);
   const remote = path.join(dir, 'remote.git'); const checkout = path.join(dir, 'checkout'); const writer = path.join(dir, 'writer');
   git(dir, 'init', '--bare', '--initial-branch=main', remote);
   git(dir, 'clone', remote, checkout);
   git(checkout, 'config', 'user.name', 'Publication test'); git(checkout, 'config', 'user.email', 'test@example.invalid');
-  await write(checkout, 'source.txt', 'v1'); await write(checkout, 'data/snapshot.txt', 'old-v1'); await write(checkout, 'data/failed.txt', 'last-good-v1');
+  await write(checkout, 'source.txt', 'v1'); await write(checkout, 'data/snapshot.txt', 'old-v1'); await write(checkout, 'data/failed.txt', 'last-good-v1'); await write(checkout, 'data/other.txt', 'last-good-other');
   await write(checkout, 'version.json', '{}');
   git(checkout, 'add', '.'); git(checkout, 'commit', '-m', 'base'); git(checkout, 'push', 'origin', 'main');
   const base = git(checkout, 'rev-parse', 'HEAD');
@@ -34,12 +35,21 @@ async function scenario(name, { advanced = false, race = false, alwaysRace = fal
     git(writer, 'add', '.'); git(writer, 'commit', '-m', `concurrent-${advanceCount}`); git(writer, 'push', 'origin', 'main');
   };
   if (!noop) await write(checkout, 'data/snapshot.txt', 'collected-v1');
+  if (badLane) {
+    await write(checkout, 'data/other.txt', 'malformed');
+    await write(checkout, 'data/brand-new.txt', 'part of the malformed family');
+  }
   if (unrelated) await write(checkout, 'source.txt', 'uncommitted-user-work');
   if (advanced) await advance();
   const reportPath = path.join(dir, 'report.json'); const publicationPath = path.join(dir, 'publication.json');
   await fs.writeFile(reportPath, JSON.stringify(report()));
   const options = { root: checkout, reportPath, publicationPath, operations: {
     targets: () => ['data'], prepare: () => {},
+    groups: () => [
+      { lanes: ['one'], targets: ['data/snapshot.txt'] },
+      { lanes: ['two'], targets: ['data/other.txt', 'data/brand-new.txt'] },
+      { lanes: ['three'], targets: ['data/failed.txt'] }
+    ],
     refresh: async (cwd, file) => {
       collections += 1;
       const source = await fs.readFile(path.join(cwd, 'source.txt'), 'utf8');
@@ -49,6 +59,7 @@ async function scenario(name, { advanced = false, race = false, alwaysRace = fal
     validate: async cwd => {
       validations += 1;
       if (invalid) throw new Error('static gate failed');
+      if (badLane && (await fs.readFile(path.join(cwd, 'data/other.txt'), 'utf8').catch(() => '')) === 'malformed') throw new Error('static gate failed');
       if (race && (validations === 1 || alwaysRace)) await advance();
     },
     stamp: async cwd => {
@@ -85,6 +96,12 @@ async function scenario(name, { advanced = false, race = false, alwaysRace = fal
         assert.equal(git(remote, 'show', `${main}:data/failed.txt`), 'last-good-v2');
         assert.equal(collections, 1);
       } else assert.equal(collections, 0);
+      if (badLane) {
+        assert.equal(git(remote, 'show', `${main}:data/snapshot.txt`), 'collected-v1', 'a healthy family publishes beside a broken one');
+        assert.equal(git(remote, 'show', `${main}:data/other.txt`), 'last-good-other');
+        assert.throws(() => git(remote, 'show', `${main}:data/brand-new.txt`), 'a family is withheld whole');
+        assert.deepEqual(result.withheld.map(entry => entry.lanes), [['two']]);
+      }
       if (ambiguous) assert.equal(result.attempts[0].deliveryConfirmedAfterPushError, true);
       if (partial) {
         assert.equal(JSON.parse(await fs.readFile(reportPath)).summary.failed, 1, 'terminal lane failures stay red');
@@ -103,6 +120,7 @@ try {
   await scenario('race-after-validation', { race: true });
   await scenario('three-race-limit', { race: true, alwaysRace: true });
   await scenario('static-failure', { advanced: true, invalid: true });
+  await scenario('one-family-fails-static-gate', { badLane: true });
   await scenario('last-good-partial-success', { advanced: true, partial: true });
   await scenario('fatal-refresh', { advanced: true, fatal: true });
   await scenario('unrelated-local-work', { unrelated: true });
@@ -110,6 +128,8 @@ try {
   await scenario('permission-denied', { denied: true });
   await scenario('no-data-change', { noop: true });
   const workflow = await fs.readFile(new URL('../.github/workflows/refresh-governance-surfaces.yml', import.meta.url), 'utf8');
+  assert.deepEqual(scheduledRefreshGroups().flatMap(group => group.lanes).sort(), SCHEDULED_REFRESH_LANES.map(lane => lane.id).sort());
+  assert.deepEqual(scheduledRefreshGroups([{ id: 'a', targets: ['x'] }, { id: 'b', targets: ['y'] }, { id: 'c', targets: ['x', 'y'] }]).map(group => group.lanes), [['a', 'b', 'c']], 'families that share a preview stay together');
   assert(workflow.includes('node scripts/publish-scheduled-data.mjs'));
   assert(workflow.includes('generated-publication-report.json'));
   assert(workflow.includes("if: steps.publish.outputs.published == 'true'"));

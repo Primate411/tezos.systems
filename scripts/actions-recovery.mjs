@@ -27,13 +27,15 @@ export async function superviseActions({ apply = false, repository = process.env
   const reportErrors = [];
   const candidates = runs.filter(run => run.path === `.github/workflows/${GENERATED_WORKFLOW}`
     && run.head_branch === 'main' && run.head_repository?.full_name === repository
-    && ['schedule', 'workflow_dispatch'].includes(run.event) && run.conclusion === 'failure'
+    && ['schedule', 'workflow_dispatch'].includes(run.event) && ['success', 'failure'].includes(run.conclusion)
     && now - Date.parse(run.created_at) < 8 * 3_600_000);
   for (const run of candidates) {
     const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'actions-recovery-'));
     try {
       const jobs = (await api(`repos/${repository}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`)).jobs;
-      if (!jobs.some(job => job.steps.some(step => step.name === 'Audit complete site contracts' && step.conclusion === 'success'))) {
+      const publication = jobs.flatMap(job => job.steps).find(step => step.name === 'Commit successful lane changes')?.conclusion;
+      if (publication === 'skipped') continue; // a duplicate schedule that had nothing to do
+      if (publication !== 'success') {
         throw new Error('Full site validation did not pass; automated source recovery refused');
       }
       command(['run', 'download', String(run.id), '--repo', repository, '--name', 'generated-refresh-report', '--dir', temporary]);

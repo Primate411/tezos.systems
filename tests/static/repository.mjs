@@ -108,7 +108,6 @@ export function createRepositoryStaticChecks({
       'test:smoke:headed': 'node tests/smoke.mjs --headed',
       'test:smoke:strict': 'node tests/smoke.mjs --strict-external',
       'test:smoke:live': 'node tests/smoke.mjs --base-url https://tezos.systems --allow-live-network --strict-external',
-      'test:smoke:costs:update': 'node scripts/update-smoke-costs.mjs',
       'test:ledger-flow': 'node tests/ledger-flow-check.mjs',
       'test:baker-governance-signals': 'node tests/baker-governance-signals-check.mjs',
       'test:chamber-polling': 'node tests/chamber-polling-check.mjs && node tests/chamber-snapshot-cache-check.mjs',

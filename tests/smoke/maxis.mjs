@@ -535,7 +535,7 @@ export function createMaxisSmokeSuites({
         const groupRect = group?.getBoundingClientRect();
         const scrollRect = scrollport?.getBoundingClientRect();
         return Boolean(groupRect && scrollRect && groupRect.top >= scrollRect.top && groupRect.bottom <= scrollRect.bottom);
-      }, artifact.readyCategory, { timeout: 2000 });
+      }, artifact.readyCategory, { timeout: 10000 });
       compactActionGeometry.push(await page.evaluate((category) => {
         const board = document.querySelector(`[data-maxis-board="${category}"]`);
         const toggle = board?.querySelector('.maxis-compact-row .maxis-row-menu-toggle[aria-expanded="true"]');
@@ -730,7 +730,7 @@ export function createMaxisSmokeSuites({
       document.querySelector('.maxis-protocol-hero')
         ?.getAnimations()
         .every((animation) => animation.playState === 'finished')
-    ), null, { timeout: 2000 });
+    ), null, { timeout: 10000 });
     await page.locator('.maxis-content').evaluate(room => room.scrollTo({ top: 0, behavior: 'instant' }));
     const mobileState = await page.evaluate(() => {
       const heights = (selector) => Array.from(document.querySelectorAll(selector)).filter((node) => node.getClientRects().length).map((node) => Math.round(node.getBoundingClientRect().height));

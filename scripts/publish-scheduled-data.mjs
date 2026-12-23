@@ -37,12 +37,54 @@ async function receipt(file) {
 }
 const defaults = {
   targets: cwd => command(cwd, 'node', ['scripts/refresh-scheduled-data.mjs', '--print-targets']).text.split('\n'),
+  groups: cwd => JSON.parse(command(cwd, 'node', ['scripts/refresh-scheduled-data.mjs', '--print-groups']).text),
   prepare: cwd => command(cwd, 'npm', ['ci'], { inherit: true }),
   refresh: (cwd, report) => command(cwd, 'node', ['scripts/refresh-scheduled-data.mjs', '--report', report], { allowFailure: true, inherit: true }),
   validate: cwd => command(cwd, 'npm', ['run', 'test:static'], { inherit: true }),
   stamp: cwd => command(cwd, 'sh', ['scripts/stamp-version.sh'], { inherit: true }),
   push: cwd => command(cwd, 'git', ['push', 'origin', 'HEAD:refs/heads/main'], { allowFailure: true })
 };
+
+async function restoreFromHead(cwd, files) {
+  for (const file of files) {
+    if (command(cwd, 'git', ['cat-file', '-e', `HEAD:${file}`], { allowFailure: true }).status === 0) git(cwd, 'checkout', 'HEAD', '--', file);
+    else await fs.rm(path.join(cwd, file), { force: true });
+  }
+}
+
+// The complete tree failed the static gate. Find out whether the site code or
+// one data family is at fault, then keep every family that still passes.
+async function withholdFailingData({ workspace, holding, ops, cause }) {
+  const changed = changes(workspace);
+  for (const file of changed) {
+    const source = path.join(workspace, file);
+    if (!(await fs.stat(source).catch(() => null))) throw cause; // a deletion is never routine data
+    await fs.mkdir(path.dirname(path.join(holding, file)), { recursive: true });
+    await fs.copyFile(source, path.join(holding, file));
+  }
+  await restoreFromHead(workspace, changed);
+  console.log('Static gate failed with the new data; checking main without it');
+  await ops.validate(workspace); // throws when the site itself is broken: nothing is published
+  const groups = (await ops.groups(workspace))
+    .map(group => ({ lanes: group.lanes, files: changed.filter(file => withinTargets(file, group.targets)) }))
+    .filter(group => group.files.length);
+  if (new Set(groups.flatMap(group => group.files)).size !== changed.length) throw cause;
+  const withheld = [];
+  for (const group of groups) {
+    for (const file of group.files) {
+      await fs.mkdir(path.dirname(path.join(workspace, file)), { recursive: true });
+      await fs.copyFile(path.join(holding, file), path.join(workspace, file));
+    }
+    try {
+      await ops.validate(workspace);
+    } catch (error) {
+      await restoreFromHead(workspace, group.files);
+      withheld.push({ lanes: group.lanes, error: error.message });
+      console.log(`::warning title=Withheld ${group.lanes.join(', ')}::New data failed the static gate; the last-good data stays published`);
+    }
+  }
+  return withheld;
+}
 
 export async function publishScheduledData({ root, reportPath, publicationPath, operations = {} }) {
   const ops = { ...defaults, ...operations };
@@ -91,7 +133,13 @@ export async function publishScheduledData({ root, reportPath, publicationPath, 
           if (unexpected.length) throw new Error(`Undeclared publication changes: ${unexpected.join(', ')}`);
         };
         assertScope();
-        await ops.validate(workspace);
+        try {
+          await ops.validate(workspace);
+        } catch (cause) {
+          if (!changes(workspace).length) throw cause;
+          entry.withheld = await withholdFailingData({ workspace, holding: path.join(temporary, `holding-${attempt}`), ops, cause });
+          publication.withheld = entry.withheld;
+        }
         entry.validated = true;
         assertScope();
         if (!changes(workspace).length) {

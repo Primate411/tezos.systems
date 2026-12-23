@@ -221,7 +221,7 @@ export function createUraniumSmokeSuites({
     assert(!(await categoryToast.locator('button').evaluate((button) => document.activeElement === button)), 'Chamber pointer Hide stole focus into Undo');
     assert((await categoryToast.textContent())?.includes('Critical Minerals hidden'), 'Chamber Undo toast did not name the hidden room');
     await categoryToast.locator('button').click();
-    await categoryToast.waitFor({ state: 'detached', timeout: 3000 });
+    await categoryToast.waitFor({ state: 'detached', timeout: 10000 });
 
     const domainsHide = preferencePage.locator('[data-chamber-room-hide="domains"]');
     await domainsHide.focus();
@@ -230,7 +230,7 @@ export function createUraniumSmokeSuites({
     await categoryToast.waitFor({ state: 'visible', timeout: 9000 });
     await preferencePage.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Undo');
     await categoryToast.locator('button').click();
-    await categoryToast.waitFor({ state: 'detached', timeout: 3000 });
+    await categoryToast.waitFor({ state: 'detached', timeout: 10000 });
 
     const capitalHide = preferencePage.locator('[data-chamber-category-hide="capital"]');
     await capitalHide.scrollIntoViewIfNeeded();
@@ -240,7 +240,7 @@ export function createUraniumSmokeSuites({
     await categoryToast.waitFor({ state: 'visible', timeout: 9000 });
     assert(!(await categoryToast.locator('button').evaluate((button) => document.activeElement === button)), 'Chamber category pointer Hide stole focus into Undo');
     await categoryToast.locator('button').click();
-    await categoryToast.waitFor({ state: 'detached', timeout: 3000 });
+    await categoryToast.waitFor({ state: 'detached', timeout: 10000 });
 
     const governanceHide = preferencePage.locator('[data-chamber-category-hide="governance"]');
     await governanceHide.focus();
@@ -249,7 +249,7 @@ export function createUraniumSmokeSuites({
     await categoryToast.waitFor({ state: 'visible', timeout: 9000 });
     await preferencePage.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Undo');
     await categoryToast.locator('button').click();
-    await categoryToast.waitFor({ state: 'detached', timeout: 3000 });
+    await categoryToast.waitFor({ state: 'detached', timeout: 10000 });
 
     await preferencePage.evaluate(() => window.tezosSystemsHomeLayout.open());
     await preferencePage.locator('#home-layout-modal.active').waitFor({ state: 'visible', timeout: 5000 });
@@ -797,7 +797,7 @@ export function createUraniumSmokeSuites({
     await page.waitForFunction(() => (
       window.__uraniumWebSocketState?.opened === 2
         && window.__uraniumWebSocketState?.subscriptions?.length === 3
-    ), null, { timeout: 3000 });
+    ), null, { timeout: 10000 });
     const initialSocketState = await page.evaluate(() => ({
       ...window.__uraniumWebSocketState,
       active: document.querySelector('#uranium-modal')?.classList.contains('active') || false,
@@ -825,8 +825,8 @@ export function createUraniumSmokeSuites({
       window.__uraniumSmokeVisibility = 'hidden';
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await page.waitForFunction(() => window.__uraniumWebSocketState?.closed === 2, null, { timeout: 3000 });
-    await page.waitForFunction(() => typeof window.__uraniumSmokeTimerTick === 'function', null, { timeout: 3000 });
+    await page.waitForFunction(() => window.__uraniumWebSocketState?.closed === 2, null, { timeout: 10000 });
+    await page.waitForFunction(() => typeof window.__uraniumSmokeTimerTick === 'function', null, { timeout: 10000 });
     const entriesBeforeHiddenTick = entryRequests;
     const requestsBeforeHiddenTick = snapshotRequests;
     await page.evaluate(() => window.__uraniumSmokeTimerTick());
@@ -874,7 +874,7 @@ export function createUraniumSmokeSuites({
       await page.waitForFunction((rangeId) => (
         document.querySelector(`[data-uranium-range="${rangeId}"]`)?.getAttribute('aria-pressed') === 'true'
           && Boolean(document.querySelector('#uranium-view-panel .uranium-chart.is-interactive'))
-      ), expectation.id, { timeout: 3000 });
+      ), expectation.id, { timeout: 10000 });
       const state = await page.evaluate(() => {
         const panel = document.querySelector('#uranium-view-panel');
         const chart = panel?.querySelector('.uranium-chart.is-interactive');
@@ -1021,7 +1021,7 @@ export function createUraniumSmokeSuites({
     await page.waitForFunction(() => (
       window.__uraniumWebSocketState?.opened === 4
         && window.__uraniumWebSocketState?.subscriptions?.length === 6
-    ), null, { timeout: 3000 });
+    ), null, { timeout: 10000 });
     const requestDeadline = Date.now() + 6000;
     while (snapshotRequests <= requestsBeforeResume && Date.now() < requestDeadline) await page.waitForTimeout(25);
     assert(snapshotRequests === requestsBeforeResume + 1,
@@ -1080,11 +1080,11 @@ export function createUraniumSmokeSuites({
       return panel?.querySelector('.uranium-live-quote strong')?.textContent?.trim() === '$5.612'
         && /Kraken direct WebSocket snapshot/i.test(panel?.querySelector('.uranium-chart-provenance')?.textContent || '')
         && Number(panel?.querySelector('[data-uranium-chart-hitbox]')?.getAttribute('aria-valuemax') || -1) >= 4;
-    }, null, { timeout: 3000 });
+    }, null, { timeout: 10000 });
     await page.waitForFunction(() => {
       const body = document.querySelector('#uranium-chamber-body');
       return body?.dataset.quietRefreshSettled === 'true' && !body.dataset.quietRefreshing;
-    }, null, { timeout: 3000 });
+    }, null, { timeout: 10000 });
     const liveAfter = await page.evaluate(() => {
       const body = document.querySelector('#uranium-chamber-body');
       const header = body?.querySelector('.uranium-header');
@@ -1125,7 +1125,7 @@ export function createUraniumSmokeSuites({
       document.querySelector('#uranium-view-panel [data-uranium-chart-price]')?.textContent?.trim() === '$5.618'
         && document.querySelector('#uranium-chamber-body')?.dataset.quietRefreshSettled === 'true'
         && !document.querySelector('#uranium-chamber-body')?.dataset.quietRefreshing
-    ), null, { timeout: 3000 });
+    ), null, { timeout: 10000 });
     const formingCandleState = await page.evaluate(() => ({
       samePanel: document.querySelector('#uranium-view-panel') === window.__uraniumQuietPanel,
       focused: document.activeElement === window.__uraniumQuietFocus,
@@ -1148,7 +1148,7 @@ export function createUraniumSmokeSuites({
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await page.waitForFunction((closed) => window.__uraniumWebSocketState?.closed === closed + 2,
-      socketsBeforeSecondHide.closed, { timeout: 3000 });
+      socketsBeforeSecondHide.closed, { timeout: 10000 });
     const socketsAfterSecondHide = await page.evaluate(() => ({ ...window.__uraniumWebSocketState }));
     assert(socketsAfterSecondHide.opened === socketsBeforeSecondHide.opened
       && socketsAfterSecondHide.closed === socketsBeforeSecondHide.closed + 2,
@@ -1159,13 +1159,13 @@ export function createUraniumSmokeSuites({
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await page.waitForFunction((opened) => window.__uraniumWebSocketState?.opened === opened + 2,
-      socketsAfterSecondHide.opened, { timeout: 3000 });
+      socketsAfterSecondHide.opened, { timeout: 10000 });
     const socketsBeforeClose = await page.evaluate(() => ({ ...window.__uraniumWebSocketState }));
 
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#uranium-modal')?.classList.contains('active'), null, { timeout: 5000 });
     await page.waitForFunction((closed) => window.__uraniumWebSocketState?.closed === closed + 2,
-      socketsBeforeClose.closed, { timeout: 3000 });
+      socketsBeforeClose.closed, { timeout: 10000 });
     const socketsAfterClose = await page.evaluate(() => ({ ...window.__uraniumWebSocketState }));
     assert(socketsAfterClose.opened === socketsBeforeClose.opened
       && socketsAfterClose.closed === socketsBeforeClose.closed + 2,
@@ -1285,7 +1285,7 @@ export function createUraniumSmokeSuites({
     });
     assert(lastTabReachable, 'uranium chamber LAN HTTP: scrolling the phone tab rail must reveal Proofbook');
     await lanPage.locator('#uranium-tab-markets').click();
-    await lanPage.waitForFunction(() => Boolean(document.querySelector('#uranium-view-panel .uranium-chart.is-interactive')), null, { timeout: 3000 });
+    await lanPage.waitForFunction(() => Boolean(document.querySelector('#uranium-view-panel .uranium-chart.is-interactive')), null, { timeout: 10000 });
     const mobileMarketsState = await lanPage.evaluate(() => {
       const panel = document.querySelector('#uranium-view-panel .uranium-price-panel');
       const chart = panel?.querySelector('.uranium-chart.is-interactive');

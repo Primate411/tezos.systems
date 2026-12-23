@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -19,7 +19,7 @@ import {
   unstableSuiteResults
 } from './lib/smoke-harness.mjs';
 import { selectAffectedSmokeSuites, smokeGlobMatches } from './lib/smoke-affected.mjs';
-import { changedFilesSince, chooseSmokeSelection } from '../scripts/select-ci-smoke.mjs';
+import { CORE_SMOKE_SUITES } from './lib/smoke-metadata.mjs';
 import { SmokeCancelledError } from './lib/smoke-lifecycle.mjs';
 import { checkSmokeProcessCancellation } from './lib/smoke-cancellation-check.mjs';
 import { checkAsyncBrowserWork } from './lib/smoke-browser-work-check.mjs';
@@ -48,55 +48,18 @@ async function main() {
   assert.equal(bounded[0].iterations[0].attempts.length, 1);
   assert.equal(bounded[0].iterations[0].attempts[0].error.name, 'SmokeSuiteTimeoutError');
   assert.equal(bounded[0].iterations[0].attempts[0].infrastructureFailure, false, 'a hung suite must never become a transparent infrastructure retry');
-  const costsDir = await mkdtemp(path.join(os.tmpdir(), 'smoke-costs-check-'));
-  try {
-    const currentCosts = JSON.parse(await readFile('tests/fixtures/smoke-suite-costs.json', 'utf8'));
-    const basePath = path.join(costsDir, 'base.json');
-    const outputPath = path.join(costsDir, 'updated.json');
-    const resultsPath = path.join(costsDir, 'results.json');
-    await writeFile(basePath, JSON.stringify({ 'first-visit-tour': 10, 'retired-suite': 999 }));
-    await writeFile(resultsPath, JSON.stringify({
-      environment: { githubActions: true },
-      summary: { failed: 0, flaky: 0 },
-      results: [
-        { name: 'first-visit-tour', status: 'passed', durationMs: 20_000 },
-        { name: 'live-head-stall', status: 'passed', durationMs: 500_000, repeatEach: 5 },
-        { name: 'retired-suite', status: 'passed', durationMs: 1_000 }
-      ]
-    }));
-    const update = spawnSync(process.execPath, ['scripts/update-smoke-costs.mjs', '--base', basePath, '--output', outputPath, resultsPath], { encoding: 'utf8' });
-    assert.equal(update.status, 0, update.stderr || update.stdout);
-    const updated = JSON.parse(await readFile(outputPath, 'utf8'));
-    assert.deepEqual(Object.keys(updated).sort(), Object.keys(currentCosts).sort(), 'old hosted caches must learn new suites and drop retired suites');
-    assert.equal(updated['first-visit-tour'], 17, 'existing hosted timings must remain the blending baseline');
-    assert.equal(updated['live-head-stall'], Math.round(70 + currentCosts['live-head-stall'] * 0.3), 'new suites must learn normalized repeat timings from the current fallback');
-    assert.equal(updated['network-health'], currentCosts['network-health'], 'unobserved suites must retain current fallback costs');
-
-    const mergedPath = path.join(costsDir, 'merged.json');
-    await writeFile(mergedPath, JSON.stringify({ ...currentCosts, 'first-visit-tour': 10 }));
-    const listShard = (costPath, shard) => {
-      const result = spawnSync(process.execPath, ['tests/smoke.mjs', '--list', '--gate', '--shard', `${shard}/6`, '--suite-costs', costPath], { encoding: 'utf8' });
-      assert.equal(result.status, 0, result.stderr || result.stdout);
-      return result.stdout.trim().split('\n').map(line => line.split(' - ')[0]);
-    };
-    const selected = [];
-    for (let shard = 1; shard <= 6; shard += 1) {
-      const names = listShard(basePath, shard);
-      assert.deepEqual(names, listShard(mergedPath, shard), 'partial hosted ledgers must use current fallback costs for every missing suite');
-      selected.push(...names);
-    }
-    const gate = spawnSync(process.execPath, ['tests/smoke.mjs', '--list', '--gate'], { encoding: 'utf8' });
-    assert.equal(gate.status, 0, gate.stderr);
-    assert.deepEqual(selected.sort(), gate.stdout.trim().split('\n').map(line => line.split(' - ')[0]).sort(),
-      'the six release shards must cover the release set exactly once');
-    assert(selected.length < Object.keys(currentCosts).length && selected.every(name => Object.hasOwn(currentCosts, name)));
-    for (const name of ['dashboard-desktop', 'dashboard-mobile', 'network-health', 'quiet-refresh', 'source-payloads',
-      'standalone-chamber-completion', 'baker-wallet-actions', 'ctez', 'app-shell', 'standalone-links']) {
-      assert(selected.includes(name), `missing release coverage for ${name}`);
-    }
-  } finally {
-    await rm(costsDir, { recursive: true, force: true });
-  }
+  const listSuites = (...args) => {
+    const result = spawnSync(process.execPath, ['tests/smoke.mjs', '--list', ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    return result.stdout.trim().split('\n').map(line => line.split(' - ')[0]);
+  };
+  const complete = listSuites();
+  const gate = listSuites('--gate');
+  assert.deepEqual([...gate].sort(), [...CORE_SMOKE_SUITES].sort(), 'only existing core suites can block a deploy');
+  assert.deepEqual([1, 2].flatMap(shard => listSuites('--gate', '--shard', `${shard}/2`)).sort(), [...gate].sort(),
+    'the release shards must cover the core set exactly once');
+  assert.deepEqual([1, 2, 3, 4].flatMap(shard => listSuites('--shard', `${shard}/4`)).sort(), [...complete].sort(),
+    'the nightly shards must cover the complete catalog exactly once');
   assert.deepEqual(parseShard('2/4'), { index: 2, total: 4, value: '2/4' });
   assert.equal(parseShard(''), null);
   expectThrow(() => parseShard('2'), /expected <index>\/<total>/);
@@ -290,50 +253,6 @@ async function main() {
   assert.equal(selectAffectedSmokeSuites(ownershipCatalog, ['tests/smoke.mjs']).mode, 'full');
   assert.equal(selectAffectedSmokeSuites(ownershipCatalog, ['js/core/chamber-features.mjs']).mode, 'full');
   assert.equal(selectAffectedSmokeSuites(ownershipCatalog, ['js/features/unmapped.js']).mode, 'full');
-
-  // Data-only CI selection: only generated data narrows the gate; any other
-  // file, or no change at all, keeps the full gate.
-  assert.equal(chooseSmokeSelection(['data/whale-watch.json', 'version.json', 'feed.xml']).selection, 'data');
-  assert.equal(chooseSmokeSelection(['data/whale-watch.json', 'js/features/whale-chamber.js']).selection, 'gate');
-  assert.equal(chooseSmokeSelection(['README.md']).selection, 'gate');
-  assert.equal(chooseSmokeSelection([]).selection, 'gate');
-  const selectionDir = await mkdtemp(path.join(os.tmpdir(), 'tezos-smoke-selection-'));
-  try {
-    const listAffected = async (files, shard = '') => {
-      const listPath = path.join(selectionDir, 'changed-files.txt');
-      await writeFile(listPath, `${files.join('\n')}\n`);
-      const result = spawnSync(process.execPath, ['tests/smoke.mjs', '--list', '--gate', '--affected-files', listPath, ...(shard ? ['--shard', shard] : [])], { encoding: 'utf8' });
-      assert.equal(result.status, 0, result.stderr || result.stdout);
-      return result.stdout.trim().split('\n').filter(Boolean).map((line) => line.split(' - ')[0]);
-    };
-    const gateNames = spawnSync(process.execPath, ['tests/smoke.mjs', '--list', '--gate'], { encoding: 'utf8' }).stdout.trim().split('\n').map((line) => line.split(' - ')[0]);
-    const radar = await listAffected(['data/release-radar.json', 'version.json']);
-    assert.deepEqual(radar.sort(), ['app-shell', 'release-radar-pulse'], 'a Release Radar review runs only the suites that render it');
-    assert(radar.every((name) => gateNames.includes(name)), 'data-only selection must stay inside the release gate');
-    assert.deepEqual(await listAffected(['data/unowned-new-artifact.json']), gateNames, 'an unowned data file runs the full gate');
-    const sharded = [];
-    for (let shard = 1; shard <= 6; shard += 1) sharded.push(...await listAffected(['data/release-radar.json', 'version.json'], `${shard}/6`));
-    assert.deepEqual(sharded.sort(), radar, 'a narrow selection is split across shards exactly once');
-
-    // Diffing against a base must never truncate a complete local clone.
-    const repo = path.join(selectionDir, 'repo');
-    const run = (...args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
-    spawnSync('git', ['init', '-q', repo]);
-    for (const [file, message] of [['data/a.json', 'base'], ['data/b.json', 'refresh'], ['data/c.json', 'refresh again']]) {
-      await mkdir(path.dirname(path.join(repo, file)), { recursive: true });
-      await writeFile(path.join(repo, file), '{}\n');
-      run('add', file);
-      assert.equal(run('-c', 'user.name=smoke', '-c', 'user.email=smoke@localhost', 'commit', '-q', '-m', message).status, 0);
-    }
-    spawnSync('git', ['clone', '-q', '--bare', repo, path.join(selectionDir, 'origin.git')]);
-    run('remote', 'add', 'origin', path.join(selectionDir, 'origin.git'));
-    const base = run('rev-list', '--max-parents=0', 'HEAD').stdout.trim();
-    assert.deepEqual(changedFilesSince(base, { cwd: repo }).sort(), ['data/b.json', 'data/c.json']);
-    assert.equal(run('rev-parse', '--is-shallow-repository').stdout.trim(), 'false', 'a complete clone must stay complete');
-    assert.equal(run('rev-list', '--count', 'HEAD').stdout.trim(), '3', 'build stamping counts the full history');
-  } finally {
-    await rm(selectionDir, { recursive: true, force: true });
-  }
 
   let overrideRuns = 0;
   const suiteRepeatOverride = await executeSuiteCatalog([{ name: 'high-risk', repeatEach: 3 }], {

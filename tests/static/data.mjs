@@ -2,7 +2,6 @@
 export function createDataStaticChecks({
   countProtocolUpgrades,
   fail,
-  hoursSince,
   pass,
   protocolHashMatches,
   readText
@@ -65,12 +64,6 @@ export function createDataStaticChecks({
       fail('Jakarta anthology story must retain official Jakarta and Ithaca source receipts');
     }
 
-    if (hoursSince(data.generatedAt) > 72) {
-      fail('governance-votes is older than 72 hours; run npm run refresh:governance');
-    }
-    if (hoursSince(report.generatedAt) > 72) {
-      fail('governance refresh report is older than 72 hours; run npm run refresh:governance');
-    }
     if (report.status === 'blocked' || report.blockers?.length) {
       fail(`governance refresh report has blockers: ${(report.blockers || []).map((b) => b.code).join(', ')}`);
     }

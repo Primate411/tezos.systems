@@ -215,7 +215,7 @@ export function createPublicRoutesSmokeSuites({
             const rect = drawer?.getBoundingClientRect();
             // Settled open: flush right as a drawer, or centred as the standalone /my/ page on wide screens.
             return Boolean(rect) && (Math.abs(rect.right - window.innerWidth) <= 1 || Math.abs((rect.left + rect.right) / 2 - window.innerWidth / 2) <= 1);
-          }, null, { timeout: 3000 });
+          }, null, { timeout: 10000 });
         }
 
         if (['/governance/', '/bakers/'].includes(route)) {
@@ -312,7 +312,7 @@ export function createPublicRoutesSmokeSuites({
           if (!labels.length || dim.length) formattingIssues.push(`${label} ${route}: secondary text needs 4.5:1 contrast: ${JSON.stringify(dim)}`);
         }
 
-        const routeIssues = await page.evaluate(() => {
+        const inspectLayout = () => page.evaluate(() => {
           const found = [];
           const viewportWidth = window.innerWidth;
           const doc = document.documentElement;
@@ -368,9 +368,14 @@ export function createPublicRoutesSmokeSuites({
             return false;
           };
 
+          // A moving glow or rule with nothing in it cannot hide anything from a
+          // reader. Page overflow itself is measured separately.
+          const contentSelector = 'img, picture, svg, canvas, video, iframe, a, button, input, select, textarea';
+          const isEmptyDecoration = (node) => !textSample(node)
+            && !node.matches(contentSelector) && !node.querySelector(contentSelector);
           const escaped = [];
           for (const node of Array.from(document.body.querySelectorAll('*'))) {
-            if (!isVisible(node)) continue;
+            if (!isVisible(node) || isEmptyDecoration(node)) continue;
             const box = node.getBoundingClientRect();
             const style = window.getComputedStyle(node);
             if (style.position === 'fixed' && box.width >= viewportWidth - 2) continue;
@@ -432,6 +437,13 @@ export function createPublicRoutesSmokeSuites({
 
           return found;
         });
+        // A page that is still assembling itself is not a defect; only a problem
+        // that stays is.
+        let routeIssues = await inspectLayout();
+        for (let check = 0; routeIssues.length && check < 40; check += 1) {
+          await page.waitForTimeout(250);
+          routeIssues = await inspectLayout();
+        }
 
         formattingIssues.push(...routeIssues.map((issue) => `${label} ${route}: ${issue}`));
       }

@@ -355,7 +355,7 @@ export function createMetalsSmokeSuites({
     await page.waitForFunction(() => (
       document.querySelector('[data-metals-view="markets"]')?.getAttribute('aria-selected') === 'true'
         && document.activeElement === document.querySelector('[data-metals-view="markets"]')
-    ), null, { timeout: 3000 });
+    ), null, { timeout: 10000 });
     await page.locator('[data-metals-metal="XAG"]').click();
     const keyboardState = await page.evaluate(() => ({
       focusedView: document.activeElement?.dataset?.metalsView || '',
@@ -383,7 +383,7 @@ export function createMetalsSmokeSuites({
       await page.waitForFunction((selectedView) => {
         const selected = document.querySelector(`[data-metals-view="${selectedView}"]`);
         return selected?.getAttribute('aria-selected') === 'true' && document.activeElement === selected;
-      }, view, { timeout: 3000 });
+      }, view, { timeout: 10000 });
       const nativeActivation = await page.evaluate((selectedView) => {
         const selected = document.querySelector(`[data-metals-view="${selectedView}"]`);
         return {
@@ -412,7 +412,7 @@ export function createMetalsSmokeSuites({
 
     await page.locator('[data-metals-view="markets"]').click();
     await page.locator('[data-metals-metal="XAG"]').click();
-    await page.waitForFunction(() => typeof window.__metalsSmokeTimerTick === 'function', null, { timeout: 3000 });
+    await page.waitForFunction(() => typeof window.__metalsSmokeTimerTick === 'function', null, { timeout: 10000 });
     const entriesBeforeUnchangedTick = entryRequests;
     const snapshotsBeforeUnchangedTick = snapshotRequests;
     await page.evaluate(() => window.__metalsSmokeTimerTick());

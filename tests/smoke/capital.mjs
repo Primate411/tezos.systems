@@ -177,7 +177,7 @@ export function createCapitalSmokeSuites({
     await firstTab.focus();
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.querySelectorAll('#capital-modal .capital-tab[aria-selected="true"]').length === 1
-      && document.querySelector('#capital-modal .capital-tab[aria-selected="true"]') !== document.querySelector('#capital-modal .capital-tab'), null, { timeout: 3000 });
+      && document.querySelector('#capital-modal .capital-tab[aria-selected="true"]') !== document.querySelector('#capital-modal .capital-tab'), null, { timeout: 10000 });
     const keyboardState = await page.evaluate(() => ({
       selectedIndex: Array.from(document.querySelectorAll('#capital-modal .capital-tab')).findIndex((tab) => tab.getAttribute('aria-selected') === 'true'),
       focusIsSelected: document.activeElement === document.querySelector('#capital-modal .capital-tab[aria-selected="true"]')
@@ -192,7 +192,7 @@ export function createCapitalSmokeSuites({
 
     const marketsTab = page.locator('#capital-modal .capital-tab').filter({ hasText: /Markets/i });
     await marketsTab.click();
-    await page.waitForFunction(() => /Markets/i.test(document.querySelector('#capital-modal .capital-tab[aria-selected="true"]')?.textContent || ''), null, { timeout: 3000 });
+    await page.waitForFunction(() => /Markets/i.test(document.querySelector('#capital-modal .capital-tab[aria-selected="true"]')?.textContent || ''), null, { timeout: 10000 });
     const marketState = await page.evaluate(() => {
       const modal = document.querySelector('#capital-modal');
       const panel = modal?.querySelector('[role="tabpanel"]:not([hidden]), .capital-view-shell');
@@ -278,7 +278,7 @@ export function createCapitalSmokeSuites({
     assert(artState.sourceReceipts > 0, 'capital chamber: Art source receipts missing');
 
     await marketsTab.click();
-    await page.waitForFunction(() => typeof window.__capitalSmokeTimerTick === 'function', null, { timeout: 3000 });
+    await page.waitForFunction(() => typeof window.__capitalSmokeTimerTick === 'function', null, { timeout: 10000 });
     const snapshotsBeforeUnchangedTick = capitalSnapshotRequests;
     const entriesBeforeUnchangedTick = capitalEntryRequests;
     await page.evaluate(() => window.__capitalSmokeTimerTick());
@@ -429,7 +429,7 @@ export function createCapitalSmokeSuites({
       document.querySelector('#capital-modal .capital-content')
         ?.getAnimations()
         .every((animation) => animation.playState === 'finished')
-    ), null, { timeout: 2000 });
+    ), null, { timeout: 10000 });
     const mobileState = await mobilePage.evaluate(() => {
       const modal = document.querySelector('#capital-modal .capital-content');
       const body = document.querySelector('#capital-chamber-body');

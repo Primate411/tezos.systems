@@ -560,9 +560,11 @@ async function validateReport() {
 
   const verifiedAt = new Date(`${report.lastVerified}T00:00:00Z`);
   const ageDays = (Date.now() - verifiedAt.getTime()) / 86_400_000;
-  if (!Number.isFinite(ageDays) || ageDays < -1 || ageDays > MAX_REPORT_AGE_DAYS) {
-    throw new Error(`Comparison verification is stale or invalid (${formatNumber(ageDays, 1)} days old)`);
+  if (!Number.isFinite(ageDays) || ageDays < -1) {
+    throw new Error(`Comparison verification date is invalid (${formatNumber(ageDays, 1)} days old)`);
   }
+  // Age alone never blocks a commit; the freshness audit owns that alert.
+  if (ageDays > MAX_REPORT_AGE_DAYS) console.warn(`warning: comparison verification is ${formatNumber(ageDays, 1)} days old`);
 
   const expectedClaims = new Set(CONFIG_CLAIMS.map(([chain, metric]) => `${chain}.${metric}`));
   for (const claim of claims) {

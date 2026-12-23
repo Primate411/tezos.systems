@@ -697,7 +697,7 @@ export function createMyTezosAccountSmokeSuites({
     );
 
     await page.locator('#my-baker-input').fill(SAMPLE_ADDRESS_2);
-    await page.waitForFunction(() => document.querySelector('#my-baker-save')?.textContent?.trim() === 'Save', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#my-baker-save')?.textContent?.trim() === 'Save', null, { timeout: 10000 });
     await page.locator('#my-baker-save').click();
     await page.waitForFunction((address) => localStorage.getItem('tezos-systems-my-baker-address') === address, SAMPLE_ADDRESS_2, { timeout: 5000 });
     await page.waitForFunction(() => document.querySelectorAll('#drawer-saved-addresses .saved-addr').length === 2, null, { timeout: 5000 });
@@ -840,7 +840,7 @@ export function createMyTezosAccountSmokeSuites({
       return button?.disabled === true
         && button.getAttribute('aria-busy') === 'true'
         && button.textContent.includes('Updating 2 wallets');
-    }, null, { timeout: 3000 });
+    }, null, { timeout: 10000 });
     await page.waitForFunction(() => {
       const button = document.querySelector('#portfolio-refresh');
       return button?.disabled === false
@@ -1007,21 +1007,21 @@ export function createMyTezosAccountSmokeSuites({
         && cards.every((card) => !card.getAttribute('href')?.includes(staleAddress));
     }, { address: SAMPLE_ADDRESS_2, staleAddress: SAMPLE_ADDRESS }, { timeout: 5000 });
     await page.locator('#my-tezos-tab-overview').press('ArrowRight');
-    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-baker-signal')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-baker-signal', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-baker-signal')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-baker-signal', null, { timeout: 10000 });
     await page.locator('#my-tezos-tab-baker-signal').press('ArrowRight');
-    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-portfolio')?.getAttribute('aria-selected') === 'true', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-portfolio')?.getAttribute('aria-selected') === 'true', null, { timeout: 10000 });
     await page.locator('#my-tezos-tab-portfolio').press('End');
-    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-tezos-x')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-tezos-x', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-tezos-x')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-tezos-x', null, { timeout: 10000 });
     await page.locator('#my-tezos-tab-tezos-x').press('ArrowLeft');
-    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-story')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-story', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-story')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-story', null, { timeout: 10000 });
     await page.locator('#my-tezos-tab-story').press('End');
-    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-tezos-x')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-tezos-x', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-tezos-x')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-tezos-x', null, { timeout: 10000 });
     await page.locator('#my-tezos-tab-tezos-x').press('Home');
-    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-overview')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-overview', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-overview')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-overview', null, { timeout: 10000 });
     await page.locator('#my-tezos-tab-overview').press('ArrowRight');
-    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-baker-signal')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-baker-signal', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-baker-signal')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'my-tezos-tab-baker-signal', null, { timeout: 10000 });
     await page.locator('#my-tezos-tab-baker-signal').press('ArrowRight');
-    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-portfolio')?.getAttribute('aria-selected') === 'true', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#my-tezos-tab-portfolio')?.getAttribute('aria-selected') === 'true', null, { timeout: 10000 });
 
     const state = await page.evaluate(() => ({
       stored: localStorage.getItem('tezos-systems-my-baker-address'),

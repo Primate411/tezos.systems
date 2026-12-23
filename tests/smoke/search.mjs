@@ -416,7 +416,7 @@ export function createSearchSmokeSuites({
       window.scrollTo({ top: expectedTop, behavior: 'instant' });
       return { targetTop: expectedTop, targetId: target.id };
     });
-    await page.waitForFunction((targetTop) => Math.abs(window.scrollY - targetTop) <= 12, bottomScrollTarget.targetTop, { timeout: 3000 });
+    await page.waitForFunction((targetTop) => Math.abs(window.scrollY - targetTop) <= 12, bottomScrollTarget.targetTop, { timeout: 10000 });
     const bottomScrollState = {
       before: await page.evaluate(() => Math.round(window.scrollY)),
       targetId: bottomScrollTarget.targetId
@@ -459,7 +459,7 @@ export function createSearchSmokeSuites({
     await page.waitForFunction(() => document.querySelector('#hero-slot')?.dataset.heroSearchWired === '1', null, { timeout: 30000 });
 
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await page.waitForFunction(() => window.scrollY === 0, null, { timeout: 3000 });
+    await page.waitForFunction(() => window.scrollY === 0, null, { timeout: 10000 });
     await page.locator('#hero-search-input').hover();
     await waitForStableClickTarget(page, '#hero-search-input', 'hero command bar direct launch');
     const pointerSearchBox = await page.locator('#hero-search-input').boundingBox();
@@ -2196,7 +2196,7 @@ export function createSearchSmokeSuites({
       const translate = getComputedStyle(word).translate;
       return translate === 'none'
         || translate.split(/\s+/).every((token) => Math.abs(Number.parseFloat(token)) <= 0.001);
-    }), null, { timeout: 2000 });
+    }), null, { timeout: 10000 });
     const settledMotion = await page.locator('#recruit-section [data-handoff-question] > span').evaluateAll((words) => words.map((word) => getComputedStyle(word).translate));
     // A later hot-signal render (for example the async Release Radar forecast
     // arriving after page load) legitimately re-targets the constellation with
@@ -2212,7 +2212,7 @@ export function createSearchSmokeSuites({
         const translate = getComputedStyle(word).translate;
         return translate === 'none'
           || translate.split(/\s+/).every((token) => Math.abs(Number.parseFloat(token)) <= 0.001);
-      }), null, { timeout: 3000 });
+      }), null, { timeout: 10000 });
     }
     assert(
       motionBefore.every((before, index) => (

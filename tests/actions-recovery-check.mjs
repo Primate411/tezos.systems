@@ -22,7 +22,8 @@ const plan = (runs, reports = { 100: report() }, history = []) => planActionsRec
 const root = run(100);
 assert.deepEqual(plan([root]).actions[0].inputs, { lanes: 'maxis-season', recovery_of: '100', recovery_attempt: '1' });
 assert.equal(plan([run(100, { updated_at: ago(0.49) })]).actions.length, 0, 'respect first cooldown');
-assert.equal(plan([run(100, { conclusion: 'success' })]).actions.length, 0);
+assert.equal(plan([run(100, { conclusion: 'success' })]).actions[0].inputs.recovery_attempt, '1', 'a run that kept last-good data for a failed source is not red, but still recovers');
+assert.equal(plan([run(100, { conclusion: 'success' })], {}).actions.length, 0);
 assert.equal(plan([run(100, { status: 'in_progress' })]).actions.length, 0);
 assert.equal(plan([root, run(101, { status: 'queued', created_at: ago(0.1) })]).actions.length, 0);
 for (const bad of [report({ transient: false }), report({ attempts: [{ transient: false }] }), report({ id: 'capital' }),

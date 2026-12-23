@@ -470,6 +470,8 @@ export function createMyTezosViewsSmokeSuites({
       throw new Error(`my tezos exact history: missing immutable point did not resume when visible · ${JSON.stringify(debug)}`);
     }
 
+    // From here the archive is down on purpose, so its own failures are expected.
+    const issuesBeforeOutage = issues.splice(0);
     await page.route('**/context/contracts/**/full_balance', (route) => route.abort());
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.documentElement.dataset.dashboardReady === 'true');
@@ -490,7 +492,8 @@ export function createMyTezosViewsSmokeSuites({
     assert(cached.points >= 2 && /exact points/i.test(cached.status), `my tezos exact history: cached first paint failed under provider outage ${JSON.stringify(cached)}`);
 
     await context.close();
-    assert(issues.length === 0, `my tezos exact balance history browser issues:\n${issues.join('\n')}`);
+    const unexpectedIssues = [...issuesBeforeOutage, ...issues.filter((issue) => !/request failed: net::ERR_FAILED \S+\/full_balance$/.test(issue))];
+    assert(unexpectedIssues.length === 0, `my tezos exact balance history browser issues:\n${unexpectedIssues.join('\n')}`);
     log('ok - my tezos exact balance history smoke');
   }
 

@@ -20,13 +20,8 @@ defaults:
 jobs:
   static-contracts:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
     outputs:
       playwright-image: ${{ steps.playwright-version.outputs.image }}
-      smoke-selection: ${{ steps.smoke-selection.outputs.selection }}
-      smoke-base: ${{ steps.smoke-selection.outputs.base }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -43,14 +38,6 @@ jobs:
       - name: Resolve Playwright version
         id: playwright-version
         run: node scripts/resolve-playwright-version.mjs
-
-      # Data-only commits run the gate suites that own the changed files; every
-      # other change, or any doubt, runs the full gate.
-      - name: Choose browser smoke selection
-        id: smoke-selection
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/select-ci-smoke.mjs choose
 
       - name: Run static contracts
         run: npm run test:static
@@ -86,17 +73,18 @@ jobs:
           retention-days: 14
 
   browser-smoke:
-    name: Browser smoke (${{ matrix.shard }}/6)
+    # Only CORE_SMOKE_SUITES run here, and only a suite that fails twice blocks.
+    name: Core browser tests (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     container:
       image: ${{ needs.static-contracts.outputs.playwright-image }}
       options: --ipc=host
     needs: static-contracts
-    timeout-minutes: 45
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -114,43 +102,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Restore adaptive smoke costs
-        id: smoke-costs
-        uses: actions/cache/restore@v5
-        with:
-          path: .cache/smoke-suite-costs.json
-          key: smoke-costs-${{ runner.os }}-${{ github.run_id }}
-          restore-keys: |
-            smoke-costs-${{ runner.os }}-
-
-      - name: Seed smoke costs when no hosted ledger exists
-        run: |
-          mkdir -p .cache
-          if [ ! -f .cache/smoke-suite-costs.json ]; then
-            cp tests/fixtures/smoke-suite-costs.json .cache/smoke-suite-costs.json
-          fi
-
-      - name: List changed data files
-        if: needs.static-contracts.outputs.smoke-selection == 'data'
-        env:
-          SMOKE_BASE: ${{ needs.static-contracts.outputs.smoke-base }}
-        run: node scripts/select-ci-smoke.mjs files --base "$SMOKE_BASE" --output test-artifacts/smoke-selection/changed-files.txt
-
-      - name: Run browser smoke shard
-        env:
-          SMOKE_SELECTION_ARGS: ${{ needs.static-contracts.outputs.smoke-selection == 'data' && '--affected-files test-artifacts/smoke-selection/changed-files.txt' || '' }}
+      - name: Run core browser tests
         run: >-
           npm run test:smoke:ci --
-          $SMOKE_SELECTION_ARGS
-          --suite-costs .cache/smoke-suite-costs.json
-          --shard ${{ matrix.shard }}/6
+          --shard ${{ matrix.shard }}/2
           --artifacts-dir test-artifacts/smoke-${{ matrix.shard }}
 
       - name: Upload smoke results and diagnostics
         if: always()
         uses: ./.github/actions/upload-artifact
         with:
-          name: browser-smoke-${{ matrix.shard }}-of-6
+          name: browser-smoke-${{ matrix.shard }}-of-2
           path: test-artifacts/smoke-${{ matrix.shard }}
           if-no-files-found: ignore
           retention-days: 14
@@ -194,53 +156,6 @@ jobs:
           path: test-artifacts/initial-load
           if-no-files-found: warn
           retention-days: 14
-
-  update-smoke-costs:
-    name: Learn hosted smoke timings
-    if: needs.browser-smoke.result == 'success'
-    needs: browser-smoke
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore prior adaptive smoke costs
-        uses: actions/cache/restore@v5
-        with:
-          path: .cache/smoke-suite-costs.json
-          key: smoke-costs-${{ runner.os }}-${{ github.run_id }}-learn
-          restore-keys: |
-            smoke-costs-${{ runner.os }}-
-
-      - name: Download successful shard ledgers
-        uses: actions/download-artifact@v7
-        with:
-          pattern: browser-smoke-*-of-6
-          path: test-artifacts/hosted
-
-      - name: Update adaptive smoke costs
-        run: |
-          mkdir -p .cache
-          if [ ! -f .cache/smoke-suite-costs.json ]; then
-            cp tests/fixtures/smoke-suite-costs.json .cache/smoke-suite-costs.json
-          fi
-          node scripts/update-smoke-costs.mjs \
-            --base .cache/smoke-suite-costs.json \
-            --output .cache/smoke-suite-costs.json \
-            test-artifacts/hosted
-
-      - name: Save adaptive smoke costs
-        uses: actions/cache/save@v5
-        with:
-          path: .cache/smoke-suite-costs.json
-          key: smoke-costs-${{ runner.os }}-${{ github.run_id }}
-
-      - name: Upload adaptive timing ledger
-        uses: ./.github/actions/upload-artifact
-        with:
-          name: adaptive-smoke-costs
-          path: .cache/smoke-suite-costs.json
-          retention-days: 30
 
   deploy-pages:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'

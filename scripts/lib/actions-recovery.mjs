@@ -39,19 +39,20 @@ export function planActionsRecovery({ runs, reports = {}, history = [], now = Da
   if (!active(generated)) {
     if (!root || now - started(root) >= 8 * HOUR) {
       actions.push({ workflow: GENERATED_WORKFLOW, inputs: {}, reason: 'Full generated refresh has not started within eight hours' });
-    } else if (root.conclusion === 'failure') {
+    } else {
       const recoveries = generated.filter(run => recoveryTitle.exec(run.display_title || '')?.[1] === String(root.id));
       const previous = recoveries[0] || root;
       const attempt = recoveries.reduce((max, run) => Math.max(max, Number(recoveryTitle.exec(run.display_title)[2])), 0);
       const lanes = temporaryFailedLanes(reports[previous.id]);
-      if (previous.conclusion === 'failure' && lanes.length && attempt < 2) {
+      // A failed source no longer fails its run, so the report decides.
+      if (lanes.length && attempt < 2) {
         const delay = (attempt === 0 ? 0.5 : 1) * HOUR;
         if (now - completed(previous) >= delay) {
           actions.push({ workflow: GENERATED_WORKFLOW, inputs: {
             lanes: lanes.join(','), recovery_of: String(root.id), recovery_attempt: String(attempt + 1)
           }, reason: `Recover only temporary source failures from run ${root.id}, attempt ${attempt + 1}/2` });
         } else notes.push('Temporary source recovery is cooling down');
-      } else if (previous.conclusion !== 'success') notes.push('Generated failure requires investigation or has exhausted its two recovery attempts');
+      } else if (lanes.length || previous.conclusion !== 'success') notes.push('Generated failure requires investigation or has exhausted its two recovery attempts');
     }
   } else notes.push('Generated refresh already queued or running');
 

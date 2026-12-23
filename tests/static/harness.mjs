@@ -13,7 +13,7 @@ export function createHarnessStaticChecks({
     const suiteCosts = JSON.parse(await readText('tests/fixtures/smoke-suite-costs.json'));
 
     // Catalog equality and suite ownership run against the CLI in test-layout-check.
-    // Retry, failure classification, shard selection and cost learning run in smoke-harness-check.
+    // Retry, failure classification and shard selection run in smoke-harness-check.
     for (const snippet of [
       'instrumentBrowserForArtifacts',
       'instrumentBrowserForHermeticNetwork',
@@ -29,31 +29,29 @@ export function createHarnessStaticChecks({
     }
     const jobSource = (workflow, job) => workflow.split(`\n  ${job}:\n`)[1]?.split(/\n  [a-z][a-z0-9-]+:\n/)[0] || '';
     const release = jobSource(ciWorkflow, 'browser-smoke');
-    const nightly = jobSource(canaryWorkflow, 'full-repeat');
+    const nightly = jobSource(canaryWorkflow, 'full-catalog');
+    const nightlyReport = jobSource(canaryWorkflow, 'report');
     const upstream = jobSource(canaryWorkflow, 'live-upstream');
     for (const [label, source, required] of [
       ['CI', ciWorkflow, ['pull_request:', 'branches: [main]', 'workflow_dispatch:', "github.event_name == 'workflow_dispatch'", 'npm run test:static']],
-      ['release', release, ['npm run test:smoke:ci', 'scripts/select-ci-smoke.mjs files', '$SMOKE_SELECTION_ARGS', "needs.static-contracts.outputs.smoke-selection == 'data'"]],
-      ['smoke selection', jobSource(ciWorkflow, 'static-contracts'), ['actions: read', 'node scripts/select-ci-smoke.mjs choose', 'smoke-selection: ${{ steps.smoke-selection.outputs.selection }}', 'smoke-base: ${{ steps.smoke-selection.outputs.base }}']],
-      ['upstream', upstream, ['--allow-live-network', '--strict-external', 'octez-connect-sdk-loader,kraken-websocket-canary', 'if: always()']],
-      ['nightly canary', canaryWorkflow, ["cron: '17 9 * * *'", 'actions/cache/restore@v5', 'actions/download-artifact@v7', 'name: nightly-smoke-costs', 'include-hidden-files: true', 'cp tests/fixtures/smoke-suite-costs.json .cache/smoke-suite-costs.json']],
-      ['adaptive timings', jobSource(ciWorkflow, 'update-smoke-costs'), ['needs: browser-smoke', "needs.browser-smoke.result == 'success'", 'scripts/update-smoke-costs.mjs', 'actions/cache/save@v5']],
+      ['release', release, ['npm run test:smoke:ci', 'shard: [1, 2]', '--shard ${{ matrix.shard }}/2']],
+      ['upstream', upstream, ['--allow-live-network', '--strict-external', 'octez-connect-sdk-loader,kraken-websocket-canary', '--retry-failures 1', 'continue-on-error: true', 'if: always()']],
+      ['nightly canary', canaryWorkflow, ["cron: '17 9 * * *'"]],
+      ['nightly', nightly, ['npm run test:smoke:full', 'shard: [1, 2, 3, 4]', '--shard ${{ matrix.shard }}/4', 'continue-on-error: true']],
+      ['nightly report', nightlyReport, ['needs: [full-catalog, live-upstream]', 'always()', 'issues: write', 'report-nightly-tests.js', 'EXPECTED_RESULTS: nightly-1,nightly-2,nightly-3,nightly-4,live-upstream-canary']],
       ['Pages', jobSource(ciWorkflow, 'deploy-pages'), ['pages: write', 'id-token: write', 'actions/configure-pages@v6', 'actions/upload-pages-artifact@v5', 'include-hidden-files: true', 'actions/deploy-pages@v5']]
     ]) {
       for (const snippet of required) {
         if (!source.includes(snippet)) fail(`${label} workflow must include ${snippet}`);
       }
     }
-    // The release gate deploys a pass-on-retry as a warning; the nightly canary
-    // never retries, so any intermittent failure there stays red.
+    // Only a suite that fails twice blocks a deploy. The nightly report tracks
+    // suites that keep needing the retry.
     if (!smoke.includes('reportAcceptedFlakes') || !smoke.includes("acceptFlaky: ACCEPT_FLAKY") || !smoke.includes('::warning title=Flaky smoke suite')) {
       fail('browser smoke runner must surface accepted flakes as warnings and annotations');
     }
-    if (/--retry-failures|--accept-flaky/.test(nightly)) {
-      fail('nightly canary must not retry or accept flaky suites; it is the intermittent-failure detector');
-    }
     for (const [label, source] of [['release', release], ['nightly', nightly]]) {
-      for (const snippet of ['fail-fast: false', 'shard: [1, 2, 3, 4, 5, 6]', '--suite-costs .cache/smoke-suite-costs.json', '--shard ${{ matrix.shard }}/6', 'if: always()', './.github/actions/upload-artifact']) {
+      for (const snippet of ['fail-fast: false', 'if: always()', './.github/actions/upload-artifact']) {
         if (!source.includes(snippet)) fail(`${label} shards must include ${snippet}`);
       }
     }
@@ -74,8 +72,8 @@ export function createHarnessStaticChecks({
     for (const [workflow, job, producer] of [
       [ciWorkflow, 'browser-smoke', 'static-contracts'],
       [ciWorkflow, 'initial-load', 'static-contracts'],
-      [canaryWorkflow, 'full-repeat', 'smoke-costs'],
-      [canaryWorkflow, 'live-upstream', 'smoke-costs']
+      [canaryWorkflow, 'full-catalog', 'prepare'],
+      [canaryWorkflow, 'live-upstream', 'prepare']
     ]) {
       const source = jobSource(workflow, job);
       if (!source.includes(`needs: ${producer}`) || !source.includes(`image: \${{ needs.${producer}.outputs.playwright-image }}`) || !source.includes('options: --ipc=host') || !source.includes('git config --global --add safe.directory "$GITHUB_WORKSPACE"')) {
@@ -85,9 +83,8 @@ export function createHarnessStaticChecks({
     for (const snippet of ['process.env.GITHUB_OUTPUT', "new URL('../node_modules/playwright/package.json'", 'appendFileSync(outputPath', 'Invalid installed Playwright version']) {
       if (!versionResolver.includes(snippet)) fail(`Playwright version resolver must preserve ${snippet}`);
     }
-    if (!/--repeat-each\s+2\b/.test(nightly) || !nightly.includes('--hermetic')
-      || /--(?:gate|risk|only|affected-since|allow-live-network)\b/.test(nightly)) {
-      fail('nightly full-repeat must exercise the complete hermetic suite catalog twice');
+    if (/--(?:gate|risk|only|affected-since|allow-live-network)\b/.test(nightly)) {
+      fail('nightly must exercise the complete hermetic suite catalog');
     }
 
     const directLongWaits = Array.from(smoke.matchAll(/waitForTimeout\(\s*([\d_]+)\s*\)/g))

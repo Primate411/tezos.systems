@@ -144,8 +144,8 @@ minification, Playwright, governance refresh scripts, and shared git hooks.
 - Standard verification: `npm test`, which runs static checks and browser smoke
   tests. Async browser fixtures execute once and retain completion results in
   their page, avoiding Chromium's collection of promises awaited through the
-  browser protocol. Errors and document replacement still fail the check;
-  assertion retries still fail the gate. Milestone checks wait for the declared
+  browser protocol. Errors and document replacement still fail the check.
+  Milestone checks wait for the declared
   opacity transition to settle, and mobile ticker checks use a visibly reachable
   echo with a real hit test and touchscreen tap.
 - Unused-code review: `npm run audit:unused` writes an informational Knip report
@@ -2015,8 +2015,14 @@ Explicit dispatches, incomplete reports, failures, changed code and unavailable
 evidence always perform the requested scan. Each source family
 runs and validates in an isolated temporary Git worktree. A failed family is
 restored to its exact last-good files while later, unrelated families continue;
-the workflow commits the successful lanes and then remains red with the failed
-lane named in its report. Publication uses a separate temporary worktree and
+the workflow commits the successful lanes, names the failed ones in warnings and
+its report, and stays green. A source failure is not a broken run: the
+independent freshness audit opens one issue only if published data goes stale.
+A fatal or incomplete refresh still fails. If newly collected data fails the
+static gate, publication first proves `main` passes without it, then withholds
+only the family that fails (families that share a preview move together). A
+`main` that fails by itself still refuses publication and fails the run.
+Publication uses a separate temporary worktree and
 checks current `main` before pushing. If `main` advanced during collection or
 before the push was accepted, it recollects the requested lanes using the new
 source tree, reruns the complete static gate, and restamps version metadata.
@@ -2049,8 +2055,7 @@ errors. Exhausted temporary failures receive the same deferred lane recovery;
 count, ordering and schema failures remain hard failures. A provider cooldown
 longer than one minute stops that lane for the run instead of retrying early.
 The workflow
-uploads `generated-refresh-report` with every lane attempt and recovery outcome;
-unresolved failures still make the Action red. Each family regenerates and
+uploads `generated-refresh-report` with every lane attempt and recovery outcome. Each family regenerates and
 validates its launcher preview in that same rollback unit. The shared Maxis and baker-governance
 previews are rebuilt after either input family changes, so a failed preview
 cannot publish a new source paired with old preview bytes. The Ecosystem
@@ -2072,8 +2077,8 @@ eight hours, it dispatches one. A completed source failure can receive at most
 two later recoveries: after 30 minutes, then after another hour. Only explicitly
 temporary failed families from a validated report are selected; successful
 families are not collected again. A new full run supersedes old recovery chains.
-Hard errors, missing reports and failed site contracts require investigation.
-The writer refuses publication if the full static gate fails. Recovery receipts
+The report decides this, because a failed source no longer fails its run.
+Hard errors, missing reports and refused publications require investigation. Recovery receipts
 are retained as `actions-recovery-report`; dry-run with
 `node scripts/actions-recovery.mjs` reads the same plan without dispatching.
 The supervisor runs trusted main code, ignores PR/fork evidence, preserves
@@ -2270,13 +2275,9 @@ is the explicit upstream-network canary; the nightly live job exercises both
 the Octez.Connect SDK and Kraken ticker subscription. A suite that passes only on an assertion retry is reported as flaky.
 With `--accept-flaky` (the release gate, `test:smoke:ci`) it is logged, raised as
 a GitHub warning annotation, and listed in the step summary, but does not block
-deployment; a suite that fails every attempt always fails. Without the flag, and
-in the nightly canary, which never retries, any intermittent failure stays red.
+deployment; a suite that fails every attempt always fails.
 Only a typed browser/server startup failure can use the separate transparent
-`--retry-infrastructure` allowance. `--affected-files <path>` selects the owners
-of an explicit newline-separated file list; combined with `--gate` it narrows
-the release set, and a shard left empty by a narrow selection writes an empty
-ledger and passes. When
+`--retry-infrastructure` allowance. When
 `--artifacts-dir` is set, every run writes a machine-readable `results.json`,
 and diagnostic retries additionally retain Playwright traces, viewport
 screenshots, and DOM snapshots.
@@ -2321,8 +2322,8 @@ negative or inflated cadence estimate.
 `origin/main` to suite-declared `files`, `tags`, and `risk`, and repeats selected
 high-risk owners three times. Shared harness/runtime files or any unmapped
 product file conservatively fall back to the full browser catalog. This preflight
-can select extended tests that run nightly. The push workflow uses the stable
-release set regardless of the changed files. Document and justify direct waits
+can select tests that otherwise run nightly. The push workflow always uses the
+same core set. Document and justify direct waits
 of one second or longer in `tests/fixtures/smoke-intentional-waits.json`.
 Use Playwright's controlled clock for long timer assertions.
 `npm test` uses the same aggregate, retry-classifying, isolated-browser profile
@@ -2342,9 +2343,9 @@ The runner starts and stops its own local static server when
 The gate checks aggregate decoded JavaScript, CSS, JSON and total page resource
 bytes, same-origin page request count, and DOM count against
 `tests/fixtures/initial-load-budgets.json`. Generated JSON grows with chain
-history between reviews, so `jsonDecodedBytes` up to 20% above its reviewed
-ceiling is a warning (`budgetWarnings` in the report and a GitHub annotation);
-only a larger jump fails. Code-controlled metrics have no growth tolerance.
+history between reviews, so passing the `jsonDecodedBytes` ceiling is only a
+warning, and that overrun is discounted from the page total (`budgetWarnings` in the report and a GitHub annotation);
+Code-controlled metrics have no growth tolerance.
 It also retains the forbidden eager-resource and duplicate-module checks.
 `js/core/site-map.js` owns topic labels, membership, and order. Measurement and
 browser smoke read that metadata through `scripts/lib/chamber-catalog.mjs`;
@@ -2475,12 +2476,11 @@ npm run test:smoke:list
 npm run test:smoke:headed
 npm run test:smoke:strict
 npm run test:smoke:live
-npm run test:smoke:costs:update -- test-artifacts/hosted
 npm run measure:load -- --base-url http://127.0.0.1:9000 --runs 5
 node tests/smoke.mjs --only app-shell,standalone-links
 node tests/smoke.mjs --base-url http://127.0.0.1:9000 --only governance-lb-active
 node tests/smoke.mjs --only network-health --repeat-each 3 --isolate-suites
-node tests/smoke.mjs --gate --shard 1/6 --continue-on-failure --retry-failures 1 --retry-infrastructure 1 --isolate-suites --hermetic --artifacts-dir test-artifacts/smoke-1
+node tests/smoke.mjs --gate --shard 1/2 --continue-on-failure --retry-failures 1 --retry-infrastructure 1 --isolate-suites --hermetic --artifacts-dir test-artifacts/smoke-1
 ```
 
 `QA.md` has the pre-deploy checklist and manual visual pass.
@@ -2712,16 +2712,15 @@ in-flight requests; ranges and source availability semantics are unchanged.
   continuity.
 - `npm run test:ecosystem`: focused Ecosystem manifest, completed-week,
   contract-receipt, projection, and content-hash reconciliation.
-- `npm run test:smoke:ci`: the release set used by `npm test` and CI (`--gate`).
+- `npm run test:smoke:ci`: the 27 core suites used by `npm test` and CI (`--gate`).
   It runs against a throwaway local server with hermetic external I/O, isolates
-  every suite, gathers all failures, retries failed assertions once for
-  diagnosis, and rejects retry-only passes as flaky. Pre-test infrastructure
+  every suite, gathers all failures, and retries a failed suite once. Only a
+  suite that fails twice fails the command. Pre-test infrastructure
   recovery is reported separately and does not launder an assertion failure.
 - `npm run test:smoke:full` runs the entire catalog once with the same isolation
-  and failure rules. Nightly runs the entire catalog twice. Extra loading states,
-  theme variations and secondary account journeys live here. Each suite marked
-  `extended: true` remains eligible for `--only` and affected-file selection.
-  New suites default to release coverage.
+  and one retry, and reports retry-only passes as flaky. Nightly runs it in four
+  shards. Every suite stays eligible for `--only` and affected-file selection.
+  New suites run here unless they are added to `CORE_SMOKE_SUITES`.
 - `npm run test:affected`: conservative static-plus-owned-suite preflight with
   three repetitions for selected high-risk suites and full-suite fallback for
   shared or unmapped changes.
@@ -2907,16 +2906,15 @@ Run `npm run test:smoke:list` for the full descriptions or append `-- --gate` fo
 ## Deployment, Hooks, And Versioning
 
 The `Validate Site` workflow deploys pushes to `main` only after static contracts
-and all six deterministic browser-smoke shards pass. Each shard runs suites
-sequentially in isolated browser processes, continues after a failure to expose
-the complete shard result, and retries only the failed suite once. A pass on
-that retry deploys with a visible flaky warning; a suite that fails both
-attempts blocks deployment. `scripts/select-ci-smoke.mjs` decides the selection
-once in the static job: when every file changed since the last commit that
-passed Validate Site is generated data (`data/**`, `version.json`, `feed.xml`),
-the shards run only the release suites that own those files in
-`tests/lib/smoke-metadata.mjs`; any other change, an unowned data file, a pull
-request, an empty diff, or an unavailable base runs the full release set. Every shard uploads its
+the startup budgets and the core browser tests pass. `CORE_SMOKE_SUITES` in
+`tests/lib/smoke-metadata.mjs` lists the 27 core suites, the only ones that can
+block a deploy: Home, navigation, opening rooms, My Tezos, wallet actions,
+sharing and updates. Two shards run them in isolated browser processes, continue
+after a failure, and retry a failed suite once. A pass on that retry deploys with
+a visible flaky warning; a suite that fails both attempts blocks deployment.
+New suites run nightly unless a break is worth stopping a release for. Core
+suites must not depend on live data, runner speed, very short waits or exact file
+counts. Every shard uploads its
 result ledger. Tracing starts before the first attempt, retains original failure
 evidence even when a suite already closed its browser context, and discards
 successful first-attempt traces. Browser fixtures
@@ -2926,16 +2924,16 @@ Finite, scoped animation checks exclude unrelated paused effects. Every browser
 suite attempt also has a ten-minute deadline; a stall remains a test failure,
 retains diagnostics, and closes its browser before the shard continues. A
 dedicated motion contract covers visibility catch-up when supplemental, cached,
-and local layout updates arrive before the next primary head receipt. A
-post-success job blends robust hosted timings into an adaptive cache ledger for
-the next run while the committed cost fixture remains the cold-start fallback.
+and local layout updates arrive before the next primary head receipt. The
+committed cost fixture balances shards; approximate values are enough.
 All hosted browser jobs use the official Playwright Ubuntu Noble image matching
 the package installed by `npm ci`. The shared version resolver publishes that
 image from the installed package; static validation and nightly planning pass it
 to their dependent jobs. Browser binaries, fonts, and system libraries are
 preinstalled, so repeated package-manager updates cannot consume the test budget.
 Container jobs retain bash and shared browser memory, and trust only their mounted
-checkout for shell Git reads. The scheduled full run looks for intermittent
+checkout for shell Git reads. The scheduled full run covers every
+suite and tracks intermittent
 failures. A separate live canary checks the two pinned upstream dependencies.
 Pages waits for its exact uploaded artifact ID to appear in the same official
 artifact client used by `actions/deploy-pages`, with at most twelve checks five
@@ -2953,20 +2951,22 @@ which uses `actions/upload-artifact@v6` with at most three attempts separated by
 20 and 60 seconds. Only a failed attempt is retried; retries replace that job's
 uniquely named partial artifact, cancellation stops retries, and an exhausted
 upload still fails the job. Downloads use `actions/download-artifact@v7`. Both
-upstream actions declare the Node.js 24 runtime. Diagnostics, shard ledgers and
-shared timing snapshots retain their names, paths and retention periods.
-The nightly shards share one frozen copy of the latest successful CI timing
-ledger, with the committed fixture as the cold-cache fallback. Missing suites
-use their current fixture costs. Successful release runs update observed costs.
-Extended suites retain their last estimate and retired suites drop out of the
-learned ledger. The nightly jobs keep their 60-minute limit.
+upstream actions declare the Node.js 24 runtime. Diagnostics and shard ledgers
+retain their names, paths and retention periods.
+Nightly runs the complete catalog once in four shards, with one retry. A failed suite
+does not fail that workflow. `.github/scripts/report-nightly-tests.js` keeps one
+issue, "Nightly browser tests need attention", for suites that failed twice in a
+night or needed a retry on three nights in the last two weeks; fix or delete
+those. The two live-upstream suites are reported only after two bad nights in a
+row. The issue changes only when its list changes and closes after a complete
+clean night. The retry history lives in the Actions cache.
 The SDK canary retains the dashboard CSP and real wallet loader while disabling
 analytics and the service-worker API blocked by the browser harness. Strict
 warning collection stays enabled, and an injected SDK import failure verifies
 that actual upstream failures still reach the test result.
 GitHub Pages must use **GitHub Actions** as its build source; the workflow uploads
 the validated repository artifact and preserves dot-prefixed public paths such
-as `.well-known`. Pages waits for all six browser smoke shards and the separate
+as `.well-known`. Pages waits for both core browser shards and the separate
 initial-load budget job. That job runs `npm run measure:load:ci` after static
 contracts and uploads its report even when the budget check fails. Scheduled
 repository writers explicitly dispatch that workflow

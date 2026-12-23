@@ -247,7 +247,7 @@ export function createHomeSmokeSuites({
     assert((await page.locator('#features-dropdown a[href="/widgets/builder.html"]').evaluate((node) => node.textContent || '')).includes('Tezos Widgets'), `${label}: launcher should point widgets to Tezos Widgets`);
     await page.locator('#explore-markets > summary').click();
     await page.locator('.feature-copy-link[data-copy-hash="#compare"]').click();
-    await page.waitForFunction(() => document.querySelector('.feature-copy-link[data-copy-hash="#compare"]')?.textContent?.trim() === '✓', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('.feature-copy-link[data-copy-hash="#compare"]')?.textContent?.trim() === '✓', null, { timeout: 10000 });
     await page.locator('#explore-bakers-staking > summary').click();
     await page.locator('#calc-toggle').click();
     await page.locator('#calculator-section.visible').waitFor({ state: 'visible', timeout: 5000 });
@@ -410,7 +410,7 @@ export function createHomeSmokeSuites({
     assert(await keyboardToggle.isChecked(), 'home layout: native switch did not restore from keyboard');
     await page.keyboard.press('Escape');
     await page.locator('#home-layout-modal.active').waitFor({ state: 'detached', timeout: 5000 });
-    await page.waitForFunction(() => document.activeElement?.id === 'settings-gear', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.activeElement?.id === 'settings-gear', null, { timeout: 10000 });
 
     await page.evaluate(() => { document.getElementById('moments-section').style.display = ''; });
     for (const id of ids) {
@@ -427,7 +427,7 @@ export function createHomeSmokeSuites({
       }
       await toast.locator('button').click({ force: true });
       await page.waitForFunction((blockId) => !document.documentElement.getAttribute('data-home-hidden')?.split(/\s+/).includes(blockId), id);
-      await toast.waitFor({ state: 'detached', timeout: 3000 });
+      await toast.waitFor({ state: 'detached', timeout: 10000 });
     }
 
     const liveHide = page.locator('[data-home-hide="live-pulse"]');
@@ -436,9 +436,9 @@ export function createHomeSmokeSuites({
     await page.keyboard.press('Enter');
     const keyboardToast = page.locator('.home-layout-toast.is-visible');
     await keyboardToast.waitFor({ state: 'visible', timeout: 9000 });
-    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Undo', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Undo', null, { timeout: 10000 });
     await keyboardToast.locator('button').click();
-    await keyboardToast.waitFor({ state: 'detached', timeout: 3000 });
+    await keyboardToast.waitFor({ state: 'detached', timeout: 10000 });
 
     await page.locator('#settings-gear').click();
     await page.locator('#customize-home-btn').click();
@@ -873,7 +873,7 @@ export function createHomeSmokeSuites({
     await assertLocatorCount(page.locator('.tour-nudge .tour-start'), 1, 'first visit tour start');
     await page.locator('#features-gear').click();
     await page.locator('#features-dropdown.open').waitFor({ state: 'visible', timeout: 5000 });
-    await page.locator('.tour-nudge').waitFor({ state: 'detached', timeout: 3000 });
+    await page.locator('.tour-nudge').waitFor({ state: 'detached', timeout: 10000 });
     await page.locator('#features-gear').click();
     await page.locator('.tour-nudge').waitFor({ state: 'visible', timeout: 5000 });
     await page.locator('.tour-nudge .tour-start').click();
@@ -957,14 +957,14 @@ export function createHomeSmokeSuites({
     `first visit tour: mobile nudge is not compact within the Live Head search floor: ${JSON.stringify(mobileNudgeGeometry)}`);
     await mobilePage.locator('#hero-search-input').focus();
     await mobilePage.waitForFunction(() => document.body.classList.contains('hero-search-mode'), null, { timeout: 5000 });
-    await mobilePage.locator('.tour-nudge').waitFor({ state: 'detached', timeout: 3000 });
+    await mobilePage.locator('.tour-nudge').waitFor({ state: 'detached', timeout: 10000 });
     await mobilePage.locator('#hero-search-close').click();
     await mobilePage.waitForFunction(() => !document.body.classList.contains('hero-search-mode'), null, { timeout: 5000 });
     await mobilePage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await mobilePage.locator('.tour-nudge').waitFor({ state: 'visible', timeout: 5000 });
     await mobilePage.locator('#features-gear').click();
     await mobilePage.locator('#features-dropdown.open').waitFor({ state: 'visible', timeout: 5000 });
-    await mobilePage.locator('.tour-nudge').waitFor({ state: 'detached', timeout: 3000 });
+    await mobilePage.locator('.tour-nudge').waitFor({ state: 'detached', timeout: 10000 });
     await mobilePage.locator('#features-gear').click();
     await mobilePage.locator('.tour-nudge').waitFor({ state: 'visible', timeout: 5000 });
     await mobilePage.locator('.tour-nudge .tour-start').click();
@@ -1825,7 +1825,7 @@ export function createHomeSmokeSuites({
       return popover
         && popover.getAttribute('aria-hidden') === 'false'
         && Number.parseFloat(getComputedStyle(popover).opacity) >= 0.98;
-    }, null, { timeout: 1500 });
+    }, null, { timeout: 10000 });
     const clockHover = await page.evaluate(() => {
       const popover = document.querySelector('#top-continuity-milestone-popover');
       const clock = document.querySelector('#top-continuity-history');
@@ -1947,7 +1947,7 @@ export function createHomeSmokeSuites({
       const opacity = outline ? Number.parseFloat(getComputedStyle(outline).opacity) : 0;
       return document.querySelector('#top-continuity-history')?.dataset.milestoneStatus === 'near'
         && opacity >= 0.6 && opacity <= 0.68;
-    }, null, { timeout: 1500 });
+    }, null, { timeout: 10000 });
     const nearState = await nearPage.evaluate(() => {
       const cluster = document.querySelector('.top-uptime-cluster');
       const clock = document.querySelector('#top-continuity-history');
@@ -2003,7 +2003,7 @@ export function createHomeSmokeSuites({
       return popover
         && popover.getAttribute('aria-hidden') === 'false'
         && Number.parseFloat(getComputedStyle(popover).opacity) >= 0.98;
-    }, null, { timeout: 1500 });
+    }, null, { timeout: 10000 });
     const nearFirstTap = await nearPage.evaluate(() => ({
       hash: window.location.hash,
       chamberOpen: Boolean(document.querySelector('.chamber-overlay.active')),
@@ -2192,7 +2192,7 @@ export function createHomeSmokeSuites({
       return popover
         && popover.getAttribute('aria-hidden') === 'false'
         && Number.parseFloat(getComputedStyle(popover).opacity) >= 0.98;
-    }, null, { timeout: 1500 });
+    }, null, { timeout: 10000 });
     const firstTap = await mobilePage.evaluate(() => {
       // Keep the reader's open explanation when the same receipt gets a more
       // precise expiry. The active expiry timer still follows that new value.

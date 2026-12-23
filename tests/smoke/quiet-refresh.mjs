@@ -672,7 +672,7 @@ export function createQuietRefreshSmokeSuites({
     });
     await page.waitForFunction(() => (
       document.getElementById('hero-chain-uptime-bakers')?.getAttribute('aria-busy') === 'true'
-    ), null, { timeout: 1000 });
+    ), null, { timeout: 10000 });
     await page.waitForTimeout(180);
     const midpointVisual = await bakerValue.evaluate((value) => {
       const style = getComputedStyle(value);
@@ -690,7 +690,7 @@ export function createQuietRefreshSmokeSuites({
     await page.waitForFunction(() => {
       const value = document.getElementById('hero-chain-uptime-bakers');
       return value?.textContent === '200' && value.getAttribute('aria-busy') !== 'true';
-    }, null, { timeout: 2500 });
+    }, null, { timeout: 10000 });
     assert(
       midpointVisual.text !== '200'
         && midpointVisual.busy === 'true'

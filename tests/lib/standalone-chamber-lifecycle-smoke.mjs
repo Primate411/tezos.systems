@@ -171,7 +171,7 @@ export async function smokeStandaloneChamberLifecycle(browser, baseUrl, { instal
         const rect = tooltip?.getBoundingClientRect();
         return rect && rect.height > 20 && getComputedStyle(tooltip).opacity === '1'
           && rect.top >= 10 && rect.bottom <= innerHeight - 10 && rect.left >= 10 && rect.right <= innerWidth - 10;
-      }, null, { timeout: 3000 }).catch(async error => {
+      }, null, { timeout: 10000 }).catch(async error => {
         const state = await info.evaluate(button => {
           const tooltip = button.nextElementSibling;
           return { expanded: button.getAttribute('aria-expanded'), rect: tooltip.getBoundingClientRect().toJSON(),

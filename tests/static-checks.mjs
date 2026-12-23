@@ -300,12 +300,6 @@ function collectJsImports(file, js) {
 }
 
 
-function hoursSince(iso) {
-  const time = new Date(iso).getTime();
-  if (!Number.isFinite(time)) return Number.POSITIVE_INFINITY;
-  return (Date.now() - time) / 36e5;
-}
-
 function protocolHashMatches(hash, prefix) {
   if (!hash || !prefix) return false;
   return hash.startsWith(prefix) || hash.startsWith(prefix.slice(0, 8)) || prefix.startsWith(hash.slice(0, 8));
@@ -530,7 +524,6 @@ const { checkInitialLoadMeasurementContracts, checkChamberEfficiencyContracts, c
 const { checkGovernanceVotes, checkHistoricalPagination, checkLiquidityBakingIssuanceState, checkTruthSurfaceContracts } = createDataStaticChecks({
   countProtocolUpgrades,
   fail,
-  hoursSince,
   pass,
   protocolHashMatches,
   readText
@@ -602,7 +595,6 @@ const { checkMaxisContracts, checkTezosCrpContracts } = createMaxisStaticChecks(
   fetchOffsetPages,
   getMaxisEvaluator,
   getMaxisSource,
-  hoursSince,
   maxisEvaluatorVersions,
   maxisImplementationHash,
   maxisSourceVersions,

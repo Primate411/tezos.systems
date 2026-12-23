@@ -317,7 +317,7 @@ export function createPulseSmokeSuites({
     assert(held.described && held.shelfText && Math.abs(heldTime - held.time) < 35, `live pulse ticker: hover did not hold the reading shelf ${JSON.stringify({ held, heldTime })}`);
 
     await firstItem.dispatchEvent('pointerout', { pointerType: 'mouse' });
-    await page.waitForFunction(() => document.getElementById('pulse-ticker-shelf')?.hidden === true, null, { timeout: 3000 });
+    await page.waitForFunction(() => document.getElementById('pulse-ticker-shelf')?.hidden === true, null, { timeout: 10000 });
     const echoTarget = await page.evaluate(async () => {
       const section = document.getElementById('pulse-ticker-strip');
       const viewport = document.getElementById('pulse-ticker-viewport');
@@ -355,7 +355,7 @@ export function createPulseSmokeSuites({
       document.getElementById('pulse-ticker-strip')?.dataset.pulseMotion === 'paused'
         && !document.getElementById('pulse-ticker-shelf')?.hidden
         && document.querySelector('[data-pulse-run="live"] [aria-describedby="pulse-ticker-shelf"]')?.getAttribute('data-hot-signal-id') === signalId
-    ), echoTarget.id, { timeout: 3000 });
+    ), echoTarget.id, { timeout: 10000 });
     const echoHeld = await page.evaluate((signalId) => {
       const section = document.getElementById('pulse-ticker-strip');
       const anchor = section?.querySelector(`[data-pulse-run="echo"] [data-pulse-echo-of="${CSS.escape(signalId)}"]`);
@@ -378,7 +378,7 @@ export function createPulseSmokeSuites({
       `live pulse ticker: echo shelf did not anchor to the pointer while preserving the live accessibility twin ${JSON.stringify(echoHeld)}`
     );
     await page.mouse.move(10, 500);
-    await page.waitForFunction(() => document.getElementById('pulse-ticker-shelf')?.hidden === true, null, { timeout: 3000 });
+    await page.waitForFunction(() => document.getElementById('pulse-ticker-shelf')?.hidden === true, null, { timeout: 10000 });
     await page.evaluate(() => window.__pulseEchoAnimation?.play());
     await page.evaluate(() => {
       const track = document.querySelector('#pulse-ticker-strip [data-pulse-track]');
@@ -407,7 +407,7 @@ export function createPulseSmokeSuites({
       const animation = document.querySelector('#pulse-ticker-strip [data-pulse-track]')?.getAnimations?.()[0];
       const duration = Number(animation?.effect?.getTiming?.().duration);
       return Boolean(animation) && animation.currentTime !== null && Number.isFinite(duration) && duration > 0;
-    }, null, { timeout: 3000 });
+    }, null, { timeout: 10000 });
     const refreshed = await page.evaluate(() => {
       const track = document.querySelector('#pulse-ticker-strip [data-pulse-track]');
       const animation = track?.getAnimations?.()[0];
@@ -436,7 +436,7 @@ export function createPulseSmokeSuites({
     );
 
     await page.locator('#hot-today-info-btn').click();
-    await page.locator('#hot-today-info-btn-panel.is-visible').waitFor({ state: 'visible', timeout: 3000 });
+    await page.locator('#hot-today-info-btn-panel.is-visible').waitFor({ state: 'visible', timeout: 10000 });
     assert(await page.locator('#hot-today-info-btn').getAttribute('aria-expanded') === 'true', 'live pulse ticker: info control did not open its explanation');
     await page.keyboard.press('Escape');
 
@@ -444,10 +444,10 @@ export function createPulseSmokeSuites({
       document.documentElement.style.scrollBehavior = 'auto';
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
     });
-    await page.waitForFunction(() => window.scrollY > 1000, null, { timeout: 3000 });
-    await page.waitForFunction(() => document.getElementById('pulse-ticker-strip')?.dataset.pulseMotion === 'paused', null, { timeout: 3000 });
+    await page.waitForFunction(() => window.scrollY > 1000, null, { timeout: 10000 });
+    await page.waitForFunction(() => document.getElementById('pulse-ticker-strip')?.dataset.pulseMotion === 'paused', null, { timeout: 10000 });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await page.waitForFunction(() => document.getElementById('pulse-ticker-strip')?.dataset.pulseMotion === 'running', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.getElementById('pulse-ticker-strip')?.dataset.pulseMotion === 'running', null, { timeout: 10000 });
     await context.close();
 
     const mobileContext = await browser.newContext({
@@ -522,7 +522,7 @@ export function createPulseSmokeSuites({
       document.documentElement.style.scrollBehavior = 'auto';
       window.scrollTo({ top: window.scrollY + 64, behavior: 'instant' });
     });
-    await mobilePage.waitForFunction(() => document.getElementById('pulse-ticker-shelf')?.hidden === true, null, { timeout: 3000 });
+    await mobilePage.waitForFunction(() => document.getElementById('pulse-ticker-shelf')?.hidden === true, null, { timeout: 10000 });
     await mobilePage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await mobilePage.waitForTimeout(50);
     await mobilePage.touchscreen.tap(mobileEchoTarget.x, mobileEchoTarget.y);

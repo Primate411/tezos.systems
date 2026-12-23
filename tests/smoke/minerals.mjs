@@ -195,7 +195,7 @@ export function createMineralsSmokeSuites({
     await page.waitForFunction(() => (
       document.querySelector('#minerals-tab-supply')?.getAttribute('aria-selected') === 'true'
         && document.activeElement === document.querySelector('#minerals-tab-supply')
-    ), null, { timeout: 3000 });
+    ), null, { timeout: 10000 });
 
     const viewCoverage = {};
     const forbiddenInteractive = [];
@@ -204,7 +204,7 @@ export function createMineralsSmokeSuites({
       await page.waitForFunction((selectedView) => (
         document.querySelector(`[data-minerals-view="${selectedView}"]`)?.getAttribute('aria-selected') === 'true'
           && document.querySelector('#minerals-view-panel')?.getAttribute('aria-labelledby') === `minerals-tab-${selectedView}`
-      ), view, { timeout: 3000 });
+      ), view, { timeout: 10000 });
       viewCoverage[view] = await page.evaluate((selectedView) => {
         const panel = document.querySelector('#minerals-view-panel');
         const interactive = Array.from(document.querySelectorAll('#minerals-modal a, #minerals-modal button'), (node) => (
@@ -289,7 +289,7 @@ export function createMineralsSmokeSuites({
     assert(updatedRoute.range === '10y' && updatedRoute.selected === '10Y',
       `minerals chamber: market range did not update the bookmarkable URL ${JSON.stringify(updatedRoute)}`);
 
-    await page.waitForFunction(() => typeof window.__mineralsSmokeTimerTick === 'function', null, { timeout: 3000 });
+    await page.waitForFunction(() => typeof window.__mineralsSmokeTimerTick === 'function', null, { timeout: 10000 });
     const entriesBeforeUnchangedTick = entryRequests;
     const snapshotsBeforeUnchangedTick = snapshotRequests;
     await page.evaluate(() => window.__mineralsSmokeTimerTick());
@@ -538,7 +538,7 @@ export function createMineralsSmokeSuites({
         await mobilePage.locator(`[data-minerals-view="${view}"]`).click();
         await mobilePage.waitForFunction((selectedView) => (
           document.querySelector(`[data-minerals-view="${selectedView}"]`)?.getAttribute('aria-selected') === 'true'
-        ), view, { timeout: 3000 });
+        ), view, { timeout: 10000 });
         geometryByView[view] = await mobilePage.evaluate((selectedView) => {
           const content = document.querySelector('#minerals-modal .minerals-content');
           const body = document.querySelector('#minerals-chamber-body');

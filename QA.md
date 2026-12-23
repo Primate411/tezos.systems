@@ -37,9 +37,9 @@ npm test
 This runs:
 
 - `npm run test:static`: source and fixture checks for JSON validity, local asset references, cache-bust alignment, CSP domains, core DOM selector contracts, and served CSS freshness, plus local HTTP cache and fixture-server checks. No browser or live upstream is needed.
-- `npm run test:smoke:ci` starts a local server and runs the release set in isolated Chromium processes with pinned external data. It covers desktop and phone navigation, the app shell and offline behavior, every Chamber route, wallet review, data failures, quiet refresh, sharing, widgets and HEN. A retry-only pass still fails the run.
+- `npm run test:smoke:ci` starts a local server and runs the 27 core suites in isolated Chromium processes with pinned external data. They cover desktop and phone navigation, the app shell and offline behavior, opening rooms, My Tezos, wallet review, quiet refresh and sharing. A failed suite is retried once; only a suite that fails twice blocks a deploy.
 
-List release checks with `npm run test:smoke:list -- --gate`. Use `npm run test:smoke:full` to run the full catalog once, or append `-- --only <name>` to that command to isolate a check. Nightly runs the full catalog twice plus a separate live upstream canary. The initial load budget stays a separate Pages prerequisite.
+List the core checks with `npm run test:smoke:list -- --gate`. Use `npm run test:smoke:full` to run the full catalog once, or append `-- --only <name>` to that command to isolate a check. Nightly runs the full catalog once with one retry, plus a separate live upstream canary, and keeps one GitHub issue for suites that failed twice or keep needing a retry. Fix or delete those. After changing HEN, ctez, widgets, themes or a single Chamber, run its suites with `--only` before pushing, because the core set does not include them. The initial load budget stays a separate Pages prerequisite.
 
 ## Test ownership
 

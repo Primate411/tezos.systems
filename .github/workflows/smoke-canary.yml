@@ -17,8 +17,8 @@ defaults:
     shell: bash
 
 jobs:
-  smoke-costs:
-    name: Freeze nightly smoke timings
+  prepare:
+    name: Resolve browser image
     runs-on: ubuntu-latest
     outputs:
       playwright-image: ${{ steps.playwright-version.outputs.image }}
@@ -40,44 +40,18 @@ jobs:
         id: playwright-version
         run: node scripts/resolve-playwright-version.mjs
 
-      - name: Restore adaptive smoke costs
-        uses: actions/cache/restore@v5
-        with:
-          path: .cache/smoke-suite-costs.json
-          key: smoke-costs-${{ runner.os }}-${{ github.run_id }}
-          restore-keys: |
-            smoke-costs-${{ runner.os }}-
-
-      - name: Seed smoke costs when no hosted ledger exists
-        run: |
-          mkdir -p .cache
-          if [ ! -f .cache/smoke-suite-costs.json ]; then
-            cp tests/fixtures/smoke-suite-costs.json .cache/smoke-suite-costs.json
-          fi
-
-      # All shards must use identical costs even if CI publishes a new cache
-      # while this nightly run is starting.
-      - name: Share one timing snapshot with every nightly shard
-        uses: ./.github/actions/upload-artifact
-        with:
-          name: nightly-smoke-costs
-          path: .cache/smoke-suite-costs.json
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 30
-
-  full-repeat:
-    name: Full browser repeat (${{ matrix.shard }}/6)
-    needs: smoke-costs
+  full-catalog:
+    name: All browser tests (${{ matrix.shard }}/4)
+    needs: prepare
     runs-on: ubuntu-latest
     container:
-      image: ${{ needs.smoke-costs.outputs.playwright-image }}
+      image: ${{ needs.prepare.outputs.playwright-image }}
       options: --ipc=host
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -95,39 +69,29 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Download shared nightly timings
-        uses: actions/download-artifact@v7
-        with:
-          name: nightly-smoke-costs
-          path: .cache
-
-      - name: Run every suite twice
+      # A failing suite must not fail this workflow; the report job files it.
+      - name: Run the complete catalog once
+        continue-on-error: true
         run: >-
-          node tests/smoke.mjs
-          --repeat-each 2
-          --suite-costs .cache/smoke-suite-costs.json
-          --shard ${{ matrix.shard }}/6
-          --continue-on-failure
-          --retry-infrastructure 2
-          --isolate-suites
-          --hermetic
-          --artifacts-dir test-artifacts/high-risk-${{ matrix.shard }}
+          npm run test:smoke:full --
+          --shard ${{ matrix.shard }}/4
+          --artifacts-dir test-artifacts/nightly
 
       - name: Upload canary results
         if: always()
         uses: ./.github/actions/upload-artifact
         with:
-          name: high-risk-canary-${{ matrix.shard }}-of-6
-          path: test-artifacts/high-risk-${{ matrix.shard }}
+          name: nightly-${{ matrix.shard }}
+          path: test-artifacts/nightly
           if-no-files-found: ignore
           retention-days: 30
 
   live-upstream:
     name: Pinned browser dependencies live canary
-    needs: smoke-costs
+    needs: prepare
     runs-on: ubuntu-latest
     container:
-      image: ${{ needs.smoke-costs.outputs.playwright-image }}
+      image: ${{ needs.prepare.outputs.playwright-image }}
       options: --ipc=host
     timeout-minutes: 20
     steps:
@@ -148,11 +112,12 @@ jobs:
         run: npm ci
 
       - name: Exercise the pinned SDK and Kraken WebSocket upstreams
+        continue-on-error: true
         run: >-
           node tests/smoke.mjs
           --only octez-connect-sdk-loader,kraken-websocket-canary
-          --repeat-each 2
           --continue-on-failure
+          --retry-failures 1
           --retry-infrastructure 2
           --isolate-suites
           --allow-live-network
@@ -167,3 +132,46 @@ jobs:
           path: test-artifacts/live-upstream
           if-no-files-found: ignore
           retention-days: 30
+
+  report:
+    name: File one issue when something needs fixing
+    needs: [full-catalog, live-upstream]
+    if: always() && !cancelled() && github.repository == 'Primate411/tezos.systems' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download every result
+        uses: actions/download-artifact@v7
+        with:
+          path: nightly-results
+
+      # Which suites needed a retry on recent nights.
+      - name: Restore retry history
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/nightly-tests.json
+          key: nightly-tests-${{ github.run_id }}
+          restore-keys: |
+            nightly-tests-
+
+      - name: Update the nightly issue
+        uses: actions/github-script@v8
+        env:
+          RESULTS_DIR: nightly-results
+          HISTORY_FILE: .cache/nightly-tests.json
+          EXPECTED_RESULTS: nightly-1,nightly-2,nightly-3,nightly-4,live-upstream-canary
+        with:
+          script: |
+            await require('./.github/scripts/report-nightly-tests.js')({ github, context, core });
+
+      - name: Save retry history
+        uses: actions/cache/save@v5
+        with:
+          path: .cache/nightly-tests.json
+          key: nightly-tests-${{ github.run_id }}-${{ github.run_attempt }}

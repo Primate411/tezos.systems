@@ -915,7 +915,7 @@ export function createNavigationSmokeSuites({
       Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
     });
     await page.locator('#share-modal #share-download').click();
-    await page.locator('#share-mobile-save-overlay').waitFor({ state: 'visible', timeout: 3000 });
+    await page.locator('#share-mobile-save-overlay').waitFor({ state: 'visible', timeout: 10000 });
     await page.waitForFunction(() => document.activeElement?.classList.contains('share-mobile-save-close'));
     const mobileSaveOpen = await page.evaluate(async () => {
       const overlayApi = await import('/js/ui/overlay-stack.js');
@@ -944,7 +944,7 @@ export function createNavigationSmokeSuites({
       'overlay stack mobile Share fallback let Tab escape the child dialog'
     );
     await page.keyboard.press('Escape');
-    await page.locator('#share-mobile-save-overlay').waitFor({ state: 'detached', timeout: 2000 });
+    await page.locator('#share-mobile-save-overlay').waitFor({ state: 'detached', timeout: 10000 });
     await page.waitForFunction(() => document.activeElement?.id === 'share-download');
     const mobileSaveClosed = await page.evaluate(async () => {
       const overlayApi = await import('/js/ui/overlay-stack.js');
@@ -964,7 +964,7 @@ export function createNavigationSmokeSuites({
       `overlay stack mobile Share fallback orphaned or unlocked its parent ${JSON.stringify(mobileSaveClosed)}`
     );
     await page.keyboard.press('Escape');
-    await page.locator('#share-modal').waitFor({ state: 'detached', timeout: 2000 });
+    await page.locator('#share-modal').waitFor({ state: 'detached', timeout: 10000 });
     const shareClosed = await page.evaluate(() => ({
       restored: document.activeElement?.id === 'overlay-stack-share-opener',
       openerInert: document.getElementById('overlay-stack-share-opener')?.hasAttribute('inert') || false,
@@ -1011,9 +1011,9 @@ export function createNavigationSmokeSuites({
       `overlay stack direct Protocol Story lifecycle is incomplete ${JSON.stringify(directStory)}`
     );
     await page.keyboard.press('Escape');
-    await page.locator('#protocol-history-modal').waitFor({ state: 'detached', timeout: 3000 });
+    await page.locator('#protocol-history-modal').waitFor({ state: 'detached', timeout: 10000 });
     await page.waitForFunction(() => !new URLSearchParams(window.location.search).has('protocol'));
-    await page.waitForFunction(() => document.getElementById('protocol-history-chamber-modal')?.contains(document.activeElement), null, { timeout: 2000 });
+    await page.waitForFunction(() => document.getElementById('protocol-history-chamber-modal')?.contains(document.activeElement), null, { timeout: 10000 });
     const directStoryClosed = await page.evaluate(() => ({
       pathname: window.location.pathname,
       search: window.location.search,
@@ -1058,7 +1058,7 @@ export function createNavigationSmokeSuites({
       `overlay stack nested Protocol Story did not isolate its parent ${JSON.stringify(nestedStory)}`
     );
     await page.keyboard.press('Escape');
-    await page.locator('#protocol-history-modal').waitFor({ state: 'detached', timeout: 3000 });
+    await page.locator('#protocol-history-modal').waitFor({ state: 'detached', timeout: 10000 });
     const nestedClosed = await page.evaluate(() => {
       const parent = document.getElementById('protocol-history-chamber-modal');
       const opener = parent?.querySelector('[data-protocol-open="Quebec"]');

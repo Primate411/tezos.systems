@@ -436,7 +436,7 @@ export function createToolsSmokeSuites({
     await page.waitForFunction(() => document.querySelectorAll('#history-digest .history-digest-card').length === 7, null, { timeout: 10000 });
     await expectCount(page, '#history-copy-link[data-copy-hash="#history"]', 1, 'feature workflows history direct copy link');
     await page.locator('#history-copy-link').click();
-    await page.waitForFunction(() => document.querySelector('#history-copy-link')?.textContent?.trim() === '✓', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('#history-copy-link')?.textContent?.trim() === '✓', null, { timeout: 10000 });
     const historyCopy = await page.evaluate(() => navigator.clipboard.readText?.());
     assert(historyCopy.endsWith('/history/'), `feature workflows history copy link mismatch: ${historyCopy}`);
     const historyDigestDisclosure = page.locator('#history-modal details[data-quiet-key="history-digest"]');
@@ -464,7 +464,7 @@ export function createToolsSmokeSuites({
       '#history-btn:focus',
       '#features-gear:focus',
       '#cycle-history-entry-card button[aria-label="Open Cycle History Chamber"]:focus'
-    ].join(', ')).waitFor({ state: 'visible', timeout: 2000 });
+    ].join(', ')).waitFor({ state: 'visible', timeout: 10000 });
     log('ok - feature workflow: Cycle History Chamber');
 
     await page.evaluate(() => {

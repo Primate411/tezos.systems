@@ -3,8 +3,7 @@ import { SMOKE_MODULE_RULES } from './smoke-module-owners.mjs';
 const RULES = [
   { suites: /^throughput-capacity$/, files: ['js/core/throughput.mjs', 'js/features/network-health.js', 'css/hero-search*', 'index.html', 'tests/throughput-smoke.mjs', 'tests/fixtures/throughput-*-receipt.json'], tags: ['live-data', 'quiet-refresh', 'visual'], risk: 'high' },
   ...SMOKE_MODULE_RULES,
-  // Generated data reaches the browser only through these suites. Data-only CI
-  // runs select from this ownership; an unmapped data file runs the full gate.
+  // Generated data reaches the browser only through these suites.
   { suites: /^network-health$/, files: ['data/nakamoto-sources.json'], tags: ['live-data', 'network-health'], risk: 'normal' },
   { suites: /^release-radar-pulse$/, files: ['data/release-radar.json'], tags: ['live-data'], risk: 'normal' },
   { suites: /^(route-search-state|hero-command-bar-(desktop|mobile))$/, files: ['data/search-catalog.json'], tags: ['navigation'], risk: 'normal' },
@@ -387,13 +386,41 @@ export const NO_BROWSER_IMPACT_PATTERNS = [
   'feed.xml'
 ];
 
-// Commits that change only these generated files (scheduled data lanes and
-// receipt reviews) run the gate suites that own them instead of the full gate.
-export const DATA_ONLY_SMOKE_PATTERNS = [
-  'data/**',
-  'version.json',
-  'feed.xml'
-];
+// The only browser suites that can block a deploy. Each one covers something a
+// visitor would notice at once: Home, navigation, opening rooms, My Tezos,
+// wallet actions, sharing and updates. Everything else runs in the nightly
+// full catalog, which reports to one issue. Add a suite here only when a break
+// is worth stopping a release for, and never one that depends on live data,
+// runner speed or an exact file count.
+export const CORE_SMOKE_SUITES = Object.freeze([
+  'app-shell',
+  'dashboard-desktop',
+  'dashboard-mobile',
+  'first-visit-tour',
+  'route-search-state',
+  'route-formatting',
+  'standalone-links',
+  'overlay-stack',
+  'breakpoint-accessibility',
+  'lazy-chamber-loading',
+  'launcher-projections',
+  'standalone-chamber-lifecycle',
+  'chamber-geometry',
+  'lazy-drawer-charts',
+  'feature-workflows-desktop',
+  'feature-workflows-mobile',
+  'quiet-refresh',
+  'release-update',
+  'my-tezos-layout',
+  'my-tezos-portfolio',
+  'my-tezos-wallet-connect',
+  'baker-wallet-actions',
+  'octez-connect-sdk-loader',
+  'staking-chamber',
+  'governance-lb-quiet',
+  'capital-chamber',
+  'share-actions'
+]);
 
 const RISK_WEIGHT = { low: 0, normal: 1, high: 2 };
 
@@ -406,5 +433,5 @@ export function metadataForSmokeSuite(name) {
       ? rule.risk
       : current
   ), 'normal');
-  return { files, risk, tags };
+  return { core: CORE_SMOKE_SUITES.includes(name), files, risk, tags };
 }

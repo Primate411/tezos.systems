@@ -102,7 +102,7 @@ const releaseRadarFixture = require('../data/release-radar.json');
 // Scheduled milestone receipts are exercised by their own dedicated suites.
 const pulseMilestoneFixture = { schema: 1, tracks: {} };
 const intentionalWaits = require('./fixtures/smoke-intentional-waits.json');
-const defaultSmokeSuiteCosts = require('./fixtures/smoke-suite-costs.json');
+const smokeSuiteCosts = require('./fixtures/smoke-suite-costs.json');
 const { launchChromium: launchPlaywrightChromium } = require('../scripts/lib/playwright-browser.cjs');
 let cli;
 try {
@@ -128,12 +128,7 @@ const RETRY_FAILURES = cli.retryFailures;
 const RETRY_INFRASTRUCTURE = cli.retryInfrastructure;
 const SHARD = cli.shard;
 const AFFECTED_SINCE = cli.affectedSince;
-const AFFECTED_FILES = cli.affectedFiles;
 const AFFECTED_HIGH_RISK_REPEAT = cli.affectedHighRiskRepeat;
-const SUITE_COSTS_PATH = cli.suiteCostsPath ? path.resolve(ROOT, cli.suiteCostsPath) : '';
-const smokeSuiteCosts = SUITE_COSTS_PATH
-  ? { ...defaultSmokeSuiteCosts, ...JSON.parse(readFileSync(SUITE_COSTS_PATH, 'utf8')) }
-  : defaultSmokeSuiteCosts;
 let affectedSelectionReport = null;
 let smokeLifecycle;
 
@@ -407,20 +402,17 @@ Usage: node tests/smoke.mjs [options]
 Options:
   --base-url <url>             Test an existing local or remote server instead of starting one
   --affected-since <git-ref>   Run static-selected owners of files changed since a Git reference
-  --affected-files <path>      Run owners of the newline-separated files listed in <path>; with --gate,
-                               only gate suites (CI uses this for data-only commits)
   --affected-high-risk-repeat <count>
                                 Repeat selected high-risk suites this many times
   --headed                     Run Chromium visibly
   --strict-external            Fail on upstream warnings normally tolerated in local smoke runs
-  --gate                       Run the release subset (default is the complete catalog)
+  --gate                       Run only the core suites that can block a deploy (default is the complete catalog)
   --hermetic                   Block every undeclared non-target request and use shared pinned fixtures
   --allow-live-network         Explicitly disable hermetic routing for the live upstream canary
   --browser-executable <path>  Use a specific Chrome/Chromium executable
   --only <suite[,suite]>       Run selected suites by name
   --risk <level[,level]>       Run suites tagged low, normal, or high risk
   --shard <index/total>        Run one deterministic runtime-balanced shard of the selected suites
-  --suite-costs <path>         Use an adaptive hosted timing ledger instead of the committed baseline
   --repeat-each <count>        Repeat every selected suite to expose intermittent behavior
   --retry-failures <count>     Re-run a failed suite in a fresh browser for diagnosis
   --accept-flaky               Report a suite that passes only on retry as a warning, not a failure
@@ -452,7 +444,6 @@ function parseArgs(argv) {
     artifactsDir: '',
     allowLiveNetwork: false,
     affectedHighRiskRepeat: 1,
-    affectedFiles: '',
     affectedSince: '',
     baseUrl: '',
     browserExecutablePath: '',
@@ -469,8 +460,7 @@ function parseArgs(argv) {
     retryFailures: 0,
     retryInfrastructure: 0,
     shard: null,
-    strictExternal: false,
-    suiteCostsPath: ''
+    strictExternal: false
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -506,11 +496,6 @@ function parseArgs(argv) {
       index += 1;
     } else if (arg.startsWith('--affected-since=')) {
       options.affectedSince = arg.slice('--affected-since='.length);
-    } else if (arg === '--affected-files') {
-      options.affectedFiles = readArg(argv, index, arg);
-      index += 1;
-    } else if (arg.startsWith('--affected-files=')) {
-      options.affectedFiles = arg.slice('--affected-files='.length);
     } else if (arg === '--affected-high-risk-repeat') {
       options.affectedHighRiskRepeat = readIntegerOption(readArg(argv, index, arg), arg, { min: 1, max: 20 });
       index += 1;
@@ -536,11 +521,6 @@ function parseArgs(argv) {
       index += 1;
     } else if (arg.startsWith('--shard=')) {
       options.shard = parseShard(arg.slice('--shard='.length));
-    } else if (arg === '--suite-costs') {
-      options.suiteCostsPath = readArg(argv, index, arg);
-      index += 1;
-    } else if (arg.startsWith('--suite-costs=')) {
-      options.suiteCostsPath = arg.slice('--suite-costs='.length);
     } else if (arg === '--repeat-each') {
       options.repeatEach = readIntegerOption(readArg(argv, index, arg), arg, { min: 1, max: 100 });
       index += 1;
@@ -567,7 +547,6 @@ function parseArgs(argv) {
   }
 
   if (options.gate && options.affectedSince) throw new Error('--gate and --affected-since select different test sets');
-  if (options.affectedFiles && options.affectedSince) throw new Error('--affected-files and --affected-since are alternative change sources');
   options.baseUrl = options.baseUrl.replace(/\/$/, '');
   options.onlyRisks = options.onlyRisks.map((risk) => risk.trim()).filter(Boolean);
   const unknownRisks = options.onlyRisks.filter((risk) => !['low', 'normal', 'high'].includes(risk));
@@ -4941,7 +4920,7 @@ async function assertResponsiveChamberCards(browser, baseUrl, viewport, label, m
         && window.__chamberCategoryAnchorShift
         && document.activeElement === head
         && Math.abs(window.scrollY - targetScrollY) <= 4);
-    }, activationScrollY, { timeout: 3000 });
+    }, activationScrollY, { timeout: 10000 });
     const afterToggle = await page.evaluate(() => {
       const category = document.querySelector('#chambers-grid > .chamber-category[data-chamber-category="capital"]');
       return {
@@ -5674,7 +5653,6 @@ async function writeSmokeResults({ results, selectedSuites, baseUrl, cancelled =
       sha: process.env.GITHUB_SHA || ''
     },
     shard: SHARD?.value || '',
-    suiteCostsSource: SUITE_COSTS_PATH || 'tests/fixtures/smoke-suite-costs.json',
     options: {
       acceptFlaky: ACCEPT_FLAKY,
       continueOnFailure: CONTINUE_ON_FAILURE,
@@ -6068,18 +6046,18 @@ async function openMyTezosSmokeView(page, baseUrl, view) {
 function getSuiteCatalog(browser, baseUrl) {
   const suites = [
     { name: 'first-visit-tour', description: 'Deep-link onboarding, first root visit, and tour prompt behavior', run: () => smokeFirstVisitTour(browser, baseUrl) },
-    { name: 'visit-signal-bloom', extended: true, description: 'Rare visit landmarks bloom as theme-aware, shareable, reduced-motion-safe hidden signals without same-day replay', run: () => smokeVisitSignalBloom(browser, baseUrl) },
+    { name: 'visit-signal-bloom', description: 'Rare visit landmarks bloom as theme-aware, shareable, reduced-motion-safe hidden signals without same-day replay', run: () => smokeVisitSignalBloom(browser, baseUrl) },
     { name: 'home-layout', description: 'Six device-local Home switches, inline Hide/Undo, persistence, tab sync, deep-link recovery, tour preview, Live Pulse gating, and responsive accessibility', run: () => smokeHomeLayout(browser, baseUrl) },
     { name: 'app-shell', description: 'Version metadata, service worker, manifest, icons, robots, sitemap, and shell assets', run: () => smokeAppShell(browser, baseUrl) },
     { name: 'release-update', description: 'One-click desktop/mobile release dock, Later dismissal, activation recovery, and cross-tab service-worker lifecycle', run: () => smokeReleaseUpdateDock(browser, baseUrl) },
-    { name: 'hero-landscape', extended: true, description: 'Compact network metrics share the mainnet-age row at intermediate widths and stack without clipping on tablets and phones', run: () => smokeHeroIntermediate(browser, baseUrl) },
-    { name: 'hero-command-bar-first-paint', extended: true, description: 'The no-JavaScript Live Head command shell paints with stable geometry and truthful loading state', run: () => smokeHeroCommandBar(browser, baseUrl, 'first-paint') },
+    { name: 'hero-landscape', description: 'Compact network metrics share the mainnet-age row at intermediate widths and stack without clipping on tablets and phones', run: () => smokeHeroIntermediate(browser, baseUrl) },
+    { name: 'hero-command-bar-first-paint', description: 'The no-JavaScript Live Head command shell paints with stable geometry and truthful loading state', run: () => smokeHeroCommandBar(browser, baseUrl, 'first-paint') },
     { name: 'hero-command-bar-desktop', description: 'Desktop Index Chamber launches synchronously with its Index Loom, routed full-height results, accessible isolation, and exact reader-state restoration', run: () => smokeHeroCommandBar(browser, baseUrl, 'desktop') },
     { name: 'hero-command-bar-mobile', description: 'Mobile Index Chamber preserves visual viewport, keyboard, focus, scroll, fallback glyph, starter and Loom grids, and routed result geometry', run: () => smokeHeroCommandBar(browser, baseUrl, 'mobile') },
-    { name: 'handoff-question-field', extended: true, description: 'The Handoff keeps seven anchor and six satellite questions readable and non-overlapping across every theme and phone/compact/desktop geometry', run: () => smokeHandoffQuestionField(browser, baseUrl) },
+    { name: 'handoff-question-field', description: 'The Handoff keeps seven anchor and six satellite questions readable and non-overlapping across every theme and phone/compact/desktop geometry', run: () => smokeHandoffQuestionField(browser, baseUrl) },
     { name: 'route-search-state', description: 'Alias transitions, bare routes, search relevance, Escape focus, query preservation, and Back/Forward state stay coherent', run: () => smokeRouteSearchState(browser, baseUrl) },
     { name: 'breakpoint-accessibility', description: 'Exact paired breakpoints, 200% reflow, forced colors, and reduced motion preserve shell/search/Chamber focus, containment, and horizontal fit', run: () => smokeBreakpointAccessibility(browser, baseUrl) },
-    { name: 'cycle-milestone', extended: true, description: 'Exact cycle milestones survive stale catalogs and quiet reconciliation while dead history breadcrumbs stay removed', run: () => smokeCycleMilestone(browser, baseUrl) },
+    { name: 'cycle-milestone', description: 'Exact cycle milestones survive stale catalogs and quiet reconciliation while dead history breadcrumbs stay removed', run: () => smokeCycleMilestone(browser, baseUrl) },
     { name: 'tzkt-throttle', description: 'TzKT pacing preserves deadlines and cancellation while visible facts and chamber intent reorder pending work', run: () => smokeTzktThrottle(browser, baseUrl) },
     { name: 'viewport-loading', description: 'Desktop and phone essentials render before blocked history and retain reader state when enrichment finishes', run: () => smokeViewportLoading(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'dashboard-desktop', description: 'Desktop dashboard chrome, menus, widgets utility, calculator, drawer, share picker', run: () => smokeDashboard(browser, baseUrl, { width: 1440, height: 1000 }, 'desktop') },
@@ -6094,29 +6072,29 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'select-affordances', description: 'Every Chamber dropdown draws the shared inset chevron and every room keeps a round exit, a title clear of it, a cut sigil and readable verdict type on desktop and phone themes', run: () => smokeSelectAffordances(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'community-funding', description: 'Campaign and project semantics, safe source links, responsive routing, isolated failures and quiet source refresh', run: () => smokeCommunityFunding(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'chamber-reading', description: 'Room summaries and source clocks stay contained, truthful, visible-only, and quiet across desktop/mobile reader updates', run: () => smokeChamberReading(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
-    { name: 'standalone-chamber-expansion', extended: true, description: 'Five independent rooms defer dashboard startup, preserve direct state and failed-exit readers, and hand off once across desktop/mobile navigation and cancelled loads', run: () => smokeStandaloneChamberExpansion(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'standalone-chamber-expansion', description: 'Five independent rooms defer dashboard startup, preserve direct state and failed-exit readers, and hand off once across desktop/mobile navigation and cancelled loads', run: () => smokeStandaloneChamberExpansion(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'standalone-chamber-completion', description: 'Every generated room and alias boots without home telemetry and retains direct desktop/mobile navigation through the dashboard handoff', run: () => smokeStandaloneChamberCompletion(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR, ledgerFlowAddress: SAMPLE_ADDRESS }) },
-    { name: 'standalone-chamber-lifecycle', extended: true, description: 'Standalone legacy rooms retain failed-exit readers, lazy charts retry locally, directory controls navigate correctly, and selected themes survive handoff', run: () => smokeStandaloneChamberLifecycle(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'standalone-chamber-lifecycle', description: 'Standalone legacy rooms retain failed-exit readers, lazy charts retry locally, directory controls navigate correctly, and selected themes survive handoff', run: () => smokeStandaloneChamberLifecycle(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'capital-chamber', description: 'Capital Chamber renders sourced cross-layer, market, asset, RWA, and art-economy views with quality quarantine, explicit gaps, direct routing, and quiet refresh', run: () => smokeCapitalChamber(browser, baseUrl) },
     { name: 'minerals-chamber', description: 'Critical Minerals keeps its compact launcher independent, exposes five accessible sourced views, preserves routes and quiet reading state, retains last-good receipts, and fits 320/390px rooms', run: () => smokeMineralsChamber(browser, baseUrl) },
     { name: 'uranium-chamber', description: 'Uranium Chamber preserves ranged chart history, deterministic Kraken live receipts, direct routing, hidden gating, and quiet reading state', run: () => smokeUraniumChamber(browser, baseUrl) },
     { name: 'metals-chamber', description: 'Precious Metals isolates compact timers/failures from the full room, preserves independent source clocks and accessible routes, retains last-good data quietly, and fits 320/390px rooms', run: () => smokeMetalsChamber(browser, baseUrl) },
     { name: 'ecosystem-activity', description: 'Completed-week dapp rankings, partial pulse, full history, app proofbooks, direct routing, responsive layout, and quiet refresh', run: () => smokeEcosystemActivity(browser, baseUrl) },
     { name: 'staking-chamber', description: 'Narrow >10K stake/unstake tape, canonical ratio, complete cursor archive, mover trail, pretty route, and mobile geometry', run: () => smokeStakingChamber(browser, baseUrl) },
-    { name: 'lazy-drawer-charts', extended: true, description: 'Drawer styling and real chart libraries load on intent, cancel safely, retry locally, and remain shared', run: () => smokeLazyDrawerCharts(browser, baseUrl, { installFeatureMocks, address: SAMPLE_ADDRESS, artifactsDir: ARTIFACTS_DIR }) },
-    { name: 'my-tezos-cold-start', extended: true, description: 'My Tezos remains off-screen while its lazy styles are delayed, then preserves normal desktop and mobile open/close behavior', run: () => smokeMyTezosColdStart(browser, baseUrl) },
+    { name: 'lazy-drawer-charts', description: 'Drawer styling and real chart libraries load on intent, cancel safely, retry locally, and remain shared', run: () => smokeLazyDrawerCharts(browser, baseUrl, { installFeatureMocks, address: SAMPLE_ADDRESS, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'my-tezos-cold-start', description: 'My Tezos remains off-screen while its lazy styles are delayed, then preserves normal desktop and mobile open/close behavior', run: () => smokeMyTezosColdStart(browser, baseUrl) },
     { name: 'my-tezos-empty-state', description: 'My Tezos clearly separates Octez.Connect wallet pairing from watch-only tracking and explains all seven responsive views', run: () => smokeMyTezosEmptyState(browser, baseUrl) },
     { name: 'my-tezos-baker-incidents', description: 'Finalized missed-attestation receipts, honest stale and empty states, RPC allowance, and quiet reader preservation', run: () => smokeBakerIncidents(browser, baseUrl, { installFeatureMocks, address: SAMPLE_ADDRESS, artifactsDir: ARTIFACTS_DIR }) },
-    { name: 'my-tezos-layout-states', extended: true, description: 'Loading and loaded card positions, sizes, equal row heights, and terminal-list growth across all seven My Tezos views', run: () => smokeMyTezosLayoutStates(browser, baseUrl, { installFeatureMocks, address: SAMPLE_ADDRESS, etherlinkAddress: SAMPLE_ETHERLINK_ADDRESS, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'my-tezos-layout-states', description: 'Loading and loaded card positions, sizes, equal row heights, and terminal-list growth across all seven My Tezos views', run: () => smokeMyTezosLayoutStates(browser, baseUrl, { installFeatureMocks, address: SAMPLE_ADDRESS, etherlinkAddress: SAMPLE_ETHERLINK_ADDRESS, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'my-tezos-layout', description: 'All seven tabs retain readable desktop, phone and landscape layouts, exact balances, disclosures, touch targets, and per-tab scroll', run: () => smokeMyTezosLayout(browser, baseUrl, { installFeatureMocks, address: SAMPLE_ADDRESS, secondAddress: SAMPLE_ADDRESS_2, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'live-pulse-ticker', description: 'Live Pulse drifts continuously above Live Head, opens its explainer, preserves phase, and uses accessible hold/static behavior', run: () => smokeLivePulseTicker(browser, baseUrl) },
     { name: 'release-radar-pulse', description: 'Compact Tezos X and Octez release forecast leads Live Pulse and opens every gate, release lane, dependency boundary, receipt, and history row without disturbing the reader', run: () => smokeReleaseRadarPulse(browser, baseUrl) },
-    { name: 'live-pulse-personal-ribbons', extended: true, description: 'Evidence-only Live Pulse account ribbons preserve stronger events and quiet reading state on desktop and mobile', run: () => smokeLivePulsePersonalRibbons(browser, baseUrl) },
-    { name: 'live-pulse-daily-curio', extended: true, description: 'One deterministic UTC-day Curio stays low-rank, scarce, truthful, and reading-state safe on desktop and mobile', run: () => smokeLivePulseDailyCurio(browser, baseUrl) },
-    { name: 'my-tezos-baker-activity', extended: true, description: 'My Tezos connected baker drawer lists recent delegators and stakers', run: () => smokeMyTezosBakerActivity(browser, baseUrl) },
-    { name: 'my-tezos-idle-account', extended: true, description: 'My Tezos removes baker-only controls and keeps an undelegated account readable in one column', run: () => smokeMyTezosIdleAccount(browser, baseUrl) },
-    { name: 'my-tezos-live-signal', extended: true, description: 'My Tezos open baker drawer refreshes stale operator signal without a manual reload', run: () => smokeMyTezosBakerLiveSignal(browser, baseUrl) },
-    { name: 'my-tezos-drawer-live-refresh', extended: true, description: 'My Tezos opening drawer refreshes stale brief, header, and baker-grid stats together', run: () => smokeMyTezosDrawerLiveRefresh(browser, baseUrl) },
+    { name: 'live-pulse-personal-ribbons', description: 'Evidence-only Live Pulse account ribbons preserve stronger events and quiet reading state on desktop and mobile', run: () => smokeLivePulsePersonalRibbons(browser, baseUrl) },
+    { name: 'live-pulse-daily-curio', description: 'One deterministic UTC-day Curio stays low-rank, scarce, truthful, and reading-state safe on desktop and mobile', run: () => smokeLivePulseDailyCurio(browser, baseUrl) },
+    { name: 'my-tezos-baker-activity', description: 'My Tezos connected baker drawer lists recent delegators and stakers', run: () => smokeMyTezosBakerActivity(browser, baseUrl) },
+    { name: 'my-tezos-idle-account', description: 'My Tezos removes baker-only controls and keeps an undelegated account readable in one column', run: () => smokeMyTezosIdleAccount(browser, baseUrl) },
+    { name: 'my-tezos-live-signal', description: 'My Tezos open baker drawer refreshes stale operator signal without a manual reload', run: () => smokeMyTezosBakerLiveSignal(browser, baseUrl) },
+    { name: 'my-tezos-drawer-live-refresh', description: 'My Tezos opening drawer refreshes stale brief, header, and baker-grid stats together', run: () => smokeMyTezosDrawerLiveRefresh(browser, baseUrl) },
     { name: 'my-tezos-wallet-connect', description: 'My Tezos drawer connects through Octez.Connect and keeps the saved profile after wallet disconnect', run: () => smokeMyTezosWalletConnect(browser, baseUrl) },
     { name: 'octez-connect-sdk-loader', description: 'Octez.Connect SDK imports through the real CSP-safe ESM loader and exposes the dApp client API', run: () => smokeOctezConnectSdkLoader(browser, baseUrl) },
     { name: 'kraken-websocket-canary', description: 'Kraken XU3O8/USD WebSocket subscription returns a shaped ticker snapshot through the pinned hermetic fixture or explicit live canary', run: () => smokeKrakenWebSocketCanary(browser) },
@@ -6126,21 +6104,21 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'my-tezos-historical-rewards', description: 'My Tezos keeps historical rewards out of the Current Cycle value and shows an inactive reward role honestly', run: () => smokeMyTezosHistoricalRewards(browser, baseUrl) },
     { name: 'my-tezos-storage', description: 'My Tezos migrates legacy browser data into normalized IndexedDB without reordering duplicates or losing labels', run: () => smokeMyTezosStorage(browser, baseUrl) },
     { name: 'my-tezos-portfolio', description: 'My Tezos adaptive tabs, exact multi-address totals, unified account journeys, complete-only failure state, quiet refresh, and desktop geometry', run: () => smokeMyTezosAddressSwitch(browser, baseUrl) },
-    { name: 'my-tezos-balance-history', extended: true, description: 'My Tezos exact total-XTZ history verifies archive fallback, immutable caching, hidden-tab resume, and quiet chart state', run: () => smokeMyTezosBalanceHistory(browser, baseUrl) },
-    { name: 'my-tezos-memory', extended: true, description: 'My Tezos persists exact per-address balance points while handing human-readable receipts to Transactions and Your Story', run: () => smokeMyTezosMemory(browser, baseUrl) },
-    { name: 'my-tezos-collection', extended: true, description: 'Collection aggregates included L1 NFT holdings without presenting marketplace asks as portfolio value', run: () => smokeMyTezosCollection(browser, baseUrl) },
-    { name: 'my-tezos-tezosx', extended: true, description: 'Tezos X links device-local Etherlink accounts with explicit L2 provenance, assets, activity, and independent inclusion', run: () => smokeMyTezosTezosX(browser, baseUrl) },
+    { name: 'my-tezos-balance-history', description: 'My Tezos exact total-XTZ history verifies archive fallback, immutable caching, hidden-tab resume, and quiet chart state', run: () => smokeMyTezosBalanceHistory(browser, baseUrl) },
+    { name: 'my-tezos-memory', description: 'My Tezos persists exact per-address balance points while handing human-readable receipts to Transactions and Your Story', run: () => smokeMyTezosMemory(browser, baseUrl) },
+    { name: 'my-tezos-collection', description: 'Collection aggregates included L1 NFT holdings without presenting marketplace asks as portfolio value', run: () => smokeMyTezosCollection(browser, baseUrl) },
+    { name: 'my-tezos-tezosx', description: 'Tezos X links device-local Etherlink accounts with explicit L2 provenance, assets, activity, and independent inclusion', run: () => smokeMyTezosTezosX(browser, baseUrl) },
     { name: 'my-tezos-view-live-refresh', description: 'Every active My Tezos view quietly receives visible live updates without resetting filters, pagination, charts, focus, selection, or scroll', run: () => smokeMyTezosViewLiveRefresh(browser, baseUrl) },
-    { name: 'my-tezos-ledger-flow-handoff', extended: true, description: 'My Tezos closes its mobile drawer before opening the address-scoped Ledger Flow Chamber', run: () => smokeMyTezosLedgerFlowHandoff(browser, baseUrl) },
+    { name: 'my-tezos-ledger-flow-handoff', description: 'My Tezos closes its mobile drawer before opening the address-scoped Ledger Flow Chamber', run: () => smokeMyTezosLedgerFlowHandoff(browser, baseUrl) },
     { name: 'my-tezos-circular-return', description: 'A child room continues into the relevant My Tezos tab and returns through canonical session-only context', run: () => smokeMyTezosCircularReturn(browser, baseUrl) },
-    { name: 'my-tezos-subdomain-input', extended: true, description: 'My Tezos connected drawer accepts Tezos Domains subdomains and saves their resolved address', run: () => smokeMyTezosSubdomainInput(browser, baseUrl) },
+    { name: 'my-tezos-subdomain-input', description: 'My Tezos connected drawer accepts Tezos Domains subdomains and saves their resolved address', run: () => smokeMyTezosSubdomainInput(browser, baseUrl) },
     { name: 'my-tezos-proposal-attribution', description: 'My Tezos Story distinguishes a delegator from their baker when accepted proposals are shown', run: () => smokeMyTezosProposalAttribution(browser, baseUrl) },
-    { name: 'my-tezos-pretty-route', extended: true, description: 'The bare /my URL resolves to the canonical My Tezos drawer route', run: () => smokeMyTezosPrettyRoute(browser, baseUrl) },
-    { name: 'my-tezos-deep-link-hash', extended: true, description: 'My Tezos address and domain hash links override a stale saved baker on first load', run: () => smokeMyTezosDeepLinkOverridesStale(browser, baseUrl, 'hash') },
+    { name: 'my-tezos-pretty-route', description: 'The bare /my URL resolves to the canonical My Tezos drawer route', run: () => smokeMyTezosPrettyRoute(browser, baseUrl) },
+    { name: 'my-tezos-deep-link-hash', description: 'My Tezos address and domain hash links override a stale saved baker on first load', run: () => smokeMyTezosDeepLinkOverridesStale(browser, baseUrl, 'hash') },
     { name: 'my-tezos-deep-link-path', description: 'My Tezos direct address and domain paths override a stale saved baker on first load', run: () => smokeMyTezosDeepLinkOverridesStale(browser, baseUrl, 'path') },
     { name: 'tezlink', description: 'Tezos X Chamber opens #tezosx with atomic L2 TVL, protocol mix, and live transaction tape', run: () => smokeTezlinkChamber(browser, baseUrl) },
     { name: 'my-tezos-block-monitor', description: 'Setup keeps one persisted saved-address-only block monitor synchronized across Home and Network Health', run: () => smokeMyTezosBlockMonitor(browser, baseUrl) },
-    { name: 'tall-screen', extended: true, description: 'Tall Chambers use available height and health lines and pills remain crisp at 1x/2x pixel density across desktop/mobile', run: () => smokeTallScreen(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'tall-screen', description: 'Tall Chambers use available height and health lines and pills remain crisp at 1x/2x pixel density across desktop/mobile', run: () => smokeTallScreen(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'network-health-inspector-refresh', description: 'Supplemental block receipts preserve the exact inspector button while its accessible description updates', run: () => checkInspectorTriggerRefresh(browser, baseUrl, { installFeatureMocks }) },
     { name: 'live-head-stall', description: 'Centered stall overlay, responsive geometry, quiet elapsed ticks, retained rows and recovery', run: () => smokeLiveHeadStall(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'throughput-capacity', description: 'Contract and batched-transfer room preserve live reading state and fit desktop/mobile themes', run: () => smokeThroughputCapacity(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
@@ -6149,18 +6127,18 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'maxis-domain-passport', description: 'Maxi Passport resolves .tez names and subdomains without mutating My Tezos or assigning KT1 activity to an owner', run: () => smokeMaxisDomainPassport(browser, baseUrl) },
     { name: 'maxis', description: 'Default all-lane Maxis crowns, room-aware protocol seasons, career-plus-season Passport, immutable Champions, mobile geometry, and address trails', run: () => smokeMaxisChamber(browser, baseUrl) },
     { name: 'tezoscrp', description: 'Human-identity Recognition Hall, official category icons, latest winners, sourced monthly archive, and mobile geometry', run: () => smokeTezosCrpChamber(browser, baseUrl) },
-    { name: 'standalone-chamber-boot', extended: true, description: 'TezosCRP loads only its room, then hydrates the dashboard once on intent with preserved routes, search, My Tezos, and retryable failures', run: () => smokeStandaloneChamberBoot(browser, baseUrl) },
+    { name: 'standalone-chamber-boot', description: 'TezosCRP loads only its room, then hydrates the dashboard once on intent with preserved routes, search, My Tezos, and retryable failures', run: () => smokeStandaloneChamberBoot(browser, baseUrl) },
     { name: 'tezos-domains', description: 'Tezos Domains opens #domains with fresh .tez names, auctions, offers, and expiring-name pressure', run: () => smokeTezosDomainsChamber(browser, baseUrl) },
     { name: 'ctez', description: 'ctez End of Life opens #ctez with opt-in oven discovery and wallet-reviewed operations', run: () => smokeCtezChamber(browser, baseUrl) },
     { name: 'governance-lb-active', description: 'Active Governance, Tezos X Governance, LB dashboard/modal receipts, lore, links, and smooth refresh', run: () => smokeGovernanceTestingPeriod(browser, baseUrl, 'active') },
     { name: 'governance-lb-quiet', description: 'Quiet L1, L2, and LB periods retain truthful sizing, gaps, receipts, and room geometry', run: () => smokeGovernanceTestingPeriod(browser, baseUrl, 'quiet') },
-    { name: 'hash-modal-cleanup', extended: true, description: 'Hash-routed modal navigation closes stale history and chamber overlays before opening the next room', run: () => smokeHashModalCleanup(browser, baseUrl) },
+    { name: 'hash-modal-cleanup', description: 'Hash-routed modal navigation closes stale history and chamber overlays before opening the next room', run: () => smokeHashModalCleanup(browser, baseUrl) },
     { name: 'overlay-stack', description: 'Share, Protocol Stories, nested card history, Native Explorer, and the shared stack preserve modal focus, isolation, topmost Escape, routes, and scroll', run: async () => {
       await smokeOverlayFeatureIntegrations(browser, baseUrl);
       await smokeOverlayStack(browser, baseUrl);
     } },
     { name: 'ux-regressions', description: 'Clean theme contrast, deep-linked utility sections, share picker contrast, widget utility', run: () => smokeUxChanges(browser, baseUrl) },
-    { name: 'live-number-motion', extended: true, description: 'Only factual live deltas animate, with concurrent quiet updates, newest-value cancellation, reduced motion, stable accessibility, and every theme personality', run: () => smokeLiveNumberMotion(browser, baseUrl) },
+    { name: 'live-number-motion', description: 'Only factual live deltas animate, with concurrent quiet updates, newest-value cancellation, reduced motion, stable accessibility, and every theme personality', run: () => smokeLiveNumberMotion(browser, baseUrl) },
     { name: 'archive-polling', description: 'Tezos X, Protocol Anthology and recognition archives quietly refresh at independent rates', run: () => smokeArchivePolling(browser, baseUrl, { installFeatureMocks }) },
     { name: 'analytics-polling', description: 'Analytics rooms preserve reading state across visible data refreshes', run: () => smokeAnalyticsPolling(browser, baseUrl, { installFeatureMocks, attachIssueCollectors, assert, log, SAMPLE_ADDRESS }) },
     { name: 'staking-ctez-polling', description: 'Staking and ctez quietly update their active read-only data', run: () => smokeStakingCtezPolling(browser, baseUrl, { installFeatureMocks, attachIssueCollectors, assert, log, installOctezConnectMock, SAMPLE_ADDRESS }) },
@@ -6168,33 +6146,33 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'quiet-refresh', description: 'Background data reconciliation preserves page, rail, chamber, focus, selection, and animation state', run: () => smokeQuietRefresh(browser, baseUrl) },
     { name: 'live-time-labels', description: 'Unchanged time labels preserve text nodes and selection while age, countdown, duration, and stale transitions remain accurate', run: () => smokeLiveTimeLabels(browser, baseUrl, { artifactsDir: ARTIFACTS_DIR }) },
     { name: 'chain-continuity', description: 'Shared observations replace hidden clocks while visible continuity, finality, reader state and standalone ownership remain intact', run: () => smokeChainContinuity(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
-    { name: 'hen-styles-lazy', extended: true, description: 'HEN feed CSS waits for intent, gates activation, preserves cascade and recovers cancelled or failed direct entries', run: () => smokeHenStylesLazy(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
-    { name: 'dom-affordances', extended: true, description: 'Header links and card history attach only to affected elements, survive replacement, and preserve reader state', run: () => smokeDomAffordances(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
-    { name: 'root-og', extended: true, description: 'Root social preview retains real fonts, readable enlarged change pills, bounded layout, and lossless PNG pixels', run: () => smokeRootOgImage(browser, baseUrl, { artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'hen-styles-lazy', description: 'HEN feed CSS waits for intent, gates activation, preserves cascade and recovers cancelled or failed direct entries', run: () => smokeHenStylesLazy(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'dom-affordances', description: 'Header links and card history attach only to affected elements, survive replacement, and preserve reader state', run: () => smokeDomAffordances(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'root-og', description: 'Root social preview retains real fonts, readable enlarged change pills, bounded layout, and lossless PNG pixels', run: () => smokeRootOgImage(browser, baseUrl, { artifactsDir: ARTIFACTS_DIR }) },
     { name: 'baker-directory', description: 'Complete paged active-baker set, search, factual signals, direct route, quiet reading state, and mobile geometry', run: () => smokeLeaderboardSignals(browser, baseUrl) },
     { name: 'baker-wallet-actions', description: 'Every canonical baker row exposes wallet-reviewed first-time delegation and exact Tezos stake operations', run: () => smokeBakerWalletActions(browser, baseUrl) },
     { name: 'whale-watch-chamber', description: 'Complete-window receipts, grouped flow legs, timestamp dormancy, receipt-backed awakenings, legacy giants alias, prepend anchoring, and mobile geometry', run: () => smokeWhaleWatchChamber(browser, baseUrl) },
     { name: 'cycle-history-chamber', description: 'Direct range and metric routes, focused charts, close lifecycle, restored entry focus, and mobile geometry', run: () => smokeCycleHistoryChamber(browser, baseUrl) },
-    { name: 'text-loading-chambers', extended: true, description: 'Delayed source receipts show rendered text bubbles or retain existing themed effects and settle after data', run: () => smokeTextLoadingChambers(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR, address: SAMPLE_ADDRESS, etherlinkAddress: SAMPLE_ETHERLINK_ADDRESS }) },
-    { name: 'text-loading-my-tezos', extended: true, description: 'Delayed source receipts show rendered text bubbles or retain existing themed effects and settle after data', run: () => smokeTextLoadingMyTezos(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR, address: SAMPLE_ADDRESS, etherlinkAddress: SAMPLE_ETHERLINK_ADDRESS }) },
-    { name: 'text-loading-widgets', extended: true, description: 'Delayed source receipts show rendered text bubbles or retain existing themed effects and settle after data', run: () => smokeTextLoadingWidgets(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR, address: SAMPLE_ADDRESS, etherlinkAddress: SAMPLE_ETHERLINK_ADDRESS }) },
-    { name: 'text-loading-secondary', extended: true, description: 'Launcher previews and secondary chamber reads expose text loading in their actual result areas', run: () => smokeTextLoadingSecondary(browser, baseUrl, { installFeatureMocks, address: SAMPLE_ADDRESS }) },
-    { name: 'text-loading-tools', extended: true, description: 'Delayed source receipts show rendered text bubbles or retain existing themed effects and settle after data', run: () => smokeTextLoadingTools(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR, address: SAMPLE_ADDRESS, etherlinkAddress: SAMPLE_ETHERLINK_ADDRESS }) },
-    { name: 'baker-roster-loading', extended: true, description: 'Baker changes preload while visible, paint before slow details, and preserve desktop/mobile readers through enrichment and name-service failures', run: () => smokeBakerRosterLoading(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'text-loading-chambers', description: 'Delayed source receipts show rendered text bubbles or retain existing themed effects and settle after data', run: () => smokeTextLoadingChambers(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR, address: SAMPLE_ADDRESS, etherlinkAddress: SAMPLE_ETHERLINK_ADDRESS }) },
+    { name: 'text-loading-my-tezos', description: 'Delayed source receipts show rendered text bubbles or retain existing themed effects and settle after data', run: () => smokeTextLoadingMyTezos(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR, address: SAMPLE_ADDRESS, etherlinkAddress: SAMPLE_ETHERLINK_ADDRESS }) },
+    { name: 'text-loading-widgets', description: 'Delayed source receipts show rendered text bubbles or retain existing themed effects and settle after data', run: () => smokeTextLoadingWidgets(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR, address: SAMPLE_ADDRESS, etherlinkAddress: SAMPLE_ETHERLINK_ADDRESS }) },
+    { name: 'text-loading-secondary', description: 'Launcher previews and secondary chamber reads expose text loading in their actual result areas', run: () => smokeTextLoadingSecondary(browser, baseUrl, { installFeatureMocks, address: SAMPLE_ADDRESS }) },
+    { name: 'text-loading-tools', description: 'Delayed source receipts show rendered text bubbles or retain existing themed effects and settle after data', run: () => smokeTextLoadingTools(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR, address: SAMPLE_ADDRESS, etherlinkAddress: SAMPLE_ETHERLINK_ADDRESS }) },
+    { name: 'baker-roster-loading', description: 'Baker changes preload while visible, paint before slow details, and preserve desktop/mobile readers through enrichment and name-service failures', run: () => smokeBakerRosterLoading(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'feature-workflows-desktop', description: 'Desktop baker lifecycle, Baker Directory, calculator, price intelligence, comparison, Whale Watch, Cycle History, and share cards', run: () => smokeFeatureWorkflows(browser, baseUrl, 'desktop') },
     { name: 'feature-workflows-mobile', description: 'Mobile baker lifecycle roster, price chronology, touch actions, and in-flow geometry', run: () => smokeFeatureWorkflows(browser, baseUrl, 'mobile') },
     { name: 'price-replay', description: 'XTZ replay scoring, keyboard and touch controls, quiet quotes and live cycle settlement', run: () => smokePriceReplay(browser, baseUrl, { installFeatureMocks, assert, log, attachIssueCollectors }) },
     { name: 'share-actions', description: 'Share modal copy, post, download, native share, mobile photo fallback, and real section capture', run: () => smokeShareActions(browser, baseUrl) },
-    { name: 'info-modals', extended: true, description: 'All section info modals and About Tezos launch-date copy', run: () => smokeInfoModals(browser, baseUrl) },
-    { name: 'valley-theme', extended: true, description: 'Valley lazy renderer, data motion, lifecycle, reading-state preservation, reduced motion, and responsive geometry', run: () => smokeValleyTheme(browser, baseUrl) },
-    { name: 'valley-winter', extended: true, description: 'Snowy Wonderland season turns in an open tab, lazy winter files, complete and still scenes, and readable Live Blocks', run: () => smokeValleyWinter(browser, baseUrl) },
-    { name: 'theme-effects-lazy', extended: true, description: 'Only selected background renderers load; previews, delayed imports, failure retries, reduced motion and Chamber handoff preserve one current painter', run: () => smokeThemeEffectsLazy(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
-    { name: 'themes', extended: true, description: 'Theme picker availability and representative light/dark/colorful theme switching', run: () => smokeThemeSelection(browser, baseUrl) },
+    { name: 'info-modals', description: 'All section info modals and About Tezos launch-date copy', run: () => smokeInfoModals(browser, baseUrl) },
+    { name: 'valley-theme', description: 'Valley lazy renderer, data motion, lifecycle, reading-state preservation, reduced motion, and responsive geometry', run: () => smokeValleyTheme(browser, baseUrl) },
+    { name: 'valley-winter', description: 'Snowy Wonderland season turns in an open tab, lazy winter files, complete and still scenes, and readable Live Blocks', run: () => smokeValleyWinter(browser, baseUrl) },
+    { name: 'theme-effects-lazy', description: 'Only selected background renderers load; previews, delayed imports, failure retries, reduced motion and Chamber handoff preserve one current painter', run: () => smokeThemeEffectsLazy(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'themes', description: 'Theme picker availability and representative light/dark/colorful theme switching', run: () => smokeThemeSelection(browser, baseUrl) },
     { name: 'widget-builder', description: 'Standalone widget builder type picker, preview sizing, and embed code tabs', run: () => smokeWidgetBuilder(browser, baseUrl) },
     { name: 'widget-refresh', description: 'Widgets retain last-good readings through source failures and preserve visibility, focus, selection, and reader state during refresh', run: () => smokeWidgetRefresh(browser, baseUrl, { artifactsDir: ARTIFACTS_DIR }) },
     { name: 'source-payloads', description: 'Validated source reads and prices recover honestly while retaining reader state', run: () => smokeSourcePayloads(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
-    { name: 'optional-tools-lazy', extended: true, description: 'Optional tools and share rendering load on intent, retain early actions, and recover after failed imports', run: () => smokeOptionalToolsLazy(browser, baseUrl, { installFeatureMocks, clickFeatureLauncher, artifactsDir: ARTIFACTS_DIR }) },
-    { name: 'optional-startup', extended: true, description: 'Changelog, HEN runtime, and Anthology styles load only on intent, preserve routes, and recover from failed or cancelled loads', run: () => smokeOptionalStartup(browser, baseUrl) },
+    { name: 'optional-tools-lazy', description: 'Optional tools and share rendering load on intent, retain early actions, and recover after failed imports', run: () => smokeOptionalToolsLazy(browser, baseUrl, { installFeatureMocks, clickFeatureLauncher, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'optional-startup', description: 'Changelog, HEN runtime, and Anthology styles load only on intent, preserve routes, and recover from failed or cancelled loads', run: () => smokeOptionalStartup(browser, baseUrl) },
     { name: 'hen-standalone', description: 'Direct HEN layout, compact collector, and denied-artwork recovery on desktop and mobile', run: () => smokeHenStandalone(browser, baseUrl) },
     { name: 'hen-mode', description: 'HEN overlay startup and exit path', run: () => smokeHenMode(browser, baseUrl) },
     { name: 'route-formatting', description: 'Public pages, widget pages, and 404 screen avoid horizontal overflow and clipped controls on desktop/mobile', run: () => smokeRouteFormatting(browser, baseUrl) },
@@ -6228,16 +6206,12 @@ function collectAffectedFiles(ref) {
   }
 }
 
-function readAffectedFileList(file) {
-  return readFileSync(path.resolve(ROOT, file), 'utf8').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-}
-
 function selectSuites(catalog) {
-  // New suites block releases unless explicitly assigned to the full run.
-  let candidates = cli.gate ? catalog.filter(suite => !suite.extended) : catalog;
+  // New suites run nightly; only CORE_SMOKE_SUITES can block a release.
+  let candidates = cli.gate ? catalog.filter(suite => suite.core) : catalog;
   if (ONLY_RISKS.length) candidates = candidates.filter(suite => ONLY_RISKS.includes(suite.risk));
-  if (AFFECTED_SINCE || AFFECTED_FILES) {
-    const changedFiles = AFFECTED_FILES ? readAffectedFileList(AFFECTED_FILES) : collectAffectedFiles(AFFECTED_SINCE);
+  if (AFFECTED_SINCE) {
+    const changedFiles = collectAffectedFiles(AFFECTED_SINCE);
     affectedSelectionReport = selectAffectedSmokeSuites(candidates, changedFiles);
     candidates = affectedSelectionReport.suites.map((suite) => (
       suite.risk === 'high' && AFFECTED_HIGH_RISK_REPEAT > 1

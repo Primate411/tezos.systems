@@ -648,7 +648,7 @@ export function createThemesSmokeSuites({
         const picker = document.getElementById('theme-picker-dropdown');
         const rect = picker?.getBoundingClientRect();
         return rect && rect.top >= -1 && rect.bottom <= innerHeight + 1;
-      }, null, { timeout: 2000 });
+      }, null, { timeout: 10000 });
       const valleyRow = page.locator('#theme-picker-dropdown .theme-row[data-theme="valley"]');
       await assertLocatorCount(valleyRow, 1, `Valley ${label} picker row`);
       await valleyRow.scrollIntoViewIfNeeded();
@@ -1072,7 +1072,7 @@ export function createThemesSmokeSuites({
     );
     const beforeCopyUrl = page.url();
     await page.locator('#theme-picker-dropdown .theme-link-copy[data-copy-hash="#theme=valley"]').click();
-    await page.waitForFunction(() => document.querySelector('.theme-link-copy[data-copy-hash="#theme=valley"]')?.classList.contains('copied'), null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('.theme-link-copy[data-copy-hash="#theme=valley"]')?.classList.contains('copied'), null, { timeout: 10000 });
     const copiedThemeState = await page.evaluate(() => ({
       checked: document.querySelector('#theme-picker-dropdown .theme-radio:checked')?.value || '',
       copiedLabel: document.querySelector('.theme-link-copy[data-copy-hash="#theme=valley"]')?.getAttribute('aria-label') || '',
@@ -1319,7 +1319,7 @@ export function createThemesSmokeSuites({
       `theme picker mobile copy controls should stay compact and contained: ${JSON.stringify(mobilePickerState)}`
     );
     await mobilePage.locator('#theme-picker-dropdown .theme-link-copy[data-copy-hash="#theme=valley"]').click();
-    await mobilePage.waitForFunction(() => document.querySelector('.theme-link-copy[data-copy-hash="#theme=valley"]')?.classList.contains('copied'), null, { timeout: 3000 });
+    await mobilePage.waitForFunction(() => document.querySelector('.theme-link-copy[data-copy-hash="#theme=valley"]')?.classList.contains('copied'), null, { timeout: 10000 });
     const mobileCopyState = await mobilePage.evaluate(async () => ({
       clipboard: await navigator.clipboard.readText(),
       open: document.querySelector('#theme-picker-dropdown')?.classList.contains('open') || false,

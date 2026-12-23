@@ -35,11 +35,15 @@ the highest-risk gotchas.
 - Scheduled dynamic data uses `scripts/refresh-scheduled-data.mjs`, not the
   manual/pre-commit distribution orchestrator. It runs declared source-family
   lanes in an isolated temporary Git worktree, restores a failed lane to its
-  exact last-good files, continues unrelated lanes, publishes successful lanes,
-  and leaves the Action red with a machine-readable failure report.
+  exact last-good files, continues unrelated lanes, and publishes successful
+  lanes. A failed source leaves a warning and a machine-readable report, not a
+  red Action; the freshness audit opens one issue if published data goes stale.
+  Fatal, incomplete or refused refreshes stay red.
 - `scripts/publish-scheduled-data.mjs` publishes scheduled data in a separate
   worktree. A moving `main` triggers fresh collection and full static validation
-  against its new tree, with three bounded publication attempts. Never replace
+  against its new tree, with three bounded publication attempts. If new data
+  fails the static gate, it proves `main` passes alone, then withholds only the
+  failing family; families sharing a preview move together. Never replace
   this with forced pushes or an unchecked generated-data rebase. Keep each
   publication attempt and the terminal lane report in the uploaded artifact.
 - `.github/workflows/audit-generated-freshness.yml` is a separate read-only
@@ -65,20 +69,19 @@ the highest-risk gotchas.
   index/total` selection from `tests/fixtures/smoke-suite-costs.json`,
   `--continue-on-failure`, diagnostic fresh-browser assertion retries, typed
   pre-test infrastructure retries, isolated suites, repeat runs, hermetic
-  external I/O, affected-file ownership, and trace/result artifacts. CI runs six
-  fail-independent shards and uploads every result ledger. The release gate
-  passes `--accept-flaky`: a suite that passes only on its retry deploys with a
-  warning annotation, while one that fails both attempts blocks Pages. The
-  nightly canary never retries, so intermittent failures stay red there.
-  Data-only commits (`data/**`, `version.json`, `feed.xml` since the last
-  validated commit) run only the release suites that own the changed files,
-  chosen once by `scripts/select-ci-smoke.mjs`; anything else runs the full gate.
-  Give a new generated data file an owner in `tests/lib/smoke-metadata.mjs` or it
-  forces the full gate. Initial-load `jsonDecodedBytes` warns up to 20% over its
-  reviewed ceiling and fails beyond that; code budgets stay strict. Successful hosted ledgers update the next run's adaptive cached
-  costs while the committed fixture remains the fallback. Nightly repeat shards
-  share one frozen adaptive timing artifact; missing suites use current fixture
-  costs and join subsequent learning, while retired suites leave the ledger.
+  external I/O, affected-file ownership, and trace/result artifacts. Only the 27
+  suites in `CORE_SMOKE_SUITES` (`tests/lib/smoke-metadata.mjs`) can block a
+  deploy. CI runs them on every push in two fail-independent shards, retries a
+  failure once, and blocks only when a suite fails twice. The full catalog runs
+  nightly in four shards with one retry; that workflow stays green and
+  `.github/scripts/report-nightly-tests.js` keeps one issue for suites that
+  failed twice, or that needed a retry on three of the last fourteen nights: fix
+  or delete those. Live-upstream suites need two bad nights in a row.
+  New suites are nightly by default. A blocking check must not depend on live
+  data, data age, runner speed, waits of a few seconds, or an exact file or script count.
+  Before pushing a change to a room, HEN, ctez, widgets or a theme, run its own
+  suites with `--only` or `npm run test:affected`; the core set may not cover it.
+  Initial-load `jsonDecodedBytes` only warns; code budgets stay strict.
   Direct waits of at least one second require a named receipt in
   `tests/fixtures/smoke-intentional-waits.json`. Keep
   animation readiness scoped and bounded through `tests/lib/smoke-animation-ready.mjs`;
@@ -88,11 +91,8 @@ the highest-risk gotchas.
   the Octez.Connect SDK and Kraken ticker subscription in the separate nightly
   live-upstream canary; normal CI uses pinned hermetic fixtures for both. Keep
   `tests/smoke-harness-check.mjs` in the static gate when changing runner
-  semantics. `npm test` uses the same isolated/aggregate/retry-classifying
-  profile through `test:smoke:ci` and its `--gate` selection. Only suites marked
-  `extended: true` skip this gate. They still run in the full catalog twice
-  each night, `npm run test:smoke:full`, and applicable affected-file selections.
-  Keep the local and hosted release selections aligned.
+  semantics. `npm test` uses the same profile through `test:smoke:ci` and its
+  `--gate` selection. Keep the local and hosted release selections aligned.
 - `README.md` contains some stale guidance. Verify against code before relying
   on README claims.
 
@@ -868,7 +868,7 @@ fall back for themes such as `nerv`, `abyss`, `moss`, and `warzone`.
 - `.github/workflows/refresh-governance-surfaces.yml`: six-hour dynamic-data
   writer using failure-isolated lanes. One upstream or validator failure must
   not suppress unrelated successful data; failed lanes retain last-good files
-  and the final report still fails the Action.
+  and the run stays green with a warning; the freshness audit owns the alert.
 - `.github/actions/upload-artifact/action.yml`: shared three-attempt report and
   test-artifact upload with 20/60-second backoff. Keep names unique per job,
   overwrite only on retry, preserve cancellation, and fail after exhaustion.

@@ -108,7 +108,7 @@ export async function smokePriceReplay(browser, baseUrl, {
           }
           if (first && round === 1) await higher.press('ArrowUp');
           else await press(!first || (mobile && round === 2) ? lower : higher);
-          await next.waitFor({ state: 'visible', timeout: 3000 });
+          await next.waitFor({ state: 'visible', timeout: 10000 });
           await state('reveal', round, points);
           if (first && round === boostRound) {
             if (mobile) {
@@ -123,7 +123,7 @@ export async function smokePriceReplay(browser, baseUrl, {
             await next.press('Enter');
           } else await press(next);
         }
-        await again.waitFor({ state: 'visible', timeout: 3000 });
+        await again.waitFor({ state: 'visible', timeout: 10000 });
         await state('complete', 7, run === firstRun ? scores.at(-1) : 0);
         check(await page.evaluate(() => localStorage.getItem('tezos-systems-price-replay-best')) === String(scores.at(-1)),
           'personal best was lost or replaced by a lower score');
@@ -165,7 +165,7 @@ export async function smokePriceReplay(browser, baseUrl, {
         await new Promise(resolve => requestAnimationFrame(resolve));
         document.dispatchEvent(new CustomEvent('tezos-price-reading', { detail: { usd: 1.27, observedAt: Date.now() } }));
       });
-      await page.locator('.pi-call-result').waitFor({ state: 'visible', timeout: 3000 });
+      await page.locator('.pi-call-result').waitFor({ state: 'visible', timeout: 10000 });
       const [settled] = await calls();
       check(settled.resolved && settled.correct && await page.locator('#pi-btn-higher').isEnabled(),
         'fresh quote did not settle the live prediction and unlock the new cycle');

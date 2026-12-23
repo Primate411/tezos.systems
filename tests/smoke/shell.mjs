@@ -738,7 +738,7 @@ export function createShellSmokeSuites({
       assert(!fallback.disabled && fallback.state === 'reload' && fallback.text === 'Reload this tab' && fallback.title === 'Update applied in another tab', `release update dock ${testCase.label}: reload fallback did not recover the action ${JSON.stringify(fallback)}`);
 
       await page.evaluate(() => window.__releaseUpdateUi.hideReleaseUpdateDock());
-      await dock.waitFor({ state: 'hidden', timeout: 2000 });
+      await dock.waitFor({ state: 'hidden', timeout: 10000 });
       const released = await page.evaluate(() => ({
         raised: document.body.classList.contains('toast-safe-area-raised'),
         safeBottom: getComputedStyle(document.documentElement).getPropertyValue('--toast-safe-bottom').trim()

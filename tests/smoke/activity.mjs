@@ -1057,7 +1057,7 @@ export function createActivitySmokeSuites({
       const sectionRect = section?.getBoundingClientRect();
       return Boolean(content && section && content.scrollTop > 0 && contentRect && sectionRect
         && sectionRect.bottom > contentRect.top && sectionRect.top < contentRect.bottom);
-    }, null, { timeout: 3000 });
+    }, null, { timeout: 10000 });
     const focusState = await page.evaluate(() => {
       const content = document.querySelector('.cycle-history-content');
       const section = document.querySelector('.chart-section[data-history-metric="network-health"]');

@@ -140,6 +140,22 @@ export const SCHEDULED_REFRESH_LANES = Object.freeze([
   }
 ]);
 
+// Lanes that share a preview are published or withheld together, so a preview
+// never describes a source that was left behind.
+export function scheduledRefreshGroups(lanes = SCHEDULED_REFRESH_LANES) {
+  const groups = [];
+  for (const lane of lanes) {
+    const joined = groups.filter((group) => lane.targets.some((target) => group.targets.includes(target)));
+    const merged = {
+      lanes: [...joined.flatMap((group) => group.lanes), lane.id],
+      targets: [...new Set([...joined.flatMap((group) => group.targets), ...lane.targets])]
+    };
+    for (const group of joined) groups.splice(groups.indexOf(group), 1);
+    groups.push(merged);
+  }
+  return groups;
+}
+
 export function scheduledRefreshTargets(lanes = SCHEDULED_REFRESH_LANES) {
   return [...new Set(lanes.flatMap((lane) => lane.targets))];
 }
