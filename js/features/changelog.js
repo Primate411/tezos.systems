@@ -14,7 +14,8 @@ export const CHANGELOG = [
             { type: '🔧', text: 'Share snapshot in Setup makes an image again, in every theme and down to the last row. Network Health cards share again too, and shared cards lose the grey slabs and frames that covered them.' },
             { type: '🎨', text: 'Winter Valley is redrawn: crisp peaks, open snow and firs at the edges, with solid rows and cards so nothing runs behind your text. Phone rows no longer crowd, and Ecosystem figures show in full.' },
             { type: '🔧', text: 'The price bar refreshes when its 30-minute quote expires. Offline retries return to the same page, keyboard focus stays in view in Chambers, and the widget builder offers manual copying when clipboard access is blocked.' },
-            { type: '⚡', text: 'Live Blocks shows transfers and other activity as each block is ready. Gas and voting details fill in without moving the rows. Shortening the list drops queued requests for blocks you no longer see.' }
+            { type: '⚡', text: 'Live Blocks shows transfers and other activity as each block is ready. Gas and voting details fill in without moving the rows. Shortening the list drops queued requests for blocks you no longer see.' },
+            { type: '🔧', text: 'Shared Ecosystem Activity cards show the whole wallet total, with its chart underneath. In dashboard snapshots, the winter snow reaches both ends of Live Blocks and the Chain Health bars stay separate.' }
         ]
     },
     {

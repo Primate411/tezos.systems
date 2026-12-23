@@ -7,6 +7,9 @@
  *   whole capture. Those colors become rgba().
  * - It paints box shadows as solid bands around an element's content, or drops
  *   them, depending on scale. Shadows are removed.
+ * - It copies ::before and ::after with the pixel sizes they had in the live
+ *   page, then lays the clone out at another width. Their stylesheet sizes are
+ *   restored so they follow the element they decorate.
  */
 
 const MODERN_COLOR_RE = /(?<![\w-])(?:color-mix|color|oklab|oklch|lab|lch)\(/i;
@@ -25,6 +28,10 @@ const CAPTURE_COLOR_PROPERTIES = [
     'text-decoration-color',
     '-webkit-text-stroke-color'
 ];
+
+const PSEUDO_TAG = 'html2canvaspseudoelement';
+const PSEUDO_BEFORE_CLASS = '___html2canvas___pseudoelement_before';
+const PSEUDO_GEOMETRY_PROPERTIES = ['width', 'height', 'top', 'right', 'bottom', 'left'];
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 const colorCache = new Map();
@@ -89,6 +96,18 @@ function convertCaptureColors(value, currentColor) {
     return output + rest;
 }
 
+/**
+ * html2canvas hides the clone's own pseudo-elements with display: none, and an
+ * undisplayed box computes to its stylesheet values instead of pixels.
+ */
+function getStylesheetGeometry(node, view) {
+    const parent = node.parentElement;
+    const isBefore = parent.firstChild === node && parent.classList.contains(PSEUDO_BEFORE_CLASS);
+    const authored = view.getComputedStyle(parent, isBefore ? '::before' : '::after');
+    if (authored.display !== 'none') return [];
+    return PSEUDO_GEOMETRY_PROPERTIES.map((property) => [node, property, authored.getPropertyValue(property)]);
+}
+
 function prepareCaptureClone(clonedDocument, clonedElement) {
     const view = clonedDocument.defaultView;
     const updates = [];
@@ -97,6 +116,7 @@ function prepareCaptureClone(clonedDocument, clonedElement) {
     [clonedDocument.documentElement, clonedDocument.body, clonedElement, ...clonedElement.querySelectorAll('*')].forEach((node) => {
         if (!node?.style) return;
         const computed = view.getComputedStyle(node);
+        if (node.localName === PSEUDO_TAG) updates.push(...getStylesheetGeometry(node, view));
         if (computed.boxShadow !== 'none') updates.push([node, 'box-shadow', 'none']);
         CAPTURE_COLOR_PROPERTIES.forEach((property) => {
             const value = computed.getPropertyValue(property);

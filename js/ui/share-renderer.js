@@ -643,6 +643,15 @@ async function captureChamberCard(card) {
             .chamber-share-panel .etherlink-gov-entry-metric strong {
                 font-size: 15px !important;
             }
+            .chamber-share-panel .ecosystem-entry-completed {
+                grid-template-columns: minmax(0, 1fr) !important;
+                grid-template-rows: none !important;
+            }
+            .chamber-share-panel .ecosystem-entry-chart {
+                grid-column: 1 !important;
+                grid-row: auto !important;
+                margin-top: 6px !important;
+            }
             .chamber-share-panel .tezlink-entry-tape,
             .chamber-share-panel .health-live-tape {
                 max-height: 150px !important;

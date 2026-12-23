@@ -651,8 +651,10 @@ Stamping gotchas:
   picker, card/dashboard/protocol/history sharing.
 - `js/ui/capture-support.js`: installed by `loadHtml2Canvas()` for every capture.
   Converts modern CSS colors html2canvas 1.4.1 cannot parse and drops shadows it
-  paints as solid bands, in the clone only. Never call html2canvas without it;
-  the real-library `share-actions` section capture guards both.
+  paints as solid bands, and restores the stylesheet geometry of `::before` and
+  `::after`, which the library freezes at live-page pixels. All in the clone only.
+  Never call html2canvas without it; the real-library `share-actions` section
+  capture guards all three.
 - `js/ui/gauge.js`: Stake-O-Meter canvas gauge.
 - `js/ui/title.js`: dynamic rotating page title.
 - `js/effects/matrix-effects.js`: Matrix rain.

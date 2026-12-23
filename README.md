@@ -2498,7 +2498,8 @@ of Tezos, and native explorer controllers initialize when opened. Failed loads
 remain retryable, and first actions are retained while their dependencies load.
 Every capture goes through `loadHtml2Canvas()`, where `js/ui/capture-support.js`
 adapts the cloned document to html2canvas 1.4.1: it rewrites `color-mix()` and
-other modern colors as `rgba()` and removes box shadows the library misdraws.
+other modern colors as `rgba()`, removes box shadows the library misdraws, and
+returns `::before`/`::after` to their stylesheet sizes at the capture width.
 
 `tests/lib/static-test-catalog.mjs` declares the standard static gate once.
 `npm run test:static` executes that catalog and `npm run test:static:list` lists it;
