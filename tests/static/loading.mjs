@@ -801,7 +801,7 @@ export function createLoadingStaticChecks({
       }
       // Header words come from the measured page. One that names a number is a
       // reading that will be wrong tomorrow, so it must be held as a bar.
-      for (const words of [...(plan.head?.strip || []), plan.head?.summary || '']) assert(typeof words === 'object' || !/\d/.test(words.replace(/\bL[12]\b/, '')), `${key}: frame quotes a live value: ${words}`);
+      for (const words of [...(plan.head?.strip || []), plan.head?.title || '', plan.head?.summary || '']) assert(typeof words === 'object' || !/\d/.test(words.replace(/\b(L[12]|tz4)\b/i, '')), `${key}: frame quotes a live value: ${words}`);
     }
     const app = await fs.readFile(path.join(ROOT, 'js/core/app.js'), 'utf8');
     assert(app.includes('Promise.allSettled(Object.entries(config.styles'), 'launcher cards must wait for their own stylesheet before replacing a placeholder');

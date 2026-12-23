@@ -43,7 +43,7 @@ function header(head, layout, title) {
     const open = wrappers.map(([id, className]) => `<div${id ? ` id="${escapeHtml(id)}"` : ''} class="${escapeHtml(className)}" style="display:contents">`).join('');
     const close = '</div>'.repeat(wrappers.length);
     return `<div class="chamber-frame-head" style="${place(layout.head)}">${open}<div class="${escapeHtml(head.className)}">${strip}
-        <div class="chamber-title-row"><${tag} class="chamber-title"${head.titleId ? ` id="${escapeHtml(head.titleId)}"` : ''}${head.glyph ? ` data-glyph="${escapeHtml(head.glyph)}"` : ''}>${escapeHtml(title || head.title)}</${tag}>${chips}</div>
+        <div class="chamber-title-row"><${tag} class="chamber-title"${head.titleId ? ` id="${escapeHtml(head.titleId)}"` : ''}${head.glyph ? ` data-glyph="${escapeHtml(head.glyph)}"` : ''}>${words(title || head.title)}</${tag}>${chips}</div>
         ${head.summary ? `<div class="chamber-proposal-info"><div class="${escapeHtml(head.summaryClass || 'proposal-name')}">${words(head.summary)}</div></div>` : ''}</div>${close}</div>`;
 }
 

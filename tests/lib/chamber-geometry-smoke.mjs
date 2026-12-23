@@ -27,6 +27,8 @@ const readRoom = (page, room) => page.evaluate(({ overlayId, dialogSelector }) =
       const crumbs = [...node.children].filter(crumb => crumb.getClientRects().length);
       return { crumbs: crumbs.length, height: node.offsetHeight };
     })[0] || null,
+    // Words already readable in the header, leaving out held bars.
+    words: [...overlay.querySelectorAll('.lb-system-strip > *, .proposal-name')].filter(node => node.getClientRects().length && !node.matches('[data-text-pending]') && !node.querySelector('[data-text-pending]')).map(node => node.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean),
     titleText: title?.textContent.trim() || '',
     overflow: document.documentElement.scrollWidth - innerWidth
   };
@@ -70,6 +72,7 @@ function assertSteady({ before, after }, route, width) {
   // and another does not. Every trail keeps its lines when data arrives.
   if (route === 'chamber' && width < 480) assert.ok(before.trail?.crumbs <= 2, `${label}: ${before.trail?.crumbs} breadcrumbs cannot fit a phone in every font`);
   if (before.trail && after.trail) assert.ok(Math.abs(before.trail.height - after.trail.height) <= 2, `${label}: the breadcrumb went from ${before.trail.height}px to ${after.trail.height}px`);
+  assert.deepEqual(before.words.filter(word => !after.words.includes(word)), [], `${label}: the placeholder header quoted words the finished room replaced`);
   assert.equal(before.titleText, after.titleText, `${label}: the title changed when data arrived`);
   assert.ok(Math.abs(after.top - before.top) <= 2, `${label}: the title moved ${after.top - before.top}px when data arrived`);
   const screen = Math.min(after.height, 1000);

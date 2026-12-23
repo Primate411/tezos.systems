@@ -85,7 +85,8 @@ export async function smokeTextLoadingChambers(browser, baseUrl, support) {
       const root = `#${rooms[test.route].overlayId}`;
       await page.goto(`${baseUrl}/${test.route}/`, { waitUntil: 'domcontentloaded' });
       await page.locator(root).waitFor();
-      await page.locator(`${root} ${test.selector}`).first().waitFor();
+      // Phones hide a header's third crumb, so the first match may not be drawn.
+      await page.locator(`${root} ${test.selector}`).filter({ visible: true }).first().waitFor();
       await frames(page);
       await assertPendingText(page, `${root} ${test.selector}`, { ...test, reducedMotion });
       // Also inspect other explicit fields, including supplementary status text.

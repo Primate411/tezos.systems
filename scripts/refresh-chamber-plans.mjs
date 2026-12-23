@@ -64,19 +64,20 @@ function capture({ selector, cutoff, fold, facts }) {
         const text = node => (node?.textContent || '').replace(/\s+/g, ' ').trim();
         const row = el.querySelector('.chamber-title-row'), title = row?.querySelector('.chamber-title'), summary = el.querySelector('.proposal-name');
         // Header words that depend on the source are held as bars, never quoted.
-        const held = node => /\d/.test(text(node).replace(/\bL[12]\b/, '')) || (facts && node.matches(facts)) ? { pending: text(node).length } : text(node);
+        const fact = node => /\d/.test(text(node).replace(/\b(L[12]|tz4)\b/i, '')) || Boolean(facts && node.matches(facts));
+        const held = node => fact(node) ? { pending: text(node).length } : text(node);
         const wrappers = [];
         for (let node = el.parentElement; node && node !== region; node = node.parentElement) {
             if (node.id || node.className) wrappers.unshift([node.id, node.className]);
         }
-        const r = el.getBoundingClientRect(), named = summary && !/\d/.test(text(summary)) ? summary : null;
+        const r = el.getBoundingClientRect(), named = summary && (!/\d/.test(text(summary)) || (facts && summary.matches(facts))) ? summary : null;
         head = {
             // Real text wraps in this box, so its width cannot be rounded like a bar's.
             box: [Math.round((r.left - left) / width * 1e5) / 100, Math.round(r.top - top), Math.ceil(r.width / width * 1e5) / 100, Math.round(r.height)],
             chips: row ? [...row.children].filter(node => node !== title && visible(node)).map(node => { const b = node.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; }) : [],
             // Room styles reach their header through its wrapper, so the frame keeps it.
             head: { ...(wrappers.length ? { wrappers } : {}), className: [...el.classList].filter(name => name !== 'chamber-anim-fade').join(' '), tag: title?.tagName.toLowerCase() || 'h2',
-                strip: [...el.querySelectorAll('.lb-system-strip > *')].map(held), title: text(title), titleId: title?.id || '', glyph: title?.dataset.glyph || '',
+                strip: [...el.querySelectorAll('.lb-system-strip > *')].map(held), title: title ? held(title) : '', titleId: title?.id || '', glyph: title?.dataset.glyph || '',
                 summary: named ? held(named) : '', summaryClass: named?.className || '' }
         };
         const drawn = new Set([el.querySelector('.lb-system-strip'), row, named].filter(Boolean));

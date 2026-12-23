@@ -115,6 +115,7 @@ export function createHenSmokeSuites({
     await page.route('**/css/protocol-anthology.min.css*', route => ++styleAttempts === 1
       ? route.fulfill({ status: 503, contentType: 'text/css', body: '' }) : route.continue());
     await page.goto(`${baseUrl}/?theme=clean`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.dashboardReady === 'true');
     await openDropdown(page, '#settings-gear', '#settings-dropdown');
     await page.locator('#changelog-btn').click();
     await page.waitForFunction(() => document.getElementById('changelog-btn')?.title.includes('unavailable'));

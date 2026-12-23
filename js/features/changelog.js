@@ -18,7 +18,8 @@ export const CHANGELOG = [
             { type: '🔧', text: 'Shared Ecosystem Activity cards show the whole wallet total, with its chart underneath. In dashboard snapshots, the winter snow reaches both ends of Live Blocks and the Chain Health bars stay separate.' },
             { type: '🎨', text: 'Chambers open in their finished shape. Every panel, tile and row is outlined while its data is on the way, then fills in place, on phones and desktops and when a link opens a particular view. Cards on Home and Chambers keep their height and tiles too.' },
             { type: '🔧', text: 'L1 Governance opens in the right shape at every stage of a vote, on a first visit too: a quiet window, one proposal, several, an open ballot, or the wait between ballots.' },
-            { type: '🔧', text: 'Shared Chamber cards fit the whole card, sharper than before, with the date and link always in view. Cycle History images no longer print hidden panels over the charts, and lifetime rewards export from My Tezos works again. The L1 vote card shows every figure and stage in full.' }
+            { type: '🔧', text: 'Shared Chamber cards fit the whole card, sharper than before, with the date and link always in view. Cycle History images no longer print hidden panels over the charts, and lifetime rewards export from My Tezos works again. The L1 vote card shows every figure and stage in full.' },
+            { type: '🔧', text: 'The Tezos Domains Chamber no longer shows an old .tez name for a moment before the featured one loads. Leaving any Chamber before it finishes opening no longer holds up Home.' }
         ]
     },
     {

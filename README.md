@@ -2533,7 +2533,9 @@ the data arrives; a view a link can open (`?view=`) has its own plan, fetched on
 when it is wanted. After changing a room's layout, measure it again with
 `npm run refresh:chamber-plans -- <room>`. The command reads live sources, keeps
 the existing plan when one refuses to answer, and needs `--accept-shorter` before
-it records a much shorter room. L1 Governance has five plans, one for each stage of
+it records a much shorter room. Header words that depend on a source, such as a
+featured name, are held as bars; name them in the plan's `facts` selector.
+L1 Governance has five plans, one for each stage of
 a vote; `js/core/governance-stage.mjs` picks one from the stage this browser last
 read or the one published in `data/governance-stage.mjs`, whichever is later, and
 the command measures each from a real past period. Launcher cards draw their own finished tiles with

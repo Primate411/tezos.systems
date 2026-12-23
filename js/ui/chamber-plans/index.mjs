@@ -20,7 +20,7 @@ export const CHAMBER_PLANS = Object.freeze({
     lb: { route: 'lb', region: '#liquidity-baking-modal .lb-body' },
     maxis: { route: 'maxis', region: '#maxis-modal .maxis-body', views: ['season', 'champions'] },
     tezosx: { route: 'tezosx', region: '#tezlink-chamber-body' },
-    domains: { route: 'domains', region: '#tezos-domains-modal .tezos-domains-body' },
+    domains: { route: 'domains', region: '#tezos-domains-modal .tezos-domains-body', facts: '.proposal-name' },
     tezoscrp: { route: 'tezoscrp', region: '#tezoscrp-modal .tezoscrp-body', views: ['records', 'latest', 'categories', 'archive'] },
     tz4: { route: 'tz4', region: '#tz4-adoption-modal .tz4-body' },
     health: { route: 'health', region: '#network-health-modal .health-body', serial: true },

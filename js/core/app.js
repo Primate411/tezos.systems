@@ -477,7 +477,11 @@ async function init({ applyInitialRoute = true, initialChamber = '' } = {}) {
     safe('liveTimeTicker', () => startLiveTimeTicker(document));
     safe('footerDelegation', () => initFooterDelegation(document));
 
-    if (initialChamber) await loadChamberFeature(initialChamber);
+    if (initialChamber) {
+        // The room's card waits for its stylesheet; the dashboard must not.
+        loadChamberFeature(initialChamber).catch(error => console.warn(`Failed to hydrate ${initialChamber} Chamber launcher`, error));
+        await loadChamberFeature(initialChamber, { initialize: false });
+    }
     safe('governanceAlerts', initGovernanceAlerts);
     safe('protocolHistoryChamber', initProtocolHistoryChamber);
     safe('protocolHistoryHeaderLauncher', initProtocolHistoryHeaderLauncher);
