@@ -40,6 +40,7 @@ import { smokeArchivePolling } from './archive-polling-smoke.mjs';
 import { smokeMaxisPolling } from './maxis-polling-smoke.mjs';
 import { smokeAnalyticsPolling } from './analytics-polling-smoke.mjs';
 import { smokeStakingCtezPolling } from './staking-ctez-polling-smoke.mjs';
+import { smokePriceReplay } from './price-replay-smoke.mjs';
 import { smokeChamberReading } from './lib/chamber-reading-smoke.mjs';
 import { smokeTezosCrpCompaction } from './lib/tezoscrp-compaction-smoke.mjs';
 import { smokeStandaloneChamberCompletion } from './lib/standalone-chamber-completion-smoke.mjs';
@@ -6171,6 +6172,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'baker-roster-loading', extended: true, description: 'Baker changes preload while visible, paint before slow details, and preserve desktop/mobile readers through enrichment and name-service failures', run: () => smokeBakerRosterLoading(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'feature-workflows-desktop', description: 'Desktop baker lifecycle, Baker Directory, calculator, price intelligence, comparison, Whale Watch, Cycle History, and share cards', run: () => smokeFeatureWorkflows(browser, baseUrl, 'desktop') },
     { name: 'feature-workflows-mobile', description: 'Mobile baker lifecycle roster, price chronology, touch actions, and in-flow geometry', run: () => smokeFeatureWorkflows(browser, baseUrl, 'mobile') },
+    { name: 'price-replay', description: 'XTZ replay scoring, keyboard and touch controls, quiet quotes and live cycle settlement', run: () => smokePriceReplay(browser, baseUrl, { installFeatureMocks, assert, log, attachIssueCollectors }) },
     { name: 'share-actions', description: 'Share modal copy, post, download, native share, and mobile photo fallback buttons', run: () => smokeShareActions(browser, baseUrl) },
     { name: 'info-modals', extended: true, description: 'All section info modals and About Tezos launch-date copy', run: () => smokeInfoModals(browser, baseUrl) },
     { name: 'valley-theme', extended: true, description: 'Valley lazy renderer, data motion, lifecycle, reading-state preservation, reduced motion, and responsive geometry', run: () => smokeValleyTheme(browser, baseUrl) },

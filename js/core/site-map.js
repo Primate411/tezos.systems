@@ -387,8 +387,8 @@ export const SITE_MAP = [
         href: '/#price',
         hash: '#price',
         group: 'Live Signals',
-        detail: 'Live XTZ price, market context, predictions, and local alerts',
-        keywords: ['price', 'xtz price', 'market cap', 'price intelligence', 'price alerts', 'market watch']
+        detail: 'Play Higher or Lower with XTZ history, make a cycle prediction and set price alerts',
+        keywords: ['price', 'xtz price', 'market cap', 'price intelligence', 'price alerts', 'market watch', 'higher or lower', 'play', 'game', 'price replay']
     },
     {
         id: 'whales',

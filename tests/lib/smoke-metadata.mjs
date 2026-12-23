@@ -248,6 +248,17 @@ const RULES = [
     risk: 'high'
   },
   {
+    suites: /^price-replay$/,
+    files: [
+      'js/features/price.js', 'js/features/price-intelligence.js', 'js/features/price-cycle.mjs',
+      'js/features/price-replay.js', 'js/features/price-replay-model.mjs', 'css/price-watch*',
+      'assets/price-horizon.svg', 'data/capital-entry-summary.json', 'tests/price-replay-smoke.mjs',
+      'tests/price-cycle-check.mjs', 'tests/price-replay-model-check.mjs'
+    ],
+    tags: ['live-data', 'quiet-refresh', 'responsive', 'accessibility'],
+    risk: 'normal'
+  },
+  {
     suites: /^(capital-chamber|launcher-projections)$/,
     files: ['js/features/capital-chamber.js', 'css/capital*', 'data/capital-*'],
     tags: ['chamber', 'capital']

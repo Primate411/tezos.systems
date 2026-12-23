@@ -358,6 +358,19 @@ Current refresh and cache intervals from `js/core/config.js`:
 - Memory cache TTL: 1 minute.
 - Storage cache TTL: 4 hours.
 
+### Play Higher or Lower
+
+[XTZ Market Watch](https://tezos.systems/#price) includes a seven-round game.
+Each chart shows 21 daily XTZ/USD prices from the CoinGecko history in
+`data/capital-entry-summary.json`. Trace the line or use the left and right
+arrows, then pick Higher or Lower for the price three days later. A hit earns
+100 points, with an extra 25 for each consecutive hit up to 200 per round.
+Use **2×** once per run. Best scores stay in your browser.
+
+The live cycle call is separate. It scores your pick against the first fresh
+quote the page observes after detecting a later cycle. An unchanged price
+leaves accuracy and streaks alone. Live updates never redraw a game in progress.
+
 ### Open Chamber refresh intervals
 
 These are browser checks while a room is visible. The source timestamp tells

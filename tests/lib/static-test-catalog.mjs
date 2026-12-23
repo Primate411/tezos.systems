@@ -26,6 +26,8 @@ export const STATIC_CHECKS = Object.freeze([
   { "script": "tests/maxis-l2-governance-recovery-check.mjs", "args": [] },
   { "script": "tests/coingecko-ticker-page-check.mjs", "args": [] },
   { "script": "tests/market-history-check.mjs", "args": [] },
+  { "script": "tests/price-cycle-check.mjs", "args": [] },
+  { "script": "tests/price-replay-model-check.mjs", "args": [] },
   { "script": "tests/milestone-cycle-receipt-check.mjs", "args": [] },
   { "script": "tests/optional-tools-lazy-check.mjs", "args": [] },
   { "script": "tests/initial-load-policy-check.mjs", "args": [] },

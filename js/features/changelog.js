@@ -5,6 +5,12 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-23',
+        entries: [
+            { type: '🎮', text: 'Play Higher or Lower in XTZ Market Watch. Trace seven real price charts, pick the next three-day move and double one round. Live cycle calls now wait for a fresh quote, and ties preserve your streak.' }
+        ]
+    },
+    {
         date: '2026-12-22',
         entries: [
             { type: '📊', text: 'Open Chambers now check for new data at different intervals. Changed numbers settle gently while your scroll position, filters and selection stay in place.' },

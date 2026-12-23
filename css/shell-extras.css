@@ -6955,11 +6955,14 @@ body[data-theme]:not([data-theme="aurora"]) :is(.ecosystem-content, .ecosystem-e
     background: linear-gradient(90deg, transparent, var(--chamber-room-accent), transparent);
     box-shadow: none;
     opacity: 1;
-    transform: translateX(-100%);
-    animation: chamberLoadSweep 1.5s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+    transform: translateX(0);
+    animation: chamberLoadSweep 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
 }
+/* The glow travels end to end inside its rail. Leaving the rail would read as
+   escaping the viewport on phones: overflow past a clipping parent's left edge
+   does not count toward its scroll width. */
 @keyframes chamberLoadSweep {
-    to { transform: translateX(250%); }
+    to { transform: translateX(150%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

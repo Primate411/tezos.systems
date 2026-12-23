@@ -259,6 +259,12 @@ export function createQuietRefreshStaticChecks({
     }
     if (!pulseTicker.includes('quietlySyncHtml(viewport, tickerHtml)')) fail('Live Pulse background signals must reconcile inside the stable ticker viewport');
     if (!daily.includes('quietlySyncHtml(container, html)')) fail('My Tezos network context must reconcile in place after its first render');
+    const watch = await readText('js/features/price-intelligence.js');
+    const price = await readText('js/features/price.js');
+    assert.match(price, /async function refreshPrice\(\) \{\s*if \(document.visibilityState !== 'visible'\) return;/);
+    assert.match(watch, /export function updatePriceIntelligence[^{]+\{[^}]+document.visibilityState !== 'visible'\) return;/);
+    assert.ok(watch.includes("quietlySyncHtml(section.querySelector('.pi-live')"),
+      'Market Watch updates must stay outside the historical game');
     if ((app.match(/document\.visibilityState === 'visible'\) refreshInBackground/g) || []).length < 2) {
       fail('headline and heavy dashboard timers must both defer while the tab is hidden');
     }

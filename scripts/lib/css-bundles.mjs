@@ -16,6 +16,7 @@ export const LAZY_SURFACE_STYLES = [
   'minerals-chamber.css',
   'network-health.css',
   'network-pulse.css',
+  'price-watch.css',
   'protocol-anthology.css',
   'staking-chamber.css',
   'tezos-domains.css',
