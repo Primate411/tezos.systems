@@ -1,3 +1,6 @@
+import { pendingText, settlePendingText } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/domains.mjs';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 import { requestChamberClose, getChamberScrollContainer } from '../ui/chamber-accessibility.js';
 /**
@@ -705,7 +708,7 @@ function renderEntryMetric([label, value, note], index) {
     return `
         <div class="td-entry-metric" data-td-entry-metric="${index}">
             <span>${escapeHtml(label)}</span>
-            <strong>${escapeHtml(value)}</strong>
+            <strong>${value ? escapeHtml(value) : pendingText('00')}</strong>
             <em>${escapeHtml(note)}</em>
         </div>
     `;
@@ -729,11 +732,8 @@ function renderEntryTape(data) {
     }).join('');
 }
 
-function renderEntryCard(data) {
-    const status = chamberStatus(data);
-    const feature = featuredName(data);
-    const featureName = featuredNameText(feature);
-    const featureReason = featuredReason(feature);
+// Built once, before the first reading; updateEntryCard fills every slot in place.
+function renderEntryCard() {
     return `
         <button class="card-copy-link" type="button" data-copy-hash="#domains" aria-label="Copy Tezos Domains Chamber direct link" title="Copy Tezos Domains link">🔗</button>
         <div class="card-inner">
@@ -742,17 +742,17 @@ function renderEntryCard(data) {
                     <h2 class="stat-label" id="tezos-domains-entry-title">Tezos Domains</h2>
                     <div class="td-entry-hero">
                         <span class="td-entry-mark" aria-hidden="true">.tez</span>
-                        <strong id="tezos-domains-entry-feature">${escapeHtml(featureName)}</strong>
+                        <strong id="tezos-domains-entry-feature">${pendingText('longer-name.tez')}</strong>
                     </div>
-                    <div class="td-entry-feature-reason" id="tezos-domains-entry-feature-reason">${escapeHtml(featureReason)}</div>
+                    <div class="td-entry-feature-reason" id="tezos-domains-entry-feature-reason">${pendingText('Reading the featured name')}</div>
                     <p class="stat-description">Live .tez market pulse for registrations, reverse-record claims, auctions, offers, and 30-day renewal cliffs.</p>
-                    <div class="chamber-entry-status live" id="tezos-domains-entry-status"><span class="entry-live-dot"></span>${escapeHtml(status.label)} · ${escapeHtml(status.detail)}</div>
+                    <div class="chamber-entry-status live" id="tezos-domains-entry-status"><span class="entry-live-dot"></span>${pendingText('Reading · 00 identity moves in 24h')}</div>
                 </div>
                 <div class="td-entry-metrics" aria-label="Tezos Domains chamber pulse">
-                    ${buildPulseMetrics(data).map(renderEntryMetric).join('')}
+                    ${buildPulseMetrics({}).map(([label, , note], index) => renderEntryMetric([label, '', note], index)).join('')}
                 </div>
                 <div class="td-entry-tape" id="tezos-domains-entry-tape" aria-label="Recent Tezos Domains events">
-                    ${renderEntryTape(data)}
+                    ${`<div class="td-entry-tape-row"><strong>${pendingText('longer-name.tez')}</strong><span>${pendingText('registered 00.0 XTZ')}</span></div>`.repeat(3)}
                 </div>
             </div>
             <div class="card-back" aria-hidden="true">
@@ -1285,6 +1285,7 @@ async function refreshEntryCard() {
         console.debug('Tezos Domains entry refresh failed', error);
         const card = document.getElementById('tezos-domains-entry-card');
         if (card) {
+            settlePendingText(card);
             card.dataset.updatedLabel = 'Tezos Domains · refresh failed';
             card.classList.add('chamber-data-stale');
             window.syncChamberEntryFooters?.(card);
@@ -1388,14 +1389,11 @@ export async function openTezosDomainsChamber(initialName = '', { isCurrent = ()
             <div class="modal-content modal-large chamber-content lb-content tezos-domains-content" role="dialog" aria-modal="true" aria-labelledby="tezos-domains-title">
                 <button class="modal-close chamber-close" type="button" aria-label="Close Tezos Domains Chamber">&times;</button>
                 <div class="chamber-body lb-body tezos-domains-body">
-                    <div class="chamber-loading">
-                        <div class="chamber-loading-text">Opening Tezos Domains Chamber...</div>
-                        <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-                    </div>
                 </div>
             </div>
         `;
         document.body.appendChild(overlay);
+        paintChamberFrame(overlay.querySelector('.tezos-domains-body'), framePlan, { label: 'Opening Tezos Domains Chamber' });
         overlay.querySelector('.chamber-close')?.addEventListener('click', closeTezosDomainsChamber);
         overlay.addEventListener('click', (event) => {
             if (event.target === overlay) closeTezosDomainsChamber();
@@ -1463,17 +1461,7 @@ export function initTezosDomainsChamber() {
         card = document.createElement('div');
         card.id = 'tezos-domains-entry-card';
         card.className = 'stat-card chamber-entry-card chamber-entry-wide tezos-domains-entry-card chamber-entry-live';
-        card.innerHTML = renderEntryCard({
-            counts: {},
-            recentEvents: [],
-            highValueRecent: [],
-            liveAuctions: [],
-            sellOffers: [],
-            buyOffers: [],
-            expiringSoon: [],
-            block: {},
-            freshTimestamp: new Date().toISOString()
-        });
+        card.innerHTML = renderEntryCard();
         grid.appendChild(card);
     }
     wireEntryCard(card);

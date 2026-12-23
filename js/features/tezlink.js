@@ -1,3 +1,6 @@
+import { settlePendingText } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/tezosx.mjs';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
@@ -501,6 +504,7 @@ function renderEntryCard(data) {
 }
 
 function renderEntryError() {
+    settlePendingText(document.getElementById('tezlink-entry-card'));
     const value = document.getElementById('tezlink-entry-tvl');
     const description = document.getElementById('tezlink-entry-description');
     const mini = document.getElementById('tezlink-entry-mini');
@@ -802,15 +806,11 @@ export async function openTezlinkChamber({ isCurrent = () => true } = {}) {
             <div class="modal-content modal-large chamber-content lb-content tezlink-content" role="dialog" aria-modal="true" aria-labelledby="tezlink-title">
                 <button class="modal-close chamber-close" type="button" aria-label="Close Tezos X Chamber">&times;</button>
                 <div class="chamber-body lb-body tezlink-body" id="tezlink-chamber-body">
-                    <div class="chamber-loading" role="status" aria-live="polite">
-                        <div class="chamber-loading-text">Opening Tezos X Chamber…</div>
-                        <div class="chamber-loading-subtext">Reading L2 TVL, transactions, gas, active accounts, and the L1 anchor</div>
-                        <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-                    </div>
                 </div>
             </div>
         `;
         document.body.appendChild(overlay);
+        paintChamberFrame(overlay.querySelector('.tezlink-body'), framePlan, { label: 'Opening Tezos X Chamber' });
         overlay.querySelector('.modal-close')?.addEventListener('click', closeTezlinkChamber);
         overlay.addEventListener('click', (event) => {
             if (event.target === overlay) closeTezlinkChamber();
@@ -897,14 +897,14 @@ export function initTezlinkChamber() {
             <div class="card-front chamber-entry-front tezlink-entry-front">
                 <div class="tezlink-entry-main">
                     <h2 class="stat-label" id="tezlink-entry-title">Tezos X</h2>
-                    <div class="stat-value tezlink-entry-value" id="tezlink-entry-tvl"><span class="loading loading-skeleton">Preheating Tezos X</span></div>
+                    <div class="stat-value tezlink-entry-value" id="tezlink-entry-tvl"><span data-text-pending="true">$00.0M</span></div>
                     <span class="tezlink-entry-value-label">TVL</span>
-                    <p class="stat-description" id="tezlink-entry-description">Atomic L2 rollup</p>
-                    <div class="chamber-entry-status live" id="tezlink-entry-mini">Warming the L2 feed</div>
+                    <p class="stat-description" id="tezlink-entry-description">Atomic L2 · <span data-text-pending="true">TVL +00.0% / 30d</span></p>
+                    <div class="chamber-entry-status live" id="tezlink-entry-mini"><span data-text-pending="true">Head 00,000,000 · live L2 feed</span></div>
                 </div>
-                <div class="tezlink-entry-metrics" id="tezlink-entry-metrics" aria-label="Tezos X live metrics"></div>
+                <div class="tezlink-entry-metrics" id="tezlink-entry-metrics" aria-label="Tezos X live metrics">${[['Tx today', '000.0K'], ['Gas', '0.00 gwei'], ['Addresses', '0M'], ['Cadence', '000ms']].map(([label, value]) => `<div class="tezlink-entry-metric"><span>${label}</span><strong><span data-text-pending="true">${value}</span></strong></div>`).join('')}</div>
                 <div class="tezlink-entry-tape" id="tezlink-entry-tape" aria-label="Tezos X live transaction tape">
-                    <div class="tezlink-tape-empty">Reading fresh transactions</div>
+                    ${Array.from({ length: 3 }, () => '<div class="tezlink-tape-row" aria-hidden="true"><span class="tezlink-tape-method"><span data-text-pending="true">contract call</span></span><span class="tezlink-tape-target"><span data-text-pending="true">0x0000…0000</span></span><span class="tezlink-tape-age"><span data-text-pending="true">0s</span></span></div>').join('')}
                 </div>
             </div>
         </div>

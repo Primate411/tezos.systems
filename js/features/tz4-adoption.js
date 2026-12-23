@@ -1,3 +1,5 @@
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/tz4.mjs';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
@@ -1161,10 +1163,6 @@ export async function openTz4AdoptionChamber({ isCurrent = () => true } = {}) {
             <div class="modal-content modal-large chamber-content lb-content tz4-content" role="dialog" aria-modal="true" aria-labelledby="tz4-adoption-title" tabindex="-1">
                 <button class="modal-close chamber-close" type="button" aria-label="Close tz4 Adoption Chamber" style="z-index:3">&times;</button>
                 <div class="chamber-body lb-body tz4-body">
-                    <div class="chamber-loading">
-                        <div class="chamber-loading-text">Loading tz4 adoption...</div>
-                        <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-                    </div>
                 </div>
             </div>
         `;
@@ -1186,14 +1184,7 @@ export async function openTz4AdoptionChamber({ isCurrent = () => true } = {}) {
     const content = overlay.querySelector('.tz4-content');
     if (content) content.scrollTop = 0;
     const body = overlay.querySelector('.tz4-body');
-    if (body) {
-        body.innerHTML = `
-            <div class="chamber-loading">
-                <div class="chamber-loading-text">Loading tz4 adoption...</div>
-                <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-            </div>
-        `;
-    }
+    paintChamberFrame(body, framePlan, { label: 'Opening tz4 Adoption Chamber' });
 
     try {
         await refreshTz4AdoptionChamber({ initial: true });

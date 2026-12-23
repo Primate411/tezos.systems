@@ -85,7 +85,12 @@
     align-items: center;
     gap: 0.36rem;
     overflow: hidden;
+    /* One pill tall from the skeleton on, so arriving receipts never grow a row. */
+    min-height: 1.12rem;
 }
+
+/* "9s ago" becoming "10s ago" must not add a line and move the room. */
+#health-head-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .health-block-row.is-my-tezos-filtered-out {
     display: none !important;

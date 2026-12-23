@@ -1,8 +1,10 @@
 // Shared pure feature catalog. Standalone is an explicit, tested opt-in;
 // dashboard-only initialization stays owned by app.js until user intent.
+// `styles` (link id: stylesheet) must arrive before a launcher card is built.
 export const CHAMBER_FEATURES = Object.freeze({
     pulse: {
         modulePath: '../features/network-pulse.js',
+        styles: { 'network-pulse-css': 'network-pulse' },
         init: 'initNetworkPulseChamber',
         open: 'openNetworkPulseChamber',
         close: 'closeNetworkPulseChamber',
@@ -17,6 +19,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     capital: {
         modulePath: '../features/capital-chamber.js',
+        styles: { 'capital-css': 'capital', 'market-room-css': 'market-room' },
         init: 'initCapitalChamber',
         open: 'openCapitalChamber',
         close: 'closeCapitalChamber',
@@ -27,6 +30,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     minerals: {
         modulePath: '../features/minerals-chamber.js',
+        styles: { 'minerals-chamber-css': 'minerals-chamber', 'market-room-css': 'market-room' },
         init: 'initMineralsChamber',
         open: 'openMineralsChamber',
         close: 'closeMineralsChamber',
@@ -37,6 +41,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     uranium: {
         modulePath: '../features/uranium-chamber.js',
+        styles: { 'uranium-chamber-css': 'uranium-chamber', 'market-room-css': 'market-room' },
         init: 'initUraniumChamber',
         open: 'openUraniumChamber',
         close: 'closeUraniumChamber',
@@ -47,6 +52,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     metals: {
         modulePath: '../features/metals-chamber.js',
+        styles: { 'metals-chamber-css': 'metals-chamber', 'market-room-css': 'market-room' },
         init: 'initMetalsChamber',
         open: 'openMetalsChamber',
         close: 'closeMetalsChamber',
@@ -57,6 +63,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     whales: {
         modulePath: '../features/whale-chamber.js',
+        styles: { 'whale-chamber-css': 'whale-chamber' },
         init: 'initWhaleChamber',
         open: 'openWhaleChamber',
         close: 'closeWhaleChamber',
@@ -66,6 +73,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     'staking-chamber': {
         modulePath: '../features/staking-chamber.js',
+        styles: { 'staking-chamber-css': 'staking-chamber' },
         init: 'initStakingChamber',
         open: 'openStakingChamber',
         close: 'closeStakingChamber',
@@ -73,6 +81,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     ecosystem: {
         modulePath: '../features/ecosystem-chamber.js',
+        styles: { 'ecosystem-css': 'ecosystem' },
         init: 'initEcosystemChamber',
         open: 'openEcosystemChamber',
         close: 'closeEcosystemChamber',
@@ -83,6 +92,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     leaderboard: {
         modulePath: '../features/leaderboard.js',
+        styles: { 'leaderboard-css': 'leaderboard' },
         init: 'initBakerDirectoryChamber',
         open: 'openBakerDirectoryChamber',
         close: 'closeBakerDirectoryChamber',
@@ -121,6 +131,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     'ledger-flow': {
         modulePath: '../features/ledger-flow.js',
+        styles: { 'ledger-flow-css': 'ledger-flow' },
         init: 'initLedgerFlowChamber',
         open: 'openLedgerFlowChamber',
         close: 'closeLedgerFlowChamber',
@@ -128,6 +139,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     domains: {
         modulePath: '../features/tezos-domains.js',
+        styles: { 'tezos-domains-css': 'tezos-domains' },
         init: 'initTezosDomainsChamber',
         open: 'openTezosDomainsChamber',
         close: 'closeTezosDomainsChamber',
@@ -135,6 +147,7 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     maxis: {
         modulePath: '../features/maxis.js',
+        styles: { 'maxis-css': 'maxis' },
         init: 'initMaxisChamber',
         open: 'openMaxisChamber',
         close: 'closeMaxisChamber',
@@ -142,11 +155,13 @@ export const CHAMBER_FEATURES = Object.freeze({
     },
     funding: {
         modulePath: '../features/community-funding.js',
+        styles: { 'funding-css': 'community-funding' },
         init: 'initCommunityFunding', open: 'openCommunityFunding', close: 'closeCommunityFunding',
         standalone: { route: 'funding', overlayId: 'funding-modal', dialogSelector: '.funding-content', launcher: '#funding-entry-card', queryKeys: ['view'] }
     },
     tezoscrp: {
         modulePath: '../features/tezoscrp.js',
+        styles: { 'tezoscrp-css': 'tezoscrp' },
         init: 'initTezosCrpChamber',
         open: 'openTezosCrpChamber',
         close: 'closeTezosCrpChamber',

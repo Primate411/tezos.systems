@@ -1,3 +1,6 @@
+import { pendingText, settlePendingText } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/uranium.mjs';
 import { setChamberReadingState, renderAgeingLabel, renderChamberStamp, renderChamberVerdict, renderChamberGuide, syncChamberReading } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 /**
@@ -10,7 +13,7 @@ import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js'
 
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { createChamberSnapshotCache } from '../core/chamber-snapshot-cache.js';
-import { chamberSkeleton, snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
+import { snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.mjs';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
@@ -1506,10 +1509,7 @@ function renderChamber(snapshot) {
 }
 
 function renderLoading(body) {
-    body.innerHTML = chamberSkeleton({
-        title: 'Uranium Chamber', titleId: 'uranium-title',
-        sections: ["Uranium references","Market history","Etherlink token receipts","Source proofbook"]
-    });
+    paintChamberFrame(body, framePlan, { view: currentView, label: 'Opening Uranium Chamber' });
 }
 
 function renderError(body, error) {
@@ -1864,6 +1864,7 @@ function markUraniumEntryUnavailable(error) {
     }
     const kpis = card.querySelector('.uranium-entry-kpis');
     if (kpis) kpis.innerHTML = '<span><small>Proofbook</small><strong>Unavailable</strong></span><span><small>Receipt</small><strong>No last-good summary</strong></span>';
+    settlePendingText(card, '');
     card.classList.add('chamber-data-stale');
     card.dataset.updatedLabel = 'Unavailable · refresh failed · no last-good receipt';
     card.title = error?.message || 'Uranium launcher receipt unavailable';
@@ -1932,9 +1933,10 @@ function ensureEntryCard() {
     card.innerHTML = `
         <button class="card-copy-link" type="button" data-copy-hash="#uranium" aria-label="Copy Uranium Chamber direct link" title="Copy Uranium Chamber link">&#128279;</button>
         <div class="card-inner"><div class="card-front chamber-entry-front uranium-entry-front" id="uranium-entry-front">
-            <div class="uranium-entry-copy"><div class="uranium-entry-title-line"><h2 class="stat-label" id="uranium-entry-title">Uranium</h2><span class="uranium-entry-chip">xU3O8</span></div><div class="stat-value uranium-entry-value">Loading core</div><div class="stat-description">Physical uranium meets Etherlink price discovery</div></div>
+            <div class="uranium-entry-copy"><div class="uranium-entry-title-line"><h2 class="stat-label" id="uranium-entry-title">Uranium</h2><span class="uranium-entry-chip">xU3O8</span></div><div class="stat-value uranium-entry-value">${pendingText('$0.00')}</div><div class="uranium-entry-delta">${pendingText('+0.00% Kraken 24h')}</div><div class="stat-description">Physical uranium meets Etherlink price discovery</div><div class="uranium-entry-freshness">${pendingText('Kraken quote · 00:00 UTC')}</div></div>
             <div class="uranium-entry-art">${launcherPicture('is-entry')}</div>
-            <div class="uranium-entry-kpis"><span><small>Proofbook</small><strong>Verifying</strong></span></div>
+            <div class="uranium-entry-kpis"><span><small>U₃O₈ oracle</small><strong>${pendingText('$00.00/lb')}</strong></span><span><small>Dated ratio</small><strong>${pendingText('0.000 oz/token')}</strong></span><span><small>Holders</small><strong>${pendingText('0,000')}</strong></span></div>
+            <div class="uranium-entry-chart"></div>
         </div></div>
     `;
     grid.appendChild(card);

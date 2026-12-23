@@ -1,3 +1,6 @@
+import { pendingText } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/lb.mjs';
 import { renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
@@ -1380,14 +1383,11 @@ export async function openLiquidityBakingMonitor({ isCurrent = () => true } = {}
             <div class="modal-content modal-large chamber-content lb-content">
                 <button class="modal-close chamber-close" aria-label="Close" style="z-index:3">&times;</button>
                 <div class="chamber-body lb-body">
-                    <div class="chamber-loading">
-                        <div class="chamber-loading-text">Syncing Liquidity Baking votes…</div>
-                        <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-                    </div>
                 </div>
             </div>
         `;
         document.body.appendChild(overlay);
+        paintChamberFrame(overlay.querySelector('.lb-body'), framePlan, { label: 'Opening Liquidity Baking Monitor' });
         overlay.querySelector('.chamber-close').addEventListener('click', closeLiquidityBakingMonitor);
         overlay.addEventListener('click', (e) => { if (e.target === overlay) closeLiquidityBakingMonitor(); });
     }
@@ -1478,8 +1478,8 @@ export function initLiquidityBaking() {
         <div class="card-inner">
             <div class="card-front chamber-entry-front lb-entry-open-target">
                 <h2 class="stat-label">LB Monitor</h2>
-                <div class="stat-value lb-entry-ema" id="lb-entry-ema"><span class="loading loading-skeleton">Preheating LB votes</span></div>
-                <p class="stat-description" id="lb-entry-description">EMA + baker toggle votes</p>
+                <div class="stat-value lb-entry-ema" id="lb-entry-ema">${pendingText('00.0%')}</div>
+                <p class="stat-description" id="lb-entry-description">${pendingText('Subsidy 00000000')}</p>
                 <div class="lb-entry-meter" aria-label="OFF-vote EMA threshold">
                     <span class="lb-entry-meter-threshold" style="left:50%"></span>
                     <span class="lb-entry-meter-fill" id="lb-entry-meter-fill"></span>
@@ -1487,7 +1487,7 @@ export function initLiquidityBaking() {
                 <div class="health-live-tape lb-entry-vote-tape" id="lb-entry-vote-tape" aria-label="Latest Liquidity Baking baker votes">
                     <div class="health-live-tape-title chamber-entry-status" id="lb-entry-mini">Latest votes</div>
                     <div class="health-live-tape-rows lb-entry-vote-rows" id="lb-entry-vote-rows">
-                        <div class="health-live-empty lb-entry-vote-empty">Counting baker votes</div>
+                        ${`<div class="health-live-row lb-entry-vote-row" aria-hidden="true"><span class="health-live-method lb-entry-vote-baker">${pendingText('tz1abc...defg')}</span><span class="lb-vote-badge lb-entry-vote-badge pass">${pendingText('0000')}</span></div>`.repeat(LB_ENTRY_VOTE_LIMIT)}
                     </div>
                 </div>
                 <div class="lb-entry-switcher-strip" id="lb-entry-switcher-strip" data-lb-sample-blocks="0" data-lb-switcher-count="0" aria-label="Recent Liquidity Baking vote switchers">

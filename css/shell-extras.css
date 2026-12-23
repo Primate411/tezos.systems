@@ -4295,7 +4295,8 @@
     }
 }
 
-[data-quiet-refreshing="true"],
+/* Cancelling a room's own slide-in would replay it when the refresh ends. */
+[data-quiet-refreshing="true"]:not(.modal-content),
 [data-quiet-refreshing="true"] *:not(.pulse-ticker-track) {
     scroll-behavior: auto !important;
     animation: none !important;
@@ -4541,6 +4542,107 @@ body.release-update-safe-area-raised .chamber-room-scroll {
     }
 }
 
+/* Every launcher keeps its finished height from first paint: the placeholder, the
+   filling card and the finished card share one floor, so opening a topic never
+   resizes it. A card that outgrows its floor fails the launcher smoke. */
+#chambers-grid #ecosystem-entry-card { --chamber-entry-reserved-height: 273px; }
+#chambers-grid #network-pulse-entry-card { --chamber-entry-reserved-height: 538px; }
+#chambers-grid #tezlink-entry-card { --chamber-entry-reserved-height: 344px; }
+#chambers-grid #capital-entry-card { --chamber-entry-reserved-height: 404px; }
+#chambers-grid #minerals-entry-card { --chamber-entry-reserved-height: 324px; }
+#chambers-grid :is(#uranium-entry-card, #metals-entry-card) { --chamber-entry-reserved-height: 329px; }
+#chambers-grid #whale-watch-entry-card { --chamber-entry-reserved-height: 310px; }
+#chambers-grid #staking-entry-card { --chamber-entry-reserved-height: 242px; }
+#chambers-grid #chamber-entry-card { --chamber-entry-reserved-height: 430px; }
+#chambers-grid #etherlink-governance-entry-card { --chamber-entry-reserved-height: 241px; }
+#chambers-grid #lb-entry-card { --chamber-entry-reserved-height: 236px; }
+#chambers-grid #ledger-flow-entry-card { --chamber-entry-reserved-height: 600px; }
+#chambers-grid #tezos-domains-entry-card { --chamber-entry-reserved-height: 583px; }
+#chambers-grid #maxis-entry-card { --chamber-entry-reserved-height: 612px; }
+#chambers-grid #tezoscrp-entry-card { --chamber-entry-reserved-height: 532px; }
+#chambers-grid #funding-entry-card { --chamber-entry-reserved-height: 785px; }
+@media (max-width: 479px) {
+    #chambers-grid #ecosystem-entry-card { --chamber-entry-reserved-height: 306px; }
+    #chambers-grid #etherlink-governance-entry-card { --chamber-entry-reserved-height: 256px; }
+    #chambers-grid #network-pulse-entry-card { --chamber-entry-reserved-height: 428px; }
+    #chambers-grid #capital-entry-card { --chamber-entry-reserved-height: 454px; }
+    #chambers-grid #minerals-entry-card { --chamber-entry-reserved-height: 420px; }
+    #chambers-grid #whale-watch-entry-card { --chamber-entry-reserved-height: 433px; }
+    #chambers-grid #tezos-domains-entry-card { --chamber-entry-reserved-height: 641px; }
+    #chambers-grid #funding-entry-card { --chamber-entry-reserved-height: 848px; }
+}
+@media (max-width: 429px) {
+    #chambers-grid #ecosystem-entry-card { --chamber-entry-reserved-height: 332px; }
+    #chambers-grid #maxis-entry-card { --chamber-entry-reserved-height: 617px; }
+}
+@media (max-width: 359px) {
+    #chambers-grid #maxis-entry-card { --chamber-entry-reserved-height: 633px; }
+}
+@media (max-width: 344px) {
+    #chambers-grid #ecosystem-entry-card { --chamber-entry-reserved-height: 364px; }
+}
+@media (max-width: 374px) {
+    #chambers-grid #capital-entry-card { --chamber-entry-reserved-height: 454px; }
+    #chambers-grid #minerals-entry-card { --chamber-entry-reserved-height: 420px; }
+    #chambers-grid #whale-watch-entry-card { --chamber-entry-reserved-height: 437px; }
+    #chambers-grid #tezos-domains-entry-card { --chamber-entry-reserved-height: 647px; }
+    #chambers-grid #funding-entry-card { --chamber-entry-reserved-height: 850px; }
+}
+@media (min-width: 760px) {
+    #chambers-grid #ecosystem-entry-card { --chamber-entry-reserved-height: 290px; }
+    #chambers-grid #network-pulse-entry-card { --chamber-entry-reserved-height: 390px; }
+    #chambers-grid #tezlink-entry-card { --chamber-entry-reserved-height: 308px; }
+    #chambers-grid #capital-entry-card { --chamber-entry-reserved-height: 391px; }
+    #chambers-grid #minerals-entry-card { --chamber-entry-reserved-height: 277px; }
+    #chambers-grid #uranium-entry-card { --chamber-entry-reserved-height: 318px; }
+    #chambers-grid #metals-entry-card { --chamber-entry-reserved-height: 324px; }
+    #chambers-grid #whale-watch-entry-card { --chamber-entry-reserved-height: 320px; }
+    #chambers-grid :is(#staking-entry-card, #etherlink-governance-entry-card) { --chamber-entry-reserved-height: 248px; }
+    #chambers-grid #chamber-entry-card { --chamber-entry-reserved-height: 292px; }
+    #chambers-grid #ledger-flow-entry-card { --chamber-entry-reserved-height: 336px; }
+    #chambers-grid #tezos-domains-entry-card { --chamber-entry-reserved-height: 561px; }
+    #chambers-grid #maxis-entry-card { --chamber-entry-reserved-height: 358px; }
+    #chambers-grid #tezoscrp-entry-card { --chamber-entry-reserved-height: 483px; }
+    #chambers-grid #funding-entry-card { --chamber-entry-reserved-height: 460px; }
+}
+@media (min-width: 860px) {
+    #chambers-grid #tezos-domains-entry-card { --chamber-entry-reserved-height: 298px; }
+    #chambers-grid #funding-entry-card { --chamber-entry-reserved-height: 434px; }
+}
+@media (min-width: 1180px) {
+    #chambers-grid #ecosystem-entry-card { --chamber-entry-reserved-height: 284px; }
+    #chambers-grid #network-pulse-entry-card { --chamber-entry-reserved-height: 236px; }
+    #chambers-grid :is(#tezlink-entry-card, #chamber-entry-card) { --chamber-entry-reserved-height: 248px; }
+    #chambers-grid #capital-entry-card { --chamber-entry-reserved-height: 275px; }
+    #chambers-grid :is(#uranium-entry-card, #metals-entry-card) { --chamber-entry-reserved-height: 277px; }
+    #chambers-grid #staking-entry-card { --chamber-entry-reserved-height: 320px; }
+    #chambers-grid #tezoscrp-entry-card { --chamber-entry-reserved-height: 283px; }
+    #chambers-grid #funding-entry-card { --chamber-entry-reserved-height: 408px; }
+}
+@media (max-width: 479px) {
+    #chambers-grid [data-stat="tz4-adoption"] { min-height: 355px !important; }
+}
+/* HEN's wide face wraps phone cards onto more lines. */
+@media (max-width: 479px) {
+    [data-theme="hen"] #chambers-grid [data-stat="tz4-adoption"] { min-height: 398px !important; }
+    [data-theme="hen"] #chambers-grid #ecosystem-entry-card { --chamber-entry-reserved-height: 334px; }
+    [data-theme="hen"] #chambers-grid #network-pulse-entry-card { --chamber-entry-reserved-height: 467px; }
+    [data-theme="hen"] #chambers-grid #tezlink-entry-card { --chamber-entry-reserved-height: 384px; }
+    [data-theme="hen"] #chambers-grid #capital-entry-card { --chamber-entry-reserved-height: 496px; }
+    [data-theme="hen"] #chambers-grid #minerals-entry-card { --chamber-entry-reserved-height: 467px; }
+    [data-theme="hen"] #chambers-grid #whale-watch-entry-card { --chamber-entry-reserved-height: 441px; }
+    [data-theme="hen"] #chambers-grid #staking-entry-card { --chamber-entry-reserved-height: 291px; }
+    [data-theme="hen"] #chambers-grid #etherlink-governance-entry-card { --chamber-entry-reserved-height: 303px; }
+    [data-theme="hen"] #chambers-grid #tezos-domains-entry-card { --chamber-entry-reserved-height: 693px; }
+    [data-theme="hen"] #chambers-grid #lb-entry-card { --chamber-entry-reserved-height: 274px; }
+    [data-theme="hen"] #chambers-grid #ledger-flow-entry-card { --chamber-entry-reserved-height: 621px; }
+    [data-theme="hen"] #chambers-grid #funding-entry-card { --chamber-entry-reserved-height: 905px; }
+}
+/* The light theme pads every stat card; launcher cards pad their own front, so
+   that outer inset made waiting cards taller than finished ones. */
+#chambers-grid .chamber-entry-card { padding: 0 !important; }
+#chambers-grid :is(#ecosystem-entry-card, #network-pulse-entry-card, #tezlink-entry-card, #capital-entry-card, #minerals-entry-card, #uranium-entry-card, #metals-entry-card, #whale-watch-entry-card, #staking-entry-card, #chamber-entry-card, #etherlink-governance-entry-card, #lb-entry-card, #ledger-flow-entry-card, #tezos-domains-entry-card, #maxis-entry-card, #tezoscrp-entry-card, #funding-entry-card) { min-height: var(--chamber-entry-reserved-height) !important; }
+
 @media (min-width: 1180px) {
     #chambers-grid > .chamber-category > .chamber-category-cards > .chamber-entry-shell-slot[data-chamber-layout="featured"] {
         grid-column: 1 / -1;
@@ -4562,7 +4664,7 @@ body.release-update-safe-area-raised .chamber-room-scroll {
 }
 
 @media (max-width: 759px) {
-    .chamber-category[data-chamber-shell="1"]:not([data-chamber-shell-initialized="1"]):not([data-chamber-category="network"]) > .chamber-category-cards {
+    .chamber-category[data-chamber-shell="1"]:not([data-chamber-shell-initialized="1"])[data-chamber-expanded="false"] > .chamber-category-cards {
         display: none;
     }
 }
@@ -6456,6 +6558,7 @@ html:not([data-chamber-categories-preview="all"])[data-chamber-rooms-hidden~="hi
     .chamber-content .chamber-proposal-info { margin-top: 10px; }
     .chamber-content .chamber-proposal-info .proposal-name { font-size: 17px; line-height: 1.35; }
     .chamber-content .chamber-proposal-info .proposal-hash { margin-top: 6px; font-size: 12px; line-height: 1.45; }
+    .chamber-content .chamber-proposal-info #health-head-meta { font-size: 11px; }
     .chamber-content .lb-header { padding-bottom: 10px; }
     .chamber-reading-verdict { display: flex; flex-wrap: wrap; gap: 7px; }
     .chamber-reading-state { margin-bottom: 0; }

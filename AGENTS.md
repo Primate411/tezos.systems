@@ -630,6 +630,17 @@ Stamping gotchas:
   `background-color` and leading padding. Light surfaces set
   `--select-chevron: var(--select-chevron-on-light)`. Guarded by the static
   dropdown contract and the `select-affordances` smoke.
+- First paint: a room opens in its finished shape through
+  `paintChamberFrame()` in `js/ui/chamber-frame.js` and the measured plans in
+  `js/ui/chamber-plans/`. Never restore a spinner, a generic skeleton or a
+  "Loading…" panel, and never hand-edit a plan: rerun
+  `npm run refresh:chamber-plans -- <room>` after a layout change, a few rooms at
+  a time because TzKT rate-limits. New `?view=` values belong in
+  `chamber-plans/index.mjs`. A waiting launcher card draws every tile it will
+  finish with through `pendingText()`, whose filler must never read as an answer,
+  and calls `settlePendingText()` when its first read fails. Reserved card heights
+  live in `css/shell-extras.css`. Guarded by the static frame contract and the
+  `chamber-geometry` smoke.
 - Chamber finish: the last section of `css/shell-extras.css` gives every room
   its lit edge (shell `::after`), cut room sigil, round glass exit (chrome on
   the exit's `::after`), theme-face summary, tone-carrying verdict pills and

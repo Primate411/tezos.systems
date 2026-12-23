@@ -1,3 +1,6 @@
+import { pendingText } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/minerals.mjs';
 import { setChamberReadingState, renderAgeingLabel, renderChamberVerdict, renderChamberGuide, syncChamberReading } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 /**
@@ -11,7 +14,7 @@ import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js'
 
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { createChamberSnapshotCache } from '../core/chamber-snapshot-cache.js';
-import { chamberSkeleton, snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
+import { snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.mjs';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
@@ -719,10 +722,7 @@ function renderChamber(snapshot) {
 }
 
 function renderLoading(body) {
-    body.innerHTML = chamberSkeleton({
-        title: 'Critical Minerals Chamber', titleId: 'minerals-title',
-        sections: ["Mineral atlas","Supply + annual context","Monthly markets","Etherlink proofbook"]
-    });
+    paintChamberFrame(body, framePlan, { view: currentView, label: 'Opening Critical Minerals Chamber' });
 }
 
 function renderError(body, error) {
@@ -1155,7 +1155,7 @@ function ensureEntryCard() {
     card.id = 'minerals-entry-card';
     card.className = 'stat-card chamber-entry-card chamber-entry-wide chamber-entry-live minerals-entry-card';
     card.dataset.chamberEntrySize = 'wide';
-    card.innerHTML = `<button class="card-copy-link" type="button" data-copy-hash="#minerals" aria-label="Copy Critical Minerals Chamber direct link" title="Copy Critical Minerals Chamber link">&#128279;</button><div class="card-inner"><div class="card-front chamber-entry-front minerals-entry-front" id="minerals-entry-front"><div class="minerals-entry-copy" role="status" aria-live="polite"><div class="minerals-entry-title-line"><h2 class="stat-label" id="minerals-entry-title">Critical Minerals</h2><span class="minerals-entry-chip">60-material atlas</span></div><div class="stat-value minerals-entry-value">Opening core</div><div class="stat-description">Supply exposure, monthly series, and Etherlink receipts</div></div><div class="minerals-entry-art">${launcherPicture()}</div><div class="minerals-entry-kpis"><span><small>Proofbook</small><strong>Verifying</strong></span></div></div></div>`;
+    card.innerHTML = `<button class="card-copy-link" type="button" data-copy-hash="#minerals" aria-label="Copy Critical Minerals Chamber direct link" title="Copy Critical Minerals Chamber link">&#128279;</button><div class="card-inner"><div class="card-front chamber-entry-front minerals-entry-front" id="minerals-entry-front"><div class="minerals-entry-copy" role="status" aria-live="polite"><div class="minerals-entry-title-line"><h2 class="stat-label" id="minerals-entry-title">Critical Minerals</h2><span class="minerals-entry-chip">60-material atlas</span></div><div class="stat-value minerals-entry-value">${pendingText('00')}</div><div class="minerals-entry-delta">${pendingText('+00.00% Metal · 1Y')}</div><div class="stat-description">Supply exposure, monthly series, and Etherlink receipts</div><div class="minerals-entry-freshness">${pendingText('Generated minerals receipt · 00:00 UTC')}</div></div><div class="minerals-entry-art">${launcherPicture()}</div><div class="minerals-entry-kpis"><span><small>Rare earths</small><strong>${pendingText('00')}</strong></span><span><small>Monthly series</small><strong>${pendingText('00')}</strong></span><span><small>Etherlink products</small><strong>${pendingText('0 / 0')}</strong></span><span><small>Receipt state</small><strong>${pendingText('00000000')}</strong></span></div><div class="minerals-entry-chart"><span class="minerals-entry-chart-clock">${pendingText('Metal · USD per metric ton · Month 0000')}</span></div></div></div>`;
     grid.appendChild(card);
     return card;
 }

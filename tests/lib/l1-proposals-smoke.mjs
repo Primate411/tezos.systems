@@ -122,7 +122,7 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             for (const part of [/Vienna B/i, /5%/, /Exploration/i]) assert.match(summary, part);
             assert.doesNotMatch(await room.innerText(), /No active vote in this epoch|No proposals submitted/);
             const roll = room.locator('#proposal-supporters #proposal-roll');
-            await roll.locator('.proposal-baker').first().waitFor();
+            await roll.locator('.proposal-baker[data-address]').first().waitFor();
             await page.evaluate(() => document.fonts.ready);
             assert.equal(await roll.locator('.proposal-baker').count(), 26);
             assert.equal(await room.locator('.pr-seats circle').count(), 187);

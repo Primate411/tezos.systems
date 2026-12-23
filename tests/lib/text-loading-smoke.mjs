@@ -3,21 +3,16 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { CHAMBER_FEATURES } from '../../js/core/chamber-features.mjs';
 
-const frames = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-const rooms = Object.fromEntries(Object.values(CHAMBER_FEATURES).filter(x => x.standalone).map(x => [x.standalone.route, x.standalone]));
+export const frames = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+export const rooms = Object.fromEntries(Object.values(CHAMBER_FEATURES).filter(x => x.standalone).map(x => [x.standalone.route, x.standalone]));
 
 // Each selector describes a future reading area, not a search for the word
-// "loading". Existing themed loaders are a deliberate, separate contract.
+// "loading". Rooms with a measured plan hold every line of it; the rest hold
+// their own markup.
 const chamberCases = [
-  ...['capital', 'minerals', 'uranium', 'metals', 'ecosystem'].map(route => ({ route, selector: '.chamber-first-paint-lines [data-text-pending]', count: 12 })),
-  { route: 'whales', selector: '.whale-watch-view .text-loading-rows [data-text-pending]', count: 6 },
-  { route: 'stake', selector: '.staking-room-loading [data-text-pending]', count: 7 },
-  { route: 'leaderboard', selector: '.text-loading-rows [data-text-pending]', count: 6 },
-  { route: 'funding', selector: '.funding-skeleton [data-text-pending]', count: 9 },
-  { route: 'history', selector: '.chart-stats [data-text-pending]', count: 45 },
-  { route: 'anthology', selector: '[data-text-pending]', min: 1 },
-  { route: 'pulse', selector: '[data-text-pending]', min: 20 },
-  ...['tezosx', 'tz4', 'chamber', 'l2chamber', 'lb', 'domains', 'maxis', 'tezoscrp', 'health'].map(route => ({ route, themed: '.chamber-loading-text' }))
+  ...['capital', 'minerals', 'uranium', 'metals', 'ecosystem', 'whales', 'stake', 'leaderboard', 'funding', 'anthology', 'tezosx', 'tz4', 'chamber', 'l2chamber', 'lb', 'ledger-flow', 'domains', 'maxis', 'tezoscrp', 'health', 'pulse']
+    .map(route => ({ route, selector: '.chamber-frame [data-text-pending]', min: 12 })),
+  { route: 'history', selector: '.chart-stats [data-text-pending]', count: 45 }
 ];
 
 export async function assertPendingText(page, selector, { count, min = 1, reducedMotion = false } = {}) {
@@ -32,18 +27,20 @@ export async function assertPendingText(page, selector, { count, min = 1, reduce
   for (const value of values) {
     assert.ok(value.width > 0 && value.height > 0 && value.radius > 0, `invisible bubble ${JSON.stringify(value)}`);
     assert.equal(value.opacity, '1');
-    assert.match(value.color, /rgba\(.+, 0\)$/);
+    assert.match(value.color, /rgba\(.+, 0\)$/, JSON.stringify(value));
     assert.doesNotMatch(value.background, /rgba\(.+, 0\)$/);
     assert.match(value.image, /linear-gradient/);
     assert.equal(value.animation, reducedMotion ? 'none' : 'textLoadingShimmer', JSON.stringify(value));
   }
 }
 
-async function heldPage(browser, baseUrl, installFeatureMocks, { width = 1440, reducedMotion = false, address, linked, fail = false, match = '' } = {}) {
+export async function heldPage(browser, baseUrl, installFeatureMocks, { width = 1440, theme = width === 390 ? 'clean' : 'matrix', reducedMotion = false, address, linked, fail = false, match = '' } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 1000 }, serviceWorkers: 'block', reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
+  // Ledger Flow opens on whichever account the committed whale archive names.
+  await context.route(/api\.tzkt\.io\/v1\/accounts\/(?:tz|KT)[^/?]+$/, route => route.fulfill({ json: { type: 'user', address: new URL(route.request().url()).pathname.split('/').pop(), balance: 0 } }));
   await installFeatureMocks(context, { blockHeadAutoAdvance: false });
-  await context.addInitScript(({ address, linked, width }) => {
-    localStorage.setItem('tezos-systems-theme', width === 390 ? 'clean' : 'matrix');
+  await context.addInitScript(({ address, linked, theme }) => {
+    localStorage.setItem('tezos-systems-theme', theme);
     localStorage.setItem('tezos-toured', '1'); localStorage.setItem('tezos-welcomed', '1');
     localStorage.setItem('tezos-systems-my-tezos-dismissed', '1');
     if (address) {
@@ -51,7 +48,7 @@ async function heldPage(browser, baseUrl, installFeatureMocks, { width = 1440, r
       localStorage.setItem('tezos-systems-saved-addresses', JSON.stringify([{ address, label: 'Loading test', included: true }]));
     }
     if (linked) localStorage.setItem('tezos-systems-linked-etherlink-accounts-v1', JSON.stringify(linked));
-  }, { address, linked, width });
+  }, { address, linked, theme });
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   let holding = true;
@@ -69,7 +66,7 @@ async function heldPage(browser, baseUrl, installFeatureMocks, { width = 1440, r
   return { page, context, release: () => { holding = false; release(); } };
 }
 
-async function settled(page, root) {
+export async function settled(page, root) {
   try {
     await page.waitForFunction(selector => ![...document.querySelectorAll(`${selector} [data-text-pending="true"]`)].some(node => node.getClientRects().length && !node.closest('[hidden]')), root, { timeout: 30000 });
   } catch (error) {
@@ -88,23 +85,15 @@ export async function smokeTextLoadingChambers(browser, baseUrl, support) {
       const root = `#${rooms[test.route].overlayId}`;
       await page.goto(`${baseUrl}/${test.route}/`, { waitUntil: 'domcontentloaded' });
       await page.locator(root).waitFor();
-      await page.locator(`${root} ${test.selector || test.themed}`).first().waitFor();
+      await page.locator(`${root} ${test.selector}`).first().waitFor();
       await frames(page);
-      if (test.themed) {
-        const loader = page.locator(`${root} ${test.themed}`).first();
-        assert.ok((await loader.textContent()).trim(), `${test.route}: themed text retained`);
-        assert.equal(await loader.getAttribute('data-text-pending'), null, `${test.route}: do not replace the themed loader`);
-        if (!reducedMotion) assert.notEqual(await loader.evaluate(node => getComputedStyle(node).animationName), 'none', `${test.route}: existing theme effect retained`);
-      } else {
-        await assertPendingText(page, `${root} ${test.selector}`, { ...test, reducedMotion });
-        // Also inspect other explicit fields, including supplementary status text.
-        await assertPendingText(page, `${root} [data-text-pending]`, { reducedMotion });
-      }
+      await assertPendingText(page, `${root} ${test.selector}`, { ...test, reducedMotion });
+      // Also inspect other explicit fields, including supplementary status text.
+      await assertPendingText(page, `${root} [data-text-pending]`, { reducedMotion });
       if (support.artifactsDir && ['capital', 'history', 'funding', 'pulse'].includes(test.route)) await page.screenshot({ path: path.join(support.artifactsDir, `text-loading-${test.route}-${width}.png`) });
       held.release();
       await settled(page, root);
       console.log(`ok - pending text ${test.route} ${width}px`);
-      if (test.themed) await page.locator(`${root} ${test.themed}`).waitFor({ state: 'hidden' });
     } catch (error) { throw new Error(`${test.route} ${width}px: ${error.message}`, { cause: error }); }
     finally { held.release(); await held.context.close(); }
   }
@@ -235,7 +224,7 @@ export async function smokeTextLoadingSecondary(browser, baseUrl, support) {
       await page.locator(root).scrollIntoViewIfNeeded();
       await page.locator(root).hover();
     } })),
-    { name: 'ledger-account', url: '/ledger-flow/', selector: '.ledger-flow-empty-panel [data-text-pending]', min: 6, action: page => page.evaluate(async address => { const module = await import('/js/features/ledger-flow.js'); void module.openLedgerFlowChamber(address); }, support.address) },
+    { name: 'ledger-account', url: '/ledger-flow/', selector: '#ledger-flow-results .chamber-frame [data-text-pending]', min: 6, action: page => page.evaluate(async address => { const module = await import('/js/features/ledger-flow.js'); void module.openLedgerFlowChamber(address); }, support.address) },
     { name: 'ctez-scan', url: '/ctez/', selector: '#ctez-oven-list [data-text-pending]', min: 6, action: async page => { await page.locator('#ctez-readonly-address').fill(support.address); await page.locator('#ctez-readonly-scan').evaluate(form => form.requestSubmit()); } },
     { name: 'domain-lookup', url: '/domains/', match: 'TezosDomainsNameLookup', selector: '#tezos-domains-lookup-result[data-text-pending]', action: async page => { await page.locator('#tezos-domains-lookup-input').fill('loading-contract.tez'); await page.locator('#tezos-domains-lookup-form').evaluate(form => form.requestSubmit()); } },
     { name: 'governance-history', url: '/chamber/', match: 'governance-votes', selector: '.vote-log-context [data-text-pending], .comparison-context [data-text-pending]', min: 2 },

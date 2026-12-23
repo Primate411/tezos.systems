@@ -1,4 +1,6 @@
-import { setTextPending, loadingRows } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/health.mjs';
+import { setTextPending } from '../ui/text-loading.js';
 import { requestChamberClose, bindChamberVisibility } from '../ui/chamber-accessibility.js';
 /**
  * Network Health
@@ -5072,7 +5074,11 @@ function ensureHealthEntryTape() {
         tape.innerHTML = `
             <div class="health-live-tape-title">Live Tape</div>
             <div class="health-live-tape-rows" id="network-health-live-tape-rows">
-                ${loadingRows('Reading transfers')}
+                ${Array.from({ length: 3 }, () => `<div class="health-live-row" aria-hidden="true">
+                    <span class="health-live-method"><span data-text-pending="true">transfer</span></span>
+                    <span class="health-live-amount"><span data-text-pending="true">00.0K XTZ</span></span>
+                    <span class="health-live-age"><span data-text-pending="true">0m ago</span></span>
+                </div>`).join('')}
             </div>
         `;
         front.appendChild(tape);
@@ -6496,13 +6502,7 @@ function renderNetworkHealthLoading(body) {
     chamberHeadData = null;
     delete body.dataset.healthRendered;
     delete body.dataset.healthRefreshMode;
-    body.innerHTML = `
-        <div class="chamber-loading" role="status" aria-live="polite">
-            <div class="chamber-loading-text">Opening Network Health Chamber...</div>
-            <div class="chamber-loading-subtext">Fetching head block, attestation power, and baker telemetry</div>
-            <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-        </div>
-    `;
+    paintChamberFrame(body, framePlan, { label: 'Opening Network Health Chamber' });
 }
 
 async function refreshNetworkHealthChamber({ initial = false } = {}) {

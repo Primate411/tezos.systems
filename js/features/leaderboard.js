@@ -1,4 +1,6 @@
-import { loadingText, loadingRows } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/leaderboard.mjs';
+import { loadingText, loadingRows, pendingText, settlePendingText } from '../ui/text-loading.js';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
@@ -1901,14 +1903,7 @@ function bakerDirectoryShellHtml() {
 }
 
 function renderBakerDirectoryLoading(body) {
-    body.innerHTML = `
-        <div class="baker-directory-loading" role="status" aria-live="polite">
-            <span class="feature-kicker">Baker Directory</span>
-            <strong>${loadingText("Reading the funded active-baker set")}</strong>
-            <small>Paging TzKT delegates and joining governance receipts</small>${loadingRows("Loading baker rows")}
-            <div aria-hidden="true"><i></i></div>
-        </div>
-    `;
+    paintChamberFrame(body, framePlan, { view: bakerDirectoryState.view, label: 'Reading the funded active-baker set' });
     body.dataset.bakerDirectoryRendered = '0';
 }
 
@@ -2204,8 +2199,10 @@ export function ensureBakerDirectoryEntryCard() {
         <button class="card-copy-link" type="button" data-copy-hash="#leaderboard" aria-label="Copy Baker Directory direct link" title="Copy Baker Directory link">&#128279;</button>
         <div class="card-inner"><div class="card-front chamber-entry-front baker-directory-entry-front" id="baker-directory-entry-front">
             <div class="baker-directory-entry-heading"><div><span class="feature-kicker">Baker discovery</span><h2 class="stat-label" id="baker-directory-entry-title">Baker Directory</h2></div></div>
-            <div class="stat-value baker-directory-entry-value">Reading active bakers</div>
+            <div class="stat-value baker-directory-entry-value">${pendingText('000 active bakers')}</div>
             <div class="stat-description">Complete funded set · factual signals · capacity explorer</div>
+            <div class="baker-directory-entry-metrics"><span><strong>${pendingText('000')}</strong> open ovens</span><span><strong>${pendingText('00')}</strong> tz4</span><span><strong>${pendingText('00')}</strong> long-running</span></div>
+            <div class="baker-directory-entry-rails" aria-hidden="true"><span>Discover</span><span>Directory</span><span>Signals</span></div>
         </div></div>
     `;
     grid.appendChild(card);
@@ -2273,6 +2270,7 @@ export async function refreshBakerDirectoryChamber({ quiet = true, includeGovern
         }
         const card = document.getElementById('baker-directory-entry-card');
         if (card) {
+            settlePendingText(card);
             card.dataset.updatedLabel = 'TzKT freshness unavailable';
             card.classList.add('chamber-data-stale');
             window.syncChamberEntryFooters?.(card);

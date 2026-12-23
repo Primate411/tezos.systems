@@ -1241,3 +1241,13 @@ export function findCurrentSiteMapContext(locationLike = globalThis.location) {
 export function findCurrentSiteMapEntry(locationLike = globalThis.location) {
     return findCurrentSiteMapContext(locationLike).entry;
 }
+
+/** Room search and topic jumps for /chambers/; also prerendered into its page. */
+export function renderDirectorySearch() {
+    const total = CHAMBER_CATEGORY_META.reduce((count, topic) => count + topic.entryIds.length, 0);
+    return `<div class="directory-search">
+            <input type="search" aria-label="Search rooms" placeholder="Search rooms by name or question">
+            <div class="directory-topics" aria-label="Jump to a topic"><span data-chamber-verdict="chambers" data-state="guide">${CHAMBER_CATEGORY_META.length} topics · ${total} of ${total} rooms shown</span>${CHAMBER_CATEGORY_META.map(topic => `<button type="button">${topic.label}</button>`).join('')}</div>
+            <div class="directory-matches" aria-live="polite"></div>
+        </div>`;
+}

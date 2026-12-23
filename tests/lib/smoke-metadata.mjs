@@ -61,7 +61,7 @@ const RULES = [
     files: ['js/core/utils.js', 'tests/lib/live-time-label-smoke.mjs'],
     tags: ['live-data', 'quiet-refresh'], risk: 'high'
   },
-  { suites: /^text-loading-/, files: ['js/ui/text-loading.js', 'js/ui/chamber-skeleton.js', 'css/loading*', 'js/features/**', 'widgets/**', 'tests/lib/text-loading-smoke.mjs'], tags: ['loading', 'live-data', 'responsive'], risk: 'high' },
+  { suites: /^text-loading-/, files: ['js/ui/text-loading.js', 'js/ui/chamber-frame.js', 'js/ui/chamber-plans/**', 'js/ui/chamber-skeleton.js', 'css/loading*', 'js/features/**', 'widgets/**', 'tests/lib/text-loading-smoke.mjs'], tags: ['loading', 'live-data', 'responsive'], risk: 'high' },
   {
     suites: /^baker-roster-loading$/,
     files: ['js/core/app.js', 'js/core/tezos-domains.js', 'css/shell-extras*', 'tests/lib/baker-roster-loading-smoke.mjs'],
@@ -133,6 +133,12 @@ const RULES = [
     ],
     tags: ['chamber', 'visual', 'responsive'],
     risk: 'normal'
+  },
+  {
+    suites: /^chamber-geometry$/,
+    files: ['js/ui/chamber-frame.js', 'js/ui/chamber-plans/**', 'js/features/**', 'js/core/chamber-features.mjs', 'css/loading*', 'css/shell-extras*', 'tests/lib/chamber-geometry-smoke.mjs', 'tests/lib/text-loading-smoke.mjs'],
+    tags: ['chamber', 'first-paint', 'loading', 'responsive'],
+    risk: 'high'
   },
   {
     suites: /^(chamber-ux|chamber-reading|standalone-chamber-completion|chamber-first-paint|quiet-refresh)$/,

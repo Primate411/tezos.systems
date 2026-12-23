@@ -1,4 +1,5 @@
-import { setPendingFields } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/pulse.mjs';
 import { renderChamberVerdict, syncChamberVerdict, settleChamberArrival } from '../ui/chamber-reading.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
@@ -67,6 +68,8 @@ let statsDelayed = false;
 const delayedHistory = new Set();
 let lastHistoryRows = [];
 let lastEntryHistoryRows = [];
+// Until history answers once, a missing launcher value is still on its way.
+let entryHistorySettled = false;
 let lastDomainRows = { ...EMPTY_DOMAIN_ROWS };
 let savedBodyOverflow = null;
 let savedHtmlOverflow = null;
@@ -837,7 +840,9 @@ function renderEntryDeltaChip(metric, stats = {}, rows = lastEntryHistoryRows) {
         ? metric.deltaFromDom()
         : entryMetricChange(metric, stats, rows);
     if (!Number.isFinite(delta)) {
-        return '<span class="network-pulse-entry-delta-space" aria-hidden="true"></span>';
+        return entryHistorySettled || !metric.history
+            ? '<span class="network-pulse-entry-delta-space" aria-hidden="true"></span>'
+            : '<span class="network-pulse-delta network-pulse-entry-delta" data-text-pending="true" aria-hidden="true">+0.0% / 24h</span>';
     }
     const direction = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
     return `<span class="network-pulse-delta network-pulse-entry-delta ${direction}" data-pulse-entry-delta>${escapeHtml(formatDeltaValue(delta, { deltaDecimals: 1, deltaSuffix: metric.format === formatPct ? ' pp' : '%' }))} / 24h</span>`;
@@ -854,10 +859,12 @@ function renderEntrySparkline(metric, rows = lastEntryHistoryRows) {
 }
 
 function renderEntryMetricButton(metric, stats = {}, rows = lastEntryHistoryRows) {
+    const reading = entryMetricPresentation(metric, stats);
+    const pending = reading === '--' && !entryHistorySettled;
     return `
         <button class="chamber-entry-metric network-pulse-entry-metric" type="button" data-pulse-entry-key="${escapeHtml(metric.key)}" data-pulse-jump="${escapeHtml(metric.category)}" aria-label="Open ${escapeHtml(metric.label)} in Network Pulse Chamber">
             <span class="network-pulse-entry-label">${escapeHtml(metric.label)}</span>
-            <strong class="network-pulse-entry-cell-value">${escapeHtml(entryMetricPresentation(metric, stats))}</strong>
+            <strong class="network-pulse-entry-cell-value">${pending ? '<span data-text-pending="true">00.0%</span>' : escapeHtml(reading)}</strong>
             ${renderEntryDeltaChip(metric, stats, rows)}
             <span class="network-pulse-entry-sparkline" aria-hidden="true">${renderEntrySparkline(metric, rows)}</span>
         </button>
@@ -919,8 +926,8 @@ function updateEntryCard(stats = lastKnownStats()) {
     const metrics = card.querySelector('#network-pulse-entry-metrics');
     const freshness = card.querySelector('#network-pulse-entry-freshness');
 
-    const headline = stats || lastEntryHistoryRows.length ? entryTopMover(stats || {}, lastEntryHistoryRows) : 'Opening pulse';
-    if (value && value.textContent !== headline) value.textContent = headline;
+    const headline = stats || lastEntryHistoryRows.length || entryHistorySettled ? entryTopMover(stats || {}, lastEntryHistoryRows) : '';
+    if (headline && value && value.textContent !== headline) value.textContent = headline;
     if (metrics) quietlySyncHtml(metrics, renderEntryMetrics(stats || {}, lastEntryHistoryRows));
     if (freshness) freshness.textContent = entryFreshnessLabel(stats || {});
     delete card.dataset.updatedLabel;
@@ -933,11 +940,13 @@ function getEntryHistoryRows() {
     activeEntryHistoryFetch = getPulseHistoryRows()
         .then((rows) => {
             lastEntryHistoryRows = Array.isArray(rows) ? rows : [];
+            entryHistorySettled = true;
             updateEntryCard(lastKnownStats());
             return lastEntryHistoryRows;
         })
         .catch((error) => {
             console.warn('Network Pulse entry history fetch failed:', error);
+            entryHistorySettled = true;
             updateEntryCard(lastKnownStats());
             return lastEntryHistoryRows;
         })
@@ -1321,12 +1330,6 @@ function renderNetworkPulseChamber(stats, container, { loading = false, rows = l
             <a class="panel-direct-link" href="/pulse/" aria-label="Direct link to Network Pulse Chamber">Direct: /pulse/</a>
         </div>
     `;
-    setPendingFields(container, '.network-pulse-field.is-loading .network-pulse-card:not(.network-pulse-room-card) p', true);
-    if (loading && !seeded) {
-        container.querySelectorAll('.network-pulse-card strong').forEach(node => {
-            if (/^(Quiet|Unavailable)$/.test(node.textContent)) node.innerHTML = '<span data-text-pending="true" aria-label="Reading network data">Loading…</span>';
-        });
-    }
     container.dataset.networkPulseRendered = '1';
     settleChamberArrival(container, { quiet: loading });
     startScrollSpy();
@@ -1338,7 +1341,6 @@ function patchNetworkPulseChamber(stats, rows = lastHistoryRows, { loading = fal
     if (!body || body.dataset.networkPulseRendered !== '1') return false;
     quietlyMutate(body, () => {
         syncChamberVerdict(body, pulseReading(stats));
-        if (!loading || hasSeedStats(stats)) setPendingFields(body, '[data-text-pending]', false);
 
         const seeded = hasSeedStats(stats);
         const badge = loading ? (seeded ? 'Warming' : 'Syncing') : statsDelayed ? 'Delayed' : 'Live';
@@ -1539,7 +1541,7 @@ async function refreshNetworkPulseChamber({ force = false, isCurrent = () => tru
     if (!body || !current()) return;
 
     const cached = lastKnownStats();
-    if (cached && body.dataset.networkPulseRendered !== '1') {
+    if (hasSeedStats(cached) && body.dataset.networkPulseRendered !== '1') {
         renderNetworkPulseChamber(cached, body, { loading: true, rows: lastHistoryRows, domainRows: lastDomainRows });
     }
 
@@ -1614,7 +1616,9 @@ export async function openNetworkPulseChamber({ isCurrent = () => true } = {}) {
     const overlay = ensureOverlay();
     const body = overlay.querySelector('.network-pulse-body');
     body.dataset.networkPulseRendered = '0';
-    renderNetworkPulseChamber(lastKnownStats(), body, { loading: true, rows: lastHistoryRows, domainRows: lastDomainRows });
+    const known = lastKnownStats();
+    if (hasSeedStats(known)) renderNetworkPulseChamber(known, body, { loading: true, rows: lastHistoryRows, domainRows: lastDomainRows });
+    else paintChamberFrame(body, framePlan, { label: 'Opening Network Pulse Chamber' });
     overlay.classList.add('active');
     activateChamberDialog(overlay, {
         close: closeNetworkPulseChamber,
@@ -1673,7 +1677,7 @@ export function initNetworkPulseChamber() {
             <div class="card-front chamber-entry-front network-pulse-entry-front">
                 <div class="network-pulse-entry-head">
                     <h2 class="stat-label" id="network-pulse-entry-title">Network Pulse</h2>
-                    <div class="stat-value network-pulse-entry-value" id="network-pulse-entry-value">Opening pulse</div>
+                    <div class="stat-value network-pulse-entry-value" id="network-pulse-entry-value"><span data-text-pending="true">Top mover: Contract calls +00.0% / 24h</span></div>
                     <span class="network-pulse-entry-freshness" id="network-pulse-entry-freshness"></span>
                 </div>
                 <div class="chamber-entry-metrics network-pulse-entry-metrics" id="network-pulse-entry-metrics">${renderEntryMetrics(lastKnownStats() || {})}</div>

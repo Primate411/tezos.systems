@@ -1,3 +1,6 @@
+import { pendingText, settlePendingText } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/capital.mjs';
 import { setChamberReadingState, renderAgeingLabel, renderChamberStamp, renderChamberVerdict, renderChamberGuide, syncChamberReading } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 /**
@@ -10,7 +13,7 @@ import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js'
 
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { createChamberSnapshotCache } from '../core/chamber-snapshot-cache.js';
-import { chamberSkeleton, snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
+import { snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.mjs';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
@@ -1176,10 +1179,7 @@ function renderChamber(snapshot) {
 }
 
 function renderLoading(body) {
-    body.innerHTML = chamberSkeleton({
-        title: 'Capital Chamber', titleId: 'capital-title',
-        sections: ["Tezos L1 + Etherlink L2","Markets","Assets + RWA","Art economy"]
-    });
+    paintChamberFrame(body, framePlan, { view: currentView, label: 'Opening Capital Chamber' });
 }
 
 function renderError(body, error) {
@@ -1423,6 +1423,7 @@ function markCapitalEntryUnavailable(error) {
     if (kpis) kpis.innerHTML = '<div class="capital-entry-kpi"><span>Generated snapshot</span><strong>Unavailable</strong><small>No verified launcher receipt</small></div>';
     const history = card.querySelector('.capital-entry-price-empty');
     if (history) history.textContent = 'Open the Chamber to retry the proofbook.';
+    settlePendingText(card, '');
     card.classList.add('chamber-data-stale');
     card.dataset.updatedLabel = 'Unavailable · refresh failed · no last-good receipt';
     card.title = error?.message || 'Capital launcher receipt unavailable';
@@ -1494,8 +1495,8 @@ function ensureEntryCard() {
         <button class="card-copy-link" type="button" data-copy-hash="#capital" aria-label="Copy Capital Chamber direct link" title="Copy Capital Chamber link">&#128279;</button>
         <div class="card-inner">
             <div class="card-front chamber-entry-front capital-entry-front" id="capital-entry-front">
-                <div><div class="capital-entry-title-line"><h2 class="stat-label" id="capital-entry-title">Capital Chamber</h2><span class="capital-entry-chip">Public-source</span></div><div class="stat-value capital-entry-value">Loading proofbook</div><div class="stat-description">Tezos and Etherlink capital intelligence</div></div>
-                <div class="capital-entry-kpis"><div class="capital-entry-kpi"><span>Generated snapshot</span><strong data-text-pending="true">Loading</strong><small>First-party JSON only</small></div></div>
+                <div><div class="capital-entry-title-line"><h2 class="stat-label" id="capital-entry-title">Capital Chamber</h2><span class="capital-entry-chip">Public-source</span></div><div class="stat-value capital-entry-value">${pendingText('$00.00M')}</div><div class="capital-source-line"><span class="stat-description">One-system DeFi TVL</span><span class="capital-entry-source-label">${pendingText('snapshot 0h ago · 6h schedule')}</span></div></div>
+                <div class="capital-entry-kpis"><div class="capital-entry-kpi"><span>Tezos L1 TVL</span><strong>${pendingText('$0.00M')}</strong><small>Exact-chain</small></div><div class="capital-entry-kpi"><span>Etherlink L2 TVL</span><strong>${pendingText('$00.00M')}</strong><small>Exact-chain</small></div><div class="capital-entry-kpi"><span>Stablecoins</span><strong>${pendingText('$00.00M')}</strong><small>Both layers</small></div><div class="capital-entry-kpi"><span>XTZ</span><strong>${pendingText('$0.0000')}</strong><small>${pendingText('+0.00% · 24h · CoinGecko')}</small></div></div>
                 <div class="capital-entry-price-empty"><span data-text-pending="true">Loading 90D XTZ history</span></div>
             </div>
         </div>

@@ -51,17 +51,17 @@
     <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#45E0C8">
     <link rel="manifest" href="/site.webmanifest">
 
-    <link rel="stylesheet" href="css/styles.min.css?v=723">
-    <link id="shell-extras-css" rel="stylesheet" href="css/shell-extras.min.css?v=723">
-    <link rel="stylesheet" href="css/loading.min.css?v=723">
-    <link id="hero-search-css" rel="stylesheet" href="css/hero-search.min.css?v=723">
-    <link rel="stylesheet" href="css/site-map.min.css?v=723">
+    <link rel="stylesheet" href="css/styles.min.css?v=724">
+    <link id="shell-extras-css" rel="stylesheet" href="css/shell-extras.min.css?v=724">
+    <link rel="stylesheet" href="css/loading.min.css?v=724">
+    <link id="hero-search-css" rel="stylesheet" href="css/hero-search.min.css?v=724">
+    <link rel="stylesheet" href="css/site-map.min.css?v=724">
     <link id="hen-shared-css" rel="stylesheet" href="css/hen-mode.min.css?v=100">
     <script src="js/core/hen-init.js?v=83" defer></script>
 
     <!-- Modulepreload critical JS for parallel fetch -->
     <link rel="modulepreload" href="js/core/tzkt-throttle.js">
-    <link rel="modulepreload" href="js/core/app.js?v=723">
+    <link rel="modulepreload" href="js/core/app.js?v=724">
     <link rel="modulepreload" href="js/core/api.js">
     <link rel="modulepreload" href="js/core/config.js">
     <link rel="modulepreload" href="js/core/data-assets.js">
@@ -69,7 +69,7 @@
     <link rel="modulepreload" href="js/ui/animations.js">
     <link rel="modulepreload" href="js/ui/share.js">
     <link rel="modulepreload" href="js/ui/wayfinder.js">
-    <link rel="modulepreload" href="js/features/my-tezos.js?v=723">
+    <link rel="modulepreload" href="js/features/my-tezos.js?v=724">
 
     <!-- JSON-LD Structured Data -->
     <script type="application/ld+json">
@@ -252,8 +252,8 @@
     <!-- Apply saved/default theme before first paint to prevent the theme flash.
          Classic (render-blocking) external script — CSP forbids inline scripts,
          and ES modules are deferred so they'd paint first. -->
-    <script src="js/core/theme-preload.js?v=723"></script>
-    <script src="js/core/home-layout-preload.js?v=723"></script>
+    <script src="js/core/theme-preload.js?v=724"></script>
+    <script src="js/core/home-layout-preload.js?v=724"></script>
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="top-utility-row">
     <div id="corner-gift-tray" class="corner-gift-tray" aria-label="Corner tools">
@@ -1256,7 +1256,8 @@
                             </div>
                             <div class="sparkline-container"><canvas id="tz4-sparkline" class="sparkline-chart"></canvas><span class="trend-arrow" id="tz4-trend"></span></div>
                             <div class="tz4-entry-preview" id="tz4-entry-preview" aria-live="polite">
-                                <div class="tz4-entry-preview-empty">Counting fresh tz4 switchovers</div>
+                                <div class="tz4-entry-preview-section"><div class="tz4-entry-preview-title"><span>Latest switches</span><strong data-text-pending="true">0</strong></div><div class="tz4-entry-preview-row"><span class="tz4-entry-baker-name" data-text-pending="true">tz1abc...defg</span><span data-text-pending="true">0d ago - cycle 0,000</span></div><div class="tz4-entry-preview-row"><span class="tz4-entry-baker-name" data-text-pending="true">tz1abc...defg</span><span data-text-pending="true">0d ago - cycle 0,000</span></div><div class="tz4-entry-preview-row"><span class="tz4-entry-baker-name" data-text-pending="true">tz1abc...defg</span><span data-text-pending="true">0d ago - cycle 0,000</span></div></div>
+                                <div class="tz4-entry-preview-section pending"><div class="tz4-entry-preview-title"><span>Pending</span><strong data-text-pending="true">0</strong></div><div class="tz4-entry-preview-empty" data-text-pending="true">0 activations waiting</div></div>
                             </div>
                         </div>
                         <div class="card-back" aria-hidden="true">
@@ -1321,15 +1322,21 @@
                             <h2 class="stat-label">Network Health</h2>
                             <div class="network-health-main">
                                 <div class="stat-value network-health-score" id="network-health-front">
-                                    <span class="loading loading-skeleton">Preheating the oven</span>
+                                    <span data-text-pending="true">00.00%</span>
                                 </div>
-                                <span class="network-health-status loading" id="network-health-status">Loading</span>
+                                <span class="network-health-status" id="network-health-status"><span data-text-pending="true">Peak</span></span>
                             </div>
                             <div class="network-health-blocks" id="network-health-blocks" aria-label="Last 5 block attestation power">
-                                <span class="loading loading-skeleton">Preheating the oven</span>
+                                <div class="network-health-block" aria-hidden="true"><span class="network-health-block-bar"><span></span></span><span class="network-health-block-level"><span data-text-pending="true">#000</span></span></div>
+                                <div class="network-health-block" aria-hidden="true"><span class="network-health-block-bar"><span></span></span><span class="network-health-block-level"><span data-text-pending="true">#000</span></span></div>
+                                <div class="network-health-block" aria-hidden="true"><span class="network-health-block-bar"><span></span></span><span class="network-health-block-level"><span data-text-pending="true">#000</span></span></div>
+                                <div class="network-health-block" aria-hidden="true"><span class="network-health-block-bar"><span></span></span><span class="network-health-block-level"><span data-text-pending="true">#000</span></span></div>
+                                <div class="network-health-block" aria-hidden="true"><span class="network-health-block-bar"><span></span></span><span class="network-health-block-level"><span data-text-pending="true">#000</span></span></div>
                             </div>
                             <div class="network-health-periods" id="network-health-periods" aria-label="Network health over time windows">
-                                <span class="loading loading-skeleton">Preheating the oven</span>
+                                <div class="network-health-period"><span class="network-health-period-label">24H</span><span class="network-health-period-value"><span data-text-pending="true">00.0%</span></span></div>
+                                <div class="network-health-period"><span class="network-health-period-label">7D</span><span class="network-health-period-value"><span data-text-pending="true">00.0%</span></span></div>
+                                <div class="network-health-period"><span class="network-health-period-label">31D</span><span class="network-health-period-value"><span data-text-pending="true">00.0%</span></span></div>
                             </div>
                         </div>
                         <div class="card-back" aria-hidden="true">
@@ -3007,9 +3014,9 @@
 
 
     <!-- Load app as module -->
-    <script type="module" src="js/effects/theme-loader.js?v=723"></script>
-    <script type="module" src="js/effects/valley-loader.js?v=723"></script>
-    <script type="module" src="js/core/app.js?v=723"></script>
+    <script type="module" src="js/effects/theme-loader.js?v=724"></script>
+    <script type="module" src="js/effects/valley-loader.js?v=724"></script>
+    <script type="module" src="js/core/app.js?v=724"></script>
     <!-- My Baker Info Modal -->
     <div class="modal-overlay" id="my-baker-modal" aria-hidden="true">
         <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="my-baker-modal-title" tabindex="-1">

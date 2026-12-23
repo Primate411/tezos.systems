@@ -1,4 +1,6 @@
-import { loadingText, loadingRows } from '../ui/text-loading.js';
+import { loadingRows, pendingText, settlePendingText } from '../ui/text-loading.js';
+import { chamberFrame } from '../ui/chamber-frame.js';
+import tapePlan from '../ui/chamber-plans/stake.mjs';
 import { quietlySyncHtml, quietlySyncElement } from '../core/quiet-refresh.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
@@ -576,13 +578,32 @@ function ratioCard(overview, loading = false) {
     const pending = loading && !overview;
     const title = overview?.ratioCached ? 'Cached staked ratio' : 'Staked ratio';
     const when = overview?.statsTimestamp ? formatDateTime(overview.statsTimestamp) : 'time unavailable';
-    const detail = pending ? 'Reading network totals' : !Number.isFinite(overview?.stakingRatio)
+    const detail = pending ? 'Observed Jan 01, 00:00 AM UTC · own + external stake / supply' : !Number.isFinite(overview?.stakingRatio)
         ? 'Ratio unavailable' : `${overview.ratioCached ? 'Cached' : 'Observed'} ${when} · own + external stake / supply`;
     return `<div class="staking-overview-card is-primary" id="staking-ratio-card">
         <span>${title}</span>
-        <strong${loading ? ' id="staking-loading-ratio"' : ''}>${escapeHtml(formatRatio(overview?.stakingRatio))}</strong>
-        <small>${escapeHtml(detail)}</small>
+        <strong${loading ? ' id="staking-loading-ratio"' : ''}>${pending ? '<span data-text-pending="true">00.00%</span>' : escapeHtml(formatRatio(overview?.stakingRatio))}</strong>
+        <small>${pending ? `<span data-text-pending="true">${escapeHtml(detail)}</span>` : escapeHtml(detail)}</small>
     </div>`;
+}
+
+const VERDICT_NOTE = 'Large explicit moves show gross activity, not total inflows from all holders or a change in ownership.';
+
+function overviewCards(overview, loading = false) {
+    const pending = loading && !overview;
+    const waiting = text => `<span data-text-pending="true">${text}</span>`;
+    return `${ratioCard(overview, loading)}
+            <div class="staking-overview-card">
+                <span>Total staked</span>
+                <strong>${pending ? waiting('000.00M ꜩ') : escapeHtml(formatCompactXtz(overview.totalStaked === null || overview.totalStaked === undefined ? null : Number(overview.totalStaked) * 1e6))}</strong>
+                <small>${pending ? waiting('0,000 stakers') : `${formatCount(overview.totalStakers)} stakers${overview.stakersCachedAt ? ` · cached ${escapeHtml(formatDateTime(overview.stakersCachedAt))}` : ''}`}</small>
+            </div>
+            <div class="staking-overview-card">
+                <span>Ratio change · 7d window</span>
+                <strong class="${pending || overview.ratioDelta7d === null || overview.ratioDelta7d === undefined ? '' : Number(overview.ratioDelta7d) >= 0 ? 'is-positive' : 'is-negative'}">${pending ? waiting('+0.00 pp') : escapeHtml(formatRatioDelta(overview.ratioDelta7d))}</strong>
+                ${pending ? `<small>${waiting('Since Jan 01, 00:00 AM UTC')}</small>` : overview.ratioFrom ? `<small>Since ${escapeHtml(formatDateTime(overview.ratioFrom))}</small>` : ''}
+                <button type="button" id="staking-ratio-history">Open all-time ratio history</button>
+            </div>`;
 }
 
 function updateEntryRatio(stats, cachedAt = null) {
@@ -639,6 +660,7 @@ function renderEntryError(card) {
         return;
     }
     const tape = card.querySelector('#staking-entry-tape');
+    settlePendingText(card.querySelector('.staking-entry-ratio'));
     if (tape) quietlySyncHtml(tape, '<div class="staking-entry-state">Large-move tape is temporarily unavailable.</div>');
     card.dataset.updatedLabel = 'TzKT delayed · tap to retry';
     card.setAttribute('aria-busy', 'false');
@@ -678,11 +700,10 @@ function ensureEntryCard() {
                             <h2 class="stat-label">Staking Chamber</h2>
                             <span class="staking-entry-threshold">&gt;10K ꜩ</span>
                         </div>
-                        <div class="staking-entry-ratio"><span>Network staked</span><strong id="staking-entry-ratio">—</strong></div>
+                        <div class="staking-entry-ratio"><span>Network staked</span><strong id="staking-entry-ratio">${pendingText('00.00%')}</strong></div>
                     </div>
                     <div class="staking-entry-tape" id="staking-entry-tape">
-                        <div class="staking-entry-skeleton"></div>
-                        <div class="staking-entry-skeleton"></div>
+                        ${['stake', 'unstake'].map(action => `<div class="staking-entry-move" data-staking-action="${action}"><span class="staking-entry-action">${action}</span><strong>${pendingText('00.0K ꜩ')}</strong><small>${pendingText('tz1abc…defg → Baker · 0h ago')}</small></div>`).join('')}
                     </div>
                 </div>
                 <div class="card-back" aria-hidden="true">
@@ -780,7 +801,12 @@ function stakingHeader({ chip, tone, meta }) {
 }
 
 function latestSection(latest, scanning = false) {
-    const pending = '<article class="staking-latest-card"><span>Reading latest moves…</span></article>';
+    const pending = ['stake', 'unstake'].map(action => `<article class="staking-latest-card" data-staking-action="${action}" aria-busy="true">
+        <div><span>Latest ${action}</span><small><span data-text-pending="true">00h ago</span></small></div>
+        <strong><span data-text-pending="true">00,000 ꜩ</span></strong>
+        <span class="staking-account-links staking-latest-actor"><span class="staking-mover-focus" data-text-pending="true">tz1000000…00000</span></span>
+        <small><span data-text-pending="true">to a baker · block 00,000,000</span></small>
+    </article>`).join('');
     return `<section id="staking-latest" class="staking-latest-grid" aria-label="Latest large staking moves" aria-live="polite">
         ${latest ? renderLatestMoveCard('stake', latest.stake) + renderLatestMoveCard('unstake', latest.unstake) : scanning ? pending : ''}
     </section>`;
@@ -791,26 +817,25 @@ function renderLoadingRoom() {
     if (!body) return;
     // Only the archive is pending. Readers can already inspect independently fetched moves.
     body.innerHTML = `
-        ${stakingHeader({ chip: 'Scanning', tone: 'current', meta: 'Building the complete &gt;10,000 ꜩ stake / unstake tape' })}
+        ${stakingHeader({ chip: 'Scanning', tone: 'current', meta: '<span id="staking-archive-progress">Building the complete &gt;10,000 ꜩ stake / unstake tape</span>' })}
         ${guideFirst ? renderStakingGuide(overviewData) : ''}
         ${latestSection(null, true)}
         <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
         ${guideFirst ? '' : renderStakingGuide(overviewData)}
-        <section class="chamber-stats staking-overview-grid" aria-label="Staking overview">
-            ${ratioCard(null, true)}
-            <div class="staking-overview-card"><span>History scan</span><strong>Opening</strong><small id="staking-archive-progress">Scanning applied operations</small></div>
-        </section>
-        <div class="staking-room-loading" role="status" aria-busy="true">
-            <span></span><span></span><span></span>
-            <p>${loadingText("Building the complete stake / unstake tape")}</p>${loadingRows("Reading staking receipts")}
-        </div>
+        ${renderChamberVerdict({ key: 'staking-chamber', state: 'partial', pending: true, sentence: 'In the last 24 hours 00 stakes and 00 unstakes moved more than 10,000 ꜩ.', note: VERDICT_NOTE, receipts: [['Stake operations · 24h', '00'], ['Unstake operations · 24h', '00']] })}
+        <section class="chamber-stats staking-overview-grid" aria-label="Staking overview">${overviewCards(null, true)}</section>
+        <div id="staking-tape" class="staking-tape">${chamberFrame(tapePlan, { label: 'Building the complete stake and unstake tape' })}</div>
+        ${renderNativeWayfinder()}
     `;
+    body.dataset.chamberFramed = '';
+    wireInternalRoomLinks(body);
+    wireRatioHistory();
     wireGuideDisclosure();
 }
 
 function patchLoadingOverview(overview) {
-    const ratio = document.getElementById('staking-ratio-card');
-    if (ratio) quietlySyncElement(ratio, ratioCard(overview, true));
+    const cards = document.querySelector('#staking-chamber-modal .staking-overview-grid');
+    if (cards) quietlySyncHtml(cards, overviewCards(overview, true));
     const currentGuide = document.getElementById('staking-guide');
     if (currentGuide) {
         guideOpen = currentGuide.open;
@@ -1083,8 +1108,8 @@ function renderRoom() {
     const content = body.closest('.staking-chamber-content');
     const top = content.getBoundingClientRect().top;
     // Compensate for new rows only when reading below the insertion point.
-    const anchor = quiet && content.scrollTop > 0 && [...body.querySelectorAll(':scope > *, .staking-operation-row, .staking-archive-foot, .staking-archive-controls, .staking-mover-summary')]
-        .filter(node => !node.matches('.staking-archive-panel, #staking-mover-slot'))
+    const anchor = quiet && content.scrollTop > 0 && [...body.querySelectorAll(':scope > *, .staking-tape > *, .staking-operation-row, .staking-archive-foot, .staking-archive-controls, .staking-mover-summary')]
+        .filter(node => !node.matches('.staking-tape, .staking-archive-panel, #staking-mover-slot'))
         .find(node => node.getBoundingClientRect().bottom > top);
     const anchorTop = anchor && anchor.getBoundingClientRect().top;
     if (!quiet) archiveViewCount = TABLE_PAGE_SIZE;
@@ -1096,22 +1121,12 @@ function renderRoom() {
         ${latestSection(latest)}
         <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
         ${guideFirst ? '' : renderStakingGuide(overviewData)}
-        ${renderChamberVerdict({ key: 'staking-chamber', state: 'observed', sentence: `In the last 24 hours ${formatCount(summary.stakeCount24h)} ${pluralize(summary.stakeCount24h, 'stake')} and ${formatCount(summary.unstakeCount24h)} ${pluralize(summary.unstakeCount24h, 'unstake')} moved more than 10,000 ꜩ.`, note: 'Large explicit moves show gross activity, not total inflows from all holders or a change in ownership.', receipts: [['Stake operations · 24h', summary.stakeCount24h], ['Unstake operations · 24h', summary.unstakeCount24h]] })}
+        ${renderChamberVerdict({ key: 'staking-chamber', state: 'observed', sentence: `In the last 24 hours ${formatCount(summary.stakeCount24h)} ${pluralize(summary.stakeCount24h, 'stake')} and ${formatCount(summary.unstakeCount24h)} ${pluralize(summary.unstakeCount24h, 'unstake')} moved more than 10,000 ꜩ.`, note: VERDICT_NOTE, receipts: [['Stake operations · 24h', summary.stakeCount24h], ['Unstake operations · 24h', summary.unstakeCount24h]] })}
         <section class="chamber-stats staking-overview-grid chamber-anim-fade" aria-label="Staking overview">
-            ${ratioCard(overviewData)}
-            <div class="staking-overview-card">
-                <span>Total staked</span>
-                <strong>${escapeHtml(formatCompactXtz(overviewData.totalStaked === null || overviewData.totalStaked === undefined ? null : Number(overviewData.totalStaked) * 1e6))}</strong>
-                <small>${formatCount(overviewData.totalStakers)} stakers${overviewData.stakersCachedAt ? ` · cached ${escapeHtml(formatDateTime(overviewData.stakersCachedAt))}` : ''}</small>
-            </div>
-            <div class="staking-overview-card">
-                <span>Ratio change · 7d window</span>
-                <strong class="${overviewData.ratioDelta7d === null || overviewData.ratioDelta7d === undefined ? '' : Number(overviewData.ratioDelta7d) >= 0 ? 'is-positive' : 'is-negative'}">${escapeHtml(formatRatioDelta(overviewData.ratioDelta7d))}</strong>
-                ${overviewData.ratioFrom ? `<small>Since ${escapeHtml(formatDateTime(overviewData.ratioFrom))}</small>` : ''}
-                <button type="button" id="staking-ratio-history">Open all-time ratio history</button>
-            </div>
+            ${overviewCards(overviewData)}
         </section>
 
+        <div id="staking-tape" class="staking-tape">
         <section class="staking-flow-strip chamber-anim-fade" aria-label="Large operation flow over the last 24 hours">
             <div data-staking-flow="stake"><span>&gt;10K gross stake · 24h</span><strong>${escapeHtml(formatCompactXtz(summary.stakeVolume24h))}</strong><small>${formatCount(summary.stakeCount24h)} ${pluralize(summary.stakeCount24h, 'operation')}</small></div>
             <div data-staking-flow="unstake"><span>&gt;10K gross unstake · 24h</span><strong>${escapeHtml(formatCompactXtz(summary.unstakeVolume24h))}</strong><small>${formatCount(summary.unstakeCount24h)} ${pluralize(summary.unstakeCount24h, 'operation')}</small></div>
@@ -1165,6 +1180,7 @@ function renderRoom() {
                 <a href="/stake/">Direct: /stake/</a>
             </nav>
         </section>
+        </div>
 
         ${renderNativeWayfinder()}
     `);
@@ -1224,11 +1240,15 @@ function wireInternalRoomLinks(root = document) {
     });
 }
 
+// Assigned, not added: the button survives from the pending room into the finished one.
+function wireRatioHistory() {
+    const button = document.getElementById('staking-ratio-history');
+    if (button) button.onclick = () => openCardHistoryModal('staking-ratio', 'all');
+}
+
 function wireRoomInteractions() {
     wireGuideDisclosure();
-    document.getElementById('staking-ratio-history')?.addEventListener('click', () => {
-        openCardHistoryModal('staking-ratio', 'all');
-    });
+    wireRatioHistory();
     document.querySelectorAll('[data-staking-filter]').forEach((button) => {
         button.addEventListener('click', () => {
             archiveAction = button.dataset.stakingFilter || 'all';
@@ -1347,11 +1367,7 @@ async function loadRoom({ force = false } = {}) {
             wireInternalRoomLinks(grid);
         }
         return latest;
-    }).catch(() => {
-        const grid = document.getElementById('staking-latest');
-        if (active() && grid) quietlySyncHtml(grid, '<p>Latest moves unavailable. Waiting for the full scan.</p>');
-        return null;
-    });
+    }).catch(() => null); // The two cards keep waiting: the full scan fills them too.
     const overviewPromise = fetchOverview().then(overview => {
         if (active()) {
             overviewData = overview;

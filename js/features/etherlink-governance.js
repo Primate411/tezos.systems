@@ -1,3 +1,6 @@
+import { pendingText, settlePendingText } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/l2chamber.mjs';
 import { renderChamberVerdict, syncChamberReading } from '../ui/chamber-reading.js';
 import { requestChamberClose, bindChamberVisibility, focusChamberTab } from '../ui/chamber-accessibility.js';
 /**
@@ -1426,6 +1429,7 @@ function renderEntryError() {
         card.dataset.etherlinkGovernanceState = 'risk';
         card.dataset.etherlinkGovernanceSize = 'compact';
     }
+    settlePendingText(document.getElementById('etherlink-governance-entry-value'), 'Data delayed');
     if (metricsEl) {
         metricsEl.hidden = true;
         metricsEl.innerHTML = '';
@@ -1547,6 +1551,24 @@ function renderEmptyPanel(track) {
     `;
 }
 
+// Current vote data is already live; history fills these rows in place.
+function pendingProposalRows() {
+    return Array.from({ length: HISTORICAL_PROPOSALS_PER_TRACK }, (_, index) => `
+        <div class="lb-table-row etherlink-gov-history-row"${index ? ' aria-hidden="true"' : ' role="status" aria-label="Loading proposal history"'}>
+            <div class="etherlink-gov-history-main"><span><span data-text-pending="true">Etherlink proposal</span></span><code><span data-text-pending="true">000000000…000000</span></code></div>
+            <span><span data-text-pending="true">Jan 01, 2026</span></span>
+            <strong><span data-text-pending="true">Baker name</span></strong>
+        </div>`).join('');
+}
+
+function pendingTimelineRows() {
+    return Array.from({ length: HISTORICAL_PROPOSALS_PER_TRACK }, (_, index) => `
+        <div class="lb-table-row etherlink-gov-timeline-row"${index ? ' aria-hidden="true"' : ' role="status" aria-label="Loading recent actions"'}>
+            <span><span data-text-pending="true">submission</span></span><span><span data-text-pending="true">0000000000...00000000</span></span>
+            <strong><span data-text-pending="true">00d ago</span></strong><code><span data-text-pending="true">Baker name</span></code>
+        </div>`).join('');
+}
+
 function renderHistoricalProposals(track) {
     const rows = (track.historicalProposals || []).slice(0, HISTORICAL_PROPOSALS_PER_TRACK).map((proposal) => {
         const knownHref = proposalHref(proposal.payload);
@@ -1578,7 +1600,7 @@ function renderHistoricalProposals(track) {
                 </div>
                 <div>${rows || (track.historyReady
                     ? '<div class="lb-empty">No historical proposal submissions found in the indexed TzKT sample.</div>'
-                    : '<div class="lb-empty"><span data-text-pending="true">Loading proposal history in the background.</span> Current vote data above is already live.</div>')}</div>
+                    : pendingProposalRows())}</div>
             </div>
         </section>
     `;
@@ -1608,18 +1630,21 @@ function renderTrackRules(track) {
 function renderTrackMemory(track) {
     const last = trackLastActivity(track);
     const latestProposal = track.historicalProposals?.[0] || null;
+    // Until history answers, "none" would be a claim nobody has checked.
+    const pending = !last && !track.historyReady;
+    const waiting = text => `<span data-text-pending="true">${text}</span>`;
     return `
         <section class="lb-panel etherlink-gov-panel etherlink-gov-memory-panel chamber-anim-fade" id="etherlink-gov-memory" style="animation-delay:70ms">
             <div class="lb-panel-header">
                 <div>
                     <span class="lb-panel-kicker">Track memory</span>
-                    <h3>${last ? escapeHtml(last.label) : `No indexed ${escapeHtml(track.label)} activity yet`}</h3>
+                    <h3>${pending ? waiting('Latest indexed proposal') : last ? escapeHtml(last.label) : `No indexed ${escapeHtml(track.label)} activity yet`}</h3>
                 </div>
-                ${last?.href ? `<a class="lb-live-pill" href="${escapeHtml(last.href)}" target="_blank" rel="noopener">Open op</a>` : ''}
+                ${last?.href ? `<a class="lb-live-pill" href="${escapeHtml(last.href)}" target="_blank" rel="noopener">Open op</a>` : pending ? '<span class="lb-live-pill" data-text-pending="true">Open op</span>' : ''}
             </div>
             <div class="lb-metric-grid health-metric-grid">
-                <div><span>Last activity</span><strong>${last ? escapeHtml(formatAge(last.time)) : '--'}</strong></div>
-                <div><span>Last proposal</span><strong>${latestProposal ? escapeHtml(proposalLabel(latestProposal.payload)) : '--'}</strong></div>
+                <div><span>Last activity</span><strong>${pending ? waiting('00d ago') : last ? escapeHtml(formatAge(last.time)) : '--'}</strong></div>
+                <div><span>Last proposal</span><strong>${latestProposal ? escapeHtml(proposalLabel(latestProposal.payload)) : track.historyReady ? '--' : waiting('0000000000...00000000')}</strong></div>
                 <div><span>Current phase</span><strong>${escapeHtml(track.phase || 'unknown')}</strong></div>
             </div>
             <div class="health-timing-note">Idle tracks still show their rules and last indexed proposal so quiet does not read as dead.</div>
@@ -1644,7 +1669,8 @@ function renderMergedTimeline(track) {
             href: op.hash ? `https://tzkt.io/${op.hash}` : ''
         }))
     ].filter((row) => row.time).sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime()).slice(0, 10);
-    const body = rows.length ? rows.map((row) => `
+    const pending = !rows.length && !track.historyReady;
+    const body = pending ? pendingTimelineRows() : rows.length ? rows.map((row) => `
         <a class="lb-table-row etherlink-gov-timeline-row" href="${escapeHtml(row.href || `${GOVERNANCE_BASE}/${track.key}`)}" target="_blank" rel="noopener">
             <span>${escapeHtml(row.kind)}</span>
             <span>${escapeHtml(row.label)}</span>
@@ -1659,7 +1685,7 @@ function renderMergedTimeline(track) {
                     <span class="lb-panel-kicker">Live action log</span>
                     <h3>Newest baker and contract actions first</h3>
                 </div>
-                <span class="lb-live-pill">${escapeHtml(String(rows.length))} rows</span>
+                <span class="lb-live-pill"${pending ? ' data-text-pending="true"' : ''}>${escapeHtml(String(pending ? HISTORICAL_PROPOSALS_PER_TRACK : rows.length))} rows</span>
             </div>
             <div class="lb-table etherlink-gov-table">
                 <div class="lb-table-head etherlink-gov-timeline-row">
@@ -1958,14 +1984,11 @@ export async function openEtherlinkGovernanceChamber(trackKey = '', { isCurrent 
             <div class="modal-content modal-large chamber-content lb-content etherlink-gov-content" role="dialog" aria-modal="true" aria-labelledby="etherlink-governance-title">
                 <button class="modal-close chamber-close" type="button" aria-label="Close Tezos X Governance Chamber">&times;</button>
                 <div class="chamber-body lb-body etherlink-gov-body" id="etherlink-governance-body">
-                    <div class="chamber-loading">
-                        <div class="chamber-loading-text">Opening Tezos X Governance Chamber...</div>
-                        <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-                    </div>
                 </div>
             </div>
         `;
         document.body.appendChild(overlay);
+        paintChamberFrame(overlay.querySelector('.etherlink-gov-body'), framePlan, { label: 'Opening Tezos X Governance Chamber' });
         overlay.querySelector('.chamber-close')?.addEventListener('click', closeEtherlinkGovernanceChamber);
         overlay.addEventListener('click', (event) => {
             if (event.target === overlay) closeEtherlinkGovernanceChamber();
@@ -2024,11 +2047,11 @@ export function initEtherlinkGovernanceChamber() {
             <div class="card-front chamber-entry-front etherlink-governance-entry-front">
                 <div class="tezlink-entry-main">
                     <h2 class="stat-label" id="etherlink-governance-entry-title">Tezos X Governance</h2>
-                    <div class="stat-value etherlink-gov-entry-value" id="etherlink-governance-entry-value"><span class="loading loading-skeleton">Preheating L2 governance</span></div>
+                    <div class="stat-value etherlink-gov-entry-value" id="etherlink-governance-entry-value">${pendingText('00 000000000')}</div>
                     <p class="stat-description" id="etherlink-governance-entry-description">L2 Governance · FAST, SLOW, and Sequencer votes</p>
-                    <div class="chamber-entry-status live" id="etherlink-governance-entry-mini">L2 Governance · warming proposal tracks</div>
+                    <div class="chamber-entry-status live" id="etherlink-governance-entry-mini">${pendingText('Reading the three governance tracks')}</div>
                 </div>
-                <div class="tezlink-entry-metrics etherlink-gov-entry-metrics" id="etherlink-governance-entry-metrics" aria-label="Tezos X governance proposal status" hidden></div>
+                <div class="tezlink-entry-metrics etherlink-gov-entry-metrics etherlink-gov-idle-preview" id="etherlink-governance-entry-metrics" aria-label="Tezos X governance proposal status">${['FAST', 'SLOW', 'Sequencer'].map(label => `<div class="tezlink-entry-metric etherlink-gov-entry-metric"><span>${label}</span><strong>${pendingText('0000')}</strong></div>`).join('')}</div>
             </div>
         </div>
     `;

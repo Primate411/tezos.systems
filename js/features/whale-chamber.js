@@ -1,4 +1,6 @@
-import { loadingRows } from '../ui/text-loading.js';
+import { pendingText } from '../ui/text-loading.js';
+import { chamberFrame, framePlanFor } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/whales.mjs';
 import { renderChamberVerdict, renderChamberStamp, settleChamberArrival } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 import { getChamberScrollContainer, requestChamberClose } from '../ui/chamber-accessibility.js';
@@ -437,7 +439,11 @@ function whaleReading(transfer, live) {
             sentence: `Live Tape · ${exact(count)} matching ${count === 1 ? 'operation' : 'operations'} in the bounded sample.${failed ? ' Refresh failed. Showing the last successful read.' : ''}`
         };
     }
-    if (!transfer) return { key, state: artifactError ? 'unavailable' : 'partial', sentence: artifactError ? 'The shared archive is unavailable.' : 'Reading the shared archive.' };
+    if (!transfer) return artifactError
+        ? { key, state: 'unavailable', sentence: 'The shared archive is unavailable.' }
+        : { key, state: 'partial', pending: true, sentence: 'Reading every applied transfer of 1,000 ꜩ or more in the last 24 hours, UTC.',
+            note: 'One group can include several transfers. Gross amounts count every leg.',
+            receipts: [['Operation groups', '0,000'], ['Distinct recipients', '0,000'], ['Gross transfers', '00.00M ꜩ']] };
     const state = artifactError || savedArtifact ? 'watch' : 'archive';
     if (currentView === 'dormant') return {
         key, state, sentence: `${exact(lastArtifact.dormant.eligibleCount)} accounts meet the dormancy threshold.`,
@@ -477,7 +483,9 @@ function headerMarkup() {
                 titleId: 'whale-watch-title',
                 chips: isLive ? liveChip : `${chip}<span class="lb-live-pill lb-refresh-pill">${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}</span>`,
                 summary: active.detail,
-                meta: isLive ? 'Tezos L1 · bounded TzKT sample' : escapeHtml(transfer ? `Window ${archiveWindowLabel(transfer)}` : 'Tezos L1 · public-source observation · no inferred ownership'),
+                meta: isLive ? 'Tezos L1 · bounded TzKT sample' : transfer ? escapeHtml(`Window ${archiveWindowLabel(transfer)}`) : artifactError
+                    ? 'Tezos L1 · public-source observation · no inferred ownership'
+                    : '<span data-text-pending="true">Window Jan 01, 00:00 → Jan 02, 00:00 UTC</span>',
                 actions: '<button class="whale-watch-refresh" type="button" data-whale-action="refresh" aria-label="Refresh Whale Watch data">Refresh</button>',
                 className: 'chamber-anim-fade'
             })}
@@ -560,6 +568,13 @@ function liveOperationMarkup(operation) {
         </article>`;
 }
 
+const PENDING_TAPE = `<article class="whale-watch-tape-row" aria-hidden="true">
+            <div class="whale-watch-tape-kind"><span></span><strong><span data-text-pending="true">Transfer</span></strong><small><span data-text-pending="true">Jan 00, 00:00 AM</span></small></div>
+            <div class="whale-watch-tape-amount"><strong><span data-text-pending="true">00.00K ꜩ</span></strong><small><span data-text-pending="true">Transferred amount · TzKT operation 0000000000000000</span></small></div>
+            <div class="whale-watch-tape-flow"><span data-text-pending="true">tz1abc…defg</span><b>→</b><span data-text-pending="true">tz1abc…defg</span></div>
+            <span data-text-pending="true">Receipt ↗</span>
+        </article>`.repeat(12);
+
 function liveMarkup() {
     const operations = filteredLiveOperations();
     const snapshot = getWhaleSnapshot();
@@ -571,7 +586,7 @@ function liveMarkup() {
             <div class="whale-watch-view-heading"><div><p class="whale-watch-eyebrow">Current bounded observation</p><h3>Live Tape</h3></div><p>Transfers and stake changes use the applied operation's actual amount. Delegation changes qualify by TzKT sender balance and are labeled as balance context, never tez moved. This tape is a sample, not a complete historical total.</p></div>
             ${filtersMarkup()}
             <div class="whale-watch-result-line"><span>${snapshot.updatedAt ? `${exact(operations.length)} matching operations` : empty}</span><span>All four TzKT lanes required${snapshot.updatedAt ? ` · ${renderChamberStamp(snapshot.updatedAt, 'Last good read')}` : ''}${failed ? ' · refresh failed' : ''}</span></div>
-            <div class="whale-watch-tape" id="whale-watch-live-tape">${operations.length ? operations.map(liveOperationMarkup).join('') : `<div class="whale-watch-empty">${escapeHtml(empty)}</div>`}</div>
+            <div class="whale-watch-tape" id="whale-watch-live-tape">${operations.length ? operations.map(liveOperationMarkup).join('') : snapshot.updatedAt || failed ? `<div class="whale-watch-empty">${escapeHtml(empty)}</div>` : PENDING_TAPE}</div>
         </section>`;
 }
 
@@ -698,7 +713,7 @@ function awakeningsMarkup() {
 }
 
 function unavailableMarkup(title, error = '') {
-    if (!error && !lastArtifact) return `<section class="whale-watch-view" id="whale-watch-panel-${escapeHtml(currentView)}" role="tabpanel" aria-labelledby="whale-watch-tab-${escapeHtml(currentView)}" tabindex="0">${loadingRows('Reading whale archive')}</section>`;
+    if (!error && !lastArtifact) return `<section class="whale-watch-view" id="whale-watch-panel-${escapeHtml(currentView)}" role="tabpanel" aria-labelledby="whale-watch-tab-${escapeHtml(currentView)}" tabindex="0">${chamberFrame(framePlanFor(framePlan, currentView, () => renderBody({ quiet: true })), { label: 'Reading whale archive' })}</section>`;
     const local = getSleepingGiantsSnapshot();
     return `
         <section class="whale-watch-view whale-watch-unavailable" id="whale-watch-panel-${escapeHtml(currentView)}" role="tabpanel" aria-labelledby="whale-watch-tab-${escapeHtml(currentView)}" tabindex="0">
@@ -781,7 +796,7 @@ function entryMarkup() {
     return `
         <div class="whale-watch-entry-copy">
             <div class="whale-watch-entry-title-line"><h2 class="stat-label" id="whale-watch-entry-title">Whale Watch</h2><span class="whale-watch-entry-chip">TzKT receipts</span></div>
-            <div class="stat-value whale-watch-entry-value">${transfer ? `${exact(transfer.operationCount)} large transfers` : 'Reading the deep'}</div>
+            <div class="stat-value whale-watch-entry-value">${transfer ? `${exact(transfer.operationCount)} large transfers` : artifactError ? 'Unavailable' : pendingText('000 large transfers')}</div>
             <div class="stat-description">Live tape, related flows, deep sleep, and awakenings</div>
         </div>
         <div class="whale-watch-entry-sonar" aria-hidden="true"><i></i><i></i><i></i><b>🐋</b></div>

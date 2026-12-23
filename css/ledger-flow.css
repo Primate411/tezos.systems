@@ -112,7 +112,7 @@
 
 .ledger-flow-entry-hero,
 .ledger-flow-entry-resume,
-.ledger-flow-entry-stories a {
+.ledger-flow-entry-stories > * {
     min-width: 0;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 8px;
@@ -329,7 +329,7 @@
 }
 
 .ledger-flow-entry-resume,
-.ledger-flow-entry-stories a {
+.ledger-flow-entry-stories > * {
     display: grid;
     gap: 0.08rem;
     align-content: center;
@@ -656,9 +656,20 @@
     color: var(--text-secondary);
 }
 
+/* Announced to screen readers; sighted readers see the frame or the dimmed map,
+   so the controls below never step down and back up. */
 .ledger-flow-load-status[data-tone="loading"] {
-    border-color: rgba(77, 212, 255, 0.3);
-    color: var(--ledger-flow-received);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.ledger-flow-body[data-ledger-flow-loading="true"] :is(#ledger-flow-summary, #ledger-flow-results):not(:has([data-chamber-frame])) {
+    opacity: 0.55;
 }
 
 .ledger-flow-load-status[data-tone="error"] {
@@ -1816,7 +1827,7 @@
 [data-theme="clean"] .ledger-flow-examples button,
 [data-theme="clean"] .ledger-flow-entry-hero,
 [data-theme="clean"] .ledger-flow-entry-resume,
-[data-theme="clean"] .ledger-flow-entry-stories a,
+[data-theme="clean"] .ledger-flow-entry-stories > *,
 [data-theme="clean"] .ledger-flow-entry-metrics .chamber-entry-metric,
 [data-theme="clean"] .ledger-flow-coverage,
 [data-theme="clean"] .ledger-flow-scope,
@@ -1934,7 +1945,7 @@
     }
 
     .ledger-flow-entry-resume,
-    .ledger-flow-entry-stories a {
+    .ledger-flow-entry-stories > * {
         padding-inline: 0.4rem;
     }
 }
@@ -2037,7 +2048,7 @@
     }
 
     .ledger-flow-entry-resume,
-    .ledger-flow-entry-stories a {
+    .ledger-flow-entry-stories > * {
         min-height: 44px;
         padding: 0.46rem 0.52rem;
     }

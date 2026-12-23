@@ -1,3 +1,6 @@
+import { pendingText } from '../ui/text-loading.js';
+import { chamberFrame, framePlanFor } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/funding.mjs';
 import { escapeHtml } from '../core/utils.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
@@ -63,6 +66,8 @@ function previewItem(item, source) {
         .replace('<a ', `<a data-quiet-key="preview-${source}-${e(item.id)}" `);
 }
 
+const PREVIEW_PENDING = `<div class="funding-preview-item is-campaign" aria-hidden="true"><div class="funding-art"></div><span class="funding-preview-copy"><strong>${pendingText('Community project')}</strong><span class="funding-preview-description">${pendingText('What the project makes and why it matters')}</span><small>${pendingText('Platform · tz1abc…defg')}</small></span><span class="funding-preview-fact"><span>${pendingText('Open campaign')}</span><strong>${pendingText('00.00 XTZ · contributions')}</strong></span></div>`.repeat(3);
+
 function renderFundingPreview() {
     if (!mayPreview()) return;
     const card = document.getElementById('funding-entry-card');
@@ -73,7 +78,8 @@ function renderFundingPreview() {
     const picks = [...firstByPlatform, ...open, ...projects].filter((pick, index, all) => all.findIndex(other => other.item === pick.item) === index).slice(0, 3);
     if (!picks.length && campaigns.length) picks.push(campaigns[0]);
     const rows = picks.length ? picks.map(({ item, source }) => previewItem(item, source)).join('')
-        : `<div class="funding-preview-empty">${Object.values(previewErrors).some(Boolean) ? 'Project previews are unavailable. Open the chamber to check the platforms.' : Object.values(previews).some(Boolean) ? 'No support opportunities in the latest snapshots.' : 'Checking community projects…'}</div>`;
+        : !Object.values(previewErrors).some(Boolean) && !Object.values(previews).some(Boolean) ? PREVIEW_PENDING
+        : `<div class="funding-preview-empty">${Object.values(previewErrors).some(Boolean) ? 'Project previews are unavailable. Open the chamber to check the platforms.' : 'No support opportunities in the latest snapshots.'}</div>`;
     const clocks = Object.keys(FUNDING_SOURCES).map(source => {
         const receipt = previews[source];
         const label = previewErrors[source] ? receipt ? 'Saved snapshot · refresh failed' : 'Unavailable'
@@ -255,7 +261,7 @@ function render() {
     if (!available) {
         markup = sources.some(source => errors[source])
             ? `<div class="funding-empty"><span class="funding-empty-mark">↻</span><h3>Funding snapshots are unavailable</h3><p>We couldn’t load a funding snapshot. Try again, or browse the platforms directly.</p>${sources.map(source => external(FUNDING_SOURCES[source].home, `Open ${FUNDING_SOURCES[source].name}`, 'funding-action')).join('')}</div>`
-            : '<div class="funding-grid" aria-busy="true" aria-label="Loading opportunities">' + [0, 1, 2].map(i => `<div class="funding-card funding-skeleton" data-quiet-key="skeleton-${i}"><div></div><span data-text-pending="true"></span><span data-text-pending="true"></span><span data-text-pending="true"></span></div>`).join('') + '</div>';
+            : chamberFrame(framePlanFor(framePlan, view, render), { label: 'Loading opportunities' });
     } else if (shown.length) {
         markup = `<div class="funding-panel-heading"><div><h2>${VIEWS[view]}</h2></div><span>${shown.length} ${view === 'support' ? 'projects' : 'campaigns'}</span></div>
             <div class="funding-grid">${shown.map(({ item, source }) => source === 'hacktez' ? projectCard(item) : campaignCard(item, source)).join('')}</div>`;
@@ -427,7 +433,7 @@ export function initCommunityFunding() {
     initialized = true;
     ensureChamberStylesheet('funding-css', versionedAsset('/css/community-funding.min.css')).catch(() => {});
     const front = card.querySelector('.card-front');
-    if (front) front.innerHTML = `<div class="funding-entry-copy"><span class="funding-kicker">The community, keeping things going</span><h2 id="funding-entry-title" class="stat-label chamber-entry-title">Community Funding</h2><p>Discover campaigns and support the builders behind Tezos projects.</p><div class="funding-powered-by">Powered by</div><div class="funding-entry-platforms" aria-label="Funding platform credits">${platformCredits()}</div><p class="funding-attribution-note">Listings, artwork & reported figures from the source platforms.</p></div><section class="funding-entry-preview" aria-label="Community project highlights"><div class="funding-preview-heading"><h3>Worth a look</h3><span>Support on the original platform ↗</span></div><div class="funding-preview-list"><div class="funding-preview-empty">Checking community projects…</div></div><div class="funding-preview-clocks"></div></section>`;
+    if (front) front.innerHTML = `<div class="funding-entry-copy"><span class="funding-kicker">The community, keeping things going</span><h2 id="funding-entry-title" class="stat-label chamber-entry-title">Community Funding</h2><p>Discover campaigns and support the builders behind Tezos projects.</p><div class="funding-powered-by">Powered by</div><div class="funding-entry-platforms" aria-label="Funding platform credits">${platformCredits()}</div><p class="funding-attribution-note">Listings, artwork & reported figures from the source platforms.</p></div><section class="funding-entry-preview" aria-label="Community project highlights"><div class="funding-preview-heading"><h3>Worth a look</h3><span>Support on the original platform ↗</span></div><div class="funding-preview-list">${PREVIEW_PENDING}</div><div class="funding-preview-clocks"></div></section>`;
     card.classList.add('funding-entry-card');
     card.setAttribute('aria-busy', 'false');
     card.dataset.updatedLabel = 'Platform snapshots · support at the source';

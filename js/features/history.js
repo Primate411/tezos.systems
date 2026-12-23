@@ -949,9 +949,10 @@ function renderChartEmptyState(canvas, options = {}) {
     const title = options.emptyTitle || `Collecting ${options.label || 'history'}`;
     const body = options.emptyBody || `This chart needs at least two captured samples${rangeText}. It will draw automatically once enough history exists.`;
 
-    container.classList.add('is-empty');
     canvas.setAttribute('aria-hidden', 'true');
 
+    // An empty range keeps the height of the chart it stands in for.
+    const chartHeight = canvas.getBoundingClientRect().height;
     let emptyState = container.querySelector('.history-chart-empty');
     if (!emptyState || emptyState.parentElement !== container) {
         emptyState = document.createElement('div');
@@ -960,11 +961,13 @@ function renderChartEmptyState(canvas, options = {}) {
         canvas.insertAdjacentElement('afterend', emptyState);
     }
 
+    if (chartHeight > 0) emptyState.style.minHeight = `${Math.round(chartHeight)}px`;
     quietlySyncHtml(emptyState, `
         <div class="history-chart-empty-kicker">${escapeHtml(kicker)}</div>
         <strong class="history-chart-empty-title">${escapeHtml(title)}</strong>
         <p>${escapeHtml(body)}</p>
     `);
+    container.classList.add('is-empty');
 }
 
 function clearChartStatus(canvasId, options = {}) {
@@ -2201,8 +2204,16 @@ async function updateHistoryCharts(range, { isCurrent } = {}) {
         modal?.setAttribute('aria-busy', 'true');
         setCycleHistoryStatus(`Reading ${rangeLabel(normalizedRange)} snapshots across five source ledgers…`);
         setTextPending(modal?.querySelector('#cycle-history-route-status'), !cycleHistoryRenderedRange);
+        // Reserve the capture line under each chart; it arrives with the ledger.
+        if (!cycleHistoryRenderedRange) modal?.querySelectorAll('[data-history-metric] canvas').forEach(canvas => {
+            if (canvas.closest('[data-history-metric]').querySelector('.history-metric-coverage')) return;
+            const receipt = document.createElement('small');
+            receipt.className = 'history-metric-coverage';
+            receipt.innerHTML = '<span data-text-pending="true">Captured 2026-01-01 00:00 → 2026-01-01 00:00 UTC</span>';
+            canvas.after(receipt);
+        });
         if (!cycleHistoryRenderedRange) modal?.querySelectorAll('.chart-stats').forEach(node => {
-            node.innerHTML = ['Change', 'High', 'Low'].map(label => `<span class="stat-item"><span class="stat-label">${label}</span>${loadingText(`Reading ${label.toLowerCase()}`)}</span>`).join('');
+            node.innerHTML = ['Change', 'High', 'Low'].map(label => `<span class="stat-item"><span class="stat-label">${label}</span><span class="stat-value neutral" data-text-pending="true" aria-label="Reading ${label.toLowerCase()}">00.00%</span></span>`).join('');
         });
     }
     try {

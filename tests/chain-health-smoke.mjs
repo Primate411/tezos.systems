@@ -314,7 +314,7 @@ export async function smokeChainHealth(browser, baseUrl, { installFeatureMocks, 
         // Sample viewport pixels, including the risk wash and ancestor layers.
         // Locator crops round fractional origins outward; that offset can move
         // a sample outside a genuinely painted 2px quorum tick.
-        const samples = await page.evaluate(() => {
+        const readSamples = () => page.evaluate(() => {
           const windowRect = document.getElementById('chain-health-window').getBoundingClientRect();
           return ['perfect', 'strong', 'watch', 'low', 'dire', 'risk', 'unknown'].map((state) => {
             const bar = document.querySelector(`.chain-health-bar.${state}:not(.is-head)`);
@@ -325,7 +325,15 @@ export async function smokeChainHealth(browser, baseUrl, { installFeatureMocks, 
               backgroundY: state === 'risk' ? rect.top + 2 : windowRect.bottom - 1 };
           });
         });
-        const stripImage = await page.screenshot();
+        // A sub-pixel settle between reading and painting would sample a border.
+        // Keep the picture whose positions were the same before and after it.
+        let samples, stripImage, still = false;
+        for (let attempt = 0; attempt < 20 && !still; attempt += 1) {
+          samples = await readSamples();
+          stripImage = await page.screenshot();
+          still = JSON.stringify(samples) === JSON.stringify(await readSamples());
+        }
+        assert(still, `${theme}: Chain Health never stopped moving`);
         if (artifactsDir) {
           await mkdir(artifactsDir, { recursive: true });
           await writeFile(path.join(artifactsDir, `chain-health-pixels-${theme}.png`), stripImage);

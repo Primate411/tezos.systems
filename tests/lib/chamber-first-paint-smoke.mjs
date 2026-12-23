@@ -97,9 +97,9 @@ export async function smokeChamberFirstPaint(browser, baseUrl, { installFeatureM
       const body = page.locator(`#${bodyId}`);
       await body.waitFor({ state: 'visible' });
       if (key !== 'whales') {
-        await body.locator('.chamber-first-paint-grid section').first().waitFor();
-        assert.equal(await body.locator('.chamber-first-paint-grid section').count(), 4, `${label}: section frames`);
-        assert.equal(await body.locator('.chamber-first-paint').getAttribute('aria-busy'), 'true');
+        await body.locator('.chamber-frame-panel').first().waitFor();
+        assert.ok(await body.locator('.chamber-frame-panel').count() >= 10, `${label}: measured panels`);
+        assert.equal(await body.locator('.chamber-frame').getAttribute('aria-busy'), 'true');
         if (artifactsDir) {
           await mkdir(artifactsDir, { recursive: true });
           await page.screenshot({ path: path.join(artifactsDir, `first-paint-${key}-${width}-skeleton.png`) });
@@ -108,7 +108,7 @@ export async function smokeChamberFirstPaint(browser, baseUrl, { installFeatureM
       mode = 'ready'; release();
       await page.waitForFunction(({ bodyId, renderedKey, key }) => {
         const body = document.getElementById(bodyId);
-        return body?.dataset[renderedKey] === '1' && !body.querySelector('.chamber-first-paint')
+        return body?.dataset[renderedKey] === '1' && !body.querySelector('.chamber-frame')
           && (key !== 'whales' || /generated/i.test(document.getElementById('whale-watch-freshness')?.textContent || ''));
       }, { bodyId, renderedKey, key });
       await page.waitForFunction(() => typeof window.__stageTick === 'function');
@@ -133,7 +133,7 @@ export async function smokeChamberFirstPaint(browser, baseUrl, { installFeatureM
       mode = 'hold'; gate = new Promise(resolve => { release = resolve; });
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForFunction(bodyId => /Saved snapshot.*update pending/.test(document.getElementById(bodyId)?.textContent || ''), bodyId);
-      assert.equal(await body.locator('.chamber-first-paint').count(), 0, `${label}: cached paint must not await network`);
+      assert.equal(await body.locator('.chamber-frame').count(), 0, `${label}: cached paint must not await network`);
       await page.evaluate(() => document.fonts.ready);
       // Let the dialog's opening focus handoff settle before acting as a reader.
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

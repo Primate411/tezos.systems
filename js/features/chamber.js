@@ -1,3 +1,6 @@
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import votePlan from '../ui/chamber-plans/chamber.mjs';
+import proposalsPlan from '../ui/chamber-plans/chamber-proposals.mjs';
 import { renderChamberVerdict, settleChamberArrival } from '../ui/chamber-reading.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
@@ -211,6 +214,8 @@ async function fetchBallotRoster(period, visible = null) {
     return voters;
 }
 
+const ensureProposalStyles = () => ensureChamberStylesheet('l1-proposals-css', versionedAsset('/css/governance-proposals.min.css'));
+
 async function fetchEpochData(epochIndex, currentPeriod = null, periodIndex = null) {
     const [epoch, baseProtocols, report] = await Promise.all([
         fetchJson(`${TZKT}/voting/epochs/${epochIndex}`),
@@ -220,7 +225,7 @@ async function fetchEpochData(epochIndex, currentPeriod = null, periodIndex = nu
     const protocols = withActiveProposalName(baseProtocols, report);
     const race = currentPeriod?.kind === 'proposal' && currentPeriod.status === 'active'
         ? proposalRace(epoch, currentPeriod) : null;
-    if (race) await ensureChamberStylesheet('l1-proposals-css', versionedAsset('/css/governance-proposals.min.css'));
+    if (race) await ensureProposalStyles();
     const proposal = race ? race.leader : ballotProposal(epoch, currentPeriod);
     const votePeriod = periodIndex === null
         ? (race ? null : chooseVotePeriod(epoch, currentPeriod))
@@ -249,6 +254,7 @@ async function fetchChamberData(epochIndex, periodIndex = null) {
     try {
         if (!epochIndex) {
             const currentPeriod = await fetchCurrentVotingPeriod({ force: true });
+            rememberStage(currentPeriod);
             let activeEpoch = null;
             let isLive = false;
             
@@ -2381,9 +2387,11 @@ async function navigateEpoch(direction, periodIndex = null) {
     
     stopPeriodPolling?.();
     stopPeriodPolling = null;
-    body.innerHTML = `<div class="chamber-loading"><div class="chamber-pending-context"><span>Tezos Systems</span><b aria-hidden="true">/</b><strong>L1 Governance</strong></div><div class="chamber-loading-text">Preheating Epoch ${escapeHtml(String(newIndex))}</div><div class="chamber-loading-subtext">The Chamber frame stays here while its vote ledger changes.</div><div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div></div>`;
+    // The epoch being read stays in place, dimmed, until its replacement is ready.
+    if (body.getAttribute('aria-busy') === 'true') return;
+    body.setAttribute('aria-busy', 'true');
     
-    const data = await fetchChamberData(newIndex, periodIndex);
+    const data = await fetchChamberData(newIndex, periodIndex).finally(() => body.removeAttribute('aria-busy'));
     if (!body.closest('#chamber-modal.active')) return;
     if (!data) {
         body.innerHTML = `<div class="chamber-error"><div class="chamber-pending-context"><span>Tezos Systems</span><b aria-hidden="true">/</b><strong>L1 Governance</strong></div><div class="error-icon">⚠️</div><div class="error-title">Epoch ${escapeHtml(String(newIndex))} not found</div><button class="chamber-retry-btn" data-chamber-nav="0">Go back</button></div>`;
@@ -2407,6 +2415,32 @@ function initEpochNavListeners() {
 
 // ─── Open / Close ───
 
+// The proposal window and a ballot are different rooms to look at. Remember
+// which one the network was in until that period ends, so the frame is right.
+const STAGE_KEY = 'tezos-systems-l1-stage';
+
+function rememberStage(period) {
+    try { localStorage.setItem(STAGE_KEY, JSON.stringify([period.kind, period.endTime])); } catch { /* private mode */ }
+}
+
+function expectsProposals() {
+    try {
+        const [kind, endTime] = JSON.parse(localStorage.getItem(STAGE_KEY)) || [];
+        if (Date.parse(endTime) > Date.now()) return kind === 'proposal';
+    } catch { /* unreadable: use the default stage */ }
+    return true;
+}
+
+function paintOpeningFrame(body) {
+    const proposals = expectsProposals();
+    paintChamberFrame(body, proposals ? proposalsPlan : votePlan, { label: 'Opening Tezos L1 Governance', title: proposals ? '' : 'Tezos L1 Governance' });
+    const head = body.querySelector('.chamber-frame-head');
+    if (!proposals || !head || document.getElementById('l1-proposals-css')?.sheet) return;
+    // Its place is already held; show the title once its own styles are here.
+    head.style.visibility = 'hidden';
+    ensureProposalStyles().catch(() => {}).finally(() => { head.style.visibility = ''; });
+}
+
 export async function openChamber({ isCurrent = () => true } = {}) {
     if (!isCurrent()) return;
     let overlay = document.getElementById('chamber-modal');
@@ -2418,16 +2452,11 @@ export async function openChamber({ isCurrent = () => true } = {}) {
             <div class="modal-content modal-large chamber-content">
                 <button class="modal-close chamber-close" aria-label="Close" style="z-index:3">&times;</button>
                 <div class="chamber-body">
-                    <div class="chamber-loading">
-                        <div class="chamber-pending-context"><span>Tezos Systems</span><b aria-hidden="true">/</b><strong>L1 Governance</strong></div>
-                        <div class="chamber-loading-text">Preheating Tezos L1 Governance</div>
-                        <div class="chamber-loading-subtext">Fetching current period, epoch votes, and protocol context</div>
-                        <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-                    </div>
                 </div>
             </div>
         `;
         document.body.appendChild(overlay);
+        paintOpeningFrame(overlay.querySelector('.chamber-body'));
         
         overlay.querySelector('.chamber-close').addEventListener('click', closeChamber);
         overlay.addEventListener('click', e => { if (e.target === overlay) closeChamber(); });

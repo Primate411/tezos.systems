@@ -30,6 +30,7 @@ import { chooseLiveHeadDepth } from './live-head-depth-smoke.mjs';
 import { smokeThroughputCapacity } from './throughput-smoke.mjs';
 import { smokeTallScreen } from './tall-screen-smoke.mjs';
 import { smokeChamberFirstPaint } from './lib/chamber-first-paint-smoke.mjs';
+import { smokeChamberGeometry } from './lib/chamber-geometry-smoke.mjs';
 import { smokeStandaloneChamberExpansion } from './lib/standalone-chamber-expansion-smoke.mjs';
 import { smokeChamberUx } from './lib/chamber-ux-smoke.mjs';
 import { smokeSelectAffordances } from './lib/select-affordances-smoke.mjs';
@@ -5053,8 +5054,8 @@ async function assertResponsiveChamberCards(browser, baseUrl, viewport, label, m
       // using the shared footer label. Follow their native render receipts.
       if (card.id === 'capital-entry-card') return card.querySelector('#capital-entry-front')?.dataset.capitalRendered === '1';
       if (card.id === 'network-pulse-entry-card') {
-        const value = card.querySelector('#network-pulse-entry-value')?.textContent?.trim();
-        return Boolean(value && value !== 'Opening pulse');
+        const value = card.querySelector('#network-pulse-entry-value');
+        return Boolean(value?.textContent?.trim()) && !value.querySelector('[data-text-pending]');
       }
       return Boolean(card.dataset.updatedLabel?.trim()) && !/refreshing|loading/i.test(card.dataset.updatedLabel);
     });
@@ -6088,6 +6089,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'network-pulse-launcher', description: 'Network Pulse lower launcher row hydrates from collected history without opening the modal or enabling legacy full stats', run: () => smokeNetworkPulseLauncher(browser, baseUrl) },
     { name: 'launcher-projections', description: 'Capital, Ecosystem Activity, and Maxis hydrate from compact summaries, defer reviewed full artifacts until room open, preserve parity, and fall back safely', run: () => smokeLauncherProjections(browser, baseUrl) },
     { name: 'chamber-first-paint', description: 'Six snapshot rooms finish hidden first render, paint verified saved receipts before network, and revalidate without moving desktop or mobile readers', run: () => smokeChamberFirstPaint(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'chamber-geometry', description: 'Every Chamber paints its finished shape before its sources answer, keeps its header still when they do, and launcher cards never outgrow their reserved height', run: () => smokeChamberGeometry(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'chamber-ux', description: 'Chambers keep one scroller, a reachable exit, retained disclosures and view positions, and primary controls near the entrance', run: () => smokeChamberUx(browser, baseUrl, { installFeatureMocks }) },
     { name: 'select-affordances', description: 'Every Chamber dropdown draws the shared inset chevron and every room keeps a round exit, a title clear of it, a cut sigil and readable verdict type on desktop and phone themes', run: () => smokeSelectAffordances(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'community-funding', description: 'Campaign and project semantics, safe source links, responsive routing, isolated failures and quiet source refresh', run: () => smokeCommunityFunding(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },

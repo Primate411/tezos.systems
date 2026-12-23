@@ -379,7 +379,7 @@ export function createChamberLoadingSmokeSuites({
     await page.waitForFunction(() => !document.querySelector('#ecosystem-activity-modal')?.classList.contains('active'), null, { timeout: 5000 });
 
     await page.locator('#maxis-entry-card .maxis-entry-front').click();
-    await page.locator('#maxis-modal.active .maxis-experience').waitFor({ state: 'visible', timeout: 30000 });
+    await page.locator('#maxis-modal.active .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 30000 });
     await waitForRequests(() => hasPath('/data/maxis-leaders.json')
       && hasPath('/data/maxis-careers.json')
       && hasPath('/data/maxis-l2-governance.json')
@@ -563,7 +563,7 @@ export function createChamberLoadingSmokeSuites({
     }
     assert(racePaths.includes('/data/maxis/entry-summary.json'), `Maxis delayed launcher projection request did not start: ${racePaths.join(', ')}`);
     await racePage.evaluate(() => window.openMaxisChamber());
-    await racePage.locator('#maxis-modal.active .maxis-experience').waitFor({ state: 'visible', timeout: 30000 });
+    await racePage.locator('#maxis-modal.active .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 30000 });
     await racePage.waitForFunction(() => {
       const cardText = document.querySelector('#maxis-entry-card .maxis-entry-front')?.textContent || '';
       return /Passports/i.test(cardText) && !/loading/i.test(cardText);
@@ -629,7 +629,7 @@ export function createChamberLoadingSmokeSuites({
     assert(!maxisFullDataLoaded(),
       `Maxis projection failure loaded full data before explicit room intent: ${fallbackRacePaths.join(', ')}`);
     await fallbackRacePage.evaluate(() => window.openMaxisChamber());
-    await fallbackRacePage.locator('#maxis-modal.active .maxis-experience').waitFor({ state: 'visible', timeout: 30000 });
+    await fallbackRacePage.locator('#maxis-modal.active .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 30000 });
     const fallbackRaceFullDeadline = Date.now() + 30000;
     while (!(fallbackRacePaths.includes('/data/maxis-leaders.json')
       && fallbackRacePaths.includes('/data/maxis-careers.json')
@@ -772,7 +772,7 @@ export function createChamberLoadingSmokeSuites({
     await fallbackPage.waitForFunction(() => !document.querySelector('#ecosystem-activity-modal')?.classList.contains('active'), null, { timeout: 5000 });
 
     await fallbackPage.locator('#maxis-entry-card .maxis-entry-front').click();
-    await fallbackPage.locator('#maxis-modal.active .maxis-experience').waitFor({ state: 'visible', timeout: 30000 });
+    await fallbackPage.locator('#maxis-modal.active .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 30000 });
     await waitForFallbackRequests(() => fallbackPaths.includes('/data/maxis-leaders.json')
       && fallbackPaths.includes('/data/maxis-careers.json')
       && fallbackPaths.includes('/data/maxis-l2-governance.json')
@@ -1068,7 +1068,8 @@ export function createChamberLoadingSmokeSuites({
     const retryCssRelease = new Promise((resolve) => { releaseRetryCss = resolve; });
     await cssContext.route('**/css/ledger-flow.min.css*', async (route) => {
       cssAttemptCount += 1;
-      if (cssAttemptCount === 1) return route.abort('failed');
+      // The card asks before it is built and once more while it is built.
+      if (cssAttemptCount <= 2) return route.abort('failed');
       markRetryCssRequested();
       const cssResponse = await route.fetch();
       await retryCssRelease;
@@ -1094,7 +1095,7 @@ export function createChamberLoadingSmokeSuites({
       !document.getElementById('ledger-flow-entry-card')?.hasAttribute('data-chamber-skeleton')
       && !document.getElementById('ledger-flow-css')
     ), null, { timeout: 15000 });
-    assert(cssAttemptCount === 1, `lazy Chamber stylesheet first failure was not isolated: ${cssAttemptCount}`);
+    assert(cssAttemptCount === 2, `lazy Chamber stylesheet first failure was not isolated: ${cssAttemptCount}`);
     await cssPage.locator('#ledger-flow-entry-card .chamber-expand-cue').click();
     await Promise.race([
       retryCssRequested,
@@ -1124,7 +1125,7 @@ export function createChamberLoadingSmokeSuites({
       htmlOverflow: document.documentElement.style.overflow
     }));
     assert(
-      cssAttemptCount === 2
+      cssAttemptCount === 3
         && afterCssRelease.stylesheetReady
         && afterCssRelease.bodyOverflow === 'hidden'
         && afterCssRelease.htmlOverflow === 'hidden',

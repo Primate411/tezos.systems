@@ -1,4 +1,6 @@
 // Browser workflows owned by maxis. Shared dependencies remain explicit.
+import { waitForSettledAnimations } from '../lib/smoke-animation-ready.mjs';
+
 export function createMaxisSmokeSuites({
   ARTIFACTS_DIR,
   SAMPLE_ADDRESS,
@@ -195,7 +197,7 @@ export function createMaxisSmokeSuites({
     const response = await page.goto(`${baseUrl}/maxis/`, { waitUntil: 'domcontentloaded' });
     assert(response?.ok(), `tezos maxis chamber: pretty route failed with HTTP ${response?.status()}`);
     await page.waitForFunction(() => window.location.pathname === '/maxis/' && window.location.hash === '', null, { timeout: 7000 });
-    await page.locator('#maxis-modal.active .maxis-experience').waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('#maxis-modal.active .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 15000 });
     assert(await page.locator('#chambers-grid').count() === 0, 'Maxis direct boot must not render hidden home launchers');
     await page.locator('#maxis-modal .chamber-close').click();
     await page.waitForFunction(() => document.documentElement.dataset.dashboardReady === 'true' && location.pathname === '/', null, { timeout: 30000 });
@@ -204,7 +206,7 @@ export function createMaxisSmokeSuites({
     await page.waitForURL(url => url.pathname === '/maxis/');
     await page.locator('#maxis-modal.active .maxis-content').waitFor({ state: 'visible', timeout: 15000 });
     await assertNormalizedChamberShell(page, '#maxis-modal.active', '.maxis-content', 'standard', 'tezos maxis chamber');
-    await page.locator('#maxis-modal .maxis-experience').waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('#maxis-modal .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 15000 });
 
     const desktopLauncher = await readMaxisLauncherGeometry(page);
     assert(
@@ -222,6 +224,8 @@ export function createMaxisSmokeSuites({
 
     await page.setViewportSize({ width: 900, height: 1000 });
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    // The card eases to its new height after a resize.
+    await waitForSettledAnimations(page, '#maxis-entry-card');
     const tabletLauncher = await readMaxisLauncherGeometry(page);
     assert(
       tabletLauncher.card
@@ -234,6 +238,8 @@ export function createMaxisSmokeSuites({
 
     await page.setViewportSize({ width: 430, height: 932 });
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    // The card eases to its new height after a resize.
+    await waitForSettledAnimations(page, '#maxis-entry-card');
     const widePhoneLauncher = await readMaxisLauncherGeometry(page);
     assert(
       widePhoneLauncher.identityCount === 10
@@ -767,6 +773,7 @@ export function createMaxisSmokeSuites({
 
     await page.locator('.maxis-season-orb').click();
     await page.waitForFunction(() => document.querySelector('.maxis-season-tray')?.classList.contains('is-open'));
+    await waitForSettledAnimations(page, '.maxis-season-menu');
     const mobileMenuState = await page.evaluate(() => {
       const menu = document.querySelector('.maxis-season-menu')?.getBoundingClientRect();
       const content = document.querySelector('.maxis-content');
@@ -823,14 +830,14 @@ export function createMaxisSmokeSuites({
     const maxisOpenButton = page.locator('#maxis-entry-card .chamber-expand-cue');
     await maxisOpenButton.focus();
     await page.keyboard.press('Enter');
-    await page.locator('#maxis-modal.active .maxis-experience').waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('#maxis-modal.active .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 15000 });
     await page.waitForTimeout(500);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#maxis-modal')?.classList.contains('active'));
     await page.waitForFunction(() => document.activeElement === document.querySelector('#maxis-entry-card .chamber-expand-cue'));
 
     await page.evaluate(() => window.openMaxisChamber());
-    await page.locator('#maxis-modal.active .maxis-experience').waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('#maxis-modal.active .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 15000 });
     await page.locator('[data-maxis-view="season"]').click();
     await page.locator(`[data-maxis-lane="${artifact.readyCategory}"]`).click();
     await page.locator('[data-maxis-board] .maxis-row-menu-toggle').first().click();
@@ -1081,7 +1088,7 @@ export function createMaxisSmokeSuites({
     attachIssueCollectors(identityPage, 'tezos maxis summary identity', issues);
     const identityResponse = await identityPage.goto(`${baseUrl}/maxis/`, { waitUntil: 'domcontentloaded' });
     assert(identityResponse?.ok(), `tezos maxis summary identity: pretty route failed with HTTP ${identityResponse?.status()}`);
-    await identityPage.locator('#maxis-modal.active .maxis-experience').waitFor({ state: 'visible', timeout: 15000 });
+    await identityPage.locator('#maxis-modal.active .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 15000 });
     assert(await identityPage.locator('#maxis-panel-maxis [data-maxis-overview-lane]').count() === artifact.ongoingCategories.length, 'tezos maxis summary identity: a broken season blanked the canonical Maxis room');
     await identityPage.locator('[data-maxis-view="season"]').click();
     await identityPage.waitForFunction(() => /Selected season is scoped unavailable/i.test(document.querySelector('#maxis-panel-season')?.textContent || ''), null, { timeout: 15000 });
@@ -1121,7 +1128,7 @@ export function createMaxisSmokeSuites({
     attachIssueCollectors(integrityPage, 'tezos maxis Passport integrity', issues);
     const integrityResponse = await integrityPage.goto(`${baseUrl}/maxis/`, { waitUntil: 'domcontentloaded' });
     assert(integrityResponse?.ok(), `tezos maxis Passport integrity: pretty route failed with HTTP ${integrityResponse?.status()}`);
-    await integrityPage.locator('#maxis-modal.active .maxis-experience').waitFor({ state: 'visible', timeout: 15000 });
+    await integrityPage.locator('#maxis-modal.active .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 15000 });
     await integrityPage.locator('[data-maxis-view="passport"]').click();
     await integrityPage.locator('.maxis-passport-input').fill(artifact.passportAddress);
     await integrityPage.locator('.maxis-passport-submit').click();
@@ -1498,7 +1505,7 @@ export function createMaxisSmokeSuites({
       })));
       assert(initial.launcherIdentities === 6, `TezosCRP ${label}: launcher must surface six leading recognition identities`);
       if (label === 'desktop') {
-        assert(initial.bottomRowHeights['maxis-entry-card'] >= 315 && initial.bottomRowHeights['maxis-entry-card'] <= 335, `TezosCRP desktop: categorized Maxis intrinsic height drifted ${JSON.stringify(initial.bottomRowHeights)}`);
+        assert(initial.bottomRowHeights['maxis-entry-card'] >= 355 && initial.bottomRowHeights['maxis-entry-card'] <= 365, `TezosCRP desktop: categorized Maxis intrinsic height drifted ${JSON.stringify(initial.bottomRowHeights)}`);
         assert(initial.bottomRowHeights['tezoscrp-entry-card'] >= 280 && initial.bottomRowHeights['tezoscrp-entry-card'] <= 520, `TezosCRP desktop: categorized TezosCRP intrinsic height drifted ${JSON.stringify(initial.bottomRowHeights)}`);
         assert(initial.bottomRowHeights['tezos-domains-entry-card'] >= 290 && initial.bottomRowHeights['tezos-domains-entry-card'] <= 500, `TezosCRP desktop: categorized Domains intrinsic height drifted ${JSON.stringify(initial.bottomRowHeights)}`);
         assert(Object.values(initial.bottomRowWidths).every((width) => width > 1200), `TezosCRP desktop: dense People launchers must own full rows ${JSON.stringify(initial.bottomRowWidths)}`);

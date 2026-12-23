@@ -423,7 +423,7 @@ export function createToolsSmokeSuites({
     await clickFeatureLauncher(page, '#whale-toggle');
     await page.locator('#whale-watch-modal.active #whale-watch-panel-overview').waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('#whale-watch-tab-live').click();
-    await page.locator('#whale-watch-live-tape .whale-watch-tape-row').first().waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('#whale-watch-live-tape .whale-watch-tape-row:not([aria-hidden])').first().waitFor({ state: 'visible', timeout: 10000 });
     assert((await page.locator('#whale-watch-live-tape').innerText()).includes('QA Baker'), 'feature workflows Whale Watch tape missing mocked sender');
     await page.locator('#whale-watch-tab-dormant').click();
     assert((await page.locator('#whale-watch-panel-dormant').innerText()).includes('Deep Vault'), 'feature workflows Whale Watch Deep Sleep missing shared dormant account');

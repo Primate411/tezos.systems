@@ -1,3 +1,6 @@
+import { pendingText } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/metals.mjs';
 import { setChamberReadingState, renderAgeingLabel, renderChamberStamp, renderChamberVerdict, renderChamberGuide, syncChamberReading } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 /**
@@ -11,7 +14,7 @@ import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js'
 
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { createChamberSnapshotCache } from '../core/chamber-snapshot-cache.js';
-import { chamberSkeleton, snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
+import { snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.mjs';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
@@ -683,10 +686,7 @@ function renderChamber(snapshot) {
 }
 
 function renderLoading(body) {
-    body.innerHTML = chamberSkeleton({
-        title: 'Precious Metals Chamber', titleId: 'metals-title',
-        sections: ["Eight-metal assay","Monthly market history","VNXAU evidence","Source proofbook"]
-    });
+    paintChamberFrame(body, framePlan, { view: currentView, label: 'Opening Precious Metals Chamber' });
 }
 
 function renderError(body, error) {
@@ -1067,7 +1067,7 @@ function ensureEntryCard() {
     card.id = 'metals-entry-card';
     card.className = 'stat-card chamber-entry-card chamber-entry-wide chamber-entry-live metals-entry-card';
     card.dataset.chamberEntrySize = 'wide';
-    card.innerHTML = `<button class="card-copy-link" type="button" data-copy-hash="#metals" aria-label="Copy Precious Metals Chamber direct link" title="Copy Precious Metals Chamber link">&#128279;</button><div class="card-inner"><div class="card-front chamber-entry-front metals-entry-front" id="metals-entry-front"><div class="metals-entry-copy" role="status" aria-live="polite"><div class="metals-entry-title-line"><h2 class="stat-label" id="metals-entry-title">Precious Metals</h2><span class="metals-entry-chip">8-metal assay</span></div><div class="stat-value metals-entry-value">Opening vault</div><div class="stat-description">Gold, silver, six PGMs, and VNXAU receipts</div></div><div class="metals-entry-art">${launcherPicture()}</div><div class="metals-entry-kpis"><span><small>Proofbook</small><strong>Verifying</strong></span></div></div></div>`;
+    card.innerHTML = `<button class="card-copy-link" type="button" data-copy-hash="#metals" aria-label="Copy Precious Metals Chamber direct link" title="Copy Precious Metals Chamber link">&#128279;</button><div class="card-inner"><div class="card-front chamber-entry-front metals-entry-front" id="metals-entry-front"><div class="metals-entry-copy" role="status" aria-live="polite"><div class="metals-entry-title-line"><h2 class="stat-label" id="metals-entry-title">Precious Metals</h2><span class="metals-entry-chip">8-metal assay</span></div><div class="stat-value metals-entry-value">${pendingText('$0,000.00')}</div><div class="metals-entry-delta">${pendingText('+0.00% Au indicative 24h')}</div><div class="stat-description">Gold, silver, six PGMs, and VNXAU receipts</div><div class="metals-entry-freshness">${pendingText('Gold clock · indicative gold quote · 00:00 UTC')}</div></div><div class="metals-entry-art">${launcherPicture()}</div><div class="metals-entry-kpis"><span><small>Current quotes</small><strong>${pendingText('0 / 8')}</strong></span><span><small>Silver</small><strong>${pendingText('$00.00')}</strong></span><span><small>VNXAU holder addresses</small><strong>${pendingText('000')}</strong></span></div><div class="metals-entry-chart"><span class="metals-entry-chart-clock">${pendingText('IMF completed month · Month 0000')}</span></div></div></div>`;
     grid.appendChild(card);
     return card;
 }

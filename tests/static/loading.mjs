@@ -756,7 +756,7 @@ export function createLoadingStaticChecks({
         assert(source.includes(contract), `${key}: missing first-paint contract ${contract}`);
       }
       if (key !== 'whale') {
-        assert(source.includes('chamberSkeleton(') && source.includes('pendingSnapshotRefresh'), `${key}: missing frames or queued receipt`);
+        assert(source.includes('paintChamberFrame(') && source.includes('pendingSnapshotRefresh'), `${key}: missing frames or queued receipt`);
         assert(source.includes('snapshotStatusMarkup(') && source.includes('syncSnapshotStatus(') && source.includes('assertSnapshotMatchesProjection('), `${key}: missing honest saved-state receipt`);
       }
     }
@@ -766,8 +766,43 @@ export function createLoadingStaticChecks({
       'sha256Text(record.text)', 'snapshot.generatedAt !== record.generatedAt']) assert(cache.includes(contract), `cache safety: ${contract}`);
     assert(!cache.includes('fetch(') && !cache.includes('localStorage'), 'saved snapshots must not intercept HTTP or exhaust localStorage');
     const styles = await fs.readFile(path.join(ROOT, 'css/loading.css'), 'utf8');
-    assert(styles.includes('.chamber-first-paint-grid') && styles.includes('grid-template-columns: minmax(0, 1fr)'), 'static loading frames must fit phones');
+    assert(styles.includes('.chamber-frame { position: relative;') && styles.includes('.chamber-frame-status {'), 'measured loading frames must keep their layout and announcement');
     pass('six Chambers separate requested first paint from gated polling and verify bounded saved receipts before quiet revalidation');
+  }
+
+  // A Chamber opens in the shape it finishes in. Every room is therefore either
+  // on this list with a measured plan, or below with its own in-place markup.
+  async function checkChamberFrameContracts() {
+    const { CHAMBER_FEATURES } = await import('../../js/core/chamber-features.mjs');
+    const { CHAMBER_PLANS } = await import('../../js/ui/chamber-plans/index.mjs');
+    const ownMarkup = { history: 'draws its fifteen charts empty', ctez: 'a retired archive with its own rows', my: 'personal tabs hold their own rows', chambers: 'the directory of launcher cards' };
+    const planned = new Set(Object.values(CHAMBER_PLANS).map(plan => plan.route));
+    for (const { standalone } of Object.values(CHAMBER_FEATURES)) {
+      if (standalone) assert(planned.has(standalone.route) || ownMarkup[standalone.route], `${standalone.route}: measure a first-paint plan (js/ui/chamber-plans/index.mjs)`);
+    }
+    const modules = (await fs.readdir(path.join(ROOT, 'js/features'))).filter(name => /\.m?js$/.test(name)).map(name => `js/features/${name}`);
+    const sources = await Promise.all([...modules, 'js/core/app.js'].map(name => fs.readFile(path.join(ROOT, name), 'utf8')));
+    const used = sources.join('\n');
+    const keys = Object.entries(CHAMBER_PLANS).flatMap(([key, spec]) => {
+      assert(used.includes(`ui/chamber-plans/${key}.mjs`), `${key}: its plan is measured but never painted`);
+      return [key, ...(spec.views || []).map(view => `${key}-${view}`)];
+    });
+    for (const key of keys) {
+      const { default: plan } = await import(`../../js/ui/chamber-plans/${key}.mjs`);
+      assert.deepEqual(plan?.views || [], CHAMBER_PLANS[key]?.views || [], `${key}: its views changed; run npm run refresh:chamber-plans -- ${key}`);
+      for (const width of [390, 820, 1440]) {
+        const layout = plan?.at?.[width];
+        assert(layout?.height > 100 && layout.boxes.split(';').length >= 5, `${key}: no usable ${width}px plan; run npm run refresh:chamber-plans -- ${key}`);
+      }
+      // Header words come from the measured page. One that names a number is a
+      // reading that will be wrong tomorrow, so it must be held as a bar.
+      for (const words of [...(plan.head?.strip || []), plan.head?.summary || '']) assert(typeof words === 'object' || !/\d/.test(words), `${key}: frame quotes a live value: ${words}`);
+    }
+    const app = await fs.readFile(path.join(ROOT, 'js/core/app.js'), 'utf8');
+    assert(app.includes('Promise.allSettled(Object.entries(config.styles'), 'launcher cards must wait for their own stylesheet before replacing a placeholder');
+    const refresh = await fs.readFile(path.join(ROOT, 'css/shell-extras.css'), 'utf8');
+    assert(refresh.includes('[data-quiet-refreshing="true"]:not(.modal-content)'), 'a quiet refresh must not restart the room entrance');
+    pass(`${keys.length} measured first-paint plans cover every Chamber that waits for data`);
   }
 
   async function checkChamberReadingContracts() {
@@ -782,5 +817,5 @@ export function createLoadingStaticChecks({
     pass('Chamber summaries, reference guides, visible-only clocks, and first-paint-only arrival helpers checked');
   }
 
-  return { checkInitialLoadMeasurementContracts, checkChamberEfficiencyContracts, checkLauncherProjectionContracts, checkChamberFirstPaintContracts, checkChamberReadingContracts };
+  return { checkInitialLoadMeasurementContracts, checkChamberEfficiencyContracts, checkLauncherProjectionContracts, checkChamberFirstPaintContracts, checkChamberFrameContracts, checkChamberReadingContracts };
 }

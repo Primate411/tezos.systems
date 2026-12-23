@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { frames, heldPage, rooms, settled } from './text-loading-smoke.mjs';
+
+// A room must open in the shape it will finish in: the title already at its
+// place, the first screen already filled, and nothing that later pushes it down.
+// Fixture amounts differ from live ones, so this never compares exact heights
+// further down the page.
+const readRoom = (page, room) => page.evaluate(({ overlayId, dialogSelector }) => {
+  const overlay = document.getElementById(overlayId);
+  const dialog = dialogSelector === ':scope' ? overlay : overlay.querySelector(dialogSelector);
+  const base = dialog.getBoundingClientRect();
+  const frame = overlay.querySelector('.chamber-frame');
+  const title = [...overlay.querySelectorAll('.chamber-title')].find(node => node.getClientRects().length);
+  const head = title?.getBoundingClientRect();
+  return {
+    framed: Boolean(frame),
+    boxes: frame ? frame.querySelectorAll('.chamber-frame-panel, .chamber-frame-media').length : 0,
+    text: overlay.querySelectorAll('[data-text-pending]').length,
+    height: Math.max(...[dialog, ...dialog.querySelectorAll('*')].filter(node => node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY)).map(node => node.scrollHeight), dialog.scrollHeight),
+    dialog: [base.left, base.top, base.width].map(Math.round),
+    top: head ? Math.round(head.top - base.top) : null,
+    titleText: title?.textContent.trim() || '',
+    overflow: document.documentElement.scrollWidth - innerWidth
+  };
+}, room);
+
+async function measureChamberGeometry(browser, baseUrl, support, route, width) {
+  const held = await heldPage(browser, baseUrl, support.installFeatureMocks, { width, reducedMotion: true });
+  const { page } = held;
+  try {
+    const room = rooms[route];
+    // The fixtures describe a ballot period; a returning reader already knows it.
+    if (route === 'chamber') await page.addInitScript(() => localStorage.setItem('tezos-systems-l1-stage', JSON.stringify(['exploration', '2100-01-01T00:00:00Z'])));
+    await page.goto(`${baseUrl}/${route}/`, { waitUntil: 'domcontentloaded' });
+    await page.locator(`#${room.overlayId} [data-text-pending]`).first().waitFor({ state: 'attached' });
+    await page.evaluate(() => document.fonts.ready);
+    await frames(page);
+    const before = await readRoom(page, room);
+    if (support.artifactsDir) {
+      await mkdir(support.artifactsDir, { recursive: true });
+      await page.screenshot({ path: path.join(support.artifactsDir, `geometry-${route}-${width}-loading.png`) });
+    }
+    held.release();
+    await page.waitForFunction(id => !document.querySelector(`#${id} .chamber-frame`), room.overlayId, { timeout: 30000 });
+    await settled(page, `#${room.overlayId}`);
+    await frames(page);
+    return { before, after: await readRoom(page, room) };
+  } finally { held.release(); await held.context.close(); }
+}
+// Rooms whose own markup is the placeholder: they fill in place without a frame.
+const SELF_FRAMED = new Set(['history']);
+// Personal and directory pages, and the retired ctez archive, are not rooms with
+// a measured plan; the text-loading suites cover their pending states.
+const NOT_ROOMS = new Set(['my', 'ctez', 'chambers']);
+
+function assertSteady({ before, after }, route, width) {
+  const label = `${route} ${width}px`;
+  if (!SELF_FRAMED.has(route)) assert.ok(before.framed, `${label}: the room must open on its measured frame`);
+  assert.ok(before.text >= 12, `${label}: only ${before.text} pending lines while loading`);
+  assert.deepEqual(before.dialog, after.dialog, `${label}: the room itself moved or resized when data arrived`);
+  assert.equal(before.titleText, after.titleText, `${label}: the title changed when data arrived`);
+  assert.ok(Math.abs(after.top - before.top) <= 2, `${label}: the title moved ${after.top - before.top}px when data arrived`);
+  const screen = Math.min(after.height, 1000);
+  assert.ok(before.height >= screen * .95, `${label}: the loading room fills ${before.height}px of a ${screen}px first screen`);
+  for (const [stage, state] of [['loading', before], ['finished', after]]) assert.ok(state.overflow <= 0, `${label}: ${stage} room is ${state.overflow}px too wide`);
+}
+
+// A link to one view must not open in the shape of another.
+const LINKED_VIEWS = ['capital/?view=markets', 'minerals/?view=supply', 'metals/?view=vnxau', 'uranium/?view=onchain', 'maxis/?view=season', 'tezoscrp/?view=categories', 'leaderboard/?view=signals', 'funding/?view=campaigns', 'whales/?view=dormant'];
+
+async function assertLinkedView(browser, baseUrl, support, link) {
+  const held = await heldPage(browser, baseUrl, support.installFeatureMocks, { width: 390, reducedMotion: true });
+  const [route, view] = link.split('/?view='), { page } = held;
+  try {
+    await page.goto(`${baseUrl}/${link}`, { waitUntil: 'domcontentloaded' });
+    await page.locator(`[data-chamber-frame="${route}-${view}"] .chamber-frame-panel`).nth(3).waitFor({ timeout: 15000 })
+      .catch(async error => { throw new Error(`${link}: opened as "${await page.locator('[data-chamber-frame]').first().getAttribute('data-chamber-frame').catch(() => 'no frame')}"`, { cause: error }); });
+    held.release();
+    await page.waitForFunction(id => !document.querySelector(`#${id} .chamber-frame`), rooms[route].overlayId, { timeout: 30000 });
+  } finally { held.release(); await held.context.close(); }
+}
+
+// With every source refusing, the wait must end in words rather than bars.
+async function assertRoomGivesUp(browser, baseUrl, support, route) {
+  const held = await heldPage(browser, baseUrl, support.installFeatureMocks, { width: 390, reducedMotion: true, fail: true });
+  const { page } = held, root = `#${rooms[route].overlayId}`;
+  try {
+    held.release();
+    await page.goto(`${baseUrl}/${route}/`, { waitUntil: 'domcontentloaded' });
+    await page.locator(root).waitFor();
+    await frames(page);
+    await settled(page, root).catch(error => { throw new Error(`${route}: still waiting after every source failed. ${error.message}`, { cause: error }); });
+  } finally { await held.context.close(); }
+}
+
+// Every height a launcher card is ever drawn at: static placeholder, waiting for
+// data, finished. One card, one height.
+const watchCards = () => {
+  const seen = window.__launcherHeights = {};
+  const sample = () => {
+    for (const card of document.querySelectorAll('#chambers-grid .chamber-entry-card')) {
+      const height = Math.round(card.getBoundingClientRect().height), key = card.dataset.chamberEntryId || card.id;
+      if (height && (seen[key] ??= []).at(-1) !== height) seen[key].push(height);
+    }
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+};
+
+// Outlined tiles in each card, so six can never arrive where one was waiting.
+// Fewer is a real reading: a quiet vote or a short list needs less room.
+const countTiles = () => Object.fromEntries([...document.querySelectorAll('#chambers-grid .chamber-entry-card')].filter(card => card.getClientRects().length).map(card => [
+  card.dataset.chamberEntryId || card.id,
+  [...card.querySelectorAll('.card-front *')].filter(node => {
+    if (node.closest('.chamber-entry-footer, svg, .lb-entry-switcher-strip, [data-text-pending]')) return false;
+    const { width, height } = node.getBoundingClientRect(), style = getComputedStyle(node);
+    return width >= 36 && height >= 22 && ['Top', 'Right', 'Bottom', 'Left'].every(side => parseFloat(style[`border${side}Width`]) > 0 && style[`border${side}Style`] !== 'none');
+  }).length,
+]));
+
+async function assertSteadyLaunchers(browser, baseUrl, support, width, theme, { fail = false } = {}) {
+  const held = await heldPage(browser, baseUrl, support.installFeatureMocks, { width, reducedMotion: true, theme, fail });
+  const { page } = held;
+  try {
+    await page.addInitScript(watchCards);
+    await page.goto(`${baseUrl}/chambers/`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#chambers-grid .chamber-category-toggle').first().waitFor();
+    for (const toggle of await page.locator('#chambers-grid .chamber-category-toggle').all()) {
+      if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+      // A card is replaced as it opens, so walk the topic by position.
+      await page.evaluate(async () => {
+        const cards = () => [...document.querySelectorAll('#chambers-grid .chamber-entry-card')].filter(card => card.getClientRects().length);
+        const waiting = card => card.matches('[data-chamber-skeleton]:not([data-chamber-entry-id="history"])');
+        for (let pass = 0; pass < 100 && (!pass || cards().some(waiting)); pass += 1) {
+          for (let index = 0; index < cards().length; index += 1) {
+            if (pass && !waiting(cards()[index])) continue;
+            cards()[index].scrollIntoView({ block: 'center' });
+            await new Promise(resolve => setTimeout(resolve, 60));
+          }
+        }
+      });
+    }
+    // The History card needs no data on this page: its first paint is final.
+    await page.waitForFunction(() => !document.querySelector('#chambers-grid [data-chamber-skeleton]:not([data-chamber-entry-id="history"])'), null, { timeout: 30000 });
+    const waitingTiles = await page.evaluate(countTiles);
+    held.release();
+    // Some previews are read only while their card is on screen.
+    await page.waitForFunction(() => {
+      const waiting = [...document.querySelectorAll('#chambers-grid [data-text-pending="true"]')].find(node => node.getClientRects().length);
+      waiting?.closest('.chamber-entry-card').scrollIntoView({ block: 'center' });
+      return !waiting;
+    }, null, { timeout: 30000, polling: 120 }).catch(() => settled(page, '#chambers-grid'));
+    await frames(page);
+    // A refused source must end the wait; an error may take less room.
+    if (fail) return;
+    const tiles = await page.evaluate(countTiles);
+    const appeared = Object.entries(tiles).filter(([key, count]) => count - waitingTiles[key] > 1).map(([key, count]) => `${key} ${waitingTiles[key]} > ${count}`);
+    assert.deepEqual(appeared, [], `${theme} ${width}px launcher cards gained tiles when their data arrived`);
+    const heights = Object.entries(await page.evaluate(() => window.__launcherHeights));
+    assert.ok(heights.length >= 18, `${width}px: only ${heights.length} launcher cards were measured`);
+    const moved = heights.filter(([, values]) => Math.max(...values) - Math.min(...values) > 2).map(([key, values]) => `${key} ${values.join(' > ')}px`);
+    assert.deepEqual(moved, [], `${theme} ${width}px launcher cards changed height; raise --chamber-entry-reserved-height in css/shell-extras.css`);
+  } catch (error) {
+    const waiting = await page.locator('#chambers-grid [data-chamber-skeleton]:not([data-chamber-entry-id="history"])').evaluateAll(cards => cards.map(card => card.dataset.chamberEntryId || card.id)).catch(() => []);
+    throw waiting.length ? new Error(`${width}px launchers never opened: ${waiting}. ${error.message}`, { cause: error }) : error;
+  } finally { held.release(); await held.context.close(); }
+}
+
+export async function smokeChamberGeometry(browser, baseUrl, support) {
+  const failures = [];
+  const attempt = async work => { try { await work(); } catch (error) { failures.push(error.message); } };
+  for (const width of [1440, 390]) {
+    const queue = Object.keys(rooms).filter(route => !NOT_ROOMS.has(route));
+    await Promise.all(Array.from({ length: 3 }, async () => {
+      for (let route; (route = queue.shift());) await attempt(async () => assertSteady(await measureChamberGeometry(browser, baseUrl, support, route, width), route, width));
+    }));
+  }
+  const links = [...LINKED_VIEWS];
+  await Promise.all(Array.from({ length: 3 }, async () => { for (let link; (link = links.shift());) await attempt(() => assertLinkedView(browser, baseUrl, support, link)); }));
+  const refused = Object.keys(rooms).filter(route => !NOT_ROOMS.has(route));
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let route; (route = refused.shift());) await attempt(() => assertRoomGivesUp(browser, baseUrl, support, route)); }));
+  // Light, HEN and monospaced themes each change how a card wraps or is padded.
+  await Promise.all([[1440, 'matrix'], [390, 'clean'], [390, 'hen'], [390, 'matrix']].map(([width, theme]) => attempt(() => assertSteadyLaunchers(browser, baseUrl, support, width, theme))));
+  await attempt(() => assertSteadyLaunchers(browser, baseUrl, support, 1440, 'matrix', { fail: true }));
+  assert.deepEqual(failures, [], failures.join('\n'));
+}

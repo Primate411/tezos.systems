@@ -1,3 +1,6 @@
+import { pendingText } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/ecosystem.mjs';
 import { setChamberReadingState, renderAgeingLabel, renderChamberVerdict, syncChamberReading } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 /**
@@ -10,7 +13,7 @@ import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js'
 
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { createChamberSnapshotCache } from '../core/chamber-snapshot-cache.js';
-import { chamberSkeleton, snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
+import { snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.mjs';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
@@ -730,10 +733,7 @@ function renderChamber(snapshot) {
 }
 
 function renderLoading(body) {
-    body.innerHTML = chamberSkeleton({
-        title: 'Ecosystem Activity', titleId: 'ecosystem-title',
-        sections: ["Completed-week activity","Reviewed app ranking","Wallet history","Methodology + coverage"]
-    });
+    paintChamberFrame(body, framePlan, { label: 'Opening Ecosystem Activity' });
 }
 
 function renderError(body, error) {
@@ -1151,8 +1151,13 @@ function ensureEntryCard() {
         <button class="card-copy-link" type="button" data-copy-hash="#ecosystem" aria-label="Copy Ecosystem Activity direct link" title="Copy Ecosystem Activity link">&#128279;</button>
         <div class="card-inner">
             <div class="card-front chamber-entry-front ecosystem-entry-front" id="ecosystem-entry-front">
-                <div class="ecosystem-entry-heading"><div class="ecosystem-entry-title-line"><h2 class="stat-label" id="ecosystem-entry-title">Ecosystem Activity</h2><span>Weekly</span></div><p><span data-text-pending="true">Loading the completed-week app ranking</span></p></div>
-                <div class="ecosystem-entry-kpis ecosystem-entry-grid"><div class="ecosystem-entry-tile ecosystem-entry-summary"><small>Generated ledger</small><strong class="ecosystem-entry-value" data-text-pending="true">Loading</strong><em>first-party JSON</em></div></div>
+                <div class="ecosystem-entry-heading"><div class="ecosystem-entry-title-line"><h2 class="stat-label" id="ecosystem-entry-title">Ecosystem Activity</h2><span>Weekly</span></div><p>All active addresses plus the reviewed-dapp subset · completed Monday-to-Monday UTC week</p></div>
+                <div class="ecosystem-entry-kpis ecosystem-entry-grid" aria-busy="true">
+                    ${`<div class="ecosystem-entry-tile ecosystem-entry-leader"><small>${pendingText('#1 app · NFT · Tezos L1')}</small><strong>${pendingText('App name')}</strong><em>${pendingText('000 active wallets')}</em></div>`.repeat(3)}
+                    <div class="ecosystem-entry-tile ecosystem-entry-summary ecosystem-entry-completed ecosystem-entry-network"><small>All active · ${pendingText('Dec 00, 0000')}</small><strong class="ecosystem-entry-value">${pendingText('0,000')}</strong><em>${pendingText('0,000 L1 · 0,000 Etherlink')}</em><div class="ecosystem-entry-chart"><div class="ecosystem-entry-empty">${pendingText('Weekly history')}</div><span>Network-wide weekly history</span></div></div>
+                    <div class="ecosystem-entry-tile ecosystem-entry-summary"><small>Tracked-dapp activity</small><strong>${pendingText('0,000')}</strong><em>${pendingText('00 apps · 00 L1 / 0 L2')}</em></div>
+                    <div class="ecosystem-entry-tile ecosystem-entry-summary is-partial"><small>All active · partial</small><strong>${pendingText('0,000')}</strong><em>${pendingText('0,000 L1 · 0,000 Etherlink')}</em></div>
+                </div>
             </div>
         </div>
     `;

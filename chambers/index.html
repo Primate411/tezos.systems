@@ -51,10 +51,10 @@
     <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#45E0C8">
     <link rel="manifest" href="/site.webmanifest">
 
-    <link rel="stylesheet" href="/css/styles.min.css?v=723">
-    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=723">
-    <link rel="stylesheet" href="/css/loading.min.css?v=723">
-    <link rel="stylesheet" href="/css/site-map.min.css?v=723">
+    <link rel="stylesheet" href="/css/styles.min.css?v=724">
+    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=724">
+    <link rel="stylesheet" href="/css/loading.min.css?v=724">
+    <link rel="stylesheet" href="/css/site-map.min.css?v=724">
     <link id="hen-shared-css" rel="stylesheet" href="/css/hen-mode.min.css?v=100">
 
     <!-- Modulepreload critical JS for parallel fetch -->
@@ -133,7 +133,7 @@
     </style>
 </head>
 <body>
-    <script src="/js/core/theme-preload.js?v=723"></script>
+    <script src="/js/core/theme-preload.js?v=724"></script>
     <div id="standalone-chamber-shell">
         <a class="skip-link" href="#main-content">Skip to main content</a>
         <main id="main-content" class="chamber-loading" aria-live="polite">
@@ -175,6 +175,11 @@
                     </button>
                 </div>
             </div>
+            <div class="directory-search">
+            <input type="search" aria-label="Search rooms" placeholder="Search rooms by name or question">
+            <div class="directory-topics" aria-label="Jump to a topic"><span data-chamber-verdict="chambers" data-state="guide">7 topics · 22 of 22 rooms shown</span><button type="button">Ecosystem</button><button type="button">Network</button><button type="button">Capital</button><button type="button">Bakers</button><button type="button">Governance</button><button type="button">People & Accounts</button><button type="button">History</button></div>
+            <div class="directory-matches" aria-live="polite"></div>
+        </div>
 
             <div class="stats-grid chambers-paired-grid" id="chambers-grid">
                 <section class="chamber-card-pair chamber-category" data-chamber-category="ecosystem" data-chamber-shell="1" data-chamber-expanded="true">
@@ -204,15 +209,21 @@
                             <h2 class="stat-label">Network Health</h2>
                             <div class="network-health-main">
                                 <div class="stat-value network-health-score" id="network-health-front">
-                                    <span class="loading loading-skeleton">Preheating the oven</span>
+                                    <span data-text-pending="true">00.00%</span>
                                 </div>
-                                <span class="network-health-status loading" id="network-health-status">Loading</span>
+                                <span class="network-health-status" id="network-health-status"><span data-text-pending="true">Peak</span></span>
                             </div>
                             <div class="network-health-blocks" id="network-health-blocks" aria-label="Last 5 block attestation power">
-                                <span class="loading loading-skeleton">Preheating the oven</span>
+                                <div class="network-health-block" aria-hidden="true"><span class="network-health-block-bar"><span></span></span><span class="network-health-block-level"><span data-text-pending="true">#000</span></span></div>
+                                <div class="network-health-block" aria-hidden="true"><span class="network-health-block-bar"><span></span></span><span class="network-health-block-level"><span data-text-pending="true">#000</span></span></div>
+                                <div class="network-health-block" aria-hidden="true"><span class="network-health-block-bar"><span></span></span><span class="network-health-block-level"><span data-text-pending="true">#000</span></span></div>
+                                <div class="network-health-block" aria-hidden="true"><span class="network-health-block-bar"><span></span></span><span class="network-health-block-level"><span data-text-pending="true">#000</span></span></div>
+                                <div class="network-health-block" aria-hidden="true"><span class="network-health-block-bar"><span></span></span><span class="network-health-block-level"><span data-text-pending="true">#000</span></span></div>
                             </div>
                             <div class="network-health-periods" id="network-health-periods" aria-label="Network health over time windows">
-                                <span class="loading loading-skeleton">Preheating the oven</span>
+                                <div class="network-health-period"><span class="network-health-period-label">24H</span><span class="network-health-period-value"><span data-text-pending="true">00.0%</span></span></div>
+                                <div class="network-health-period"><span class="network-health-period-label">7D</span><span class="network-health-period-value"><span data-text-pending="true">00.0%</span></span></div>
+                                <div class="network-health-period"><span class="network-health-period-label">31D</span><span class="network-health-period-value"><span data-text-pending="true">00.0%</span></span></div>
                             </div>
                         </div>
                         <div class="card-back" aria-hidden="true">
@@ -264,7 +275,8 @@
                             </div>
                             <div class="sparkline-container"><canvas id="tz4-sparkline" class="sparkline-chart"></canvas><span class="trend-arrow" id="tz4-trend"></span></div>
                             <div class="tz4-entry-preview" id="tz4-entry-preview" aria-live="polite">
-                                <div class="tz4-entry-preview-empty">Counting fresh tz4 switchovers</div>
+                                <div class="tz4-entry-preview-section"><div class="tz4-entry-preview-title"><span>Latest switches</span><strong data-text-pending="true">0</strong></div><div class="tz4-entry-preview-row"><span class="tz4-entry-baker-name" data-text-pending="true">tz1abc...defg</span><span data-text-pending="true">0d ago - cycle 0,000</span></div><div class="tz4-entry-preview-row"><span class="tz4-entry-baker-name" data-text-pending="true">tz1abc...defg</span><span data-text-pending="true">0d ago - cycle 0,000</span></div><div class="tz4-entry-preview-row"><span class="tz4-entry-baker-name" data-text-pending="true">tz1abc...defg</span><span data-text-pending="true">0d ago - cycle 0,000</span></div></div>
+                                <div class="tz4-entry-preview-section pending"><div class="tz4-entry-preview-title"><span>Pending</span><strong data-text-pending="true">0</strong></div><div class="tz4-entry-preview-empty" data-text-pending="true">0 activations waiting</div></div>
                             </div>
                         </div>
                         <div class="card-back" aria-hidden="true">
@@ -404,6 +416,6 @@
 <button id="customize-home-btn" class="glass-button customize-home-trigger" aria-label="Customize home layout" title="Choose which home blocks are shown">
                             <span aria-hidden="true">☷</span> <span class="dropdown-label">Customize home</span><span class="home-layout-count" data-home-layout-count>6 shown</span>
                         </button>
-    <script type="module" src="/js/core/standalone-chamber.js?v=723" data-dashboard-src="/js/core/app.js?v=723"></script>
+    <script type="module" src="/js/core/standalone-chamber.js?v=724" data-dashboard-src="/js/core/app.js?v=724"></script>
 </body>
 </html>

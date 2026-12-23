@@ -238,6 +238,24 @@ export function createStakingSmokeSuites({
       if (new URL(route.request().url()).searchParams.get('limit') === '10000') await held;
       await route.fallback();
     });
+    // If that quick read fails, its two cards keep their place until the scan fills them.
+    const throttled = await context.newPage();
+    let latestFailed = 0;
+    await throttled.route('**/operations/staking?**', async route => {
+      if (new URL(route.request().url()).searchParams.get('limit') === '10000') { await held; return route.fallback(); }
+      latestFailed += 1;
+      return route.fulfill({ status: 429, body: '' });
+    });
+    await throttled.goto(`${baseUrl}/stake/`, { waitUntil: 'domcontentloaded' });
+    const latestCards = throttled.locator('#staking-latest .staking-latest-card');
+    await latestCards.nth(1).waitFor({ timeout: 15000 });
+    while (!latestFailed) await throttled.waitForTimeout(50);
+    await throttled.waitForTimeout(500);
+    const kept = await throttled.locator('#staking-latest').evaluate(grid => ({
+      cards: grid.querySelectorAll('.staking-latest-card').length, waiting: grid.querySelectorAll('[data-text-pending]').length, text: grid.innerText.slice(0, 120)
+    }));
+    assert(kept.cards === 2 && kept.waiting > 0, `${label}: a failed quick read collapsed the two latest-move cards ${JSON.stringify(kept)}`);
+    await throttled.close();
     const prettyResponse = await page.goto(`${baseUrl}/stake/`, { waitUntil: 'domcontentloaded' });
     assert(prettyResponse?.ok(), `${label}: /stake/ failed with HTTP ${prettyResponse?.status()}`);
     await page.locator('#staking-chamber-modal.active').waitFor({ state: 'visible', timeout: 15000 });

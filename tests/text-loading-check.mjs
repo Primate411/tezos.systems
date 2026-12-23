@@ -27,7 +27,7 @@ for (const suite of ['chambers', 'my-tezos', 'widgets', 'tools', 'secondary']) a
 assert.match(browser, /assert\.rejects/, 'a broken visual must fail even with a loading marker');
 assert.match(browser, /getComputedStyle/, 'browser coverage must inspect rendered indicators');
 assert.match(browser, /setTimeout|waitForFunction/, 'completion is observed in the browser');
-assert.match(browser, /do not replace the themed loader/, 'existing chamber text effects remain protected');
+assert.match(browser, /\.chamber-frame \[data-text-pending\]/, 'every room with a measured plan shows its finished lines while loading');
 assert.match(await read('js/core/hen-init.js'), /script\.type = 'module'/, 'HEN loads the shared text module through its real launcher');
 assert.match(await read('hen/index.html'), /css\/loading\.min\.css/, 'standalone HEN includes the opaque text styling');
-console.log('ok - text-loading coverage classifies every chamber, preserves themed effects, and requires rendered pending/completion checks');
+console.log('ok - text-loading coverage classifies every chamber and requires rendered pending/completion checks');

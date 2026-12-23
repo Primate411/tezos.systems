@@ -2517,11 +2517,21 @@ corruption, or expiry falls back to the normal fetch path. No live API response
 is stored here, and the service worker still fails closed for generated receipts.
 An explicitly requested first render may finish while hidden; subsequent polling
 and rendering remain visibility-gated, coalesce in flight, and quietly apply a
-verified queued response on return. Five large rooms show static section frames
-while cold. Whale Watch's generated archive does not wait for its separate live
+verified queued response on return. Whale Watch's generated archive does not wait for its separate live
 lanes. The `chamber-first-paint` smoke covers all six at desktop and phone widths;
 `tests/chamber-snapshot-cache-check.mjs` covers corrupt, mismatched, expired,
 oversized, denied, and blocked cache reads.
+
+Every room opens in the shape it will finish in. `js/ui/chamber-frame.js` paints
+measured panels, tiles and text lines from `js/ui/chamber-plans/<room>.mjs` until
+the data arrives; a view a link can open (`?view=`) has its own plan, fetched only
+when it is wanted. After changing a room's layout, measure it again with
+`npm run refresh:chamber-plans -- <room>`. The command reads live sources, keeps
+the existing plan when one refuses to answer, and needs `--accept-shorter` before
+it records a much shorter room. Launcher cards draw their own finished tiles with
+`pendingText()` and hold the heights reserved in `css/shell-extras.css`. The
+`chamber-geometry` smoke fails when a panel, header, card height or card tile
+count changes as data arrives.
 
 Capital, Critical Minerals, Ecosystem Activity, and Maxis Passport shards use
 independent versioned transports under `data/transports/v1/data/`. Decoding

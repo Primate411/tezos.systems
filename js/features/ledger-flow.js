@@ -1,4 +1,7 @@
-import { loadingRows } from '../ui/text-loading.js';
+import { pendingText } from '../ui/text-loading.js';
+import { chamberFrame } from '../ui/chamber-frame.js';
+import summaryPlan from '../ui/chamber-plans/ledger-summary.mjs';
+import resultsPlan from '../ui/chamber-plans/ledger-results.mjs';
 import { renderChamberVerdict, renderChamberGuide, renderChamberStamp, settleChamberArrival } from '../ui/chamber-reading.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
@@ -80,6 +83,7 @@ let activeWindow = loadStoredWindow();
 let thresholdIndex = loadStoredThresholdIndex();
 let activeTarget = '';
 let activeLabel = '';
+const EXAMPLE_REASON = 'Example account selected from the sender of Whale Watch’s largest archived 24-hour transfer.';
 let activeData = null;
 let renderSeq = 0;
 let activeLoad = null;
@@ -1057,6 +1061,44 @@ function renderEmptyState(container, valueOverride = '') {
     wireLedgerFlowControls(container);
 }
 
+function renderPendingAccount(container, target = '') {
+    const framed = Boolean(container.querySelector('[data-chamber-frame]'));
+    const reason = !target ? EXAMPLE_REASON : initialSelection?.target === target ? initialSelection.reason : '';
+    const markup = `
+        <div class="chamber-header lb-header ledger-flow-header">
+            <div class="chamber-title-row">
+                <h2 class="chamber-title" id="ledger-flow-title">Ledger Flow</h2>
+                <span class="chamber-badge current">Reading</span>
+            </div>
+            <div class="chamber-proposal-info">${target ? `${escapeHtml(target)} · ` : ''}<span data-text-pending="true">${target ? '' : 'tz1000000000000000000000000000000000 · '}${escapeHtml(shortAddress('tz1000000000000000000000000000000000'))}</span></div>
+        </div>
+        <section class="lb-explainer ledger-flow-explainer">
+            ${renderControls(null, target)}
+            ${reason ? `<p class="ledger-flow-filter-note">${escapeHtml(reason)}</p>` : ''}
+            ${renderChamberVerdict({ key: 'ledger-flow', state: 'partial', pending: true, sentence: 'This account received and sent the tez counted in the window selected above.', note: 'This account map is a bounded sample; its flows must not be read as the complete history of the account or as proof of common ownership.', receipts: [['Inbound', '000K ꜩ'], ['Outbound', '000K ꜩ']] })}
+            ${renderChamberGuide('ledger-flow')}
+            <div id="ledger-flow-summary">${chamberFrame(summaryPlan, { label: 'Reading transfers' })}</div>
+        </section>
+        <div id="ledger-flow-results">${chamberFrame(resultsPlan, { label: 'Mapping counterparties' })}</div>
+        <div class="chamber-footer">
+            <span>Source: TzKT transactions</span>
+            <span class="chamber-footer-sep">·</span>
+            <span class="chamber-reading-clock" data-text-pending="true">Fetched <time>under 1m ago</time></span>
+            <span class="chamber-footer-sep">·</span>
+            <span class="chamber-reading-clock" data-text-pending="true">Last matching transfer <time>00h ago</time></span>
+            <span class="chamber-footer-sep">·</span>
+            <span data-text-pending="true">TzKT operations</span>
+            <span class="chamber-footer-sep">·</span>
+            <a class="panel-direct-link" href="/ledger-flow/" aria-label="Direct link to Ledger Flow">Direct: /ledger-flow/</a>
+        </div>
+    `;
+    container.dataset.chamberFramed = '';
+    // Naming the account keeps the frame and whatever is being typed above it.
+    if (framed) { quietlySyncHtml(container, markup); return; }
+    container.innerHTML = markup;
+    wireLedgerFlowControls(container);
+}
+
 function applyLedgerBodyMarkup(container, markup, options = {}) {
     const content = container.closest('.ledger-flow-content');
     if (options.quiet && content) {
@@ -1111,10 +1153,10 @@ function renderLedgerFlow(data, options = {}) {
             ${initialSelection?.target === model.address ? `<p class="ledger-flow-filter-note">${escapeHtml(initialSelection.reason)}</p>` : ''}
             ${renderChamberVerdict({ key: 'ledger-flow', state: model.coverage?.mode === 'sample' ? 'partial' : 'observed', sentence: `${identity} received ${formatCompactXTZ(model.totals.received)} and sent ${formatCompactXTZ(model.totals.sent)} in the ${windowLabel} ${model.coverage?.mode === 'sample' ? 'sample' : 'window'} (minimum ${THRESHOLDS[thresholdIndex].label}).`, note: model.coverage?.mode === 'sample' ? 'This account map is a bounded sample; its flows must not be read as complete account history.' : 'These are gross transfers in the selected window; counterparties do not establish common ownership.', receipts: [['Received', formatCompactXTZ(model.totals.received)], ['Sent', formatCompactXTZ(model.totals.sent)]] })}
             ${renderChamberGuide('ledger-flow')}
-            ${renderCoverage(model)}
-            ${renderStats(model)}
-
+            <div id="ledger-flow-summary">${renderCoverage(model)}
+            ${renderStats(model)}</div>
         </section>
+        <div id="ledger-flow-results">
         <section class="lb-panel ledger-flow-panel ledger-flow-map-panel chamber-anim-fade" style="animation-delay:70ms">
             <div class="lb-panel-title">Transfer Map</div>
             ${renderDiagram(model)}
@@ -1138,6 +1180,7 @@ function renderLedgerFlow(data, options = {}) {
                 <div class="lb-panel-title">Selected Path</div>
                 <div id="ledger-flow-detail-panel" aria-live="polite">${edgeDetail(firstDetail, model)}</div>
             </section>
+        </div>
         </div>
         <div class="chamber-footer chamber-anim-fade" style="animation-delay:220ms">
             <span>Source: TzKT transactions</span>
@@ -1335,7 +1378,9 @@ function setLoadStatus(message = '', tone = '') {
 function renderLoading(label = 'Opening Ledger Flow...', requestedTarget = '') {
     const body = document.querySelector('#ledger-flow-modal .ledger-flow-body');
     if (!body) return;
-    if (!body.querySelector('#ledger-flow-search-form')) renderEmptyState(body, requestedTarget);
+    // The controls stay usable while the account's finished layout is framed below them.
+    if (!activeData && requestedTarget) renderPendingAccount(body, requestedTarget);
+    else if (!body.querySelector('#ledger-flow-search-form')) renderEmptyState(body, requestedTarget);
     quietlyMutate(body.closest('.ledger-flow-content') || body, () => {
         const input = body.querySelector('#ledger-flow-input');
         if (input && requestedTarget && input.value !== requestedTarget) input.value = requestedTarget;
@@ -1346,14 +1391,14 @@ function renderLoading(label = 'Opening Ledger Flow...', requestedTarget = '') {
         });
     });
     setLoadStatus(label, 'loading');
-    const empty = body.querySelector('.ledger-flow-empty-panel');
-    if (empty) empty.innerHTML = loadingRows(label);
 }
 
 function renderError(message, detail = '') {
     const body = document.querySelector('#ledger-flow-modal .ledger-flow-body');
     if (!body) return;
-    if (!body.querySelector('#ledger-flow-search-form')) renderEmptyState(body);
+    if (!body.querySelector('#ledger-flow-search-form') || body.querySelector('[data-chamber-frame]')) {
+        renderEmptyState(body, body.querySelector('#ledger-flow-input')?.value || '');
+    }
     setLoadStatus(`${message}${detail ? ` — ${detail}` : ''}`, 'error');
     const empty = body.querySelector('.ledger-flow-empty-panel');
     if (empty) quietlySyncHtml(empty, `<strong>${escapeHtml(message)}</strong><span>${escapeHtml(detail || 'Try another account or retry this read.')}</span>`);
@@ -1656,11 +1701,12 @@ export async function openLedgerFlowChamber(target = '', { isCurrent = () => tru
         reason: readStorage(LAST_TARGET_KEY) ? 'Last account mapped on this device.' : 'Your saved My Tezos address.'
     };
     if (!nextTarget) {
-        renderLedgerFlow(null);
+        const body = overlay.querySelector('.ledger-flow-body');
+        if (!body.querySelector('#ledger-flow-search-form')) renderPendingAccount(body);
         const seed = await loadWhaleSeed();
         if (openGeneration !== chamberOpenGeneration || !overlay.classList.contains('active')) return;
         nextTarget = seed?.target || '';
-        initialSelection = { target: nextTarget, reason: 'Example account selected from the sender of Whale Watch’s largest archived 24-hour transfer.' };
+        initialSelection = { target: nextTarget, reason: EXAMPLE_REASON };
     }
     if (nextTarget) {
         await loadLedgerFlow(nextTarget);
@@ -1738,8 +1784,21 @@ function entryEntityMarkup(entity) {
     `;
 }
 
-function entryHeroMarkup(projection) {
+// The shared archive is one request; until it answers every slot is on its way.
+const entryWaiting = (projection, state) => !projection?.metrics && state?.phase !== 'unavailable';
+
+function entryHeroMarkup(projection, waiting) {
     const hero = projection?.hero;
+    if (!hero && waiting) {
+        const node = `<span class="ledger-flow-entry-path-node"><strong>${pendingText('tz1abc…defg')}</strong><small>${pendingText('Unaliased address')}</small></span>`;
+        return `
+            <div class="ledger-flow-entry-hero" aria-busy="true">
+                <span class="ledger-flow-entry-kicker">Largest loaded 24h move</span>
+                <span class="ledger-flow-entry-path">${node}<span class="ledger-flow-entry-path-edge"><i aria-hidden="true"></i><strong>${pendingText('000.0K XTZ')}</strong><small>${pendingText('0h ago')}</small></span>${node}</span>
+                <small class="ledger-flow-entry-path-caption">${pendingText('tz1abc…defg → tz1abc…defg · open the sender map')}</small>
+            </div>
+        `;
+    }
     if (!hero) {
         return `
             <div class="ledger-flow-entry-hero is-fallback" aria-label="Ledger Flow archive preview awaiting shared data">
@@ -1782,8 +1841,11 @@ function entryResumeMarkup(projection) {
     `;
 }
 
-function entryStoryMarkup(projection) {
+function entryStoryMarkup(projection, waiting) {
     const stories = projection?.stories?.slice(0, 2) || [];
+    if (!stories.length && waiting) {
+        return `<div class="ledger-flow-entry-stories" aria-busy="true">${`<div><span>Explore loaded path</span><strong>${pendingText('tz1abc…defg')}</strong><small>${pendingText('000.0K XTZ · 0h ago')}</small></div>`.repeat(2)}</div>`;
+    }
     if (!stories.length) return '';
     return `
         <div class="ledger-flow-entry-stories" aria-label="Loaded Whale Watch paths to explore">
@@ -1801,7 +1863,7 @@ function entryStoryMarkup(projection) {
     `;
 }
 
-function entryMetricsMarkup(projection) {
+function entryMetricsMarkup(projection, waiting) {
     const metrics = projection?.metrics;
     const values = metrics ? [
         ['24h moves', formatCount(metrics.operationCount), `≥${formatCount(metrics.minimumXtz)} XTZ`],
@@ -1819,8 +1881,8 @@ function entryMetricsMarkup(projection) {
             ${values.map(([label, value, detail], index) => `
                 <div class="chamber-entry-metric" data-ledger-flow-metric="${index}">
                     <span>${escapeHtml(label)}</span>
-                    <strong>${escapeHtml(value)}</strong>
-                    <small>${escapeHtml(detail)}</small>
+                    <strong>${waiting ? pendingText('00,000') : escapeHtml(value)}</strong>
+                    <small>${waiting ? pendingText('distinct addresses') : escapeHtml(detail)}</small>
                 </div>
             `).join('')}
         </div>
@@ -1828,6 +1890,7 @@ function entryMetricsMarkup(projection) {
 }
 
 function ledgerFlowEntryLiveMarkup(projection, state) {
+    const waiting = entryWaiting(projection, state);
     const archiveState = projection?.metrics
         ? state?.refreshFailed ? 'Last-good archive retained' : 'Complete generated archive'
         : state?.phase === 'unavailable' ? 'Shared archive unavailable' : 'Awaiting shared archive';
@@ -1836,15 +1899,15 @@ function ledgerFlowEntryLiveMarkup(projection, state) {
             <div class="ledger-flow-entry-copy">
                 <div class="chamber-entry-icon">Follow the tez</div>
                 <p class="stat-description">Bounded account paths, complete counterparty discovery, and receipt-backed first-value context.</p>
-                <span class="ledger-flow-entry-state">${escapeHtml(archiveState)}</span>
+                <span class="ledger-flow-entry-state">${waiting ? pendingText('Reading the shared archive') : escapeHtml(archiveState)}</span>
             </div>
-            ${entryHeroMarkup(projection)}
+            ${entryHeroMarkup(projection, waiting)}
             <div class="ledger-flow-entry-actions${projection?.resume ? '' : ' is-resume-empty'}">
                 ${entryResumeMarkup(projection)}
-                ${entryStoryMarkup(projection)}
+                ${entryStoryMarkup(projection, waiting)}
             </div>
         </div>
-        ${entryMetricsMarkup(projection)}
+        ${entryMetricsMarkup(projection, waiting)}
     `;
 }
 

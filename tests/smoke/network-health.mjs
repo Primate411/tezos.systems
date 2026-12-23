@@ -55,7 +55,8 @@ export function createNetworkHealthSmokeSuites({
     attachIssueCollectors(page, 'network health interactive priority', issues);
     const response = await page.goto(`${baseUrl}/#health`, { waitUntil: 'domcontentloaded' });
     assert(response?.ok(), `network health interactive priority: dashboard failed with HTTP ${response?.status()}`);
-    await page.locator('#network-health-modal.active .health-content .health-header .chamber-title')
+    // The frame shows this title at once, so wait for the room behind it.
+    await page.locator('#network-health-modal.active .health-body[data-health-rendered="true"] .health-header .chamber-title')
       .waitFor({ state: 'visible', timeout: 10000 });
     const state = await page.evaluate(() => ({
       completed: window.__healthPriorityBacklogCompleted,

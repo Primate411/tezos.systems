@@ -1,4 +1,6 @@
-import { loadingRows } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/tezoscrp.mjs';
+import { loadingRows, pendingText } from '../ui/text-loading.js';
 import { renderChamberStamp, renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 /**
@@ -177,6 +179,22 @@ async function readArchive(summary) {
     return archive;
 }
 
+const ENTRY_PENDING = `
+    <div class="tezoscrp-entry-main">
+        <span class="tezoscrp-entry-label">✦ Official community recognition</span>
+        <h2 class="stat-label chamber-entry-title" id="tezoscrp-entry-title">TezosCRP Recognition Hall</h2>
+        <p>Every official Tezos Commons category recognition, organized around community identities rather than wallets.</p>
+        <div class="tezoscrp-entry-identity-strip">${`<span><b>·</b><span><strong>${pendingText('Community name')}</strong><small>${pendingText('00 awards · 00 months')}</small></span></span>`.repeat(6)}</div>
+        <div class="tezoscrp-entry-meta"><span><strong>${pendingText('0,000')}</strong> awards</span><span><strong>${pendingText('000')}</strong> identities</span><span><strong>${pendingText('00')}</strong> monthly rounds</span></div>
+    </div>
+    <aside class="tezoscrp-entry-pulse">
+        <span class="tezoscrp-entry-label">◉ Latest official round</span>
+        <strong>${pendingText('November 0000')}</strong>
+        <p>The newest source-receipted monthly chapter in the Recognition Hall.</p>
+        <div class="tezoscrp-entry-pulse-line"><span>Recognitions</span><strong>${pendingText('00')}</strong></div><div class="tezoscrp-entry-pulse-line"><span>Community identities</span><strong>${pendingText('00')}</strong></div><div class="tezoscrp-entry-pulse-line"><span>Year record</span><strong>${pendingText('0-way tie · 00 each')}</strong></div>
+        <div class="tezoscrp-entry-icons">${'<i data-text-pending="true"></i>'.repeat(9)}</div>
+    </aside>`;
+
 function renderEntryCard(summary) {
     const card = document.getElementById('tezoscrp-entry-card');
     if (!card) return;
@@ -251,7 +269,7 @@ function ensureEntryCard() {
         card.innerHTML = `
             <button class="card-copy-link" type="button" data-copy-hash="#tezoscrp" aria-label="Copy TezosCRP Chamber direct link" title="Copy TezosCRP Chamber link">🔗</button>
             <div class="card-inner">
-                <div class="card-front tezoscrp-entry-front"><h2 class="stat-label" id="tezoscrp-entry-title">TezosCRP Recognition Hall</h2><div class="tezoscrp-entry-loading">${loadingRows("Reading the official monthly archive")}</div></div>
+                <div class="card-front tezoscrp-entry-front">${ENTRY_PENDING}</div>
                 <div class="card-back" aria-hidden="true"><h2 class="stat-label">TezosCRP</h2><div class="stat-value">Community recognition</div><p class="stat-description">Official category awards, months, and source receipts.</p></div>
             </div>
         `;
@@ -774,14 +792,7 @@ function wireTabs() {
 function renderLoading() {
     const body = document.querySelector('#tezoscrp-modal .tezoscrp-body');
     if (!body) return;
-    body.innerHTML = `
-        <div class="chamber-loading" aria-live="polite">
-            <h1 id="tezoscrp-title" class="tezoscrp-visually-hidden">TezosCRP Recognition Hall</h1>
-            <div class="chamber-loading-text">Opening the recognition archive…</div>
-            <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-            <div class="chamber-loading-subtext">2,000+ official award receipts · loaded only when requested</div>
-        </div>
-    `;
+    paintChamberFrame(body, framePlan, { view: state.view, label: 'Opening TezosCRP Recognition Hall' });
 }
 
 function renderError(error) {

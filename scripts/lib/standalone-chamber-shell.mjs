@@ -1,3 +1,5 @@
+import { renderDirectorySearch } from './chamber-catalog.mjs';
+
 // Standalone rooms keep route metadata and shared styles, not the dashboard body or
 // its preload graph. The canonical index remains the deferred dashboard source.
 function extractElement(html, id, attribute = 'id') {
@@ -36,6 +38,11 @@ export function renderStandaloneChamberShell(html, route, featureId = route.slug
         const slot = stat === 'network-health' ? 'health' : 'tz4';
         fragment = fragment.replace(new RegExp(`<div[^>]+data-chamber-slot="${slot}"[^>]*></div>`), extractElement(html, stat, 'data-stat'));
       }
+    }
+    // Part of the page, not a later insertion: it sits above every room card.
+    if (id === 'chambers-section') {
+      const header = extractElement(fragment, 'section-header feature-section-header', 'class');
+      fragment = fragment.replace(header, () => `${header}\n            ${renderDirectorySearch()}`);
     }
     return id === 'my-tezos-btn' ? `<div data-standalone-control hidden>${fragment}</div>` : fragment;
   }).join('\n');

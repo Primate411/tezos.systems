@@ -373,6 +373,7 @@ async function main() {
   await checkInitialLoadMeasurementContracts();
   await checkChamberEfficiencyContracts();
   await checkChamberFirstPaintContracts();
+  await checkChamberFrameContracts();
   await checkChamberReadingContracts();
   await checkLauncherProjectionContracts();
   await checkHistoricalPagination();
@@ -509,7 +510,7 @@ const { checkCacheBustAlignment, checkCsp, checkSelectorContracts, checkWidgetRu
   walk
 });
 
-const { checkInitialLoadMeasurementContracts, checkChamberEfficiencyContracts, checkLauncherProjectionContracts, checkChamberFirstPaintContracts, checkChamberReadingContracts } = createLoadingStaticChecks({
+const { checkInitialLoadMeasurementContracts, checkChamberEfficiencyContracts, checkLauncherProjectionContracts, checkChamberFirstPaintContracts, checkChamberFrameContracts, checkChamberReadingContracts } = createLoadingStaticChecks({
   CHAMBER_FEATURES,
   CHAMBER_ROUTES,
   ROOT,

@@ -123,6 +123,7 @@ export function createPublicRoutesSmokeSuites({
       await page.goto(baseUrl + '/' + slug + '/');
       const title = page.locator(slug === 'anthology' ? '.protocol-anthology-cover-actions a' : '.chamber-house-header .chamber-title').first();
       await title.waitFor({ state: 'visible' });
+      await page.waitForFunction(() => !document.querySelector('.chamber-frame'));
       const result = await title.evaluate(async node => {
         await document.fonts.ready;
         if (node.matches('a')) {

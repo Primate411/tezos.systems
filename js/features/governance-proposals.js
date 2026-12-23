@@ -81,7 +81,11 @@ function chamberSeats(total, groups) {
 
 function renderTurnout({ period, candidates }, bakers) {
     const total = period.totalBakers;
-    if (!bakers || !Number.isInteger(total) || total < 1) return `<div class="pr-pending">Baker turnout ${bakers ? 'unavailable' : 'pending'}</div>`;
+    if (!Number.isInteger(total) || total < 1) return `<div class="pr-pending">Baker turnout ${bakers ? 'unavailable' : 'pending'}</div>`;
+    // Every seat is known before the votes are: draw them unclaimed, then colour them.
+    const pending = !bakers;
+    const value = count => pending ? '<span data-text-pending="true">00</span>' : count;
+    bakers ||= [];
     const groups = candidates.map(p => ({
         label: p.name + (candidates.length > 1 ? ' only' : ''), color: p.color,
         count: bakers.filter(b => b.supports.size === 1 && b.supports.has(p.hash)).length
@@ -92,9 +96,9 @@ function renderTurnout({ period, candidates }, bakers) {
     groups.push({ label: 'No upvote', color: 'none', count: total - bakers.length });
     const seats = chamberSeats(total, groups);
     return `<div class="pr-seats">${seats}
-            <div><strong>${bakers.length}</strong>of ${total}</div>
+            <div><strong>${value(bakers.length)}</strong>of ${total}</div>
         </div>
-        <ul>${groups.map(g => `<li data-color="${g.color}"><span>${esc(g.label)}</span><strong>${g.count}</strong></li>`).join('')}</ul>
+        <ul>${groups.map(g => `<li data-color="${g.color}"><span>${esc(g.label)}</span><strong>${value(g.count)}</strong></li>`).join('')}</ul>
         <p>${seats ? 'One dot per eligible baker. ' : ''}Bakers can back multiple proposals. Voting power decides the lead.</p>`;
 }
 
@@ -117,7 +121,7 @@ function renderLatest(candidates, row) {
         .map(p => `<b data-color="${p.color}">${esc(p.name)}</b>`).join(' + ');
     return `<button type="button" id="proposal-jump" aria-controls="proposal-supporters">
         <span class="pr-latest-label">Latest upvote ${row ? voteTime(row.timestamp) : ''}</span>
-        <span class="pr-latest-vote">${row ? `${esc(bakerName(row))} → ${choices}` : 'Checking baker records…'}</span>
+        <span class="pr-latest-vote">${row ? `${esc(bakerName(row))} → ${choices}` : '<span data-text-pending="true">Checking baker records…</span>'}</span>
         <span class="pr-jump-label">Votes ↓</span>
     </button>`;
 }
@@ -141,15 +145,17 @@ function renderRoll(candidates, actions, { query, filter, expanded }) {
         const matched = (!filter || row.proposals.includes(filter)) && matchesTextQuery(query, bakerName(row), row.address);
         if (matched) count++;
         return bakerRow(row, candidates, !matched || (!expanded && count > PREVIEW_ROWS));
-    }).join('') || '';
+    }).join('') ?? Array.from({ length: PREVIEW_ROWS }, () => `<li class="proposal-baker" aria-hidden="true">
+        <a class="pr-baker"><span data-text-pending="true">Baker name</span></a><span class="pr-choices"><a><span data-text-pending="true">Proposal ↗</span></a></span>
+        <time><span data-text-pending="true">Dec 01, 00:00:00 UTC</span></time><span class="pr-weight"><span data-text-pending="true">0.0M</span></span></li>`).join('');
     const showAll = count > PREVIEW_ROWS;
     return `<div class="pr-roll-tools">
             <span>Newest first · ${actions ? `${expanded ? count : Math.min(count, PREVIEW_ROWS)} of ${count}` : 'Checking…'}</span>
-            <button type="button" id="proposal-expand" aria-controls="proposal-roll" aria-expanded="${expanded}"${showAll ? '' : ' hidden'}>${expanded ? 'Show fewer' : `Show all ${count}`}</button>
+            <button type="button" id="proposal-expand" aria-controls="proposal-roll" aria-expanded="${expanded}"${!actions ? ' disabled style="visibility:hidden"' : showAll ? '' : ' hidden'}>${expanded ? 'Show fewer' : `Show all ${count}`}</button>
         </div>
         <div class="pr-fields pr-kicker"><span>Baker</span><span>Upvotes · TzKT</span><span>Voted</span><span>Voting power</span></div>
         <ul id="proposal-roll" aria-label="Upvote operations, newest first">${rows}</ul>
-        <p class="pr-empty">${actions ? 'No matching upvotes' : 'Waiting for baker records from TzKT.'}</p>`;
+        <p class="pr-empty">${actions ? 'No matching upvotes' : ''}</p>`;
 }
 
 function renderSupporters({ candidates }, actions, state) {

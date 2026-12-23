@@ -1,4 +1,6 @@
-import { loadingText, loadingRows } from '../ui/text-loading.js';
+import { paintChamberFrame } from '../ui/chamber-frame.js';
+import framePlan from '../ui/chamber-plans/maxis.mjs';
+import { loadingText, loadingRows, pendingText } from '../ui/text-loading.js';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
@@ -3414,7 +3416,7 @@ function renderEntryContents(legacy, manifest, summary) {
         ? (hasSeasonIdentity ? season?.displayLabel || `${season?.protocol || 'Tezos'} Season` : 'Season sheet unavailable')
         : hasSeasonIdentity
             ? season?.displayLabel || `${season?.protocol || 'Tezos'} Season`
-            : 'Loading the Maxis season index';
+            : 'Protocol season';
     const boundaryCopy = seasonError && !hasSeasonIdentity
         ? 'Unavailable'
         : hasSeasonIdentity
@@ -3450,7 +3452,8 @@ function renderEntryContents(legacy, manifest, summary) {
     ].map((category) => ({ category, leader: leaderForCategory(seasonData || {}, category) }))
         .filter(({ leader }) => leader?.address)
         .slice(0, 4);
-    const identityCards = identities.map((category) => {
+    const waiting = !legacy && !seasonError;
+    const identityCards = waiting ? `<span><b class="maxis-entry-identity-mark" aria-hidden="true">•</b><span class="maxis-entry-identity-copy"><span class="maxis-entry-identity-name">${pendingText('Collector')}</span><strong class="maxis-entry-identity-leader">${pendingText('tz1abc…defg')}</strong><small>${pendingText('all time')}</small></span></span>`.repeat(10) : identities.map((category) => {
         const leader = leaderForCategory(legacyData, category);
         const name = leaderName(leader);
         const clock = windowLabel(leader?.windowKind || leader?.window);
@@ -3473,9 +3476,9 @@ function renderEntryContents(legacy, manifest, summary) {
                 <div class="maxis-entry-season-title" id="maxis-entry-title">Tezos Maxis</div>
                 <p>Live, rolling, and all-time Tezos records for creators, builders, L1/L2 voters, stakers, transactors, and cross-lane Unicorns.</p>
                 <div class="maxis-entry-season-meta">
-                    <span><strong>${escapeHtml(String(identities.length || '—'))}</strong> identities</span>
-                    <span><strong>${escapeHtml(String(ongoingWallets || '—'))}</strong> ranked wallets</span>
-                    <span><strong>${escapeHtml(leaderName(ongoingUnicorn))}</strong> Tezos Unicorn</span>
+                    <span><strong>${waiting ? pendingText('00') : escapeHtml(String(identities.length || '—'))}</strong> identities</span>
+                    <span><strong>${waiting ? pendingText('00') : escapeHtml(String(ongoingWallets || '—'))}</strong> ranked wallets</span>
+                    <span><strong>${waiting ? pendingText('Name') : escapeHtml(leaderName(ongoingUnicorn))}</strong> Tezos Unicorn</span>
                 </div>
                 <div class="maxis-entry-identity-strip" aria-label="Current Tezos Maxi crown holders">
                     ${identityCards}
@@ -3497,7 +3500,7 @@ function renderEntryContents(legacy, manifest, summary) {
                             </span>
                         `).join('')}
                     </div>
-                ` : ''}
+                ` : seasonPending ? `<div class="maxis-entry-season-crowns">${`<span><small>${pendingText('Staking')}</small><strong>${pendingText('tz1abc…defg')}</strong></span>`.repeat(4)}</div>` : ''}
             </aside>
         </div>
     `;
@@ -3541,7 +3544,7 @@ function ensureEntryCard() {
         card.innerHTML = `
             <button class="card-copy-link" type="button" data-copy-hash="#maxis" aria-label="Copy Tezos Maxis direct link" title="Copy Tezos Maxis link">🔗</button>
             <div class="card-inner">
-                <div class="card-front maxis-entry-front"><h2 class="stat-label" id="maxis-entry-title">Tezos Maxis</h2><div class="maxis-entry-loading">${loadingRows("Opening the identity boards")}</div></div>
+                <div class="card-front maxis-entry-front">${renderEntryContents(null, null, null)}</div>
                 <div class="card-back" aria-hidden="true"><h2 class="stat-label">Tezos Maxis</h2><div class="stat-value">Maxis identities</div><p class="stat-description">Every identity keeps its honest clock.</p></div>
             </div>
         `;
@@ -3699,7 +3702,7 @@ async function pollMaxis({ isCurrent }) {
     const body = document.querySelector('#maxis-modal .maxis-body');
     const html = renderChamberExperience();
     if (html !== lastExperience) {
-        const recovering = !body.querySelector('.maxis-experience');
+        const recovering = !body.querySelector('.maxis-experience[data-maxis-current-view]');
         quietlySyncHtml(body, html);
         lastExperience = html;
         if (recovering) wireExperience(body);
@@ -3719,14 +3722,7 @@ async function refreshChamber({ force = false } = {}) {
     lastExperience = '';
     requestSerial += 1;
     const refreshSerial = ++summaryRequestSerial;
-    body.innerHTML = `
-        <div class="chamber-loading" aria-live="polite">
-            <h2 id="maxis-title" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">Tezos Maxis</h2>
-            <div class="chamber-loading-text">Opening Tezos Maxis…</div>
-            <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-            <div class="chamber-loading-subtext">Ongoing identities first, then the current protocol season.</div>
-        </div>
-    `;
+    paintChamberFrame(body, framePlan, { view: readRouteState().view || chamberState.view, label: 'Opening Tezos Maxis' });
     if (force) {
         archiveRequestSerial += 1;
         lastLegacyBase = null;

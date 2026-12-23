@@ -20,6 +20,7 @@ import {
     findSiteMapEntry,
     navigateSiteMapEntry,
     parseMyTezosPathRoute,
+    renderDirectorySearch,
     siteMapCanonicalRoute
 } from './site-map.js';
 import { renderSiteHandoff } from './site-handoff.js';
@@ -1832,8 +1833,13 @@ function loadChamberFeature(entryId, { initialize = true } = {}) {
         _chamberModulePromises.set(entryId, promise);
     }
 
-    return promise.then((module) => {
-        if (!initialize || !config.init || _initializedChamberModules.has(entryId)) return module;
+    if (!initialize || !config.init) return promise;
+    // A card built before its styles paints unstyled and shoves the page. Its
+    // placeholder waits; a failed stylesheet must not keep the room closed.
+    const styled = Promise.allSettled(Object.entries(config.styles || {})
+        .map(([id, name]) => ensureChamberStylesheet(id, versionedAsset(`/css/${name}.min.css`))));
+    return Promise.all([promise, styled]).then(([module]) => {
+        if (_initializedChamberModules.has(entryId)) return module;
         _initializedChamberModules.add(entryId);
         try {
             initStaticChamberEntry(entryId, () => module[config.init]?.());
@@ -6458,9 +6464,16 @@ async function refreshAnthology({ isCurrent }) {
     }
 }
 
+let anthologyFrame = () => '';
+
 async function ensureProtocolAnthologyCss() {
     try {
-        await ensureChamberStylesheet('protocol-anthology-css', versionedAsset('/css/protocol-anthology.min.css'));
+        const [frame, plan] = await Promise.all([
+            import('../ui/chamber-frame.js'),
+            import('../ui/chamber-plans/anthology.mjs'),
+            ensureChamberStylesheet('protocol-anthology-css', versionedAsset('/css/protocol-anthology.min.css'))
+        ]);
+        anthologyFrame = () => frame.chamberFrame(plan.default, { label: 'Reading the protocol archive' });
         return true;
     } catch (error) {
         console.warn('Protocol Anthology styles unavailable; open again to retry:', error);
@@ -6480,10 +6493,6 @@ function ensureProtocolHistoryChamberModal() {
         <div class="modal-content modal-large chamber-content protocol-history-content" role="dialog" aria-modal="true" aria-labelledby="protocol-history-chamber-title" tabindex="-1">
             <button class="modal-close chamber-close" type="button" aria-label="Close Protocol History Chamber" style="z-index:3">&times;</button>
             <div class="chamber-body protocol-history-body">
-                <div class="chamber-loading">
-                    <div class="chamber-loading-text">Preheating Protocol History</div>
-                    <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-                </div>
             </div>
         </div>
     `;
@@ -6515,7 +6524,7 @@ function renderProtocolHistoryChamberShell(overlay) {
                 <button class="protocol-history-chamber-link" type="button" data-copy-hash="#protocol-history">Copy anthology link</button>
             </div>
             <div class="protocol-history-anthology-host" id="protocol-history-anthology-board">
-                <div class="protocol-anthology-loading"><span data-text-pending="true">Reading the protocol archive...</span></div>
+                ${anthologyFrame()}
             </div>
         </div>
         <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="anthology-record"><summary>About the adopted amendment record</summary>            ${renderChamberVerdict({ key: 'anthology', state: 'archive', sentence: 'Each adopted protocol chapter keeps its governance arguments and historical outcome; it is not a current vote.', receipts: [['Record', 'Adopted amendments'], ['Context', 'Sources and debate by chapter']] })}</details>
@@ -6661,21 +6670,26 @@ async function openProtocolHistoryChamber({ isCurrent = () => true } = {}) {
     try {
         const protocols = await fetchProtocols();
         if (!isOpen() || !isCurrent()) return;
+        if (!protocols.length) throw new Error('No protocol archive returned');
         saveProtocols(protocols);
         renderProtocolTimeline(protocols);
         stopAnthologyPolling = poll(false);
         await initProtocolShare();
     } catch (error) {
         console.warn('Failed to open Protocol History Chamber:', error);
-        const timelineEl = document.getElementById('upgrade-timeline');
-        if (timelineEl) {
-            timelineEl.innerHTML = `
-                <div class="chamber-error">
-                    <h3>Protocol timeline unavailable</h3>
-                    <p>Cached protocol data was empty and the live fetch failed. Try again after the network settles.</p>
-                </div>
-            `;
+        if (!isOpen() || !isCurrent()) return;
+        const markup = `
+            <div class="chamber-error">
+                <h3>Protocol archive unavailable</h3>
+                <p>The protocol list could not be read, and none is saved in this browser.</p>
+                <button class="chamber-retry-btn" type="button" data-anthology-retry>Retry</button>
+            </div>
+        `;
+        for (const id of ['protocol-history-anthology-board', 'upgrade-timeline']) {
+            const host = document.getElementById(id);
+            if (host) host.innerHTML = markup;
         }
+        overlay.querySelectorAll('[data-anthology-retry]').forEach(button => button.addEventListener('click', () => openProtocolHistoryChamber({ isCurrent })));
     }
 }
 
@@ -6799,14 +6813,11 @@ export async function openStandaloneDirectory({ isCurrent = () => true } = {}) {
     main.removeAttribute('aria-live');
     main.replaceChildren(navigation, section);
     section.classList.add('active');
-    if (!section.querySelector('.directory-search')) {
-        const search = document.createElement('div');
-        search.className = 'directory-search';
-        search.innerHTML = `
-            <input type="search" aria-label="Search rooms" placeholder="Search rooms by name or question">
-            <div class="directory-topics" aria-label="Jump to a topic"></div>
-            <div class="directory-matches" aria-live="polite"></div>`;
-        section.querySelector('.section-header').after(search);
+    if (!section.dataset.directoryReady) {
+        section.dataset.directoryReady = '';
+        // The static page ships this block so the directory below never moves.
+        if (!section.querySelector('.directory-search')) section.querySelector('.section-header').insertAdjacentHTML('afterend', renderDirectorySearch());
+        const search = section.querySelector('.directory-search');
         const input = search.querySelector('input');
         const matches = search.querySelector('.directory-matches');
         const topics = search.querySelector('.directory-topics');
@@ -6830,7 +6841,8 @@ export async function openStandaloneDirectory({ isCurrent = () => true } = {}) {
             count.dataset.state = 'guide';
             const total = CHAMBER_CATEGORY_META.reduce((n, topic) => n + topic.entryIds.length, 0);
             count.textContent = `${shown.length} topics · ${rooms.length} of ${total} rooms shown`;
-            topics.replaceChildren(count);
+            const next = document.createDocumentFragment();
+            next.append(count);
             for (const topic of shown) {
                 const jump = document.createElement('button');
                 jump.type = 'button';
@@ -6842,8 +6854,9 @@ export async function openStandaloneDirectory({ isCurrent = () => true } = {}) {
                     category.querySelector('.chamber-category-toggle').focus({ preventScroll: true });
                     category.scrollIntoView({ block: 'start' });
                 });
-                topics.append(jump);
+                next.append(jump);
             }
+            topics.replaceChildren(next);
         };
         updateTopics();
         window.addEventListener('tezos:explore-layout-sync', updateTopics);
@@ -6857,10 +6870,6 @@ export async function openStandaloneDirectory({ isCurrent = () => true } = {}) {
     const healthCard = section.querySelector('[data-stat="network-health"]');
     if (healthCard) {
         healthCard.dataset.chamberEntryId = 'health';
-        healthCard.querySelector('#network-health-front').textContent = 'Live consensus';
-        healthCard.querySelector('#network-health-status').textContent = 'Open for current receipts';
-        healthCard.querySelector('#network-health-blocks').replaceChildren();
-        healthCard.querySelectorAll('.loading').forEach(node => node.classList.remove('loading', 'loading-skeleton'));
     }
     const historyCard = section.querySelector('#cycle-history-entry-card');
     historyCard?.removeAttribute('aria-busy');

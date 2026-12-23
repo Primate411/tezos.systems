@@ -957,7 +957,6 @@
 .maxis-entry-lane { color: var(--text-tertiary); font-size: 0.46rem; font-weight: 850; letter-spacing: 0.07em; text-transform: uppercase; }
 .maxis-entry-leader strong { color: var(--text-primary); font-size: 0.65rem; line-height: 1.08; }
 .maxis-entry-leader > small { color: color-mix(in srgb, var(--maxis-gold) 58%, var(--text-tertiary)); font-family: var(--font-data, "JetBrains Mono"), monospace; font-size: 0.49rem; line-height: 1.08; }
-.maxis-entry-loading { color: var(--text-secondary); font-family: var(--font-data, "JetBrains Mono"), monospace; font-size: 0.72rem; }
 
 @media (min-width: 1180px) {
     #chambers-grid .maxis-entry-card.chamber-entry-wide {
@@ -1039,7 +1038,7 @@
 
     #chambers-grid #maxis-entry-card.maxis-entry-card.chamber-entry-wide {
         height: auto !important;
-        min-height: 0 !important;
+        min-height: var(--chamber-entry-reserved-height) !important;
     }
     #chambers-grid #maxis-entry-card.maxis-entry-card.chamber-entry-wide .card-inner,
     #chambers-grid #maxis-entry-card.maxis-entry-card.chamber-entry-wide .card-front {
@@ -2485,6 +2484,7 @@ button.maxis-crown-card { width: 100%; font: inherit; text-align: left; cursor: 
         height: auto !important;
         min-height: 0 !important;
     }
+    #chambers-grid #maxis-entry-card.maxis-entry-card.chamber-entry-wide { min-height: var(--chamber-entry-reserved-height) !important; }
     .maxis-entry-season-front { grid-template-columns: 1fr; gap: 0.6rem; }
     .maxis-entry-maxis-front { gap: 0.35rem; }
     .maxis-entry-maxis-copy > p { display: none; }
@@ -2506,6 +2506,7 @@ button.maxis-crown-card { width: 100%; font: inherit; text-align: left; cursor: 
         height: auto !important;
         min-height: 360px !important;
     }
+    #chambers-grid #maxis-entry-card.maxis-entry-card.chamber-entry-wide { min-height: var(--chamber-entry-reserved-height) !important; }
     #chambers-grid #maxis-entry-card.maxis-entry-card.chamber-entry-wide > .card-inner > .maxis-entry-front {
         padding-bottom: 3.5rem !important;
     }

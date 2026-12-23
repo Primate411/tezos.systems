@@ -214,15 +214,6 @@
     text-align: center;
 }
 
-.staking-entry-skeleton {
-    min-height: 50px;
-    border: 1px solid color-mix(in srgb, var(--glass-border) 60%, transparent);
-    border-radius: 7px;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.055), transparent);
-    background-size: 220% 100%;
-    animation: stakingSkeleton 1.35s ease-in-out infinite;
-}
-
 .staking-entry-card .chamber-entry-footer .chamber-entry-freshness {
     max-width: calc(100% - 3rem);
     overflow: hidden;
@@ -261,6 +252,8 @@
 .staking-chamber-content > .chamber-close {
     z-index: 20;
 }
+
+.staking-tape { min-width: 0; display: grid; gap: 1rem; }
 
 .staking-chamber-body {
     display: grid;
@@ -827,6 +820,7 @@
 }
 
 .staking-account-links > button,
+.staking-account-links > [data-text-pending],
 .staking-account-links > a,
 .staking-baker-links > a {
     min-width: 0;
@@ -1307,7 +1301,6 @@
     text-transform: uppercase;
 }
 
-.staking-room-loading,
 .staking-room-error {
     min-height: 260px;
     display: flex;
@@ -1322,39 +1315,6 @@
     text-align: center;
 }
 
-/* Dots share one row; the status line and tape skeleton span the panel. */
-.staking-room-loading {
-    flex-flow: row wrap;
-    align-content: center;
-    column-gap: 0.2rem;
-    border-style: solid;
-    border-color: rgba(var(--staking-accent-rgb), 0.14);
-    background: linear-gradient(180deg, rgba(var(--staking-accent-rgb), 0.045), transparent 70%);
-}
-
-.staking-room-loading > :not(span) {
-    flex: 0 0 100%;
-}
-
-.staking-room-loading > .text-loading-rows {
-    flex-basis: min(100%, 720px);
-    margin-top: 0.4rem;
-}
-
-.staking-room-loading > span {
-    width: 0.55rem;
-    height: 0.55rem;
-    display: inline-block;
-    margin: 0 0.1rem;
-    border-radius: 50%;
-    background: var(--staking-accent);
-    animation: stakingLoad 1.2s ease-in-out infinite;
-}
-
-.staking-room-loading > span:nth-child(2) { animation-delay: 0.13s; }
-.staking-room-loading > span:nth-child(3) { animation-delay: 0.26s; }
-
-.staking-room-loading p,
 .staking-room-error p {
     max-width: 36rem;
     margin: 0;
@@ -1387,11 +1347,6 @@
 
 .staking-chamber-overlay .is-positive { color: var(--staking-accent) !important; }
 .staking-chamber-overlay .is-negative { color: var(--staking-unstake) !important; }
-
-@keyframes stakingLoad {
-    0%, 100% { opacity: 0.3; transform: translateY(0); }
-    50% { opacity: 1; transform: translateY(-4px); }
-}
 
 @media (max-width: 840px) {
     .staking-table-head,
@@ -1686,11 +1641,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .staking-entry-skeleton,
-    .staking-room-loading > span {
-        animation: none;
-    }
-
     .staking-entry-move {
         transition: none;
     }
