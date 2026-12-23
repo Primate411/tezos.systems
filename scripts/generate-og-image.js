@@ -109,6 +109,25 @@ function deltaHtml(value) {
     return `<span class="stat-delta ${tone}"><strong>${label}</strong><small>30D</small></span>`;
 }
 
+/**
+ * TzKT leaves a newly activated protocol without an alias, so fall back to the
+ * curated history by exact hash. Never publish a placeholder: an unnamed
+ * protocol fails the run and the last-good image stays in place.
+ */
+function resolveProtocolName(protocol, curated = readCuratedProtocols()) {
+    const alias = String(protocol?.extras?.alias || '').trim();
+    if (alias) return alias;
+    const hash = String(protocol?.hash || '');
+    // Older curated entries keep only the eight-character hash prefix.
+    const entry = curated.find(item => item.hash?.length >= 8 && hash.startsWith(item.hash));
+    if (!entry?.name) throw new Error(`No name for current protocol ${hash || '(missing hash)'}; add it to data/protocol-data.json`);
+    return entry.name;
+}
+
+function readCuratedProtocols() {
+    return JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'data/protocol-data.json'), 'utf8')).protocols;
+}
+
 async function fetchStats() {
     const [statsResp, protocolResp, history] = await Promise.all([
         fetchChecked('https://api.tzkt.io/v1/statistics/current'),
@@ -117,7 +136,7 @@ async function fetchStats() {
     ]);
     const stats = await statsResp.json();
     const protocolData = await protocolResp.json();
-    const protocolName = protocolData?.extras?.alias || 'Current';
+    const protocolName = resolveProtocolName(protocolData);
 
     const supplyMutez = Number(stats.totalSupply || 0);
     const stakedMutez = (Number(stats.totalOwnStaked || 0) + Number(stats.totalExternalStaked || 0))
@@ -477,7 +496,7 @@ async function main() {
     console.log(`   Stats: ${stats.bakers} bakers, ${stats.issuance}% issuance, ${stats.tz4Pct}% tz4, ${stats.stakingRatio}% staked, ${stats.supply} supply`);
 }
 
-module.exports = { buildHTML, optimizePng, renderOgImage, writeOgImage };
+module.exports = { buildHTML, fetchStats, optimizePng, renderOgImage, resolveProtocolName, writeOgImage };
 if (require.main === module) {
     main().catch(err => {
         console.error('Failed:', err);

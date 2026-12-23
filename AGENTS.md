@@ -1030,7 +1030,9 @@ fall back for themes such as `nerv`, `abyss`, `moss`, and `warzone`.
   `scripts/refresh-governance-data.mjs`.
 - `scripts/stamp-version.sh`: updates `version.json` and stages it.
 - `scripts/generate-og-image.js`: uses Playwright to generate OG imagery from
-  live data.
+  live data. TzKT can leave a new protocol unnamed, so its name falls back to
+  `data/protocol-data.json` by hash; an unknown protocol fails the run and keeps
+  the last-good image. Never restore a placeholder name.
 - `scripts/lib/playwright-browser.cjs`: shared Playwright Chromium launcher for
   smoke and OG scripts, including system-browser fallback.
 

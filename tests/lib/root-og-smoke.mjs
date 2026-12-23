@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 const require = createRequire(import.meta.url);
 const { renderOgImage, optimizePng, writeOgImage } = require('../../scripts/generate-og-image.js');
-const normal = { bakers: 197, issuance: '2.96', tz4Pct: '42.6', stakingRatio: '30.4', supply: '1.12B', protocolName: 'Ushuaia', deltas: { bakers: 1, issuance: -3, tz4: 2.6, staking: 1.5, supply: 0.19 } };
+const normal = { bakers: 197, issuance: '2.96', tz4Pct: '42.6', stakingRatio: '30.4', supply: '1.12B', protocolName: 'Ushuaia2', deltas: { bakers: 1, issuance: -3, tz4: 2.6, staking: 1.5, supply: 0.19 } };
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export async function smokeRootOgImage(browser, _baseUrl, { artifactsDir = '' } = {}) {

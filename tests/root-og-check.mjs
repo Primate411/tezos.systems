@@ -7,13 +7,45 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 const require = createRequire(import.meta.url);
-const { buildHTML, optimizePng, writeOgImage } = require('../scripts/generate-og-image.js');
+const { buildHTML, fetchStats, optimizePng, resolveProtocolName, writeOgImage } = require('../scripts/generate-og-image.js');
 const fixture = { bakers: 197, issuance: '2.96', tz4Pct: '42.6', stakingRatio: '30.4', supply: '1.12B', protocolName: 'Ushuaia', deltas: { bakers: 1, issuance: -3, tz4: 2.6, staking: 0, supply: null } };
 const html = buildHTML(fixture);
 assert.equal((html.match(/class="stat-delta /g) || []).length, 5, 'exactly five facts carry 30-day deltas');
 for (const label of ['+1.0%', '−3.0%', '+2.6%', '0.00%', '<strong>—</strong><small>30D</small>']) assert.ok(html.includes(label), `honest delta formatting: ${label}`);
 assert.ok(html.includes('Ushuaia protocol') && html.includes('Real-time network facts, chambers, and personal tools'));
 assert.equal(execFileSync(process.execPath, ['-e', 'global.fetch = () => { throw new Error("import attempted live I/O"); }; require("./scripts/generate-og-image.js");'], { encoding: 'utf8' }), '', 'importing the generator never runs its live CLI');
+
+const curated = JSON.parse(await fs.readFile(new URL('../data/protocol-data.json', import.meta.url), 'utf8')).protocols;
+const unnamed = { code: 26, hash: 'PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy' };
+assert.equal(resolveProtocolName(unnamed), 'Ushuaia2', 'a protocol TzKT has not named uses the curated name');
+assert.equal(resolveProtocolName({ hash: 'PtTALLiNtPec7mE7yY4m3k26J8Qukef3E3ehzhfXgFZKGtDdAXu' }), 'Tallinn', 'prefix-only curated hashes still resolve');
+assert.equal(resolveProtocolName({ ...unnamed, extras: { alias: ' Named ' } }), 'Named', 'a published TzKT alias wins');
+for (const protocol of curated) assert.equal(resolveProtocolName({ hash: protocol.hash }), protocol.name);
+for (const unknown of [{ hash: 'PtUnknownProtocolHash' }, { hash: '' }, {}, null]) {
+  assert.throws(() => resolveProtocolName(unknown), /No name for current protocol/, 'an unnamed protocol never becomes a placeholder');
+}
+const liveFetch = globalThis.fetch;
+try {
+  const day = new Date(Date.now() - 30 * 86400000).toISOString();
+  const replies = [
+    ['/v1/statistics/current', { totalSupply: 1e15, totalOwnStaked: 2e14, totalExternalStaked: 1e14, totalBakers: 2 }],
+    ['/v1/protocols/current', unnamed],
+    ['/rest/v1/tezos_history', [{ timestamp: day, total_bakers: 2, current_issuance_rate: 3, tz4_percentage: 50, staking_ratio: 30, total_supply: 1e9 }]],
+    ['/v1/delegates', [{ address: 'tz4a', bakingPower: 1 }, { address: 'tz1b', bakingPower: 1 }]],
+    ['/issuance/current_yearly_rate', '2.83'],
+    ['/context/constants', { liquidity_baking_subsidy: '5000000' }],
+    ['/v1/blocks', [{ level: 1, lbToggleEma: 2_000_000_000 }]]
+  ];
+  globalThis.fetch = async url => {
+    const reply = replies.find(([route]) => String(url).includes(route));
+    assert.ok(reply, `unexpected request: ${url}`);
+    return new Response(JSON.stringify(reply[1]));
+  };
+  const stats = await fetchStats();
+  assert.equal(stats.protocolName, 'Ushuaia2');
+  const card = buildHTML(stats);
+  assert.ok(card.includes('Ushuaia2 protocol') && !/>Current<|Current protocol/.test(card), 'the social card names the live protocol');
+} finally { globalThis.fetch = liveFetch; }
 
 const fontManifest = JSON.parse(await fs.readFile(new URL('./fixtures/og-fonts/sources.json', import.meta.url), 'utf8'));
 for (const receipt of fontManifest.receipts) {
@@ -79,4 +111,4 @@ try {
   assert.equal(await fs.readFile(path.join(occupied, 'keep.txt'), 'utf8'), 'last-good', 'failed atomic replacement preserves its target');
   assert.deepEqual((await fs.readdir(directory)).sort(), ['occupied', 'og-image.png'], 'temporary files are cleaned after success and failure');
 } finally { await fs.rm(directory, { recursive: true, force: true }); }
-console.log('ok - root OG: exact RGB/RGBA pixels, no palettes, never-larger PNG, metadata fallback, atomic last-good writes, import safety, five honest deltas');
+console.log('ok - root OG: exact RGB/RGBA pixels, no palettes, never-larger PNG, metadata fallback, atomic last-good writes, import safety, five honest deltas, curated protocol name');

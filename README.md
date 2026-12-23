@@ -279,7 +279,7 @@ tezos.systems/
 │   ├── update-governance-votes.mjs    # Compatibility wrapper
 │   ├── latest-changelog-entry.mjs     # Latest user-facing release-note projection
 │   ├── stamp-version.sh               # Pre-commit version metadata stamp
-│   └── generate-og-image.js           # Valley root OG social-card generator
+│   └── generate-og-image.js           # Valley root OG card; names protocols from curated data
 ├── .github/scripts/
 │   ├── collect-data.js                # 2-hour global Supabase history row
 │   ├── collect-chamber-history.js     # 30-minute chamber/domain snapshots
