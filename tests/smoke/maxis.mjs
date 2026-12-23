@@ -17,6 +17,16 @@ export function createMaxisSmokeSuites({
   readMaxisLauncherGeometry,
   smokeTezosCrpCompaction
 }) {
+  async function assertMaxisTabPanels(page) {
+    const invalid = await page.locator('.maxis-room-tab').evaluateAll(tabs => tabs.filter(tab => {
+      const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      const selected = tab.getAttribute('aria-selected') === 'true';
+      return panel?.getAttribute('role') !== 'tabpanel' || panel.getAttribute('aria-labelledby') !== tab.id
+        || (panel.getClientRects().length > 0) !== selected;
+    }).map(tab => tab.id));
+    assert(!invalid.length, `tezos maxis chamber: missing or incorrectly exposed tab panels for ${invalid.join(', ')}`);
+  }
+
   async function assertMaxisIdentityReadability(page, label) {
     const facts = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('#maxis-panel-maxis .maxis-identity-card')];
@@ -318,6 +328,7 @@ export function createMaxisSmokeSuites({
         horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
       };
     });
+    await assertMaxisTabPanels(page);
     assert(shellState.title === 'Who is a Maxi?' && /maxis-maxis-hero/.test(shellState.contextHero), `tezos maxis chamber: default hero is not neutral Maxis identity context ${JSON.stringify(shellState)}`);
     assert(shellState.ideaCredit === '✦ Chamber idea by opeculiar' && shellState.ideaCredits === 1 && shellState.heroIdeaCredits === 0 && shellState.ideaCreditCenterDelta <= 2, `tezos maxis chamber: centered footer idea credit contract failed ${JSON.stringify(shellState)}`);
     assert(shellState.roomLabels.map((label) => label.replace(/\s+/g, '')).join(',') === '♛Maxis,◉Season,✺Passport,◇Champions' && shellState.selectedRooms === 1 && shellState.selectedView === 'maxis', `tezos maxis chamber: default four-room contract failed ${JSON.stringify(shellState)}`);
@@ -372,6 +383,7 @@ export function createMaxisSmokeSuites({
 
     await page.locator('[data-maxis-view="season"]').click();
     await page.waitForFunction(() => document.querySelector('.maxis-experience')?.dataset.maxisCurrentView === 'season');
+    await assertMaxisTabPanels(page);
     // The hero fades for 700ms; a 600ms sleep can sample fractional transforms.
     // Measure settled geometry without relaxing any containment assertion.
     await page.waitForFunction(() => {

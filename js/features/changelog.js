@@ -12,7 +12,8 @@ export const CHANGELOG = [
             { type: '❄️', text: 'The Valley is a Snowy Wonderland from December 1 through January 7, every year. Snow settles on the firs, the bench and your panels; the hamlet lights its windows and the great fir its garlands. The same live data still moves the scene: on-chain activity brings snow and aurora, staking lights the bulbs and the cycle carries the moon. The meadow returns by itself on January 8.' },
             { type: '🔧', text: 'The link preview for Tezos Systems names the live protocol, Ushuaia2, instead of saying "Current protocol".' },
             { type: '🔧', text: 'Share snapshot in Setup makes an image again, in every theme and down to the last row. Network Health cards share again too, and shared cards lose the grey slabs and frames that covered them.' },
-            { type: '🎨', text: 'Winter Valley is redrawn: crisp peaks, open snow and firs at the edges, with solid rows and cards so nothing runs behind your text. Phone rows no longer crowd, and Ecosystem figures show in full.' }
+            { type: '🎨', text: 'Winter Valley is redrawn: crisp peaks, open snow and firs at the edges, with solid rows and cards so nothing runs behind your text. Phone rows no longer crowd, and Ecosystem figures show in full.' },
+            { type: '🔧', text: 'The price bar refreshes when its 30-minute quote expires. Offline retries return to the same page, keyboard focus stays in view in Chambers, and the widget builder offers manual copying when clipboard access is blocked.' }
         ]
     },
     {

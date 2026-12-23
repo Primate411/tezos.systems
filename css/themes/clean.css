@@ -56,9 +56,9 @@
     --top-pill-bg: #FFFFFF;
     --top-pill-text: #475569;
     --top-pill-bakers: #2563EB;
-    --top-pill-finality: #059669;
-    --top-pill-staked: #D97706;
-    --top-pill-issuance: #C026D3;
+    --top-pill-finality: #047857;
+    --top-pill-staked: #B45309;
+    --top-pill-issuance: #A21CAF;
     --top-pill-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
 }
 [data-theme="clean"] .block-ticker-health.peak .block-ticker-value{
@@ -789,11 +789,15 @@
     border-color: color-mix(in srgb, var(--top-pill-issuance) 72%, #d5dae2);
     color: color-mix(in srgb, var(--top-pill-issuance) 86%, #1a1d26);
 }
+[data-theme="clean"] :is(.price-label, .price-mcap){
+    color: var(--text-secondary);
+    opacity: 1;
+}
 [data-theme="clean"] .price-change.positive{
-    color: #059669 !important;
+    color: #047857 !important;
 }
 [data-theme="clean"] .price-change.negative{
-    color: #dc3545 !important;
+    color: #be123c !important;
 }
 [data-theme="clean"] .trend-arrow.up{
     color: #059669 !important;

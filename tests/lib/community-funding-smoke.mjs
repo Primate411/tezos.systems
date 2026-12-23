@@ -59,6 +59,20 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
             assert.match(await page.locator('.funding-project').first().innerText(), /700 OTHER/);
             assert.doesNotMatch(await page.locator('#funding-panel').innerText(), /99999/);
             assert.equal(await page.locator('.funding-project .funding-action').first().getAttribute('href'), 'https://hacktez.com/u/builder/p/project-1');
+            // Wrapping backwards from the pinned close button must reveal
+            // the focused control at the end of the populated room.
+            const close = page.locator('#funding-modal .chamber-close');
+            const lastAction = page.locator('#funding-modal .site-wayfinder-action').last();
+            await lastAction.waitFor();
+            await close.focus();
+            await page.keyboard.press('Shift+Tab');
+            assert.ok(await lastAction.evaluate(link => {
+                const rect = link.getBoundingClientRect();
+                const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+                return link === document.activeElement && link.contains(hit);
+            }), `Shift+Tab must visibly focus the last control at ${width}px`);
+            await page.keyboard.press('Tab');
+            assert.ok(await close.evaluate(button => button === document.activeElement), 'Tab wraps to Close');
             await page.locator('#funding-search').fill('project 2');
             assert.equal(await page.locator('.funding-project').count(), 1);
             await page.locator('#funding-search').fill('');

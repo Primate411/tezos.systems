@@ -217,12 +217,19 @@ function updatePriceBar(data) {
 async function refreshPrice() {
     if (document.visibilityState !== 'visible') return;
     const data = await fetchXTZPrice();
-    if (data && document.visibilityState === 'visible') {
+    if (document.visibilityState !== 'visible') return;
+
+    // A fixed interval can fire just before the quote expires and skip a whole cycle.
+    const delay = data ? Math.max(0, data.observedAt + CACHE_TTL - Date.now()) : CACHE_TTL;
+    if (priceTimer !== null) clearTimeout(priceTimer);
+    priceTimer = setTimeout(refreshPrice, delay);
+
+    if (data) {
         const bar = document.getElementById('price-bar');
         if (bar?.classList.contains('visible')) quietlyMutate(bar, () => updatePriceBar(data));
         else updatePriceBar(data);
         document.dispatchEvent(new CustomEvent('tezos-price-reading', { detail: data }));
-    } else if (!data && document.visibilityState === 'visible') {
+    } else {
         document.dispatchEvent(new CustomEvent('tezos-price-reading', { detail: null }));
         const bar = document.getElementById('price-bar');
         setPendingFields(bar, '[data-text-pending]', false);
@@ -240,9 +247,6 @@ export function initPriceBar() {
     // Initial fetch (may hit cache)
     refreshPrice();
 
-    // Auto-refresh every 30 minutes (matches cache TTL)
-    if (priceTimer !== null) clearInterval(priceTimer);
-    priceTimer = setInterval(refreshPrice, CACHE_TTL);
     if (!priceVisibilityBound) {
         priceVisibilityBound = true;
         document.addEventListener('visibilitychange', refreshPrice);

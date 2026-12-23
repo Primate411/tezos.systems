@@ -245,15 +245,10 @@ function handleKeydown(event) {
 
     const first = focusable[0];
     const last = focusable.at(-1);
-    if (!focusable.includes(activeElement)) {
+    if (!focusable.includes(activeElement) || activeElement === (event.shiftKey ? first : last)) {
         event.preventDefault();
-        (event.shiftKey ? last : first).focus({ preventScroll: true });
-    } else if (event.shiftKey && activeElement === first) {
-        event.preventDefault();
-        last.focus({ preventScroll: true });
-    } else if (!event.shiftKey && activeElement === last) {
-        event.preventDefault();
-        first.focus({ preventScroll: true });
+        // Like native Tab, reveal the destination even in a long dialog.
+        (event.shiftKey ? last : first).focus();
     }
 }
 

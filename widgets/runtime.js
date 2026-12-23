@@ -263,8 +263,9 @@ export function widgetUrl({
     return `${origin}/widgets/${widget.path}?${params.toString()}`;
 }
 
-export function iframeCode(url, width, height) {
-    return `<iframe src="${url}"\n  width="${width}" height="${height}" frameborder="0"\n  style="border-radius: 8px; overflow: hidden;">\n</iframe>`;
+export function iframeCode(url, width, height, type) {
+    const title = type ? `Tezos ${getWidgetByType(type).name} widget` : 'Tezos widget';
+    return `<iframe src="${url}"\n  title="${escapeHtml(title)}"\n  width="${width}" height="${height}" frameborder="0"\n  style="border-radius: 8px; overflow: hidden;">\n</iframe>`;
 }
 
 export function markdownCode(url, type) {

@@ -74,8 +74,8 @@ function renderNav() {
     nav.innerHTML = `
         <a href="/" class="landing-nav-logo">TEZOS SYSTEMS</a>
         <form class="landing-nav-search" role="search" autocomplete="off">
-            <input type="search" name="q" placeholder="Find a room or guide" aria-label="Search Tezos Systems" aria-controls="landing-nav-search-results" aria-expanded="false">
-            <div class="landing-nav-search-results" id="landing-nav-search-results" role="listbox" hidden></div>
+            <input type="search" name="q" placeholder="Find a room or guide" role="combobox" aria-autocomplete="list" aria-label="Search Tezos Systems" aria-controls="landing-nav-search-results" aria-expanded="false">
+            <div class="landing-nav-search-results" id="landing-nav-search-results" role="listbox" aria-label="Search suggestions" hidden></div>
         </form>
         <details class="landing-nav-menu" open>
             <summary class="landing-nav-toggle"><span>Explore</span><span aria-hidden="true">⌄</span></summary>
@@ -93,6 +93,10 @@ function renderNav() {
     let renderedLinks = [];
     const closeSearch = () => {
         if (!searchResults || !searchInput) return;
+        // Invalidate pending lookups and remove targets that Enter could still follow.
+        searchVersion++;
+        renderedLinks = [];
+        searchResults.replaceChildren();
         searchResults.hidden = true;
         searchInput.setAttribute('aria-expanded', 'false');
         searchInput.removeAttribute('aria-activedescendant');
@@ -165,7 +169,8 @@ function renderNav() {
         if (event.key === 'Escape') { closeSearch(); searchInput.blur(); }
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
-            setSelectedIndex(selectedIndex + (event.key === 'ArrowDown' ? 1 : -1));
+            const step = event.key === 'ArrowDown' ? 1 : -1;
+            setSelectedIndex(selectedIndex < 0 && step < 0 ? -1 : selectedIndex + step);
         }
         if (event.key === 'Enter' && selectedIndex >= 0) {
             event.preventDefault();

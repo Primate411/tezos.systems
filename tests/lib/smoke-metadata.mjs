@@ -12,6 +12,7 @@ const RULES = [
   { suites: /^(baker-directory|staking-chamber)$/, files: ['data/baker-governance-signals.json'], tags: ['live-data'], risk: 'normal' },
   { suites: /^ux-regressions$/, files: ['tests/lib/chamber-overhaul-smoke.mjs'], tags: ['visual', 'responsive'], risk: 'normal' },
   { suites: /^capital-chamber$/, files: ['tests/lib/serialization-upgrade-smoke.mjs'], tags: ['cache', 'deployment'], risk: 'normal' },
+  { suites: /^(widget-builder|route-formatting)$/, files: ['tests/lib/text-contrast.mjs'], tags: ['visual'], risk: 'normal' },
   { suites: /^baker-directory$/, files: ['tests/lib/baker-directory-contrast-smoke.mjs'], tags: ['visual'], risk: 'normal' },
   { suites: /^metals-chamber$/, files: ['tests/lib/metals-heading-smoke.mjs'], tags: ['visual'], risk: 'normal' },
   { suites: /^uranium-chamber$/, files: ['tests/lib/uranium-caption-smoke.mjs'], tags: ['visual'], risk: 'normal' },

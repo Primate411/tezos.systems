@@ -2904,6 +2904,9 @@ function renderChamberExperience() {
             <section class="maxis-room-panel" id="maxis-panel-${selectedView}" role="tabpanel" aria-labelledby="maxis-tab-${selectedView}" tabindex="-1">
                 ${renderCurrentRoom()}
             </section>
+            ${VIEW_KEYS.filter(view => view !== selectedView).map(view => `
+                <section id="maxis-panel-${view}" role="tabpanel" aria-labelledby="maxis-tab-${view}" hidden inert></section>
+            `).join('')}
             ${renderMethodology()}
             <footer class="chamber-footer maxis-footer">
                 <span>Sources: TzKT + OBJKT · ${escapeHtml(footerDataLabel)}</span>

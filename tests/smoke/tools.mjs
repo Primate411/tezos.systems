@@ -1,3 +1,4 @@
+import { textContrast } from '../lib/text-contrast.mjs';
 // Browser workflows owned by tools. Shared dependencies remain explicit.
 import { smokeSectionCapture } from '../lib/section-capture-smoke.mjs';
 import { waitForSettledAnimations } from '../lib/smoke-animation-ready.mjs';
@@ -1140,6 +1141,13 @@ export function createToolsSmokeSuites({
     await expectCount(page, '.theme-btn[aria-pressed="true"]', 1, 'widget builder initial selected theme');
     await expectCount(page, '.size-preset[aria-pressed="true"]', 1, 'widget builder initial selected size');
 
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const labels = await page.evaluate(textContrast, '.widget-type-desc, .size-preset span, .url-bar > span:first-child, .nav-brand span, #accent-hex');
+      const dim = labels.filter(label => label.ratio < 4.5);
+      assert(labels.length >= 14 && !dim.length, `widget builder at ${width}px: secondary text needs 4.5:1 contrast: ${JSON.stringify(dim)}`);
+    }
+
     const refreshSlider = page.getByLabel('Refresh Interval (seconds)', { exact: true });
     await refreshSlider.focus();
     await page.keyboard.press('ArrowRight');
@@ -1173,12 +1181,54 @@ export function createToolsSmokeSuites({
       return frame?.getAttribute('width') === '420' && frame?.getAttribute('height') === '180';
     }, null, { timeout: 5000 });
 
+    const embed = await page.locator('#code-text').textContent();
+    await page.evaluate(() => {
+      window.__widgetCopies = [];
+      window.trackTezosSystemsEvent = (name) => window.__widgetCopies.push(name);
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); } }
+      });
+    });
+    await page.locator('#copy-code-btn').click();
+    assert(await page.evaluate(() => window.getSelection().toString()) === embed,
+      'widget builder: denied clipboard access should select the entire embed for manual copying');
+    assert(embed.includes('title="Tezos XTZ Price widget"'), 'widget builder: generated iframe needs a widget-specific title');
+    const copyStatus = page.locator('#copy-status[role="status"]');
+    assert(/manually/i.test(await copyStatus.innerText()), 'widget builder: denied copy needs manual instructions');
+    assert(await page.getByRole('button', { name: 'Copy widget code' }).count() === 1, 'widget builder: unique code copy label');
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    });
+    await page.getByRole('button', { name: 'Copy widget URL' }).click();
+    assert(await page.evaluate(() => window.getSelection().toString() === document.querySelector('#url-display').textContent),
+      'widget builder: when the clipboard API is missing, select the full URL including truncated text');
+    assert(await page.evaluate(() => !window.__widgetCopies.length), 'widget builder: failed writes should not log copy events');
+    assert(await copyStatus.evaluate((status) => {
+      const bounds = status.getBoundingClientRect();
+      return status.textContent.includes('URL') && bounds.left >= 0 && bounds.right <= innerWidth
+        && status.scrollWidth <= status.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+    }), 'widget builder: keep manual copy instructions inside narrow mobile screens');
+
     await page.locator('.code-tab[data-tab="markdown"]').click();
+    assert(!(await copyStatus.textContent()), 'widget builder: changing output should clear stale copy feedback');
     await expectCount(page, '.code-tab[data-tab="markdown"][aria-pressed="true"]', 1, 'widget builder selected code format');
     await expectCount(page, '.code-tab[aria-pressed="true"]', 1, 'widget builder exclusive code format');
     const markdownCode = await page.locator('#code-text').innerText();
     assert(markdownCode.startsWith('[Open the Tezos price widget]('), `widget builder Markdown should render a direct widget link: ${markdownCode}`);
     assert(markdownCode.includes('utm_medium=widget_markdown') && markdownCode.includes('utm_campaign=tezos_systems_widgets'), `widget builder markdown should carry attribution params: ${markdownCode}`);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (text) => { window.__widgetClipboard = text; } }
+      });
+    });
+    await page.getByRole('button', { name: 'Copy widget code' }).click();
+    assert(await page.evaluate((expected) => window.__widgetClipboard === expected
+      && window.__widgetCopies.join() === 'widget_builder_copy', markdownCode),
+      'widget builder: a successful copy should write the current format and log once');
+    assert(/copied/i.test(await copyStatus.innerText()), 'widget builder: announce copy success');
+    await page.setViewportSize({ width: 1280, height: 900 });
     const previewUrl = await page.locator('#preview-frame').getAttribute('src');
     assert(previewUrl.includes('utm_medium=widget') && previewUrl.includes('utm_content=price'), `widget builder preview URL should carry widget attribution params: ${previewUrl}`);
 

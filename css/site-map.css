@@ -800,15 +800,19 @@ html[data-chamber-route="chambers"] #main-content > :is(p, nav) > a[href="/"]:fo
 
 .site-footer-separate .site-footer-inner a {
     color: var(--site-footer-accent);
-    text-decoration: none;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
 }
 
 .site-footer-separate .site-footer-inner a:hover,
 .site-footer-separate .site-footer-inner a:focus-visible {
-    color: var(--site-footer-accent);
-    text-decoration: underline;
+    text-decoration-thickness: 2px;
     text-shadow: none;
-    outline: none;
+}
+
+.site-footer-separate .site-footer-inner a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
 .footer-delegate-button {

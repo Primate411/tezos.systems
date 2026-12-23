@@ -3561,7 +3561,8 @@ function initUptimeClock() {
     let chainBakersText = '';
     let cachedFinalitySeconds = NaN;
     try { cachedFinalitySeconds = Number(localStorage.getItem(FINALITY_CACHE_KEY)); } catch (_) {}
-    let chainFinalityText = Number.isFinite(cachedFinalitySeconds) && cachedFinalitySeconds > 0
+    const hasCachedFinality = Number.isFinite(cachedFinalitySeconds) && cachedFinalitySeconds > 0;
+    let chainFinalityText = hasCachedFinality
         ? `${Math.round(cachedFinalitySeconds)}s`
         : '~12s';
     let chainStakedText = '';
@@ -3619,7 +3620,7 @@ function initUptimeClock() {
     finalityButton?.classList.remove('is-loading');
     finalityButton?.removeAttribute('aria-busy');
     if (finalityButton) {
-        finalityButton.title = Number.isFinite(cachedFinalitySeconds)
+        finalityButton.title = hasCachedFinality
             ? 'Last observed Tenderbake finality estimate; live cadence is sampling now.'
             : 'Tenderbake finality estimate; live cadence is sampling now.';
     }

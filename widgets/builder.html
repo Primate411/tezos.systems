@@ -39,7 +39,7 @@ body{
   font-family:'Orbitron',monospace;font-size:15px;font-weight:700;
   color:var(--accent);text-decoration:none;display:flex;align-items:center;gap:8px;
 }
-.nav-brand span{opacity:0.5;font-weight:400}
+.nav-brand span{color:var(--text-dim);font-weight:400}
 .nav-back{
   font-size:12px;color:var(--text-dim);text-decoration:none;
   display:flex;align-items:center;gap:5px;
@@ -84,7 +84,7 @@ body{
 .widget-type-btn.active{background:rgba(91,141,239,0.12);border-color:var(--accent);color:var(--accent)}
 .widget-type-icon{font-size:16px;display:block;margin-bottom:3px}
 .widget-type-name{font-weight:600;display:block}
-.widget-type-desc{font-size:9px;opacity:0.5;display:block;margin-top:1px}
+.widget-type-desc{font-size:10px;color:var(--text-dim);display:block;margin-top:1px}
 
 /* Theme picker */
 .theme-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
@@ -110,13 +110,13 @@ body{
 }
 .form-input:focus{border-color:rgba(91,141,239,0.5)}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.form-input::placeholder{color:var(--text-dim);opacity:0.5}
+.form-input::placeholder{color:var(--text-dim);opacity:1}
 
 .size-presets{display:flex;gap:5px}
 .size-preset{
   flex:1;background:var(--glass);border:1px solid var(--border);
   border-radius:6px;padding:5px 4px;cursor:pointer;text-align:center;
-  font-size:9px;color:var(--text-dim);font-family:inherit;
+  font-size:10px;color:var(--text-dim);font-family:inherit;
   transition:all var(--transition);
 }
 .size-preset:hover{border-color:rgba(255,255,255,0.2);color:var(--text)}
@@ -190,7 +190,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 
 /* Code output */
 .code-section{display:flex;flex-direction:column;gap:10px}
-.code-tabs{display:flex;gap:4px}
+.code-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#copy-status{font-size:12px;margin-inline-start:6px}
 .code-tab{
   padding:5px 12px;border-radius:5px;font-size:11px;cursor:pointer;
   border:1px solid var(--border);background:var(--glass);color:var(--text-dim);
@@ -213,7 +214,6 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   transition:all var(--transition);
 }
 .copy-btn:hover{background:rgba(255,255,255,0.12);color:var(--text)}
-.copy-btn.copied{color:#22c55e;border-color:rgba(34,197,94,0.3)}
 
 /* URL bar */
 .url-bar{
@@ -248,7 +248,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   .preview-iframe{max-width:100%}
 }
 </style>
-<link rel="stylesheet" href="/css/site-map.min.css?v=471">
+<link rel="stylesheet" href="/css/site-map.min.css?v=721">
 </head>
 <body data-site-context="widgets">
 
@@ -326,10 +326,10 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
     <div class="panel-section">
       <div class="section-title">Size</div>
       <div class="size-presets">
-        <button class="size-preset" data-w="200" data-h="80">Small<br><span style="opacity:0.5">200×80</span></button>
-        <button class="size-preset active" data-w="300" data-h="120">Medium<br><span style="opacity:0.5">300×120</span></button>
-        <button class="size-preset" data-w="400" data-h="160">Large<br><span style="opacity:0.5">400×160</span></button>
-        <button class="size-preset" data-w="320" data-h="200">Tall<br><span style="opacity:0.5">320×200</span></button>
+        <button class="size-preset" data-w="200" data-h="80">Small<br><span>200×80</span></button>
+        <button class="size-preset active" data-w="300" data-h="120">Medium<br><span>300×120</span></button>
+        <button class="size-preset" data-w="400" data-h="160">Large<br><span>400×160</span></button>
+        <button class="size-preset" data-w="320" data-h="200">Tall<br><span>320×200</span></button>
       </div>
       <div class="input-row" style="margin-top:6px">
         <div class="form-row">
@@ -393,18 +393,19 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
     </div>
 
     <div class="url-bar">
-      <span style="color:var(--accent);opacity:0.5;font-size:9px;flex-shrink:0">URL</span>
+      <span style="color:var(--accent);flex-shrink:0">URL</span>
       <span class="url-bar-text" id="url-display">—</span>
-      <button class="url-copy-btn" id="url-copy-btn">Copy</button>
+      <button class="url-copy-btn" id="url-copy-btn" aria-label="Copy widget URL">Copy</button>
     </div>
 
     <div class="code-section">
       <div class="code-tabs">
         <button class="code-tab active" data-tab="iframe" aria-pressed="true">Iframe</button>
         <button class="code-tab" data-tab="markdown" aria-pressed="false">Markdown link</button>
+        <span id="copy-status" role="status"></span>
       </div>
       <div class="code-block" id="code-output">
-        <button class="copy-btn" id="copy-code-btn">Copy</button>
+        <button class="copy-btn" id="copy-code-btn" aria-label="Copy widget code">Copy</button>
         <span id="code-text">—</span>
       </div>
     </div>
@@ -418,7 +419,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 <script src="../js/core/goatcounter-init.js"></script>
 <script data-goatcounter="https://tezsys.goatcounter.com/count"
         src="//gc.zgo.at/count.js" async></script>
-<script type="module" src="/js/landing/site-nav.js?v=471"></script>
+<script type="module" src="/js/landing/site-nav.js?v=721"></script>
 <script type="module">
 import {
   COMBO_STAT_OPTIONS,
@@ -626,33 +627,38 @@ import {
     });
   });
 
-  function copyText(text,btn){
-    const write=navigator.clipboard?.writeText?.(text);
-    if(!write)return;
-    window.trackTezosSystemsEvent?.('widget_builder_copy', {
-      type: state.type,
-      tab: state.activeTab
-    });
-    write.then(()=>{
-      const stage=document.getElementById('preview-stage');
-      const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-      if(stage&&!reduce){
-        stage.classList.remove('builder-heartbeat');
-        void stage.offsetWidth;
-        stage.classList.add('builder-heartbeat');
-        setTimeout(()=>stage.classList.remove('builder-heartbeat'),450);
-      }
-      btn.textContent='Copied — go fly the flag';
-      btn.classList.add('copied');
-      setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('copied')},2500);
-    });
+  const copyStatus=document.getElementById('copy-status');
+  let copyAttempt=0;
+  async function copyText(source,label){
+    const attempt=++copyAttempt;
+    const details={type:state.type,tab:state.activeTab};
+    copyStatus.textContent='';
+    try{
+      await navigator.clipboard.writeText(source.textContent.trim());
+    }catch{
+      if(attempt!==copyAttempt)return;
+      window.getSelection().selectAllChildren(source);
+      copyStatus.textContent=label+' selected. Copy manually with Ctrl+C, ⌘C or the Copy menu.';
+      return;
+    }
+    window.trackTezosSystemsEvent?.('widget_builder_copy',details);
+    if(attempt!==copyAttempt)return;
+    copyStatus.textContent=label+' copied — go fly the flag';
+    const stage=document.getElementById('preview-stage');
+    const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if(stage&&!reduce){
+      stage.classList.remove('builder-heartbeat');
+      void stage.offsetWidth;
+      stage.classList.add('builder-heartbeat');
+      setTimeout(()=>stage.classList.remove('builder-heartbeat'),450);
+    }
   }
 
   document.getElementById('copy-code-btn').addEventListener('click',()=>{
-    copyText(document.getElementById('code-text').textContent.trim(),document.getElementById('copy-code-btn'));
+    copyText(document.getElementById('code-text'),'Widget code');
   });
   document.getElementById('url-copy-btn').addEventListener('click',()=>{
-    copyText(document.getElementById('url-display').textContent.trim(),document.getElementById('url-copy-btn'));
+    copyText(document.getElementById('url-display'),'Widget URL');
   });
 
   function buildUrl(){
@@ -667,9 +673,11 @@ import {
   }
 
   function updateCode(){
+    ++copyAttempt;
+    copyStatus.textContent='';
     const url=buildUrl();
     const code=state.activeTab==='iframe'
-      ? iframeCode(url,state.width,state.height)
+      ? iframeCode(url,state.width,state.height,state.type)
       : markdownCode(url,state.type);
     document.getElementById('code-text').textContent=code;
   }

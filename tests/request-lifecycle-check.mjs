@@ -74,6 +74,60 @@ for (const newestFirst of [false, true]) {
 }
 
 {
+  const ttl = 30 * 60_000;
+  let now = 1_000_000, requests = 0, onVisibility;
+  const stored = new Map(), timers = new Map();
+  const schedule = (callback, delay) => {
+    const id = Symbol();
+    timers.set(id, { callback, at: now + delay });
+    return id;
+  };
+  const bar = {
+    dataset: {}, classList: { contains: () => false, add() {} },
+    querySelector: selector => selector === '.price-value' ? {} : null
+  };
+  const document = {
+    visibilityState: 'visible', getElementById: id => id === 'price-bar' ? bar : null,
+    addEventListener: (_, fn) => { onVisibility = fn; }, dispatchEvent() {}
+  };
+  const api = await loadModule('js/features/price.js', 'initPriceBar', {
+    Date: class extends Date { static now() { return now; } },
+    document, CustomEvent, setPendingFields() {},
+    setInterval: schedule, clearInterval: id => timers.delete(id),
+    setTimeout: schedule, clearTimeout: id => timers.delete(id),
+    sessionStorage: { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) },
+    fetch: async url => { requests++; return response(url.includes('/coins/markets') ? [] : { tezos: { usd: 1 } }); }
+  });
+  api.initPriceBar();
+  now += 500; // The network response arrives after dashboard initialization.
+  await new Promise(resolve => setImmediate(resolve));
+  const expires = now + ttl;
+  assert.equal(timers.size, 1);
+  assert.equal([...timers.values()][0].at, expires, 'the next quote is due thirty minutes after the observation');
+  now += 60_000;
+  await onVisibility();
+  assert.equal(requests, 2, 'returning to a fresh quote reuses the cache');
+  assert.equal(timers.size, 1, 'visibility changes do not duplicate the price timer');
+  const [[id, timer]] = timers;
+  assert.equal(timer.at, expires, 'reading a cached quote does not extend its freshness');
+  now = expires;
+  timers.delete(id);
+  await timer.callback();
+  assert.equal(requests, 4, 'both endpoints refresh on the first expiry');
+  assert.equal(timers.size, 1);
+  const [[nextId, next]] = timers;
+  document.visibilityState = 'hidden';
+  now = next.at;
+  timers.delete(nextId);
+  await next.callback();
+  assert.equal(requests, 4, 'no polling while hidden');
+  document.visibilityState = 'visible';
+  await onVisibility();
+  assert.equal(requests, 6, 'a missed expiry is caught up when visible');
+  assert.equal(timers.size, 1);
+}
+
+{
   const requests = [];
   const assets = await loadModule('js/core/data-assets.js', 'loadDataAsset', {
     fetch: () => { const next = deferred(); requests.push(next); return next.promise; }

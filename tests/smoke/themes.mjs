@@ -977,6 +977,28 @@ export function createThemesSmokeSuites({
 
   async function smokeThemeSelection(browser, baseUrl) {
     const issues = [];
+    for (const [theme, width] of [['clean', 390], ['valley', 1366]]) {
+      const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+      await installFeatureMocks(context);
+      await context.addInitScript(() => {
+        localStorage.setItem('tezos-toured', '1');
+        localStorage.setItem('tezos-welcomed', '1');
+      });
+      const page = await context.newPage();
+      await page.goto(`${baseUrl}/?theme=${theme}&season=winter`);
+      await page.locator('#price-bar.visible[data-price-state="ready"]').waitFor();
+      await page.waitForFunction(() => !document.querySelector('.top-continuity-stat.is-loading'));
+      const prices = await sceneTextContrast(page, '.price-bar-content');
+      const labels = prices.filter(({ text }) => /^(XTZ|MCap |24H|[+-]\d)/.test(text));
+      assert(labels.some(item => item.text === 'XTZ') && labels.some(item => /^[+-]\d/.test(item.text))
+        && (width < 600 || labels.some(item => item.text.startsWith('MCap $')))
+        && labels.every(item => item.ratio >= 4.5), `${theme}: price contrast at ${width}px: ${JSON.stringify(labels)}`);
+      if (theme === 'clean') {
+        const signals = await sceneTextContrast(page, '#top-continuity-panel');
+        assert(signals.length >= 7 && signals[0].ratio >= 4.5, `Clean: network signal contrast: ${JSON.stringify(signals)}`);
+      }
+      await context.close();
+    }
     const fontExpectations = {
       aurora: { ui: '-apple-system', display: 'Orbitron', data: 'JetBrains Mono', runtime: 'Chakra Petch' },
       matrix: { ui: 'Share Tech Mono', display: 'Share Tech Mono', data: 'JetBrains Mono', runtime: 'Share Tech Mono' },

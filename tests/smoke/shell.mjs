@@ -168,6 +168,7 @@ export function createShellSmokeSuites({
         footerSourceHref: document.querySelector('.footer-contribute a[href="https://github.com/Primate411/tezos.systems"]')?.getAttribute('href') || '',
         footerLinksHtml,
         footerLayout: {
+          linksUnderlined: [...footerAttribution.querySelectorAll('a')].every(link => getComputedStyle(link).textDecorationLine.includes('underline')),
           display: footer ? getComputedStyle(footer).display : '',
           innerDisplay: footerAttribution ? getComputedStyle(footerAttribution).display : '',
           gapFromHandoff: footerRect && handoffRect ? footerRect.top - handoffRect.bottom : Number.NaN,
@@ -258,6 +259,7 @@ export function createShellSmokeSuites({
       && /<\/a>\s+·\s+<a/.test(shell.footerLinksHtml),
     `app shell: footer credit links should preserve visible word and separator spacing: ${JSON.stringify({ builder: shell.footerBuilderHtml, links: shell.footerLinksHtml })}`);
     assert(shell.footerRpcHref === 'https://eu.rpc.tez.capital' && /RPC by Tez Capital/.test(shell.footerRpcText), `app shell: Tez Capital RPC credit mismatch: ${JSON.stringify({ href: shell.footerRpcHref, text: shell.footerRpcText })}`);
+    assert(shell.footerLayout.linksUnderlined, 'app shell: inline footer links need a cue beyond color');
     assert(shell.footerLayout.display === 'block'
       && shell.footerLayout.innerDisplay === 'grid'
       && shell.footerLayout.fiveRows
@@ -306,6 +308,9 @@ export function createShellSmokeSuites({
     attachIssueCollectors(offlinePage, 'app shell offline', issues);
     const offlineSeed = await offlinePage.goto(`${baseUrl}/offline.html`, { waitUntil: 'domcontentloaded' });
     assert(offlineSeed?.ok(), `app shell: offline client seed failed with HTTP ${offlineSeed?.status()}`);
+    const retry = offlinePage.getByRole('link', { name: 'Try again' });
+    assert(await retry.getAttribute('href') === '/', 'app shell: direct offline page should offer a way home');
+    const retryUrl = `${baseUrl}/landing.html?smoke=offline#main-content`;
     await offlinePage.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, { timeout: 10000 });
     await page.close();
     let offlineResponse = null;
@@ -317,7 +322,7 @@ export function createShellSmokeSuites({
       // policy check with timing-dependent 503s. Keep the same controlled client.
       await offlinePage.goto(`${baseUrl}/offline.html`, { waitUntil: 'load' });
       await context.setOffline(true);
-      offlineResponse = await offlinePage.goto(`${baseUrl}/offline-navigation-smoke`, { waitUntil: 'domcontentloaded' });
+      offlineResponse = await offlinePage.goto(retryUrl, { waitUntil: 'domcontentloaded' });
       offlineHeading = await offlinePage.locator('h1').innerText();
       offlineCachePolicy = await offlinePage.evaluate(async () => {
         const immutable = await fetch('/data/protocol-data.json?v=2');
@@ -351,6 +356,12 @@ export function createShellSmokeSuites({
       `app shell: service worker replayed a mutable generated receipt or failed to retain an immutable asset ${JSON.stringify(offlineCachePolicy)}`
     );
 
+    await Promise.all([
+      offlinePage.waitForEvent('framenavigated', frame => frame === offlinePage.mainFrame()),
+      retry.click()
+    ]);
+    assert(offlinePage.url() === retryUrl, `app shell: retry lost the requested URL: ${offlinePage.url()}`);
+    await offlinePage.locator('#enter-top').waitFor({ state: 'visible' });
     await offlinePage.close();
     await context.close();
 

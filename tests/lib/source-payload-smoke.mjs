@@ -73,10 +73,12 @@ async function smokeRpcCadence(browser, baseUrl, { installFeatureMocks, artifact
   const epoch = Date.now();
   try {
     await installFeatureMocks(context, { blockHeadAutoAdvance: false });
-    await context.addInitScript(() => {
+    const cachedFinality = width === 390 ? '14' : null;
+    await context.addInitScript(cached => {
       localStorage.clear(); sessionStorage.clear();
       localStorage.setItem('tezos-toured', '1'); localStorage.setItem('tezos-welcomed', '1');
-    });
+      if (cached) localStorage.setItem('tezos-systems-finality-seconds', cached);
+    }, cachedFinality);
     await context.route('https://*.rpc.tez.capital/chains/main/blocks/head/header', route => {
       const sample = laggingEu && new URL(route.request().url()).hostname === 'eu.rpc.tez.capital' ? 0 : offset;
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ level: 20000000 + sample, timestamp: new Date(epoch + sample * 6000).toISOString() }) });
@@ -85,6 +87,11 @@ async function smokeRpcCadence(browser, baseUrl, { installFeatureMocks, artifact
     await page.clock.install({ time: new Date(epoch) });
     await page.goto(`${baseUrl}/?theme=clean`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.documentElement.dataset.dashboardReady === 'true');
+    const finalityButton = page.locator('[data-card-history="finality"]');
+    assert.equal(await finalityButton.getAttribute('title'), cachedFinality
+      ? 'Last observed Tenderbake finality estimate; live cadence is sampling now.'
+      : 'Tenderbake finality estimate; live cadence is sampling now.',
+    'Only a cached observation may be described as last observed');
     for (const next of [2, 4, 6]) {
       offset = next;
       const response = page.waitForResponse(r => r.url().includes('/blocks/head/header') && r.status() === 200);
@@ -95,6 +102,7 @@ async function smokeRpcCadence(browser, baseUrl, { installFeatureMocks, artifact
     const finality = page.locator('#hero-chain-uptime-finality');
     await page.waitForFunction(() => document.getElementById('hero-chain-uptime-finality')?.textContent === '12s', null, { timeout: 5000 });
     assert.equal(await finality.textContent(), '12s', 'sample gaps must be divided by elapsed block levels, not polling count');
+    assert.match(await finalityButton.getAttribute('title'), /^Live Tenderbake/);
     laggingEu = true;
     offset = 8;
     await page.clock.fastForward(12000);

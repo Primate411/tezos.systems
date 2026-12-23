@@ -8,6 +8,7 @@ Live site: [tezos.systems](https://tezos.systems)
 Chambers keep one main reading scroller and a reachable, bare X close control
 near the upper-right corner. The 44px control stays with the reading scroller and
 shows a visible outline for keyboard focus, including in forced-color mode.
+Tab and Shift+Tab bring the focused control into view when wrapping in a long dialog.
 Release Radar and ctez retain their own overlay controls.
 Compact view rails, search, and chart controls lead into the data; methodology and full source
 receipts expand on demand. Open receipt disclosures and compatible view reading
@@ -355,7 +356,8 @@ Current refresh and cache intervals from `js/core/config.js`:
 
 - Headline telemetry refresh: 15 minutes; full dashboard refresh: 2 hours.
 - Sparkline refresh: 10 minutes.
-- Price refresh: 30 minutes.
+- Price refresh: 30 minutes from the quote timestamp, including cached quotes.
+  A hidden tab checks for expiry when it becomes visible again.
 - Memory cache TTL: 1 minute.
 - Storage cache TTL: 4 hours.
 
@@ -3049,7 +3051,9 @@ to four stats per embed. Builder iframe and Markdown-link snippets add widget
 UTM params. Raw widgets retain visible Tezos Systems attribution but do not load
 third-party analytics in an embedding site; the first-party builder can still
 measure its own copy actions. Builder copy success uses the site-owner language
-and heartbeat affordance from the dashboard polish pass.
+and heartbeat affordance from the dashboard polish pass. If clipboard access is
+unavailable, the builder selects the URL or code for manual copying. Iframe
+snippets include a title identifying the widget.
 
 ## SEO And Analytics
 
@@ -3091,6 +3095,7 @@ and heartbeat affordance from the dashboard polish pass.
   retain control over their own reload.
   Offline navigations deliberately render `offline.html`; the shell/runtime
   cache is an asset accelerator, not an offline copy of live telemetry.
+  Try again reloads the requested page with its query and fragment intact.
 - `index.html` serves `css/styles.min.css`; editing only `css/styles.css` is
   not enough for deploy.
 - Share captures are fragile around chart rendering, gradient text, canvas

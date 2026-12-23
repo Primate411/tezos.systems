@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="robots" content="noindex">
     <title>Offline · Tezos Systems</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <style>
         :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
         * { box-sizing: border-box; }
@@ -52,10 +53,21 @@
         <h1>You’re offline.</h1>
         <p>The live dashboard needs a connection to verify current chain data. No cached values are presented as current on this page.</p>
         <div class="actions">
-            <a href="/">Try again</a>
+            <a id="retry" href="/">Try again</a>
             <a href="https://github.com/Primate411/tezos.systems">Source</a>
         </div>
         <small>Previously visited assets may still be stored locally, but network statistics can be stale or unavailable while disconnected.</small>
     </main>
+    <script>
+        // A service worker fallback keeps the original URL, including its view and fragment.
+        if (location.pathname !== '/offline.html') {
+            const retry = document.getElementById('retry');
+            retry.href = location.href;
+            retry.addEventListener('click', event => {
+                event.preventDefault();
+                location.reload();
+            });
+        }
+    </script>
 </body>
 </html>

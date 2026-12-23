@@ -1,3 +1,4 @@
+import { textContrast } from '../lib/text-contrast.mjs';
 // Browser workflows owned by public-routes. Shared dependencies remain explicit.
 export function createPublicRoutesSmokeSuites({
   SAMPLE_ADDRESS,
@@ -262,6 +263,52 @@ export function createPublicRoutesSmokeSuites({
             `route formatting mobile: ${route} guide nav disclosure must stay inside the viewport: ${JSON.stringify(openState)}`);
             await page.locator('.landing-nav-toggle').click();
           }
+
+          const search = page.locator('.landing-nav-search input');
+          const results = page.locator('#landing-nav-search-results');
+          if (!await page.getByRole('combobox', { name: 'Search Tezos Systems' }).count()
+            || await search.getAttribute('aria-autocomplete') !== 'list'
+            || await search.getAttribute('aria-controls') !== await results.getAttribute('id')
+            || await search.getAttribute('aria-expanded') !== 'false') {
+            formattingIssues.push(`${label} ${route}: guide search must expose a collapsed combobox`);
+          }
+          await search.fill('baker');
+          await results.getByRole('option').first().waitFor({ state: 'visible' });
+          await search.press('ArrowDown');
+          const activeOption = results.getByRole('option', { selected: true });
+          assert(await search.getAttribute('aria-expanded') === 'true'
+            && await search.getAttribute('aria-activedescendant') === await activeOption.getAttribute('id'),
+          `${label} ${route}: keyboard selection must identify the active suggestion`);
+          if (!await activeOption.evaluate(node => getComputedStyle(node).backgroundColor !== 'rgba(0, 0, 0, 0)')) {
+            formattingIssues.push(`${label} ${route}: guide search must highlight the keyboard selection`);
+          }
+          await search.fill('staking');
+          const options = results.getByRole('option');
+          await options.first().waitFor({ state: 'visible' });
+          await search.press('ArrowUp');
+          assert(await options.last().getAttribute('aria-selected') === 'true',
+            `${label} ${route}: ArrowUp from a fresh query must select the last suggestion`);
+          await search.press('Escape');
+          assert(await results.isHidden() && await search.getAttribute('aria-expanded') === 'false'
+            && !await search.getAttribute('aria-activedescendant'), `${label} ${route}: Escape must dismiss suggestions`);
+          await search.fill('baker');
+          await options.first().waitFor({ state: 'visible' });
+          await search.clear();
+          await search.press('ArrowDown');
+          assert(!await search.getAttribute('aria-activedescendant') && !await results.locator('a').count(),
+            `${label} ${route}: clearing a query must discard hidden suggestions`);
+        }
+
+        const secondaryText = {
+          '/landing.html': '.scroll-hint',
+          '/404.html': '.sub',
+          '/compare/': '.summary-card .role, .summary-card dt',
+          '/bakers/': '.live-stat a[href="/leaderboard/"]'
+        }[route];
+        if (secondaryText) {
+          const labels = await page.evaluate(textContrast, secondaryText);
+          const dim = labels.filter(item => item.ratio < 4.5);
+          if (!labels.length || dim.length) formattingIssues.push(`${label} ${route}: secondary text needs 4.5:1 contrast: ${JSON.stringify(dim)}`);
         }
 
         const routeIssues = await page.evaluate(() => {
