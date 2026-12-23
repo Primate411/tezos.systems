@@ -51,17 +51,17 @@
     <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#45E0C8">
     <link rel="manifest" href="/site.webmanifest">
 
-    <link rel="stylesheet" href="css/styles.min.css?v=715">
-    <link id="shell-extras-css" rel="stylesheet" href="css/shell-extras.min.css?v=715">
-    <link rel="stylesheet" href="css/loading.min.css?v=715">
-    <link id="hero-search-css" rel="stylesheet" href="css/hero-search.min.css?v=715">
-    <link rel="stylesheet" href="css/site-map.min.css?v=715">
+    <link rel="stylesheet" href="css/styles.min.css?v=716">
+    <link id="shell-extras-css" rel="stylesheet" href="css/shell-extras.min.css?v=716">
+    <link rel="stylesheet" href="css/loading.min.css?v=716">
+    <link id="hero-search-css" rel="stylesheet" href="css/hero-search.min.css?v=716">
+    <link rel="stylesheet" href="css/site-map.min.css?v=716">
     <link id="hen-shared-css" rel="stylesheet" href="css/hen-mode.min.css?v=100">
     <script src="js/core/hen-init.js?v=83" defer></script>
 
     <!-- Modulepreload critical JS for parallel fetch -->
     <link rel="modulepreload" href="js/core/tzkt-throttle.js">
-    <link rel="modulepreload" href="js/core/app.js?v=715">
+    <link rel="modulepreload" href="js/core/app.js?v=716">
     <link rel="modulepreload" href="js/core/api.js">
     <link rel="modulepreload" href="js/core/config.js">
     <link rel="modulepreload" href="js/core/data-assets.js">
@@ -69,7 +69,7 @@
     <link rel="modulepreload" href="js/ui/animations.js">
     <link rel="modulepreload" href="js/ui/share.js">
     <link rel="modulepreload" href="js/ui/wayfinder.js">
-    <link rel="modulepreload" href="js/features/my-tezos.js?v=715">
+    <link rel="modulepreload" href="js/features/my-tezos.js?v=716">
 
     <!-- JSON-LD Structured Data -->
     <script type="application/ld+json">
@@ -252,8 +252,8 @@
     <!-- Apply saved/default theme before first paint to prevent the theme flash.
          Classic (render-blocking) external script — CSP forbids inline scripts,
          and ES modules are deferred so they'd paint first. -->
-    <script src="js/core/theme-preload.js?v=715"></script>
-    <script src="js/core/home-layout-preload.js?v=715"></script>
+    <script src="js/core/theme-preload.js?v=716"></script>
+    <script src="js/core/home-layout-preload.js?v=716"></script>
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="top-utility-row">
     <div id="corner-gift-tray" class="corner-gift-tray" aria-label="Corner tools">
@@ -319,10 +319,13 @@
                     <div class="header-brand-stack">
                         <div class="header-title-row" aria-label="Current network">
                             <h1 class="title">Tezos Systems</h1>
-                            <a class="header-protocol-chip" id="header-protocol-chip" href="#protocol-history" aria-label="Open Protocol History Chamber">
-                                <span>Running on</span>
-                                <strong id="header-current-protocol">Ushuaia2</strong>
-                            </a>
+                            <div class="header-protocol-group">
+                                <a class="header-protocol-chip" id="header-protocol-chip" href="#protocol-history" aria-label="Open Protocol History Chamber">
+                                    <span>Running on</span>
+                                    <strong id="header-current-protocol">Ushuaia2</strong>
+                                </a>
+                                <button class="gov-signal" id="governance-signal" type="button" popovertarget="governance-signal-popover" aria-expanded="false" aria-label="Live governance" hidden><span class="gov-signal-light" aria-hidden="true"></span><span class="gov-signal-layers"></span></button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -666,7 +669,7 @@
         </div>
     </header>
 
-    <section class="stats-section governance-alert-section" id="governance-alert-strip" aria-live="polite" data-home-block="live-pulse" hidden></section>
+    <div class="gov-signal-popover" id="governance-signal-popover" popover role="group" aria-label="Live governance details"></div>
 
     <!-- Live Pulse ticker -->
     <section class="pulse-ticker-strip" id="pulse-ticker-strip" aria-label="Live Tezos Pulse"
@@ -3004,9 +3007,9 @@
 
 
     <!-- Load app as module -->
-    <script type="module" src="js/effects/theme-loader.js?v=715"></script>
-    <script type="module" src="js/effects/valley-loader.js?v=715"></script>
-    <script type="module" src="js/core/app.js?v=715"></script>
+    <script type="module" src="js/effects/theme-loader.js?v=716"></script>
+    <script type="module" src="js/effects/valley-loader.js?v=716"></script>
+    <script type="module" src="js/core/app.js?v=716"></script>
     <!-- My Baker Info Modal -->
     <div class="modal-overlay" id="my-baker-modal" aria-hidden="true">
         <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="my-baker-modal-title" tabindex="-1">

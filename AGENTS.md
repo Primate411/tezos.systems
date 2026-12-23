@@ -444,6 +444,17 @@ Stamping gotchas:
 ## Feature Modules
 
 - Governance: `js/features/governance.js`, `js/features/chamber.js`
+- Governance beacon: `js/features/governance-alerts.js` lights `#governance-signal`
+  beside the header protocol chip while an L1 or L2 vote is open, with details in
+  a native popover. It is absolutely positioned and sheds words to fit measured
+  space: a late vote must never move the page, so do not restore an in-flow bar.
+  One batched TzKT storage read only flags a possibly live L2 track;
+  `readLiveL2Proposals()` in the L2 Chamber verifies it. Each layer keeps its
+  last-good reading when its source fails.
+  At 800px and below it wears the chip's tile, and the chip glides aside with
+  `translate` so the two centre as one pair; keep that shift out of layout.
+  Keep "beacon" out of its ids and classes; HEN mode keeps nodes with that name
+  visible as Beacon wallet UI.
 - Tezos Maxis: `js/features/maxis.js`; source presentation lives in
   `css/maxis.css` rather than the main minified bundle. Maxis is the default
   canonical all-lane room and uses each crown's honest natural clock; Season is

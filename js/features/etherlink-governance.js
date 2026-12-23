@@ -1004,6 +1004,27 @@ function dispatchEtherlinkGovernanceHotSignal(data) {
     });
 }
 
+/** Verified live tracks for the header beacon; the Chamber stays the one owner of L2 state. */
+export async function readLiveL2Proposals() {
+    const data = await fetchEtherlinkGovernanceData();
+    return {
+        delayed: data.tracks.filter((track) => track.phase === 'error').map((track) => track.key),
+        live: data.tracks.filter(hasActiveTrackPayload).map((track) => {
+            const ballot = track.phase === 'promotion';
+            return {
+                key: track.key,
+                label: track.label,
+                ballot,
+                title: proposalLabel(ballot ? track.promotion.candidate : track.proposal.winner),
+                startTime: track.period.startDateTime,
+                endTime: track.period.endDateTime,
+                progress: ballot ? track.promotion.participation : track.proposalProgress,
+                required: ballot ? track.promotionRequired : track.proposalRequired
+            };
+        })
+    };
+}
+
 function allTracksQuiet(data) {
     return data.tracks.every((track) => track.phase !== 'error' && !hasActiveTrackPayload(track));
 }

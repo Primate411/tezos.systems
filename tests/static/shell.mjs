@@ -365,7 +365,8 @@ export function createShellStaticChecks({
       'changelog-btn',
       'changelog-modal',
       'history-copy-link',
-      'governance-alert-strip',
+      'governance-signal',
+      'governance-signal-popover',
       'build-version'
     ];
 
@@ -436,7 +437,7 @@ export function createShellStaticChecks({
       ['Live Head combined shell', 'class="live-head-panel lb-panel" id="live-head"'],
       ['hero command bar slot', 'class="hero-slot" id="hero-slot"'],
       ['hero command bar combobox', 'aria-controls="hero-search-panel"'],
-      ['Governance alert strip shell', 'class="stats-section governance-alert-section"'],
+      ['Governance beacon shell', 'class="gov-signal" id="governance-signal" type="button" popovertarget="governance-signal-popover"'],
       ['Governance SEO nonblank voting fallback', 'data-live="voting-period">Checking TzKT', governanceLanding],
       ['Governance SEO source freshness note', 'data-live="governance-freshness"', governanceLanding],
       ['Governance SEO retry fallback', 'Live governance status is retrying', landingLiveData],
@@ -947,6 +948,9 @@ export function createShellStaticChecks({
       ['Chamber share direct link baked into image', 'tezos.systems/chamber/', chamber],
       ['Governance alerts reuse voting status', 'fetchVotingStatus', governanceAlerts],
       ['Governance alerts reuse My Tezos vote signal', 'fetchBakerVoteStatus', governanceAlerts],
+      ['Governance alerts verify L2 through its Chamber', 'readLiveL2Proposals', governanceAlerts],
+      ['Governance alerts poll only while visible', "if (document.visibilityState === 'visible') refreshGovernanceAlert()", governanceAlerts],
+      ['Governance alerts reconcile quietly', 'quietlySyncHtml(popover', governanceAlerts],
       ['Governance alerts expose RSS action', 'href="/feed.xml"', governanceAlerts],
       ['Governance alerts browser reminder opt-in', 'Notification.requestPermission', governanceAlerts],
       ['My Tezos exports baker vote check', 'export async function fetchBakerVoteStatus', myTezos],

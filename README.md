@@ -326,10 +326,11 @@ tezos.systems/
 4. Cached stats and protocol data are displayed first when available.
 5. First-visit default content is the Live Head block/search panel plus the question-led
    Explore Tezos section at `/chambers/`.
-   During proposal and ballot windows, a compact Governance Alert strip sits
-   above Chambers and reuses the live voting/My Tezos baker-vote logic to expose
-   Chamber, My Tezos, RSS, and browser-reminder actions. Outside active voting
-   windows, the strip stays hidden. Explore now leads with Ecosystem Activity
+   While an L1 or L2 vote is open, a small governance beacon lights beside the
+   protocol chip: one ring per layer fills as its window elapses, and opening it
+   shows support against the requirement, the saved baker's vote, both Chambers,
+   RSS, and browser reminders. It sits outside page flow, so a late vote never
+   moves content, and it stays dark when nothing is open. Explore now leads with Ecosystem Activity
    open, while every other live signal and specialist tool stays folded by
    category; legacy `#section=...` links can
    still reveal the inline stat sections for focused QA and deep links.
@@ -3058,7 +3059,7 @@ and heartbeat affordance from the dashboard polish pass.
   branch-backed GitHub Pages/Jekyll artifact.
 - GoatCounter is used for privacy-friendly analytics: `tezsys.goatcounter.com`.
   The shared initializer also exposes loop events for share actions,
-  governance-alert actions, and widget-builder copy events. Embeddable raw
+  governance-beacon actions, and widget-builder copy events. Embeddable raw
   widgets do not load GoatCounter in third-party pages.
 - Shared PNG/tweet/native share flows rewrite Tezos Systems links with campaign
   params, keep X copy editable in the modal, and can persist an optional handle

@@ -3295,8 +3295,8 @@ async function installFeatureMocks(context, options = {}) {
           { address: ETHERLINK_SLOW_CONTRACT, kind: 'smart_contract', firstActivity: 13171342 }
         ]);
       }
-      if (url.includes(`/contracts/${ETHERLINK_FAST_CONTRACT}/storage`)) {
-        return fulfillJson(route, {
+      const etherlinkStorage = {
+        [ETHERLINK_FAST_CONTRACT]: {
           config: {
             started_at_level: '10419200',
             period_length: '4800',
@@ -3330,10 +3330,8 @@ async function installFeatureMocks(context, options = {}) {
                   }
                 }
           }
-        });
-      }
-      if (url.includes(`/contracts/${ETHERLINK_SLOW_CONTRACT}/storage`)) {
-        return fulfillJson(route, {
+        },
+        [ETHERLINK_SLOW_CONTRACT]: {
           config: {
             started_at_level: etherlinkPromotionFailure ? '9589278' : '10454078',
             period_length: '67200',
@@ -3355,10 +3353,8 @@ async function installFeatureMocks(context, options = {}) {
               }
             }
           } : null
-        });
-      }
-      if (url.includes(`/contracts/${ETHERLINK_SEQUENCER_CONTRACT}/storage`)) {
-        return fulfillJson(route, {
+        },
+        [ETHERLINK_SEQUENCER_CONTRACT]: {
           config: {
             started_at_level: '10454078',
             period_length: '67200',
@@ -3368,7 +3364,12 @@ async function installFeatureMocks(context, options = {}) {
           },
           last_winner: null,
           voting_context: null
-        });
+        }
+      };
+      const storageAddress = url.match(/\/contracts\/(KT1\w+)\/storage/)?.[1];
+      if (etherlinkStorage[storageAddress]) return fulfillJson(route, etherlinkStorage[storageAddress]);
+      if (url.includes('/contracts?address.in=') && url.includes('includeStorage=true')) {
+        return fulfillJson(route, Object.entries(etherlinkStorage).map(([address, storage]) => ({ address, storage })));
       }
       if (url.includes(`/bigmaps/${ETHERLINK_PROPOSALS_BIGMAP}/keys`)) {
         if (etherlinkNullProposal) return fulfillJson(route, []);

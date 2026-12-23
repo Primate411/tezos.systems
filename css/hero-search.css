@@ -5937,58 +5937,198 @@ body.hen-active .live-head-panel :is(.hero-search-submit, .hero-search-close, .h
     }
 }
 
-.governance-alert-section { margin-top: 1rem; }
-.governance-alert-section[hidden] { display: none; }
-.governance-alert-card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.9rem;
+/* Governance beacon: a live L1/L2 vote, docked to the running protocol.
+   Never put "beacon" in its id or class: HEN mode shows such nodes as wallet UI. */
+.header-protocol-group { position: relative; display: flex; }
+.header-protocol-group,
+.header-protocol-group .header-protocol-chip { flex: none; }
+.gov-signal,
+.gov-signal-popover {
+    --gov-l1: var(--accent-cyan);
+    --gov-l2: var(--accent-purple, var(--accent-cyan));
+    --gov-light: var(--gov-l1);
+    --gov-good: var(--color-success, #10b981);
+    --gov-watch: var(--color-warning, #f59e0b);
+}
+.gov-signal [data-layer="L1"], .gov-signal-popover [data-layer="L1"] { --layer: var(--gov-l1); }
+.gov-signal [data-layer="L2"], .gov-signal-popover [data-layer="L2"] { --layer: var(--gov-l2); }
+/* Out of flow: votes arrive seconds after first paint and must move nothing. */
+.gov-signal {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 0.45rem);
+    margin: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-flex;
     align-items: center;
-    padding: 0.95rem 1rem;
-    border: 1px solid rgba(var(--accent-rgb, 0, 212, 255), 0.24);
-    border-radius: 8px;
-    background: rgba(7,11,20,0.62);
-}
-.governance-alert-copy { min-width: 0; }
-.governance-alert-card strong,
-.governance-alert-card p,
-.governance-alert-card small { display: block; }
-.governance-alert-kicker {
-    display: block;
-    margin-bottom: 0.35rem;
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--accent-cyan);
-}
-.governance-alert-card strong { font-size: clamp(1rem, 2vw, 1.25rem); line-height: 1.2; color: var(--text-primary); }
-.governance-alert-card p { margin: 0.35rem 0 0; color: var(--text-secondary); line-height: 1.45; }
-.governance-alert-card small { margin-top: 0.4rem; color: var(--text-dim); font-size: 0.75rem; }
-.governance-alert-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.45rem; }
-.governance-alert-actions a,
-.governance-alert-actions button {
-    min-height: 34px;
-    padding: 0.42rem 0.72rem;
-    border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 7px;
-    background: rgba(255,255,255,0.055);
-    color: var(--text-primary);
-    font-size: 0.75rem;
-    font-weight: 800;
-    text-decoration: none;
+    box-sizing: border-box;
+    height: 100%;
+    padding: 0.3rem 0.62rem 0.3rem 0.45rem;
+    border: 1px solid color-mix(in srgb, var(--gov-light) 20%, var(--glass-border));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--gov-light) 5%, transparent);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: calc(0.72rem - 1px);
+    font-weight: 750;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
+    animation: govSignalArrive 700ms cubic-bezier(.16, 1, .3, 1) both;
+    transition: border-color 160ms ease, background 160ms ease;
 }
-.governance-alert-actions button:disabled { opacity: 0.48; cursor: not-allowed; }
-.governance-alert-primary { color: var(--accent-cyan) !important; }
-.governance-alert-urgent { border-color: rgba(239,68,68,0.52); }
-.governance-alert-watch { border-color: rgba(245,158,11,0.48); }
-.governance-alert-settled { border-color: rgba(16,185,129,0.42); }
-@media (max-width: 760px) {
-    .governance-alert-card { grid-template-columns: 1fr; }
-    .governance-alert-actions { justify-content: stretch; }
-    .governance-alert-actions a,
-    .governance-alert-actions button { flex: 1 1 calc(50% - 0.45rem); text-align: center; }
+.gov-signal[hidden] { display: none; }
+.gov-signal::after { content: ''; position: absolute; inset: -8px -2px; }
+.gov-signal:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    border-color: color-mix(in srgb, var(--gov-light) 48%, var(--glass-border));
+    background: color-mix(in srgb, var(--gov-light) 11%, transparent);
+    outline: none;
+}
+.gov-signal:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--gov-light) 60%, transparent); }
+.gov-signal-layers { display: inline-flex; align-items: center; gap: 0.6rem; }
+.gov-signal-layer { display: inline-flex; align-items: center; gap: 0.36rem; }
+.gov-signal-layer + .gov-signal-layer { padding-left: 0.6rem; border-left: 1px solid color-mix(in srgb, var(--text-primary) 16%, transparent); }
+.gov-signal-layer > b { color: var(--layer); font-family: 'JetBrains Mono', monospace; }
+.gov-signal-what { color: var(--text-primary); }
+.gov-signal-time { font-variant-numeric: tabular-nums; }
+.gov-signal-layer[data-closing="true"] .gov-signal-time { color: var(--gov-watch); }
+/* The arc is the share of the window already spent. */
+.gov-signal-ring {
+    position: relative;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: conic-gradient(var(--layer) calc(var(--elapsed) * 1turn), color-mix(in srgb, var(--layer) 24%, transparent) 0);
+    -webkit-mask: radial-gradient(circle, #000 2px, transparent 2.6px 4.4px, #000 5px);
+    mask: radial-gradient(circle, #000 2px, transparent 2.6px 4.4px, #000 5px);
+}
+/* Clipped, not only rounded: NERV and HEN square every border-radius. */
+.gov-signal-ring, .gov-signal-ring::after { clip-path: circle(50%); }
+.gov-signal-ring::after { content: ''; position: absolute; inset: 4.5px; border-radius: 50%; background: var(--layer); }
+.gov-signal-baker { display: inline-grid; place-items: center; font-size: 0.9em; font-weight: 900; }
+.gov-signal-baker[data-state="voted"] { color: var(--gov-good); }
+.gov-signal-baker[data-state="waiting"]::after,
+.gov-signal-baker[data-state="unknown"]::after { content: ''; width: 5px; height: 5px; border: 1.5px solid var(--gov-watch); border-radius: 50%; }
+.gov-signal-baker[data-state="unknown"]::after { border-color: currentColor; opacity: 0.6; }
+/* One thread of light laps the edge, then rests. Masked to the 1px border. */
+.gov-signal-light {
+    position: absolute;
+    inset: -1px;
+    overflow: hidden;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.gov-signal-light::before {
+    content: '';
+    position: absolute;
+    width: 54px;
+    height: 34px;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--gov-light) 55%, #fff), var(--gov-light) 34%, transparent);
+    opacity: 0;
+    offset-path: rect(0 auto auto 0 round 999px);
+    offset-rotate: 0deg;
+    animation: govSignalLap 9s cubic-bezier(.45, .05, .4, 1) 900ms infinite;
+}
+.gov-signal[data-layers="2"] .gov-signal-light::before { animation-name: govSignalLap, govSignalTint; animation-duration: 9s, 18s; animation-timing-function: cubic-bezier(.45, .05, .4, 1), step-end; animation-delay: 900ms; animation-iteration-count: infinite; }
+.gov-signal[data-closing="true"] .gov-signal-light::before { animation-duration: 5s, 10s; }
+@supports not (offset-path: rect(0 auto auto 0 round 999px)) {
+    .gov-signal-light { display: none; }
+}
+@keyframes govSignalArrive { from { opacity: 0; transform: translateX(-10px) scale(0.96); } }
+@keyframes govSignalLap {
+    0% { offset-distance: 0%; opacity: 0; }
+    8% { opacity: 1; }
+    44% { opacity: 1; }
+    52%, 100% { offset-distance: 100%; opacity: 0; }
+}
+@keyframes govSignalTint { 0% { --gov-light: var(--gov-l1); } 50% { --gov-light: var(--gov-l2); } }
+
+.gov-signal-popover {
+    position: absolute;
+    inset: auto;
+    width: min(23rem, calc(100vw - 1.5rem));
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--gov-light) 26%, var(--glass-border));
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--bg-primary) 97%, var(--gov-light));
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    text-align: left;
+}
+.gov-signal-popover:popover-open { animation: govSignalOpen 200ms cubic-bezier(.16, 1, .3, 1); }
+@keyframes govSignalOpen { from { opacity: 0; transform: translateY(-6px); } }
+.gov-signal-item { padding: 0.85rem 0.95rem; }
+.gov-signal-item + .gov-signal-item { border-top: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent); }
+.gov-signal-head { display: flex; align-items: baseline; gap: 0.5rem; color: inherit; text-decoration: none; }
+.gov-signal-head > span { color: var(--text-secondary); }
+.gov-signal-head strong { flex: 1; color: var(--text-primary); font-size: 0.95rem; }
+.gov-signal-head strong::after { content: ' ›'; color: var(--layer); }
+.gov-signal-head:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: 3px; }
+.gov-signal-tag { color: var(--layer); font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+.gov-signal-stages, .gov-signal-rows { margin: 0; padding: 0; list-style: none; }
+.gov-signal-stages { display: flex; gap: 0.3rem; margin: 0.6rem 0 0.7rem; }
+.gov-signal-stages li { flex: 1; min-width: 0; padding-top: 0.32rem; border-top: 2px solid color-mix(in srgb, var(--text-primary) 13%, transparent); color: var(--text-secondary); font-size: 0.64rem; text-transform: capitalize; }
+.gov-signal-stages .is-done { border-color: color-mix(in srgb, var(--layer) 50%, transparent); }
+.gov-signal-stages [aria-current] { border-color: var(--layer); color: var(--text-primary); font-weight: 800; }
+.gov-signal-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 0.6rem; }
+.gov-signal-row + .gov-signal-row { margin-top: 0.55rem; }
+.gov-signal-row > span:first-child { overflow: hidden; color: var(--text-primary); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.gov-signal-figure { font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+.gov-signal-figure b { color: var(--text-primary); }
+.gov-signal-bar { position: relative; flex-basis: 100%; height: 4px; margin-top: 0.2rem; border-radius: 4px; background: linear-gradient(90deg, var(--layer) var(--fill), color-mix(in srgb, var(--text-primary) 11%, transparent) 0); }
+.gov-signal-bar.has-mark::after { content: ''; position: absolute; top: -3px; bottom: -3px; left: 75%; width: 2px; border-radius: 2px; background: var(--text-primary); }
+.gov-signal-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.6rem 0.95rem; border-top: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent); background: color-mix(in srgb, var(--text-primary) 3%, transparent); font-size: 0.74rem; }
+.gov-signal-foot :is(a, button) { padding: 0.35rem 0; border: 0; background: none; color: var(--text-secondary); font: inherit; text-decoration: none; cursor: pointer; }
+.gov-signal-foot :is(a, button):is(:hover, :focus-visible) { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.gov-signal-mine { display: inline-flex; align-items: center; gap: 0.4rem; }
+.gov-signal-tools { display: inline-flex; gap: 0.85rem; margin-left: auto; white-space: nowrap; }
+/* Title fonts differ by theme, so governance-alerts.js measures the free space
+   and sheds words in this order. It never sheds a layer or moves the page. */
+.gov-signal[data-shed~="phase"] .gov-signal-phase,
+.gov-signal[data-shed~="what"] .gov-signal-what,
+.gov-signal[data-shed~="time"] :is(.gov-signal-time, .gov-signal-baker),
+.gov-signal[data-shed~="label"] .gov-signal-layer > b { display: none; }
+/* Centred header: the row glides aside so chip and beacon balance as a pair.
+   `translate` never reflows, so nothing around them moves. */
+@media (max-width: 800px) {
+    .header-title-row, .header-protocol-group { translate: var(--gov-shift, none); transition: translate 500ms cubic-bezier(.16, 1, .3, 1); }
+    .gov-signal { border-radius: 8px; }
+    .gov-signal-light::before { offset-path: rect(0 auto auto 0 round 8px); }
+    .header-protocol-group { --gov-shift: initial; translate: var(--gov-pair-shift, none); }
+}
+/* No free space at all: dock the rings on the chip's corner like a badge. */
+.gov-signal[data-shed~="dock"] { top: -11px; right: -9px; left: auto; height: 21px; padding: 0 3px; background: color-mix(in srgb, var(--bg-primary) 92%, var(--gov-light)); }
+.gov-signal[data-shed~="dock"] .gov-signal-layers { gap: 0.2rem; }
+.gov-signal[data-shed~="dock"] .gov-signal-layer { padding: 0; border: 0; }
+@media (max-width: 768px) {
+    /* One pair: the same tile as the protocol chip beside it. */
+    .gov-signal {
+        border-color: var(--uptime-badge-border);
+        background: var(--uptime-badge-bg);
+        box-shadow: var(--uptime-badge-shadow);
+        color: var(--uptime-badge-color);
+        font-size: clamp(0.5rem, 2vw, 0.58rem);
+    }
+    .gov-signal:not([data-shed~="dock"]) { left: calc(100% + 0.4rem); padding: 0 0.52rem 0 0.42rem; }
+    .gov-signal-what, .gov-signal-layer > b { color: var(--uptime-badge-label); }
+    .gov-signal-ring { width: 12px; height: 12px; -webkit-mask-image: radial-gradient(circle, #000 1.7px, transparent 2.2px 3.8px, #000 4.3px); mask-image: radial-gradient(circle, #000 1.7px, transparent 2.2px 3.8px, #000 4.3px); }
+    .gov-signal-layers { gap: 0.4rem; }
+    .gov-signal-layer { gap: 0.28rem; }
+    .gov-signal-layer + .gov-signal-layer { padding-left: 0.4rem; }
+    .gov-signal-stages { gap: 0.2rem; }
+    .gov-signal-stages li { font-size: 0.6rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .gov-signal, .gov-signal-popover:popover-open, .gov-signal-light::before { animation: none; }
+    .header-title-row, .header-protocol-group { transition: none; }
 }
 
 @media (max-width: 480px) {

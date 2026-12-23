@@ -6,6 +6,7 @@
 import { API_URLS } from '../core/config.js';
 import { loadDataAsset } from '../core/data-assets.js';
 import { fetchCurrentVotingPeriod } from '../core/api.js';
+import { proposalRace } from '../core/proposal-race.mjs';
 
 const TZKT_BASE = API_URLS.tzkt;
 
@@ -183,6 +184,16 @@ function governancePeriodName(kind) {
     return names[kind] || kind || 'Unknown';
 }
 
+// A mismatched epoch is an unknown standing, never an empty one.
+function proposalCandidates(epoch, period) {
+    if (period.kind !== 'proposal') return [];
+    try {
+        return proposalRace(epoch, period).candidates;
+    } catch (_) {
+        return [];
+    }
+}
+
 async function fetchVotingEpoch(epochIndex) {
     if (epochIndex === undefined || epochIndex === null) return null;
     try {
@@ -312,6 +323,8 @@ export async function fetchVotingStatus() {
             } : period.epoch,
             proposal,
             proposalName: proposalDisplayName(proposal, report),
+            candidates: proposalCandidates(epoch, period),
+            upvotesQuorum: period.upvotesQuorum,
             totalBakers: period.totalBakers,
             totalVotingPower: period.totalVotingPower,
             topVotingPower: period.topVotingPower,

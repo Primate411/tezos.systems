@@ -244,6 +244,12 @@ export function createInitialLoadFixtureResponder({ epoch = FIXTURE_TIME, savedW
       if (/\/accounts\/[^/]+\/balance_history$/.test(route)) return response(history.slice(-3).map((row, index) => ({ timestamp: row.timestamp, level: HEAD_LEVEL - (2 - index) * 14_400, balance: 1_400_000_000_000 + index * 50_000_000_000 })));
       if (/\/accounts\/[^/]+\/operations$/.test(route)) return response([]);
       if (route === '/v1/accounts/count') return response(params.has('firstActivity.ge') || params.has('firstActivityTime.gt') ? 800 : 520_000);
+      if (route === '/v1/contracts' && params.get('includeStorage') === 'true') {
+        // Quiet L2 governance: the header beacon reads three contracts, then stops.
+        return response(params.get('address.in').split(',').map(address => ({
+          address, storage: { config: { started_at_level: String(HEAD_LEVEL - 1000), period_length: '4800' }, voting_context: null }
+        })));
+      }
       if (route === '/v1/contracts/count') return response(params.has('lastActivity.ge') ? 1200 : 95_000);
       if (route === '/v1/tokens/count') return response(140_000);
       if (route === '/v1/smart_rollups/count') return response(18);

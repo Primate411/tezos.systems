@@ -7,6 +7,7 @@ export const CHANGELOG = [
     {
         date: '2026-12-23',
         entries: [
+            { type: '🗳️', text: 'Live L1 and L2 votes now glow beside the protocol name instead of dropping a bar into the page. Each ring fills as its voting window runs out; open it for support levels, your baker\'s vote and reminders. On phones the two sit centred as a pair. Page content stays put when a vote appears.' },
             { type: '🎮', text: 'Play Higher or Lower in XTZ Market Watch. Trace seven real price charts, pick the next three-day move and double one round. Live cycle calls now wait for a fresh quote, and ties preserve your streak.' }
         ]
     },

@@ -2114,7 +2114,7 @@ function enrichSignalWithPulseContext(input) {
 function governancePeriodSignal(stats = {}) {
   const source = lastPulseDomainReceipt?.sources?.governance;
   const latest = latestReceiptRow(source);
-  if (governanceAlertStripVisible()) return null;
+  if (governanceBeaconCarriesL1()) return null;
   const rawKind = String(latest?.period_kind || stats.govPeriodKind || '').toLowerCase();
   if (!rawKind) return null;
   const kind = rawKind === 'testing' ? 'cooldown' : rawKind;
@@ -2227,9 +2227,8 @@ function addDomainHistorySignals(signals, stats = {}) {
   }
 }
 
-function governanceAlertStripVisible() {
-  const strip = typeof document !== 'undefined' ? document.getElementById('governance-alert-strip') : null;
-  return Boolean(strip && !strip.hidden && strip.textContent.trim());
+function governanceBeaconCarriesL1() {
+  return typeof document !== 'undefined' && document.getElementById('governance-signal')?.dataset.l1 === 'true';
 }
 
 function addDailyDeltaSignals(signals, stats = {}) {
@@ -2473,7 +2472,7 @@ function liveCandidateFingerprint(stats = {}) {
 }
 
 function getLiveCandidateSignals(stats = lastStats || {}) {
-  const fingerprint = liveCandidateFingerprint(stats);
+  const fingerprint = `${governanceBeaconCarriesL1()}|${liveCandidateFingerprint(stats)}`;
   if (fingerprint === lastLiveCandidateFingerprint) return lastLiveCandidates;
   lastLiveCandidateFingerprint = fingerprint;
   lastLiveCandidates = buildLiveHotSignals(stats).map(enrichSignalWithPulseContext);
@@ -3795,13 +3794,13 @@ function renderToHotIsland(cycle, sentences, stats = lastStats || {}) {
   const briefingSignals = (Array.isArray(sentences) ? sentences : [])
     .map(normalizeSignal)
     .filter(signal => signal.text);
-  const stripHasGovernance = governanceAlertStripVisible();
+  const beaconHasGovernance = governanceBeaconCarriesL1();
   const nonRedundantBriefing = briefingSignals
     .filter(signal => !isHeaderDuplicateSignal(signal))
-    .filter(signal => !(stripHasGovernance && signal.category === 'governance'));
+    .filter(signal => !(beaconHasGovernance && signal.category === 'governance'));
   const fallbackBriefing = briefingSignals
     .filter(signal => !['cycle', 'security', 'network', 'staking'].includes(signal.category))
-    .filter(signal => !(stripHasGovernance && signal.category === 'governance'));
+    .filter(signal => !(beaconHasGovernance && signal.category === 'governance'));
   const baseSignals = mergeHotSignals(
     [...releaseRadarSignals(), ...getLiveCandidateSignals(stats)],
     hotPoolSignals(),

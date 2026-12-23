@@ -270,9 +270,14 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             const supportsNotifications = width === 1440;
             if (!supportsNotifications) await page.addInitScript(() => { delete window.Notification; });
             await page.goto(`${baseUrl}/?theme=${theme}`, { waitUntil: 'domcontentloaded' });
-            const alerts = page.locator('#governance-alert-strip');
+            const beacon = page.locator('#governance-signal');
+            await beacon.waitFor({ state: 'visible' });
+            await beacon.click();
+            const alerts = page.locator('#governance-signal-popover');
             await alerts.locator('a[href="/feed.xml"]').waitFor({ state: 'visible' });
             assert.equal(await alerts.locator('[data-governance-alert-action="notify"]').count(), supportsNotifications ? 1 : 0);
+            await page.keyboard.press('Escape');
+            await alerts.waitFor({ state: 'hidden' });
             const category = page.locator('#chambers-grid [data-chamber-category="governance"] .chamber-category-toggle').first();
             await category.waitFor({ state: 'visible' });
             if (await category.getAttribute('aria-expanded') !== 'true') await category.click();
@@ -289,4 +294,123 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             assert.deepEqual(errors, []);
         } finally { await context.close(); }
     }
+}
+
+// The vote arrives seconds after first paint. It must light up beside the
+// protocol chip without moving, covering or re-announcing anything.
+export async function smokeGovernanceBeacon(browser, baseUrl, { installFeatureMocks }) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+    try {
+        await installFeatureMocks(context);
+        const now = Date.now();
+        let fixture = proposalFixture(0, now);
+        await context.route(/\/v1\/(voting\/periods\/current|voting\/epochs\/(current|103))(\?|$)/, route => route.fulfill({
+            json: route.request().url().includes('/epochs/') ? fixture.epoch : fixture.period
+        }));
+        const { firstLevel, lastLevel } = fixture.period;
+        const config = { started_at_level: String(Math.floor((firstLevel + lastLevel) / 2) - 100), period_length: '4800' };
+        await context.route(/\/v1\/contracts\?address\.in=/, route => route.fulfill({
+            json: new URL(route.request().url()).searchParams.get('address.in').split(',').map((address, index) => ({
+                address, storage: { config, voting_context: index ? null : { period_index: '0', period: { proposal: { winner_candidate: '00', max_upvotes_voting_power: '1' } } } }
+            }))
+        }));
+        await context.addInitScript(() => {
+            for (const key of ['tezos-toured', 'tezos-welcomed', 'tezos-systems-my-tezos-dismissed']) localStorage.setItem(key, '1');
+        });
+        const page = await context.newPage(), errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(`${baseUrl}/?theme=aurora`, { waitUntil: 'domcontentloaded' });
+        await page.locator('#governance-signal[data-layers="2"]').waitFor({ state: 'visible' });
+        assert.match(await page.locator('#governance-signal').innerText(), /L1\s*2 proposals[\s\S]*L2\s*Fast proposal/);
+
+        // Live Pulse hands the open L1 window to the beacon rather than repeating it.
+        await page.waitForFunction(() => {
+            const signals = [...document.querySelectorAll('#pulse-ticker-strip [data-pulse-run="live"] [data-hot-signal-id]')];
+            return signals.length && signals.every(node => node.dataset.hotSignalId !== 'live-governance-proposal');
+        });
+
+        // Abyss carries the widest title face; Clean is the light theme; NERV squares every corner.
+        for (const theme of ['aurora', 'abyss', 'clean', 'nerv']) {
+            await page.evaluate(async name => (await import('/js/ui/theme.js')).setTheme(name), theme);
+            for (const width of [1440, 1161, 1024, 941, 900, 769, 600, 430, 390, 375, 320]) {
+                await page.setViewportSize({ width, height: 900 });
+                const layout = await page.evaluate(async () => {
+                    await document.fonts.ready;
+                    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                    const beacon = document.getElementById('governance-signal');
+                    const glides = [document.querySelector('.header-title-row'), document.querySelector('.header-protocol-group')];
+                    await Promise.all(glides.flatMap(node => node.getAnimations()).map(glide => glide.finished.catch(() => {})));
+                    const box = selector => document.querySelector(selector).getBoundingClientRect();
+                    const read = () => ['.header .title', '#header-protocol-chip', '.header .controls', '.top-continuity-row', '#pulse-ticker-strip', '#live-head']
+                        .map(selector => { const { x, y, width: w } = box(selector); return [selector, x, y, w].join(); });
+                    const lit = read();
+                    beacon.hidden = true;
+                    const dark = read();
+                    beacon.hidden = false;
+                    beacon.style.animation = 'none';
+                    const own = beacon.getBoundingClientRect();
+                    beacon.style.animation = '';
+                    const docked = beacon.dataset.shed.includes('dock');
+                    const covered = ['.header .title', '.header .controls', ...(docked ? [] : ['#header-protocol-chip'])].filter(selector => {
+                        const other = box(selector);
+                        return own.left < other.right - 1 && other.left < own.right - 1 && own.top < other.bottom - 1 && other.top < own.bottom - 1;
+                    });
+                    const chip = box('#header-protocol-chip'), title = box('.header .title');
+                    const start = title.bottom > chip.top + 1 ? title.left : chip.left;
+                    const pair = {
+                        offCentre: Math.abs((start + own.right) / 2 - document.documentElement.clientWidth / 2),
+                        offLine: Math.max(Math.abs(own.top - chip.top), Math.abs(own.bottom - chip.bottom)),
+                        gap: own.left - chip.right
+                    };
+                    const face = node => { const { borderTopColor, borderTopLeftRadius, backgroundImage } = getComputedStyle(node); return [borderTopLeftRadius, ...(innerWidth > 768 ? [] : [borderTopColor, backgroundImage])].join(); };
+                    const matched = face(beacon) === face(document.getElementById('header-protocol-chip'));
+                    const ring = getComputedStyle(beacon.querySelector('.gov-signal-ring')).clipPath;
+                    return { docked, pair, matched, ring, lit, dark, covered, right: own.right, view: document.documentElement.clientWidth };
+                });
+                assert.deepEqual(layout.lit, layout.dark, `${theme} ${width}: a live vote never moves the page`);
+                assert.deepEqual(layout.covered, [], `${theme} ${width}: the beacon clears its neighbours`);
+                assert.ok(layout.right <= layout.view, `${theme} ${width}: the beacon stays on screen`);
+                assert.match(layout.ring, /^circle/, `${theme}: square-cornered themes keep the ring round`);
+                if (width <= 430) assert.equal(layout.docked, false, `${theme} ${width}: phones have room for the pair`);
+                if (width <= 800 && !layout.docked) {
+                    assert.ok(layout.pair.offCentre <= 1, `${theme} ${width}: chip and beacon centre as one pair (${layout.pair.offCentre}px off)`);
+                    assert.ok(layout.pair.offLine <= 0.5, `${theme} ${width}: chip and beacon share one line (${layout.pair.offLine}px off)`);
+                    assert.ok(layout.pair.gap >= 4 && layout.pair.gap <= 10, `${theme} ${width}: the pair keeps an even gap (${layout.pair.gap}px)`);
+                    assert.ok(layout.matched, `${theme} ${width}: the beacon wears the chip's tile`);
+                }
+            }
+        }
+
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.locator('#governance-signal').click();
+        const popover = page.locator('#governance-signal-popover');
+        await popover.waitFor({ state: 'visible' });
+        assert.match(await popover.innerText(), /Vienna B[\s\S]*3\.9% support · 5% needed[\s\S]*Vienna A/);
+        assert.equal(await popover.locator('a[href="/chamber/"]').count(), 1);
+        assert.equal(await popover.locator('a[href="/l2chamber/"]').count(), 1);
+        await popover.locator('a[href="/feed.xml"]').focus();
+        await page.evaluate(() => {
+            window.__beaconNodes = ['#governance-signal .gov-signal-ring', '#governance-signal-popover .gov-signal-item', '#governance-signal-popover a[href="/feed.xml"]']
+                .map(selector => [selector, document.querySelector(selector)]);
+        });
+        fixture = proposalFixture(1, now);
+        await page.evaluate(() => window.dispatchEvent(new CustomEvent('my-baker-updated')));
+        await popover.getByText('5.2%').waitFor();
+        assert.ok(await page.evaluate(() => window.__beaconNodes.every(([selector, node]) => document.querySelector(selector) === node)
+            && document.activeElement === window.__beaconNodes[2][1]
+            && document.getElementById('governance-signal-popover').matches(':popover-open')), 'A refresh keeps the open details, nodes and focus');
+        await page.keyboard.press('Escape');
+        await popover.waitFor({ state: 'hidden' });
+
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        assert.equal(await page.evaluate(() => [['#governance-signal', null], ['.gov-signal-light', '::before']]
+            .map(([selector, pseudo]) => getComputedStyle(document.querySelector(selector), pseudo).animationName).join()), 'none,none');
+
+        fixture = proposalFixture(1, now);
+        fixture.period.endTime = new Date(now - 1000).toISOString();
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => document.getElementById('governance-signal').dataset.l1 === 'false');
+        assert.doesNotMatch(await page.locator('#governance-signal').textContent(), /L1/, 'A closed window goes dark');
+        assert.deepEqual(errors, []);
+    } finally { await context.close(); }
 }

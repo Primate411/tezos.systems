@@ -1,6 +1,6 @@
 // Browser workflows owned by governance. Shared dependencies remain explicit.
 import { waitForSettledAnimations } from '../lib/smoke-animation-ready.mjs';
-import { installChamberClock, smokeL1Proposals } from '../lib/l1-proposals-smoke.mjs';
+import { installChamberClock, smokeGovernanceBeacon, smokeL1Proposals } from '../lib/l1-proposals-smoke.mjs';
 import { installChamberClock as installPollingClock } from '../lib/chamber-clock.mjs';
 export function createGovernanceSmokeSuites({
   ETHERLINK_FAST_CONTRACT,
@@ -305,6 +305,7 @@ export function createGovernanceSmokeSuites({
     if (section === 'all' || section === 'active') {
     await smokeActiveBallots(browser, baseUrl);
     await smokeL1Proposals(browser, baseUrl, { installFeatureMocks });
+    await smokeGovernanceBeacon(browser, baseUrl, { installFeatureMocks });
     const context = await browser.newContext({
       viewport: { width: 1512, height: 982 },
       serviceWorkers: 'block'
@@ -1794,8 +1795,8 @@ export function createGovernanceSmokeSuites({
         chamberMini: chamber?.querySelector('#chamber-entry-mini')?.textContent?.trim() || '',
         chamberMetrics: chamber?.querySelector('#chamber-entry-metrics')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         chamberMetricsHidden: chamber?.querySelector('#chamber-entry-metrics')?.hidden ?? true,
-        governanceAlertHidden: document.querySelector('#governance-alert-strip')?.hidden ?? false,
-        governanceAlertText: document.querySelector('#governance-alert-strip')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        governanceAlertHidden: document.querySelector('#governance-signal')?.hidden ?? false,
+        governanceAlertText: document.querySelector('#governance-signal')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         etherlinkWide: etherlink?.classList.contains('chamber-entry-wide') || false,
         etherlinkSize: etherlink?.dataset.etherlinkGovernanceSize || '',
         etherlinkText: etherlink?.textContent || '',

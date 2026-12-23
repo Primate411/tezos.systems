@@ -5,7 +5,7 @@ export const HOME_LAYOUT_STORAGE_KEY = 'tezos-systems-home-layout-v1';
 
 export const HOME_BLOCKS = Object.freeze([
     Object.freeze({ id: 'live-head', label: 'Live blocks and search', selectors: ['#live-head'] }),
-    Object.freeze({ id: 'live-pulse', label: 'Live Pulse', selectors: ['#governance-alert-strip', '#pulse-ticker-strip'] }),
+    Object.freeze({ id: 'live-pulse', label: 'Live Pulse', selectors: ['#pulse-ticker-strip'] }),
     Object.freeze({ id: 'explore', label: 'Explore Tezos', selectors: ['#chambers-section'] }),
     Object.freeze({ id: 'moments', label: 'Network Moments', selectors: ['#moments-section'] }),
     Object.freeze({ id: 'handoff', label: 'Keep Exploring', selectors: ['#recruit-section'] }),
