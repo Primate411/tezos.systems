@@ -5406,6 +5406,11 @@ html:not([data-chamber-categories-preview="all"])[data-chamber-rooms-hidden~="hi
     cursor: pointer;
 }
 
+/* An open row needs air above its first card, or the card crowds its question. */
+.chamber-category[data-chamber-expanded="true"] > .chamber-category-head {
+    margin-bottom: 0.5rem;
+}
+
 .chamber-category-count {
     display: inline-flex;
     align-items: center;
@@ -5656,6 +5661,24 @@ html:not([data-chamber-categories-preview="all"])[data-chamber-rooms-hidden~="hi
     min-height: 34px;
     padding: 0;
     transform: translateY(-50%);
+}
+
+/* A phone line cannot hold the build stamp and an overlaid control. */
+@media (max-width: 759px) {
+    .footer-last-line {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.5rem;
+    }
+
+    .site-footer-separate .footer-last-line .build-version {
+        min-width: 0;
+        white-space: normal;
+    }
+
+    .footer-credits-hide {
+        position: static;
+        transform: none;
+    }
 }
 
 #settings-dropdown {

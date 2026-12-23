@@ -183,7 +183,9 @@ with `valley-theme` after changing the Valley, its loader or theme preload.
 Review `?theme=valley&season=winter` and `?theme=valley&season=meadow` on desktop
 and mobile, including reduced motion, a populated Chamber and a share image.
 Text must stay readable against the snow, and winter files must stay
-unrequested out of season. Use `?season=auto` to return the tab to the calendar.
+unrequested out of season. At iPhone sizes (320, 375, 393 and 430px, 3x) scroll
+the whole home page: edges stay sharp, and no scenery shows behind a row, card
+or control. Use `?season=auto` to return the tab to the calendar.
 
 ## Unused-code review
 

@@ -458,7 +458,10 @@ own clock it is a Snowy Wonderland; otherwise it is the meadow. The calendar
 lives only in `js/core/theme-preload.js`, which sets `data-valley-season` on the
 body before first paint and turns an open tab in place at each boundary, so no
 year is hardcoded. `css/valley-winter.css` and `js/effects/valley-winter.js` are
-requested only by a Valley in season. Preview either with `?season=winter` or
+requested only by a Valley in season. The stylesheet draws the landscape as
+flat vector art kept to the edges, the canvas adds sharp stars, moon and snow,
+and home rows, cards and footer are solid so no scenery shows behind text.
+Preview either with `?season=winter` or
 `?season=meadow`; the choice lasts for that tab, and `?season=auto` clears it.
 Aurora's header title uses a desktop-specific multicolor sweep so the one-line
 wordmark stays as vivid as the wrapped mobile title.

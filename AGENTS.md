@@ -668,8 +668,13 @@ Stamping gotchas:
   Wonderland, December 1 through January 7 in visitor-local time every year.
   `js/core/theme-preload.js` is the only owner of that calendar; everything else
   reads `body[data-valley-season]`. Keep both files unrequested out of season
-  and keep every winter rule behind both attributes. The painter extends the
-  meadow's landforms and data mapping, so landscape changes there reach winter.
+  and keep every winter rule behind both attributes. The stylesheet
+  owns the landscape as flat vector art in `--valley-*` variables; the canvas adds
+  only stars, moon and snow at the screen's own resolution. Keep both hard-edged:
+  no blur, glow, haze or translucent panel. Scenery stays at the edges and home
+  rows, cards and footer stay solid, so nothing shows behind text or controls; the
+  one tableau sits below the footer's last line. The painter shares the meadow's
+  lifecycle and data mapping, not its landforms.
   JavaScript colour maps use `getPaletteTheme()`, which returns `valley-winter`
   in season. Preview with `?season=winter|meadow|auto`. The hermetic smoke
   harness pins the meadow so no result depends on the date; `valley-winter`

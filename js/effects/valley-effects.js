@@ -85,6 +85,8 @@ export class ValleyEffect {
         this.width = 0;
         this.height = 0;
         this.dpr = 1;
+        this.dprCap = DPR_CAP;
+        this.transparent = false;
         this.grass = [];
         this.grassCandidateCount = 0;
         this.pathwayPath = null;
@@ -132,7 +134,7 @@ export class ValleyEffect {
 
         let context = null;
         try {
-            context = canvas.getContext('2d', { alpha: false, desynchronized: true });
+            context = canvas.getContext('2d', { alpha: this.transparent, desynchronized: true });
         } catch (_error) {
             context = null;
         }
@@ -226,7 +228,7 @@ export class ValleyEffect {
         if (!this.canvas) return;
         this.contextLost = false;
         this.canvas.dataset.valleyFallback = '';
-        this.ctx = this.canvas.getContext('2d', { alpha: false, desynchronized: true });
+        this.ctx = this.canvas.getContext('2d', { alpha: this.transparent, desynchronized: true });
         if (!this.ctx) return;
         this.resize();
         this.drawScene(0, true);
@@ -314,7 +316,7 @@ export class ValleyEffect {
 
         this.width = Math.max(1, window.innerWidth);
         this.height = Math.max(1, window.innerHeight);
-        this.dpr = Math.max(1, Math.min(DPR_CAP, window.devicePixelRatio || 1));
+        this.dpr = Math.max(1, Math.min(this.dprCap, window.devicePixelRatio || 1));
         this.canvas.width = Math.round(this.width * this.dpr);
         this.canvas.height = Math.round(this.height * this.dpr);
         this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);

@@ -1026,6 +1026,13 @@
     padding: 8px;
   }
 
+  /* Two narrow columns cannot hold a dated label or the L1/L2 split on one line. */
+  .ecosystem-entry-tile :is(small, em) {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
   .ecosystem-entry-tile small {
     font-size: .51rem;
   }

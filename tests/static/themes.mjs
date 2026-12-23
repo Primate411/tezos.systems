@@ -317,6 +317,12 @@ export function createThemesStaticChecks({
         fail(`Winter styles must require both the Valley and its season: ${selector.trim()}`);
       }
     }
+    if (/blur\((?!0)/.test(winterRules)) fail('Winter styles must not blur the scene or anything in front of it');
+    if (/mask(?:-image)?:/.test(winterRules)) fail('Winter snow ends in a crisp edge; a fading mask makes it look cut short');
+    const winterPainter = await readText('js/effects/valley-winter.js');
+    for (const soft of ['createRadialGradient', 'shadowBlur', '.filter', 'drawImage']) {
+      if (winterPainter.includes(soft)) fail(`The winter sky draws hard-edged shapes at screen resolution; ${soft} would soften it`);
+    }
     const winterTokens = Object.fromEntries(Array.from(winterRules.matchAll(/(--[a-z-]+):\s*(#[0-9a-f]{6});/gi), (match) => [match[1], match[2]]));
     for (const text of ['--text-primary', '--text-secondary', '--text-tertiary', '--text-muted', '--accent-cyan', '--accent-pink', '--chamber-risk-color']) {
       for (const surface of ['--bg-primary', '--bg-secondary', '--bg-tertiary']) {

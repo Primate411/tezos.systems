@@ -873,6 +873,69 @@ export function createThemesSmokeSuites({
       await context.close();
     }));
 
+    // Every phone width: sharp sky, solid panels, clear middle, and nothing cut off or colliding.
+    await Promise.all([[320, 568], [375, 667], [393, 852], [430, 932]].map(async ([width, height]) => {
+      const label = `Winter Valley ${width}px`;
+      const { context, page } = await openValley({ label, query: 'season=winter', viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+      await waitForScene(page, 'winter');
+      await page.locator('#chambers-grid').scrollIntoViewIfNeeded();
+      await page.locator('#ecosystem-entry-card .ecosystem-entry-completed').waitFor({ state: 'visible', timeout: 15000 });
+      await page.waitForFunction(() => document.getElementById('build-version')?.textContent.trim(), null, { timeout: 15000 });
+      const faults = await page.evaluate(() => {
+        const found = [];
+        const canvas = document.getElementById('valley-background-canvas');
+        if (canvas.width < innerWidth * 2.9) found.push(`sky is drawn at ${canvas.width}px for a ${innerWidth * 3}px screen`);
+        const clear = (color) => color === 'transparent' || /(?:,|\/)\s*0?\.\d+\)$|(?:,|\/)\s*0\)$/.test(color);
+        for (const selector of ['#live-head', '.chamber-category-head', '#ecosystem-entry-card', '.feature-section-header', '.site-handoff-shell', '.site-footer-inner']) {
+          const panels = [...document.querySelectorAll(selector)].filter((element) => element.checkVisibility());
+          if (!panels.length) found.push(`${selector} is missing`);
+          for (const panel of panels) {
+            const style = getComputedStyle(panel);
+            const layers = style.backgroundImage.match(/rgba?\([^)]*\)/g) || [];
+            const solid = !clear(style.backgroundColor) || (layers.length > 1 && !layers.some(clear));
+            if (!solid || Number(style.opacity) < 1) found.push(`${selector} lets the scene through: ${style.backgroundColor} ${layers}`);
+            if ((style.backdropFilter || 'none') !== 'none') found.push(`${selector} still blurs: ${style.backdropFilter}`);
+          }
+        }
+        const box = (element) => element.getBoundingClientRect();
+        const hits = (left, right) => left.left < right.right - 0.5 && right.left < left.right - 0.5 && left.top < right.bottom - 0.5 && right.top < left.bottom - 0.5;
+        const text = (element) => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect(); };
+        for (const head of document.querySelectorAll('.chamber-category-head')) {
+          const question = text(head.querySelector('.chamber-category-question'));
+          const row = box(head);
+          if (question.top < row.top || question.bottom > row.bottom || question.left < row.left + 8) found.push(`row question is clipped: ${head.textContent.trim().slice(0, 40)}`);
+          for (const control of head.querySelectorAll('.chamber-category-count, .chamber-category-cue, .chamber-category-hide')) if (hits(question, box(control))) found.push(`row question runs into ${control.className}`);
+        }
+        const open = document.querySelector('.chamber-category[data-chamber-expanded="true"]');
+        const gap = box(open.querySelector('.chamber-category-cards')).top - box(open.querySelector('.chamber-category-head')).bottom;
+        if (gap < 6) found.push(`the first card crowds its row: ${gap}px`);
+        for (const line of document.querySelectorAll('#ecosystem-entry-card .ecosystem-entry-tile :is(small, strong, em)')) if (line.checkVisibility() && line.scrollWidth > line.clientWidth + 1) found.push(`tile text is cut off: ${line.textContent}`);
+        for (const cta of document.querySelectorAll('.price-cta')) if (cta.checkVisibility() && cta.scrollWidth > cta.clientWidth + 1) found.push(`price button label spills: ${cta.textContent}`);
+        if (hits(text(document.getElementById('build-version')), box(document.querySelector('.footer-credits-hide')))) found.push('the build stamp runs under its hide button');
+        scrollTo({ top: 0, behavior: 'instant' });
+        const { x, y, radius } = JSON.parse(canvas.dataset.valleyMoon || '{"x":0,"y":0,"radius":9999}');
+        const moon = { left: x - radius, right: x + radius, top: y - radius, bottom: y + radius };
+        for (const element of document.querySelectorAll('header :is(button, h1), .top-uptime-cluster')) if (element.checkVisibility({ opacityProperty: true }) && hits(moon, box(element))) found.push(`the moon sits behind ${element.id || element.className}`);
+        return found;
+      });
+      assert(faults.length === 0, `${label}: ${faults.join('; ')}`);
+      for (const selector of ['#chambers-section', '#site-footer']) {
+        await page.locator(selector).evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+        const contrast = await sceneTextContrast(page, selector);
+        assert(contrast.length > 3 && contrast[0].ratio >= 3, `${label}: ${selector} text is hard to read: ${JSON.stringify(contrast.slice(0, 4))}`);
+      }
+      // The scenery keeps to the edges: open snow, not objects, passes behind the page's middle.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForFunction(() => !document.getElementById('valley-background-canvas'), null, { timeout: 10000 });
+      await page.addStyleTag({ content: 'body > * { visibility: hidden !important; } body > * * { visibility: hidden !important; }' });
+      const { data, info } = await sharp(await page.screenshot({ scale: 'css' })).greyscale().raw().toBuffer({ resolveWithObject: true });
+      let edges = 0;
+      const [left, right, top] = [Math.round(info.width * 0.22), Math.round(info.width * 0.78), Math.round(Math.max(height, 844) * 0.5)];
+      for (let y = top; y < info.height; y += 1) for (let x = left; x < right; x += 1) edges += Math.abs(data[(y * info.width + x) * info.channels] - data[(y * info.width + x + 1) * info.channels]) > 12;
+      assert(edges < 60, `${label}: scenery stands behind the page's middle (${edges} hard edges)`);
+      await context.close();
+    }));
+
     for (const view of [
       { label: 'Winter Valley desktop', viewport: { width: 1366, height: 900 } },
       { label: 'Winter Valley mobile', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
@@ -886,8 +949,7 @@ export function createThemesSmokeSuites({
         await waitForScene(page, 'winter');
         const scene = await page.locator('#valley-background-canvas').evaluate((canvas) => ({ ...canvas.dataset }));
         assert(
-          scene.valleyGrassProfile === 'snowfield' && scene.valleyDestination === 'hilltop-bench'
-            && Number(scene.valleyFlakes) > 40 && Number(scene.valleyBulbs) > 20 && Number(scene.valleyTrees) > 10,
+          scene.valleyDestination === 'open-snowfield' && Number(scene.valleyFlakes) > 20 && Number(scene.valleyStars) > 20,
           `${view.label}: the wonderland is incomplete: ${JSON.stringify(scene)}`
         );
       }
@@ -906,8 +968,11 @@ export function createThemesSmokeSuites({
       await context.close();
     }
 
-    if (issues.length) throw new Error(issues.join('\n'));
-    log('ok - winter Valley: calendar turns in place, lazy season files, full scene, still scene and readable Live Blocks');
+    // Pages on the far-off clock have no baker history seven days behind them.
+    const farOff = /^Valley (?:thaw|first snow) console warning: \[baker-set\] refresh failed: The 7D baker baseline is unavailable/;
+    const unexpected = issues.filter((issue) => !farOff.test(issue));
+    if (unexpected.length) throw new Error(unexpected.join('\n'));
+    log('ok - winter Valley: calendar turns in place, lazy season files, sharp sky, solid panels, clear middle and uncut phone text');
   }
 
   async function smokeThemeSelection(browser, baseUrl) {
