@@ -99,6 +99,66 @@ export async function assertSelectAffordances(page, label, { expect = 1 } = {}) 
     return receipts;
 }
 
+// Room chrome found cheap in review: a square exit box, a title running into
+// the exit on phones, Courier verdict labels and a mono placeholder glyph.
+export async function measureChamberChrome(page) {
+    return page.evaluate(() => {
+        const visible = node => node && node.getBoundingClientRect().width > 0;
+        const shell = [...document.querySelectorAll('.chamber-overlay.active .chamber-room-shell')].find(visible);
+        if (!shell) return null;
+        const exit = shell.querySelector(':scope > :is(.chamber-close, .modal-close)');
+        const title = shell.querySelector('.chamber-header .chamber-title');
+        const state = [...shell.querySelectorAll('.chamber-reading-verdict .chamber-reading-state')].find(visible);
+        const rect = node => {
+            const box = node.getBoundingClientRect();
+            return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+        };
+        // The title's text extent, not its full-width flex box.
+        const textRect = node => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const boxes = [...range.getClientRects()];
+            const before = getComputedStyle(node, '::before');
+            const glyph = before.content && before.content !== 'none' ? parseFloat(before.width) + parseFloat(before.marginRight) : 0;
+            return boxes.length ? {
+                left: Math.min(...boxes.map(box => box.left)) - glyph,
+                right: Math.max(...boxes.map(box => box.right)),
+                top: Math.min(...boxes.map(box => box.top)),
+                bottom: Math.max(...boxes.map(box => box.bottom))
+            } : rect(node);
+        };
+        const glyph = title ? getComputedStyle(title, '::before') : null;
+        return {
+            exit: exit ? { radius: getComputedStyle(exit).borderTopLeftRadius, chrome: getComputedStyle(exit, '::after').borderTopLeftRadius, box: rect(exit) } : null,
+            title: title ? textRect(title) : null,
+            glyph: glyph && glyph.content !== 'none' ? { radius: parseFloat(glyph.borderTopLeftRadius), transform: glyph.textTransform } : null,
+            state: state ? { font: getComputedStyle(state).fontFamily.split(',')[0].replace(/["']/g, '').trim(), border: getComputedStyle(state).borderTopStyle } : null
+        };
+    });
+}
+
+export function assertChamberChrome(receipt, label) {
+    const where = `${label}: ${JSON.stringify(receipt)}`;
+    assert(receipt, `${label}: an active Chamber room shell must be on screen`);
+    assert(receipt.exit, `${where} must render the shared exit`);
+    assert.equal(receipt.exit.radius, '50%', `${where} exit must be round so its focus ring is not a square box`);
+    assert.equal(receipt.exit.chrome, '50%', `${where} exit must draw its round glass chrome`);
+    if (receipt.title) {
+        const { title, exit: { box } } = receipt;
+        const sharesRow = title.top < box.bottom && title.bottom > box.top;
+        assert(!sharesRow || title.right <= box.left - 4, `${where} title must stay clear of the exit`);
+    }
+    if (receipt.glyph) {
+        assert(receipt.glyph.radius >= 6, `${where} room sigil must be a cut tile, not a square mono box`);
+        assert.equal(receipt.glyph.transform, 'uppercase', `${where} room sigil reads as a mark, not a terminal prompt`);
+    }
+    if (receipt.state) {
+        // Themes choose the data face; an undefined token falls to the browser's Courier.
+        assert(!/^(monospace|courier|courier new)$/i.test(receipt.state.font), `${where} verdict state must not fall back to Courier`);
+        assert.equal(receipt.state.border, 'solid', `${where} verdict state must be a solid tone pill`);
+    }
+}
+
 const ROOMS = [
     { route: 'chamber/', selects: ['#proposal-filter', '#chamber-period-picker'], proposals: true },
     { route: 'history/', selects: ['#cycle-history-metric'] },
@@ -144,6 +204,7 @@ export async function smokeSelectAffordances(browser, baseUrl, { installFeatureM
                 }
                 await page.evaluate(() => document.fonts.ready);
                 const receipts = await assertSelectAffordances(page, label, { expect: room.selects.length });
+                assertChamberChrome(await measureChamberChrome(page), label);
                 ledger.push({ route: room.route, width, theme, receipts });
                 if (artifactsDir) {
                     const select = page.locator(room.selects[0]).first();

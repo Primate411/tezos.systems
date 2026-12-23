@@ -851,6 +851,40 @@ export function createChambersStaticChecks({
   // Chrome pins the native menulist arrow against the border whatever the
   // author padding. One shared rule draws an inset chevron for every dropdown;
   // rooms colour the surface and own the leading padding, never the arrow.
+  // Chamber finish: a missing font token silently falls back to Courier, a
+  // narrowed rail must still draw its rule under the exit, and the exit's
+  // chrome and focus ring stay round instead of a square box.
+  async function checkChamberFinishContracts() {
+    const sources = [...await walk('css', file => file.endsWith('.css') && !file.endsWith('.min.css'))];
+    const texts = await Promise.all(sources.map(file => readText(file)));
+    const defined = new Set(texts.flatMap(text => [...text.matchAll(/(--font-[\w-]+)\s*:/g)].map(match => match[1])));
+    sources.forEach((file, index) => {
+      for (const [, token] of texts[index].matchAll(/var\((--font-[\w-]+)/g)) {
+        if (!defined.has(token)) fail(`${file} uses undefined ${token}; it falls back to the browser's Courier monospace`);
+      }
+    });
+    const shell = await readText('css/shell-extras.css');
+    const finish = shell.slice(shell.indexOf('/* ─── Chamber finish'));
+    if (!finish.includes('/* ─── Chamber finish')) fail('css/shell-extras.css must keep the shared Chamber finish layer');
+    if (!/68px 0 0 var\(--chamber-rail-bg[^;]*,\s*0 1px 0 var\(--chamber-part-line\),\s*68px 1px 0 var\(--chamber-part-line\);/.test(finish)) {
+      fail('Narrowed Chamber rails must draw their rule under the exit column as well as under the tabs');
+    }
+    if (!/:is\(\.chamber-close, \.modal-close\) \{\s*border-radius: 50%;/.test(finish)) fail('The shared Chamber exit must stay round so its focus ring follows the circle');
+    if (!/:is\(\.chamber-close, \.modal-close\)::after \{[^}]*border-radius: 50%;/.test(finish)) fail('The shared Chamber exit chrome must sit on a round ::after above the scrolled band');
+
+    // Bodies: defects found room by room that have no stable data to measure.
+    const bodies = shell.slice(shell.indexOf('/* ─── Chamber finish: bodies'));
+    if (!bodies.includes('Chamber finish: bodies')) fail('css/shell-extras.css must keep the Chamber body finish layer');
+    if (!/::before \{\s*background: var\(--chamber-exit-band, rgba\([^)]*\)\);\s*backdrop-filter: blur/.test(bodies)) fail('The scrolled exit band must be frosted glass, not the theme page colour');
+    if (!/:is\(\.lb-dashboard-grid, \.td-urgent-grid, \.ledger-flow-lower-grid\) \{\s*align-items: start;/.test(bodies)) fail('Paired Chamber panels must size to their content instead of stretching into voids');
+    const minerals = [await readText('js/features/minerals-chamber.js'), await readText('css/minerals-chamber.css')];
+    if (!minerals[0].includes("' is-compound'") || !/\.minerals-symbol\.is-compound strong \{[^}]*white-space: normal;/.test(minerals[1])) fail('Compound mineral symbols must fit their tile instead of truncating');
+    if (!/\.staking-overview-grid:not\(:has\(> :nth-child\(3\)\)\) \{\s*grid-template-columns: 1\.12fr 1fr;/.test(await readText('css/staking-chamber.css'))) fail('Two Staking overview cards must share the row instead of leaving an empty track');
+    const styles = await readText('css/styles.css');
+    const digest = styles.match(/\.history-digest-metric span,\s*\.history-digest-metric strong \{([^}]*)\}/)?.[1] || '';
+    if (!digest || /ellipsis|nowrap/.test(digest)) fail('History digest facts must wrap instead of truncating in narrow tiles');
+  }
+
   async function checkDropdownAnatomyContracts() {
     const shell = await readText('css/shell-extras.css');
     const primitive = shell.match(/\nselect:not\(\[multiple\]\):not\(\[size\]\) \{([^}]*)\}/)?.[1] || '';
@@ -1265,5 +1299,5 @@ export function createChambersStaticChecks({
     pass(`Whale Watch, Baker Directory, and Cycle History full-Chamber contracts checked (${artifact.transfers24h.operationCount} complete-window transfers)`);
   }
 
-  return { checkMetalsIntegrationContracts, checkCapitalContracts, checkEcosystemActivityContracts, checkChamberCategoryContracts, checkPromotedChamberContracts, checkDropdownAnatomyContracts };
+  return { checkMetalsIntegrationContracts, checkCapitalContracts, checkEcosystemActivityContracts, checkChamberCategoryContracts, checkPromotedChamberContracts, checkDropdownAnatomyContracts, checkChamberFinishContracts };
 }

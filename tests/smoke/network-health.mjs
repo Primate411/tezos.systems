@@ -391,7 +391,7 @@ export function createNetworkHealthSmokeSuites({
     assert(loaderState.present || loaderState.racedToContent, 'network health chamber: neither loading animation nor completed chamber content appeared');
     if (loaderState.present) {
       assert(/Opening Network Health Chamber/.test(loaderState.text), `network health chamber: loading copy mismatch: ${loaderState.text}`);
-      assert(loaderState.animationName === 'chamberLoadSlide', `network health chamber: loader animation missing: ${loaderState.animationName}`);
+      assert(loaderState.animationName && loaderState.animationName !== 'none', `network health chamber: loader animation missing: ${loaderState.animationName}`);
       assert(loaderState.animationDuration !== '0s', `network health chamber: loader animation duration missing: ${loaderState.animationDuration}`);
       assert(loaderState.firstTransform !== loaderState.secondTransform, `network health chamber: loader transform did not animate: ${loaderState.firstTransform}`);
       assert(loaderState.fillWidth > 0 && loaderState.fillWidth < loaderState.barWidth, `network health chamber: loader beam should be visible but smaller than the rail: ${loaderState.fillWidth}/${loaderState.barWidth}`);

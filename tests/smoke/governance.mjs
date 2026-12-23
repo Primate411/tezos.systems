@@ -1943,6 +1943,20 @@ export function createGovernanceSmokeSuites({
     assert(/\$18\.1M/.test(tezlinkState.proposalInfo), `tezlink chamber: header TVL missing: ${tezlinkState.proposalInfo}`);
     assert(/Atomic L2|atomic L2/i.test(tezlinkState.facts), `tezlink chamber: explainer missing atomic L2 context: ${tezlinkState.facts}`);
     assert(tezlinkState.protocolRows >= 2, `tezlink chamber: protocol rows missing, saw ${tezlinkState.protocolRows}`);
+    // The generic lb-table template once won on desktop: the # column took the
+    // protocol column's width and the four-column tape wrapped Age to a new line.
+    const tableColumns = await page.evaluate(() => [...document.querySelectorAll('#tezlink-modal :is(.tezlink-protocol-table, .tezlink-tx-table, #tezlink-token-panel .lb-table)')].map((table) => {
+      const lefts = (row) => [...row.children].map((cell) => Math.round(cell.getBoundingClientRect().left));
+      const head = table.querySelector('.lb-table-head');
+      const row = table.querySelector('.lb-table-row');
+      return { table: table.className, head: lefts(head), row: lefts(row), headLines: Math.round(head.getBoundingClientRect().height / parseFloat(getComputedStyle(head).fontSize)) };
+    }));
+    for (const { table, head, row, headLines } of tableColumns) {
+      assert(head.length === row.length && head.every((left, index) => Math.abs(left - row[index]) <= 1), `tezlink chamber: ${table} header columns must line up with its rows (head ${head.join(',')} vs row ${row.join(',')})`);
+      assert(headLines <= 3, `tezlink chamber: ${table} header must stay on one line (${headLines} font-heights tall)`);
+      if (table.includes('tezlink-protocol-table')) assert(row[1] - row[0] <= 50, `tezlink chamber: the rank column must stay narrow so protocol names fit (${row[1] - row[0]}px)`);
+    }
+    assert(tableColumns.length === 3, `tezlink chamber: protocol, transaction and token tables must all render (saw ${tableColumns.length})`);
     assert(/Curve DEX/.test(tezlinkState.protocolText), `tezlink chamber: protocol TVL missing Curve DEX: ${tezlinkState.protocolText}`);
     assert(tezlinkState.txRows >= 2, `tezlink chamber: transaction rows missing, saw ${tezlinkState.txRows}`);
     assert(/Bankroll|Smoke DEX/.test(tezlinkState.txText), `tezlink chamber: transaction tape target missing: ${tezlinkState.txText}`);

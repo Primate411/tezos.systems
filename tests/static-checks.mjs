@@ -388,6 +388,7 @@ async function main() {
   await checkChamberCategoryContracts();
   await checkPromotedChamberContracts();
   await checkDropdownAnatomyContracts();
+  await checkChamberFinishContracts();
   await checkMyTezosPortfolioContracts();
   await checkCapitalContracts();
   await checkEcosystemActivityContracts();
@@ -639,7 +640,7 @@ const { checkLiveNumberMotionContracts, checkQuietRefreshContracts } = createQui
   readText
 });
 
-const { checkMetalsIntegrationContracts, checkCapitalContracts, checkEcosystemActivityContracts, checkChamberCategoryContracts, checkPromotedChamberContracts, checkDropdownAnatomyContracts } = createChambersStaticChecks({
+const { checkMetalsIntegrationContracts, checkCapitalContracts, checkEcosystemActivityContracts, checkChamberCategoryContracts, checkPromotedChamberContracts, checkDropdownAnatomyContracts, checkChamberFinishContracts } = createChambersStaticChecks({
   CHAMBER_FEATURES,
   CHAMBER_ROUTES,
   assert,

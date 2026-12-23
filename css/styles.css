@@ -3861,6 +3861,18 @@ body::before {
     text-decoration: none;
 }
 
+/* The generic .lb-table-row template is declared later; on desktop the room's
+   head and rows must share their own columns (phones keep the 760px rules). */
+@media (min-width: 761px) {
+    .tezlink-protocol-table :is(.lb-table-head, .lb-table-row) {
+        grid-template-columns: 34px minmax(0, 1fr) minmax(90px, 0.45fr);
+    }
+
+    .tezlink-tx-table :is(.lb-table-head, .lb-table-row) {
+        grid-template-columns: minmax(86px, 0.7fr) minmax(0, 1fr) minmax(92px, 0.7fr) minmax(58px, 0.35fr);
+    }
+}
+
 @media (min-width: 760px) {
     .tezlink-entry-card.chamber-entry-wide .tezlink-entry-front {
         display: grid;
@@ -6135,8 +6147,9 @@ body.high-combo .stat-card {
     display: block;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: normal;
+    text-overflow: clip;
+    white-space: normal;
 }
 
 .history-digest-metric span {
@@ -18734,7 +18747,7 @@ body {
     height: 28px;
     margin-right: 8px;
     border: 1px solid rgba(0, 212, 255, 0.32);
-    color: #4dd4ff;
+    color: var(--chamber-room-accent, #4dd4ff);
     -webkit-text-fill-color: currentColor;
     background: rgba(0, 212, 255, 0.08);
     font-family: 'JetBrains Mono', monospace;
@@ -21960,10 +21973,34 @@ body {
         grid-template-columns: 28px minmax(0, 1fr) minmax(76px, 0.48fr);
     }
 
+    /* Two lines per transaction: method and fee lead, target and age follow,
+       so the fee is never truncated on a phone. */
     .tezlink-tx-table .lb-table-head,
     .tezlink-tx-row {
-        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(72px, 0.7fr) 42px;
-        gap: 8px;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 12px;
+    }
+
+    .tezlink-tx-table .lb-table-head span:is(:nth-child(2), :nth-child(4)) {
+        display: none;
+    }
+
+    .tezlink-tx-table .tezlink-tx-row > span:nth-child(1) { grid-area: 1 / 1; }
+    .tezlink-tx-table .tezlink-tx-row > span:nth-child(2) { grid-area: 2 / 1; color: var(--text-tertiary, #8a94a6); font-size: 0.72rem; }
+    .tezlink-tx-table .tezlink-tx-row > span:nth-child(3) { grid-area: 1 / 2; text-align: right; }
+    .tezlink-tx-table .tezlink-tx-row > span:nth-child(4) { grid-area: 2 / 2; text-align: right; color: var(--text-tertiary, #8a94a6); font-size: 0.72rem; }
+    .tezlink-tx-table .lb-table-head span:nth-child(3) { text-align: right; }
+
+    /* Top Tokens has three facts per row; keep holders on the symbol's line. */
+    .tezlink-token-panel .lb-table :is(.lb-table-head, .lb-table-row) {
+        grid-template-columns: minmax(64px, 0.7fr) minmax(0, 1.3fr) auto;
+    }
+
+    .tezlink-token-panel .lb-table :is(.lb-table-head span, .lb-table-row > span):last-child {
+        grid-column: auto;
+        color: inherit;
+        font-size: inherit;
+        text-align: right;
     }
 
     .tezlink-protocol-table .lb-table-head span,
@@ -24765,7 +24802,7 @@ body[data-theme="nerv"]::after {
 .drawer-grade-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin: 0; }
 .drawer-grade-facts > div { min-width: 0; border-radius: 6px; padding: 0.55rem 0.65rem; background: var(--bg-primary); }
 .drawer-grade-facts dt { color: var(--text-secondary); font-size: 0.7rem; }
-.drawer-grade-facts dd { color: var(--text-primary); font-family: var(--font-mono); font-size: 0.95rem; margin: 0.2rem 0 0; overflow-wrap: anywhere; }
+.drawer-grade-facts dd { color: var(--text-primary); font-family: var(--font-data, 'JetBrains Mono', monospace); font-size: 0.95rem; margin: 0.2rem 0 0; overflow-wrap: anywhere; }
 .drawer-grade-method { color: var(--text-secondary); font-size: 0.72rem; line-height: 1.5; }
 .drawer-grade-method summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 0.4rem; }
 .drawer-grade-method summary::before { content: '▸'; }

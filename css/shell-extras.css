@@ -6263,7 +6263,7 @@ html:not([data-chamber-categories-preview="all"])[data-chamber-rooms-hidden~="hi
     padding: 4px 7px;
     border: 1px solid currentColor;
     border-radius: 5px;
-    font: 700 10px/1.4 var(--font-mono, monospace);
+    font: 700 10px/1.4 var(--font-data, 'JetBrains Mono', monospace);
     letter-spacing: .08em;
     text-transform: uppercase;
 }
@@ -6312,7 +6312,7 @@ html:not([data-chamber-categories-preview="all"])[data-chamber-rooms-hidden~="hi
 /* Leave one spare character beyond "under 1m ago" for fractional glyph rounding. */
 .chamber-reading-clock time { display: inline-block; min-width: 13ch; font-variant-numeric: tabular-nums; letter-spacing: normal; white-space: nowrap; }
 .chamber-reading-guide { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 0 0 20px; padding: 0 3px; color: var(--text-secondary, #a5accb); text-align: left; }
-.chamber-reading-kicker { color: var(--text-primary, #e8edf7); font: 700 10px/1.5 var(--font-mono, monospace); text-transform: uppercase; letter-spacing: .12em; }
+.chamber-reading-kicker { color: var(--text-primary, #e8edf7); font: 700 10px/1.5 var(--font-data, 'JetBrains Mono', monospace); text-transform: uppercase; letter-spacing: .12em; }
 .chamber-reading-guide p { margin: 5px 0 0; font-size: 12px; line-height: 1.65; }
 .chamber-reading-guide dl { margin: 0; font-size: 11px; line-height: 1.5; }
 .chamber-reading-guide dl > div { display: grid; grid-template-columns: 85px 1fr; gap: 8px; padding: 4px 0; }
@@ -6766,12 +6766,14 @@ body[data-theme]:not([data-theme="aurora"]) :is(.ecosystem-content, .ecosystem-e
     contain-intrinsic-size: auto 320px;
 }
 
-/* Reserve the close button and its focus ring on both sides of centered titles. */
+/* Reserve the close button and its focus ring on both sides of centered titles
+   whose first line shares the exit's band (measured at 390px and 320px). Rooms
+   whose title starts below the exit keep the full width and fewer lines. */
 @media (max-width: 600px) {
-    .chamber-content :is(.metals-header, .tezoscrp-header, .minerals-header, .capital-header, .ecosystem-header, .funding-heading) .chamber-house-header .chamber-title-row {
+    .chamber-content.chamber-room-shell:is(.metals-content, .tezoscrp-content, .minerals-content, .capital-content, .ecosystem-content, .funding-content, .uranium-content, .staking-chamber-content, .whale-watch-content, .baker-directory-content) .chamber-header > .chamber-title-row {
         box-sizing: border-box;
         width: 100%;
-        padding-inline: 40px;
+        padding-inline: 48px;
     }
 }
 
@@ -6791,3 +6793,255 @@ body[data-theme]:not([data-theme="aurora"]) :is(.ecosystem-content, .ecosystem-e
 .directory-matches:empty { display: none; }
 .directory-topics span { flex-basis: 100%; color: var(--text-secondary); }
 .directory-search :is(button, a):hover { border-color: currentColor; }
+
+/* ─── Chamber finish ───────────────────────────────────────────────────────
+   The home page's polish, carried into every room without flattening room
+   palettes: a calmer scrim that lets the theme frame the room, a lit accent
+   edge, a designed room sigil, a round glass exit, readable summary type,
+   tone-carrying reading pills, a continuous rail rule and a quiet loader.
+   Everything derives from --chamber-room-accent or the shared tone tokens. */
+
+/* The active theme's world stays visible around a desktop room. */
+.modal-overlay.chamber-overlay.chamber-shell-normalized {
+    background: rgba(3, 5, 10, 0.64);
+}
+
+/* Lit edge and header light, under the room's own content. */
+.chamber-content.chamber-room-shell {
+    isolation: isolate;
+}
+.chamber-content.chamber-room-shell::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: min(380px, 70%);
+    pointer-events: none;
+    background:
+        linear-gradient(90deg, transparent 4%, color-mix(in srgb, var(--chamber-room-accent) 72%, transparent) 50%, transparent 96%) top / 100% 1px no-repeat,
+        radial-gradient(58% 100% at 50% 0%, color-mix(in srgb, var(--chamber-room-accent) 12%, transparent), transparent 74%);
+}
+.chamber-overlay.active .chamber-content.chamber-room-shell::after {
+    animation: chamberAuraIn 1100ms var(--ease-emphasis, ease-out) both;
+}
+@keyframes chamberAuraIn {
+    from { opacity: 0; transform: scaleX(0.72); }
+    to { opacity: 1; transform: none; }
+}
+
+/* Room sigil: the room's own hue, cut as a lit tile instead of a mono box. */
+.chamber-content .chamber-header.lb-header .chamber-title::before {
+    box-sizing: border-box;
+    width: auto;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    margin-right: 10px;
+    border: 1px solid color-mix(in srgb, currentColor 42%, transparent);
+    border-radius: 9px;
+    background: linear-gradient(155deg, color-mix(in srgb, currentColor 26%, transparent), color-mix(in srgb, currentColor 6%, transparent) 72%);
+    box-shadow: 0 0 22px color-mix(in srgb, currentColor 20%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    font: 700 10px/1 var(--font-data, 'JetBrains Mono', monospace);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-shadow: none;
+    vertical-align: 0.2em;
+}
+
+@media (max-width: 600px) {
+    .chamber-content .chamber-header.lb-header .chamber-title::before {
+        min-width: 26px;
+        height: 26px;
+        padding: 0 6px;
+        margin-right: 7px;
+        border-radius: 8px;
+        font-size: 9px;
+        letter-spacing: 0.08em;
+    }
+}
+
+/* The summary is a sentence: set it in the theme's reading face. */
+.chamber-content .chamber-header .chamber-proposal-info .proposal-name {
+    font-family: var(--font-ui, system-ui, sans-serif);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.32;
+    text-wrap: balance;
+}
+.chamber-content .chamber-header :is(.lb-live-pill, .lb-refresh-pill) {
+    padding-inline: 10px;
+    border-radius: 999px;
+}
+
+/* Reading verdicts: the state pill carries its tone; the card follows it. */
+.chamber-reading-verdict {
+    --chamber-verdict-tone: var(--chamber-room-accent, currentColor);
+    border-color: color-mix(in srgb, var(--chamber-verdict-tone) 22%, transparent);
+    border-left-color: var(--chamber-verdict-tone);
+    border-radius: 14px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--chamber-verdict-tone) 9%, transparent), color-mix(in srgb, var(--chamber-verdict-tone) 2%, transparent) 62%);
+}
+.chamber-reading-verdict:is([data-state="healthy"]) { --chamber-verdict-tone: var(--chamber-good-color, #35e894); }
+.chamber-reading-verdict:is([data-state="watch"], [data-state="partial"], [data-state="degraded"]) { --chamber-verdict-tone: var(--chamber-watch-color, #f5b84b); }
+.chamber-reading-verdict:is([data-state="unavailable"]) { --chamber-verdict-tone: var(--chamber-risk-color, #ff6b7a); }
+.chamber-reading-verdict .chamber-reading-state,
+.chamber-reading-verdict:is([data-state="watch"], [data-state="partial"]) .chamber-reading-state {
+    border: 1px solid color-mix(in srgb, var(--chamber-verdict-tone) 48%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--chamber-verdict-tone) 13%, transparent);
+    color: color-mix(in srgb, var(--chamber-verdict-tone) 78%, var(--text-primary, #eaf0ff));
+    font-family: var(--font-data, 'JetBrains Mono', monospace);
+}
+
+/* Round glass exit. The chrome sits on ::after so the scrolled band on
+   ::before never hides it, and the focus ring follows the circle. */
+.chamber-room-shell > :is(.chamber-close, .modal-close) {
+    border-radius: 50%;
+}
+.chamber-room-shell > :is(.chamber-close, .modal-close)::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    z-index: -1;
+    border: 1px solid color-mix(in srgb, var(--text-secondary, #a5accb) 30%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--chamber-exit-band, var(--bg-primary, #0a0e1a)) 80%, transparent);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    pointer-events: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.25s var(--ease-emphasis, ease-out);
+}
+.chamber-room-shell > :is(.chamber-close, .modal-close):hover {
+    color: color-mix(in srgb, var(--chamber-room-accent, #68d7e7) 70%, var(--text-primary, #edf5ff)) !important;
+}
+.chamber-room-shell > :is(.chamber-close, .modal-close):hover::after {
+    border-color: color-mix(in srgb, var(--chamber-room-accent, #68d7e7) 58%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--chamber-room-accent, #68d7e7) 10%, transparent), 0 0 22px color-mix(in srgb, var(--chamber-room-accent, #68d7e7) 24%, transparent);
+    transform: scale(1.06);
+}
+.chamber-room-shell > :is(.chamber-close, .modal-close):focus-visible {
+    color: var(--chamber-room-accent, #68d7e7) !important;
+    outline-color: var(--chamber-room-accent, #68d7e7) !important;
+    outline-offset: 1px;
+    text-shadow: none;
+}
+
+/* The rail's rule runs under the exit column too, edge to edge. */
+.chamber-content.chamber-room-shell :is(.market-room-tabs, .whale-watch-tabs, .ecosystem-tabs, .network-pulse-nav, .etherlink-gov-tabs, .maxis-room-tabs, .tezoscrp-tabs) {
+    border-bottom: 0 !important;
+    box-shadow:
+        68px 0 0 var(--chamber-rail-bg, var(--bg-primary, #10151e)),
+        0 1px 0 var(--chamber-part-line),
+        68px 1px 0 var(--chamber-part-line);
+}
+
+/* Loader: a sentence and a travelling light in the room's accent. */
+.chamber-content .chamber-loading-text {
+    color: var(--text-primary, #eaf0ff);
+    font: 600 15px/1.4 var(--font-ui, system-ui, sans-serif);
+    letter-spacing: 0.01em;
+    text-transform: none;
+}
+.chamber-content .chamber-loading-subtext { color: var(--text-secondary, #a5accb); font-size: 12.5px; }
+.chamber-content .chamber-loading-bar {
+    width: min(260px, 64vw);
+    height: 3px;
+    background: color-mix(in srgb, var(--chamber-room-accent) 14%, transparent);
+}
+.chamber-content .chamber-loading-fill {
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, var(--chamber-room-accent), transparent);
+    box-shadow: none;
+    opacity: 1;
+    transform: translateX(-100%);
+    animation: chamberLoadSweep 1.5s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+@keyframes chamberLoadSweep {
+    to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chamber-overlay.active .chamber-content.chamber-room-shell::after { animation: none; }
+    .chamber-room-shell > :is(.chamber-close, .modal-close)::after { transition: none; }
+    .chamber-room-shell > :is(.chamber-close, .modal-close):hover::after { transform: none; }
+    .chamber-content .chamber-loading-fill { width: 100%; animation: none; transform: none; opacity: 0.6; }
+}
+
+/* ─── Chamber finish: bodies ──────────────────────────────────────────────
+   Parts many rooms reuse: the scrolled exit band, Network Health family
+   panels and grids, and the closing wayfinder. */
+
+/* Scrolled band: frosted glass over the room, not the theme's page colour. */
+.chamber-room-shell > :is(.chamber-close, .modal-close)::before {
+    background: var(--chamber-exit-band, rgba(6, 9, 14, 0.76));
+    backdrop-filter: blur(14px) saturate(1.15);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+}
+
+/* Paired panels size to their content instead of stretching into voids. */
+.chamber-content :is(.lb-dashboard-grid, .td-urgent-grid, .ledger-flow-lower-grid) {
+    align-items: start;
+}
+
+/* Network Health family panels: soft depth in the room's hue. */
+.chamber-content .lb-panel {
+    border-color: color-mix(in srgb, var(--chamber-room-accent) 14%, rgba(255, 255, 255, 0.06));
+    border-radius: 12px;
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.042), rgba(255, 255, 255, 0.014) 55%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Wayfinder: the room's accent, lifted cards and a travelling arrow. */
+.chamber-overlay .chamber-content :is([data-site-wayfinder], [data-site-wayfinder-native]) {
+    --site-wayfinder-accent: var(--chamber-room-accent);
+}
+.chamber-overlay .chamber-content .site-wayfinder:is([data-site-wayfinder], [data-site-wayfinder-native]) {
+    padding: 18px;
+    border-color: color-mix(in srgb, var(--chamber-room-accent) 18%, rgba(255, 255, 255, 0.08));
+    border-radius: 16px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--chamber-room-accent) 6%, transparent), rgba(255, 255, 255, 0.015) 62%);
+}
+.chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link {
+    position: relative;
+    padding: 13px 34px 13px 14px;
+    border-color: rgba(255, 255, 255, 0.075);
+    border-radius: 12px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.25s ease, transform 0.25s var(--ease-emphasis, ease-out);
+}
+.chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link::after {
+    content: '→';
+    position: absolute;
+    top: 12px;
+    right: 13px;
+    color: var(--site-wayfinder-accent);
+    font: 600 13px/1 var(--font-ui, system-ui, sans-serif);
+    opacity: 0.45;
+    transition: opacity 0.2s ease, transform 0.25s var(--ease-emphasis, ease-out);
+}
+.chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link:is(:hover, :focus-visible) {
+    border-color: color-mix(in srgb, var(--site-wayfinder-accent) 55%, transparent);
+    background-color: color-mix(in srgb, var(--site-wayfinder-accent) 7%, transparent);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    transform: translateY(-2px);
+}
+.chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link:focus-visible {
+    outline: 2px solid var(--site-wayfinder-accent);
+    outline-offset: 2px;
+}
+.chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link:is(:hover, :focus-visible)::after {
+    opacity: 1;
+    transform: translateX(3px);
+}
+.chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link-title { font-size: 0.84rem; }
+.chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link-detail { font-size: 0.72rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    .chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link,
+    .chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link::after { transition: none; }
+    .chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link:is(:hover, :focus-visible),
+    .chamber-overlay .chamber-content .site-wayfinder .site-wayfinder-link:is(:hover, :focus-visible)::after { transform: none; }
+}

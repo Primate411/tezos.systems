@@ -649,6 +649,12 @@
     gap: 0.7rem;
 }
 
+@media (min-width: 760px) {
+    .staking-overview-grid:not(:has(> :nth-child(3))) {
+        grid-template-columns: 1.12fr 1fr;
+    }
+}
+
 .staking-overview-card {
     min-width: 0;
     min-height: 118px;
@@ -1314,6 +1320,25 @@
     border-radius: 10px;
     color: var(--text-secondary);
     text-align: center;
+}
+
+/* Dots share one row; the status line and tape skeleton span the panel. */
+.staking-room-loading {
+    flex-flow: row wrap;
+    align-content: center;
+    column-gap: 0.2rem;
+    border-style: solid;
+    border-color: rgba(var(--staking-accent-rgb), 0.14);
+    background: linear-gradient(180deg, rgba(var(--staking-accent-rgb), 0.045), transparent 70%);
+}
+
+.staking-room-loading > :not(span) {
+    flex: 0 0 100%;
+}
+
+.staking-room-loading > .text-loading-rows {
+    flex-basis: min(100%, 720px);
+    margin-top: 0.4rem;
 }
 
 .staking-room-loading > span {

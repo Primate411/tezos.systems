@@ -2571,6 +2571,35 @@ properties or trailing padding. The `select-affordances` smoke measures every
 Chamber dropdown at desktop and phone widths, including inset, reserved room,
 leading padding and chevron contrast.
 
+A shared Chamber finish layer at the end of `css/shell-extras.css` carries the
+home page's polish into every room without replacing room palettes. A calmer
+scrim keeps the active theme visible around a desktop room. A lit accent edge
+and header light sit beneath room content on the shell's `::after`. The header
+glyph is a cut tile in the room's own hue, and summary sentences use the
+theme's `--font-ui` reading face. Reading-state pills carry the verdict tone:
+the room accent, or the shared good, watch and risk colours for healthy,
+watch/partial/degraded and unavailable. The exit is a round glass control
+whose chrome sits on `::after`, so the scrolled band never hides it. Narrowed
+tab rails draw their rule under the exit column. Phone titles whose first line
+shares the exit's band reserve 48px on both sides; others keep the full width. Every `var(--font-*)` token must be defined: an
+undefined token falls back to the browser's Courier. The static Chamber finish
+contract checks these rules. The `select-affordances` smoke also asserts a
+round exit, a title clear of it, a cut sigil and non-Courier verdict type in
+every room it opens.
+
+The layer's "bodies" section covers parts many rooms reuse. The scrolled exit
+band is frosted glass over the room, not the theme's page colour. Paired
+Network Health family panels, Domains auctions and the Ledger Flow lower grid
+size to their content instead of stretching into empty panels. `.lb-panel`
+gains soft depth in the room hue, and the closing wayfinder uses the room
+accent with lifted cards and a travelling arrow. Room fixes from the same pass:
+Tezos X tables keep their own desktop columns (the generic `.lb-table-row`
+template is declared later and used to win), its phone tape reads as two lines
+per transaction, compound mineral forms fit their tile, History digest facts
+wrap, two Staking overview cards share the row, and Ledger Flow keeps the
+selected counterparty beside its long list. The `tezlink` smoke asserts that
+every Tezos X table header lines up with its rows.
+
 TezosCRP's browser uses `data/tezoscrp-awards.compact.json`, decoded once at the
 read boundary by `js/core/tezoscrp-codec.mjs`. Schema `2.0.0` stores each complete
 source record and raw category label once; `category_raw_id` and ordered

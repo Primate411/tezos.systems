@@ -8,7 +8,9 @@ export const CHANGELOG = [
         date: '2026-12-22',
         entries: [
             { type: '📊', text: 'Open Chambers now check for new data at different intervals. Changed numbers settle gently while your scroll position, filters and selection stay in place.' },
-            { type: '🎨', text: 'Dropdowns in every Chamber and My Tezos share one arrow with room around it, instead of an arrow pressed against the edge.' }
+            { type: '🎨', text: 'Dropdowns in every Chamber and My Tezos share one arrow with room around it, instead of an arrow pressed against the edge.' },
+            { type: '🎨', text: 'Chambers get a finer finish: your theme stays visible around each room, rooms glow in their own colour along a lit top edge, room marks are cut tiles, the close button is a round glass control, summaries read in your theme\'s reading face, status labels carry a matching colour, and tab underlines run edge to edge. Phone titles no longer crowd the close button, and the Staking loader now previews its tape.' },
+            { type: '🎨', text: 'Room by room: the close button\'s band is frosted glass when you scroll, side-by-side panels no longer stretch into empty boxes, panels and the Continue exploring cards gain depth and a hover arrow in the room\'s colour, Tezos X tables line up with their headers, its phone tape shows each fee in full, mineral forms like BaSO₄ fit their tiles, History facts are no longer cut off, and Ledger Flow keeps the selected counterparty beside the list.' }
         ]
     },
     {

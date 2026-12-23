@@ -619,6 +619,18 @@ Stamping gotchas:
   `background-color` and leading padding. Light surfaces set
   `--select-chevron: var(--select-chevron-on-light)`. Guarded by the static
   dropdown contract and the `select-affordances` smoke.
+- Chamber finish: the last section of `css/shell-extras.css` gives every room
+  its lit edge (shell `::after`), cut room sigil, round glass exit (chrome on
+  the exit's `::after`), theme-face summary, tone-carrying verdict pills and
+  edge-to-edge rail rule, all derived from `--chamber-room-accent` and the
+  shared good/watch/risk tokens. Keep room palettes local and change chrome
+  there, not per room. Never reference an undefined `--font-*` token; it falls
+  back to Courier. Guarded by the static Chamber finish contract and the
+  `select-affordances` smoke. Its "bodies" section owns the frosted scrolled
+  exit band, `align-items: start` for paired panel grids (never let a short
+  panel stretch into a void), `.lb-panel` depth and the wayfinder cards. Room
+  tables built on `.lb-table-row` must declare their desktop columns at higher
+  specificity: the generic template is declared later in `styles.css`.
 - `js/ui/theme.js`: theme registry, picker, first-visit landing redirect.
 - `js/ui/wayfinder.js`: injects four semantic next steps into chamber overlays
   that do not already provide a native adjacent-room map. Keep contextual

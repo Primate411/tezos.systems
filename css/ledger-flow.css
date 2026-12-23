@@ -1211,6 +1211,13 @@
     margin-top: 0.85rem;
 }
 
+/* The selected counterparty stays beside the long list while it scrolls,
+   clear of the room's frosted exit band. */
+.ledger-flow-lower-grid > .ledger-flow-detail {
+    position: sticky;
+    top: 76px;
+}
+
 .ledger-flow-counterparty-controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(160px, 0.34fr);
