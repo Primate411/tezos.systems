@@ -24,7 +24,7 @@ import {
 } from './site-map.js';
 import { renderSiteHandoff } from './site-handoff.js';
 import { initSiteJourneyCapture } from './site-journey.js';
-import { initTheme, openThemePicker, setTheme, getAvailableThemes } from '../ui/theme.js';
+import { initTheme, openThemePicker, setTheme, getAvailableThemes, getPaletteTheme } from '../ui/theme.js';
 import { initHomeLayout, isHomeBlockVisible, setHomeBlockVisible } from '../ui/home-layout.js';
 import {
     initChamberCategories,
@@ -6007,11 +6007,11 @@ async function initRichTooltips(protocols, timelineEl = null, renderGeneration =
     /** Apply theme-aware styles to the tooltip (called on each show) */
     function applyTooltipTheme(el) {
         const t = document.body.getAttribute('data-theme');
-        const isMatrix = t === 'matrix', isClean = t === 'clean', isDark = t === 'dark', isBubblegum = t === 'bubblegum', isValley = t === 'valley';
-        el.style.background = isClean ? 'rgba(255, 255, 255, 0.98)' : isDark ? 'rgba(26, 26, 26, 0.98)' : isMatrix ? 'rgba(0, 10, 0, 0.98)' : isBubblegum ? 'rgba(26, 15, 34, 0.98)' : isValley ? 'rgba(29, 33, 22, 0.98)' : 'rgba(10, 10, 15, 0.98)';
-        el.style.border = `1px solid ${isClean ? 'rgba(0, 0, 0, 0.1)' : isDark ? '#333333' : isMatrix ? 'rgba(0, 255, 0, 0.5)' : isBubblegum ? 'rgba(255, 105, 180, 0.4)' : isValley ? 'rgba(231, 182, 108, 0.4)' : 'rgba(0, 212, 255, 0.4)'}`;
+        const isMatrix = t === 'matrix', isClean = t === 'clean', isDark = t === 'dark', isBubblegum = t === 'bubblegum', isValley = t === 'valley', isWinter = getPaletteTheme(t) === 'valley-winter';
+        el.style.background = isClean ? 'rgba(255, 255, 255, 0.98)' : isDark ? 'rgba(26, 26, 26, 0.98)' : isMatrix ? 'rgba(0, 10, 0, 0.98)' : isBubblegum ? 'rgba(26, 15, 34, 0.98)' : isWinter ? 'rgba(17, 28, 50, 0.98)' : isValley ? 'rgba(29, 33, 22, 0.98)' : 'rgba(10, 10, 15, 0.98)';
+        el.style.border = `1px solid ${isClean ? 'rgba(0, 0, 0, 0.1)' : isDark ? '#333333' : isMatrix ? 'rgba(0, 255, 0, 0.5)' : isBubblegum ? 'rgba(255, 105, 180, 0.4)' : isWinter ? 'rgba(168, 216, 255, 0.4)' : isValley ? 'rgba(231, 182, 108, 0.4)' : 'rgba(0, 212, 255, 0.4)'}`;
         el.style.boxShadow = isClean ? '0 8px 32px rgba(0,0,0,0.12)' : '0 8px 32px rgba(0,0,0,0.6)';
-        el.style.color = isClean ? '#1A1A2E' : isDark ? '#E8E8E8' : isMatrix ? '#00ff00' : isBubblegum ? '#F0E0F6' : isValley ? '#FFF4D6' : 'var(--text-primary)';
+        el.style.color = isClean ? '#1A1A2E' : isDark ? '#E8E8E8' : isMatrix ? '#00ff00' : isBubblegum ? '#F0E0F6' : isValley && !isWinter ? '#FFF4D6' : 'var(--text-primary)';
     }
 
     const items = (timelineEl || document).querySelectorAll('.timeline-item');
@@ -6040,9 +6040,9 @@ async function initRichTooltips(protocols, timelineEl = null, renderGeneration =
             const currentRichP = context.richP;
             cancelTooltipHide();
             applyTooltipTheme(tooltipEl);
-            const _theme = document.body.getAttribute('data-theme');
-            const accent = _theme === 'clean' ? '#2563EB' : _theme === 'dark' ? '#C8C8C8' : _theme === 'matrix' ? '#00ff00' : _theme === 'valley' ? '#E7B66C' : '#00d4ff';
-            const accentDim = _theme === 'clean' ? 'rgba(37,99,235,0.6)' : _theme === 'dark' ? 'rgba(200,200,200,0.6)' : _theme === 'matrix' ? 'rgba(0,255,0,0.6)' : _theme === 'valley' ? 'rgba(231,182,108,0.68)' : 'rgba(0,212,255,0.6)';
+            const _theme = getPaletteTheme();
+            const accent = _theme === 'clean' ? '#2563EB' : _theme === 'dark' ? '#C8C8C8' : _theme === 'matrix' ? '#00ff00' : _theme === 'valley-winter' ? '#A8D8FF' : _theme === 'valley' ? '#E7B66C' : '#00d4ff';
+            const accentDim = _theme === 'clean' ? 'rgba(37,99,235,0.6)' : _theme === 'dark' ? 'rgba(200,200,200,0.6)' : _theme === 'matrix' ? 'rgba(0,255,0,0.6)' : _theme === 'valley-winter' ? 'rgba(168,216,255,0.72)' : _theme === 'valley' ? 'rgba(231,182,108,0.68)' : 'rgba(0,212,255,0.6)';
             
             let html = '';
             // Title line
@@ -6116,8 +6116,9 @@ function showProtocolHistoryModal(history, protocolName, { opener = null, protoc
     const isDark = _modalTheme === 'dark';
     const isBubblegum = _modalTheme === 'bubblegum';
     const isValley = _modalTheme === 'valley';
-    const accent = isClean ? '#2563EB' : isDark ? '#C8C8C8' : isMatrix ? '#00ff00' : isBubblegum ? '#FF69B4' : isValley ? '#E7B66C' : '#00d4ff';
-    const accentRgb = isClean ? '37,99,235' : isDark ? '200,200,200' : isMatrix ? '0,255,0' : isBubblegum ? '255,105,180' : isValley ? '231,182,108' : '0,212,255';
+    const isWinter = getPaletteTheme(_modalTheme) === 'valley-winter';
+    const accent = isClean ? '#2563EB' : isDark ? '#C8C8C8' : isMatrix ? '#00ff00' : isBubblegum ? '#FF69B4' : isWinter ? '#A8D8FF' : isValley ? '#E7B66C' : '#00d4ff';
+    const accentRgb = isClean ? '37,99,235' : isDark ? '200,200,200' : isMatrix ? '0,255,0' : isBubblegum ? '255,105,180' : isWinter ? '168,216,255' : isValley ? '231,182,108' : '0,212,255';
     const records = Array.isArray(protocols) && protocols.length ? protocols : [protocol].filter(Boolean);
     const record = protocol || findProtocolByRouteValue(records, protocolName);
     const recordIndex = records.findIndex((item) => item?.name === record?.name);

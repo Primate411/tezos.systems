@@ -18,7 +18,7 @@ import { versionedAsset } from '../core/asset-version.js';
 import { ensureChartLibraries } from '../ui/chart-loader.js';
 import { navigateSiteMapEntry } from '../core/site-map.js';
 import { debugLog, observeElementChanges } from '../core/utils.js';
-import { getCurrentTheme } from '../ui/theme.js';
+import { getCurrentTheme, getPaletteTheme } from '../ui/theme.js';
 import {
     activateChamberDialog,
     deactivateChamberDialog,
@@ -1177,7 +1177,7 @@ export async function createSparkline(canvasId, data, metric) {
     const isPositive = lastValue >= firstValue;
 
     // Theme-aware sparkline colors
-    const currentThemeVal = getCurrentTheme();
+    const currentThemeVal = getPaletteTheme();
     let lineColor;
     if (currentThemeVal === 'matrix') {
         lineColor = '#00ff41';
@@ -1202,6 +1202,8 @@ export async function createSparkline(canvasId, data, metric) {
         lineColor = isPositive ? '#50E850' : '#E05050';
     } else if (currentThemeVal === 'valley') {
         lineColor = isPositive ? '#A9D18E' : '#F08C72';
+    } else if (currentThemeVal === 'valley-winter') {
+        lineColor = isPositive ? '#8FE3B8' : '#FF8B8B';
     } else if (currentThemeVal === 'warzone') {
         lineColor = isPositive ? '#FFC000' : '#E0533C';
     } else if (currentThemeVal === 'aurora') {
@@ -1380,11 +1382,12 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
         abyss:     { primary: '#00E5FF',  glow: 'rgba(0, 229, 255, 0.8)',  fill: [0.4, 0.15] },
         moss:      { primary: '#50E850',  glow: 'rgba(80, 232, 80, 0.8)',  fill: [0.35, 0.12] },
         valley:    { primary: '#E7B66C',  glow: 'rgba(231, 182, 108, 0.7)', fill: [0.32, 0.1] },
+        'valley-winter': { primary: '#A8D8FF', glow: 'rgba(168, 216, 255, 0.7)', fill: [0.32, 0.1] },
         warzone:   { primary: '#FFC000',  glow: 'rgba(255, 192, 0, 0.8)',  fill: [0.35, 0.12] },
         aurora:    { primary: '#45E0C8',  glow: 'rgba(64, 224, 200, 0.8)', fill: [0.4, 0.15] },
         default:   { primary: '#00d4ff',  glow: 'rgba(0, 212, 255, 0.8)', fill: [0.4, 0.15] }
     };
-    const tc = themeColorMap[expandedTheme] || themeColorMap.default;
+    const tc = themeColorMap[getPaletteTheme(expandedTheme)] || themeColorMap.default;
     const primaryColor = tc.primary;
     const glowColor = tc.glow;
 

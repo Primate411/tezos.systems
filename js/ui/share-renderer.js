@@ -6,6 +6,7 @@ import { countProtocolUpgrades, formatProtocolUpgradeOrdinal, getProtocolUpgrade
 import { loadDataAsset } from '../core/data-assets.js';
 import { findSiteMapDestination, siteMapCanonicalRoute } from '../core/site-map.js';
 import { appendCardSeal, CARD_SHARE_ICON_SVG, liveShareAPY as _liveAPY, shareSlug, trackedTezosUrl } from './share-state.js';
+import { getPaletteTheme } from './theme.js';
 import { activateOverlayDialog, deactivateOverlayDialog } from './overlay-stack.js';
 import { releaseToastSafeArea, reserveToastSafeArea } from './toast-queue.js';
 
@@ -2186,7 +2187,7 @@ function protocolStorySharePath(protocol) {
 }
 
 function getThemeColors() {
-    const currentTheme = document.body.getAttribute('data-theme');
+    const currentTheme = getPaletteTheme(document.body.getAttribute('data-theme'));
     const themeColors = {
         aurora: { brand: '#45E0C8', bg: '#070B1A', brandRgb: '69,224,200' },
         matrix: { brand: '#00ff00', bg: '#0a0a0a', brandRgb: '0,255,0' },
@@ -2199,6 +2200,7 @@ function getThemeColors() {
         abyss: { brand: '#00E5FF', bg: '#020A1E', brandRgb: '0,229,255' },
         moss: { brand: '#50E850', bg: '#040C02', brandRgb: '80,232,80' },
         valley: { brand: '#E7B66C', bg: '#171A12', brandRgb: '231,182,108' },
+        'valley-winter': { brand: '#A8D8FF', bg: '#0D1628', brandRgb: '168,216,255' },
         nerv: { brand: '#FF9830', bg: '#000000', brandRgb: '255,152,48' },
         warzone: { brand: '#FFC000', bg: '#080A02', brandRgb: '255,192,0' },
         default: { brand: '#00d4ff', bg: '#0a0a0f', brandRgb: '0,212,255' }
@@ -2773,11 +2775,11 @@ export async function captureHistoricalData() {
         if (copyBtn) copyBtn.style.display = 'none';
 
         // Fix gradient text (html2canvas can't render background-clip: text)
-        const theme = document.body.getAttribute('data-theme') || 'default';
+        const theme = getPaletteTheme(document.body.getAttribute('data-theme') || 'default');
         modalTitle = modalContent.querySelector('.modal-title');
         origTitleStyle = modalTitle ? modalTitle.style.cssText : '';
         if (modalTitle) {
-            const accentColors = { aurora: '#45E0C8', matrix: '#00ff41', void: '#8B5CF6', ember: '#FF9F43', signal: '#00FFC8', bubblegum: '#FF69B4', valley: '#E7B66C', default: '#00d4ff' };
+            const accentColors = { aurora: '#45E0C8', matrix: '#00ff41', void: '#8B5CF6', ember: '#FF9F43', signal: '#00FFC8', bubblegum: '#FF69B4', valley: '#E7B66C', 'valley-winter': '#A8D8FF', default: '#00d4ff' };
             const titleColor = accentColors[theme] || '#00d4ff';
             modalTitle.style.background = 'none';
             modalTitle.style.webkitBackgroundClip = 'unset';
@@ -2827,7 +2829,7 @@ export async function captureHistoricalData() {
 
         const fullHeight = modalContent.scrollHeight;
         const fullWidth = modalContent.scrollWidth;
-        const bgColors = { aurora: '#070B1A', matrix: '#000800', void: '#06060f', ember: '#0f0806', signal: '#060a0f', bubblegum: '#1F0E18', valley: '#171A12', default: '#08081a' };
+        const bgColors = { aurora: '#070B1A', matrix: '#000800', void: '#06060f', ember: '#0f0806', signal: '#060a0f', bubblegum: '#1F0E18', valley: '#171A12', 'valley-winter': '#0D1628', default: '#08081a' };
         restoreSpacing = await fixWordSpacing(modalContent);
         const canvas = await html2canvas(modalContent, {
             backgroundColor: bgColors[theme] || '#08081a',

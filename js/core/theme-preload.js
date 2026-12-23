@@ -5,10 +5,15 @@
  * Must stay a CLASSIC script (not a module) so it executes synchronously, and
  * must mirror the theme list / deep-link + default logic in js/ui/theme.js.
  * Loaded from index.html as <script src="..."></script> (no defer/async).
+ *
+ * It is also the only owner of the Valley's calendar. From December 1 through
+ * January 7, on the visitor's own clock, <body data-valley-season> reads
+ * "winter" and the Valley becomes its Snowy Wonderland; otherwise it reads
+ * "meadow". Everything else reads that attribute, so no year is ever hardcoded.
  */
 (function () {
     var DEFAULT = 'valley';
-    var THEME_CSS_VERSION = '716';
+    var THEME_CSS_VERSION = '717';
     var VALID = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
     var THEME_FONTS = {
         aurora: ['Chakra+Petch:wght@400;600;700'],
@@ -51,4 +56,79 @@
     link.rel = 'stylesheet';
     link.href = '/css/themes/' + t + '.min.css?v=' + THEME_CSS_VERSION;
     document.head.appendChild(link);
+
+    // Preview either season with ?season=winter, ?season=meadow, or return to
+    // the calendar with ?season=auto. The choice lasts for this tab only.
+    var SEASON_KEY = 'tezos-systems-valley-season';
+    var SEASONS = ['winter', 'meadow'];
+    var LONGEST_WAIT_MS = 6 * 60 * 60 * 1000;
+    var body = document.body;
+    var themeColor = document.querySelector('meta[name="theme-color"]');
+    var defaultThemeColor = themeColor && themeColor.getAttribute('content');
+    var pinnedSeason = null;
+    var seasonTimer = null;
+    try {
+        var requested = new URLSearchParams(window.location.hash.slice(1)).get('season')
+            || new URLSearchParams(window.location.search).get('season');
+        if (requested === 'auto') sessionStorage.removeItem(SEASON_KEY);
+        else if (SEASONS.indexOf(requested) !== -1) {
+            pinnedSeason = requested;
+            sessionStorage.setItem(SEASON_KEY, requested);
+        }
+        if (!pinnedSeason && requested !== 'auto') pinnedSeason = sessionStorage.getItem(SEASON_KEY);
+    } catch (e) {}
+    if (SEASONS.indexOf(pinnedSeason) === -1) pinnedSeason = null;
+
+    function seasonFor(date) {
+        var month = date.getMonth();
+        return month === 11 || (month === 0 && date.getDate() <= 7) ? 'winter' : 'meadow';
+    }
+
+    function nextSeasonChange(date) {
+        var year = date.getFullYear();
+        if (seasonFor(date) === 'meadow') return new Date(year, 11, 1);
+        return new Date(date.getMonth() === 11 ? year + 1 : year, 0, 8);
+    }
+
+    /** Fetch the winter layer only for a Valley that is actually in winter. */
+    function syncSeasonLayer() {
+        var snowy = body.getAttribute('data-theme') === 'valley'
+            && body.getAttribute('data-valley-season') === 'winter';
+        if (snowy && !document.getElementById('valley-winter-css')) {
+            var winterLink = document.createElement('link');
+            winterLink.id = 'valley-winter-css';
+            winterLink.rel = 'stylesheet';
+            winterLink.href = '/css/valley-winter.min.css?v=' + THEME_CSS_VERSION;
+            document.head.appendChild(winterLink);
+        }
+        if (themeColor) themeColor.setAttribute('content', snowy ? '#0D1628' : defaultThemeColor);
+    }
+
+    function applySeason() {
+        var season = pinnedSeason || seasonFor(new Date());
+        if (body.getAttribute('data-valley-season') === season) return false;
+        body.setAttribute('data-valley-season', season);
+        syncSeasonLayer();
+        return true;
+    }
+
+    /** Turn the season in an open tab without a reload. */
+    function checkSeason() {
+        var theme = body.getAttribute('data-theme');
+        if (applySeason() && theme === 'valley') {
+            window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: theme, isPreview: false } }));
+        }
+        if (pinnedSeason) return;
+        window.clearTimeout(seasonTimer);
+        // Long timers drift through sleep and overflow past 24 days, so re-check.
+        var wait = nextSeasonChange(new Date()) - Date.now();
+        seasonTimer = window.setTimeout(checkSeason, Math.max(1000, Math.min(wait, LONGEST_WAIT_MS)));
+    }
+
+    window.addEventListener('themechange', syncSeasonLayer);
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') checkSeason();
+    });
+    applySeason();
+    checkSeason();
 })();

@@ -1,0 +1,209 @@
+/*
+ * The Valley's Snowy Wonderland: its interface from December 1 through January 7.
+ *
+ * js/core/theme-preload.js fetches this file, before first paint, only while a
+ * Valley is in season. Every rule needs both attributes, so it outranks the
+ * meadow's lazy theme and matches nothing on any other day or theme.
+ */
+[data-theme="valley"][data-valley-season="winter"] {
+    --bg-primary: #0D1628;
+    --bg-secondary: #14213A;
+    --bg-tertiary: #1D2E4C;
+    --glass-bg: rgba(14, 24, 44, 0.86);
+    --glass-border: rgba(176, 212, 255, 0.28);
+    --text-primary: #F3F8FF;
+    --text-secondary: #CCDCF2;
+    --text-tertiary: #B4C8E6;
+    --text-muted: #B4C8E6;
+    --accent-cyan: #A8D8FF;
+    --accent-purple: #C0B8F8;
+    --accent-pink: #FFA3A3;
+    --accent-blue: #8FBEF5;
+    --chamber-live-color: #8FE3B8;
+    --chamber-good-color: #8FE3B8;
+    --chamber-watch-color: #FFCE85;
+    --chamber-risk-color: #FF8B8B;
+    --chamber-disabled-color: #FFCE85;
+    --header-title-color: #CFE8FF;
+    --header-title-glow: rgba(168, 216, 255, 0.3);
+    --uptime-badge-bg: linear-gradient(180deg, rgba(20, 33, 58, 0.96) 0%, rgba(29, 46, 76, 0.96) 100%);
+    --uptime-badge-border: rgba(176, 212, 255, 0.46);
+    --uptime-badge-color: #E4EFFF;
+    --uptime-badge-label: #FFCE85;
+    --uptime-badge-value: #FFFFFF;
+    --uptime-badge-note: rgba(204, 220, 242, 0.82);
+    --uptime-badge-shadow: 0 8px 30px rgba(5, 10, 24, 0.3), inset 0 1px 0 rgba(243, 248, 255, 0.1);
+    --uptime-badge-value-shadow: 0 0 12px rgba(168, 216, 255, 0.24);
+    --top-pill-bg: rgba(15, 26, 48, 0.88);
+    --top-pill-text: rgba(243, 248, 255, 0.88);
+    --top-pill-bakers: #FFCE85;
+    --top-pill-finality: #8FE3B8;
+    --top-pill-staked: #A8D8FF;
+    --top-pill-issuance: #FFA3A3;
+    --top-pill-shadow: 0 6px 18px rgba(5, 10, 24, 0.24);
+    --valley-lantern: 255, 206, 133;
+    --valley-snow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='16' viewBox='0 0 320 16'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23FFFFFF'/%3E%3Cstop offset='.55' stop-color='%23E4EEFE'/%3E%3Cstop offset='1' stop-color='%23A9C3EE'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M0 6C18 6 30 2 58 2S96 5 124 5S168 1.5 200 1.5S246 5 268 5S302 6 320 6V10C302 10 296 13 280 13S254 9.5 236 9.5S204 15 184 15S150 10 130 10S96 12.5 78 12.5S40 9 24 9S10 10 0 10Z'/%3E%3C/svg%3E");
+}
+
+[data-theme="valley"][data-valley-season="winter"] .visit-streak-toast {
+    --streak-toast-bg: rgba(17, 28, 50, 0.96);
+    --streak-toast-border: rgba(176, 212, 255, 0.34);
+    --streak-toast-strong-border: rgba(176, 212, 255, 0.6);
+    --streak-toast-color: #F3F8FF;
+    --streak-toast-glow: rgba(168, 216, 255, 0.18);
+    --streak-toast-pop-glow: rgba(255, 206, 133, 0.36);
+}
+
+/* The still scene: first paint, and the whole view when motion is reduced. */
+body[data-theme="valley"][data-valley-season="winter"]::before {
+    background: #1E3058 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='xMidYMax slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x2='0' y2='1'%3E%3Cstop stop-color='%230B1630'/%3E%3Cstop offset='.17' stop-color='%231A2F58'/%3E%3Cstop offset='.33' stop-color='%233D5488'/%3E%3Cstop offset='.44' stop-color='%237F76A2'/%3E%3Cstop offset='.55' stop-color='%23D3A08F'/%3E%3C/linearGradient%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%238FA3D0'/%3E%3Cstop offset='.5' stop-color='%236179AE'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop stop-color='%237189BC'/%3E%3Cstop offset='.6' stop-color='%23425A90'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x2='0' y2='1'%3E%3Cstop stop-color='%235670A6'/%3E%3Cstop offset='1' stop-color='%231A2A50'/%3E%3C/linearGradient%3E%3CradialGradient id='w'%3E%3Cstop stop-color='%23FFBE68' stop-opacity='.85'/%3E%3Cstop offset='.4' stop-color='%23FFBE68' stop-opacity='.22'/%3E%3Cstop offset='1' stop-color='%23FFBE68' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='m'%3E%3Cstop stop-color='%23CEE4FF' stop-opacity='.55'/%3E%3Cstop offset='.25' stop-color='%23CEE4FF' stop-opacity='.2'/%3E%3Cstop offset='.6' stop-color='%23CEE4FF' stop-opacity='.05'/%3E%3Cstop offset='1' stop-color='%23CEE4FF' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath fill='url(%23s)' d='M0 0h1440v900H0z'/%3E%3Cpath stroke='%23E9F2FF' stroke-width='2' stroke-linecap='round' opacity='.7' d='M610 182h.01M931 220h.01M695 58h.01M863 297h.01M1162 36h.01M1066 32h.01M150 54h.01M1401 159h.01M1350 11h.01M1262 11h.01M1359 243h.01M300 153h.01M535 217h.01M859 15h.01M1406 214h.01M1115 90h.01M1270 209h.01M812 20h.01M29 15h.01M328 60h.01M1408 83h.01M422 36h.01M1324 44h.01M506 46h.01M1036 81h.01M686 41h.01M1182 89h.01M107 103h.01M1117 26h.01M951 30h.01M107 12h.01M1379 219h.01M367 39h.01M812 206h.01M172 199h.01M159 22h.01M414 173h.01M139 31h.01M1342 101h.01M1216 50h.01M556 156h.01M490 142h.01M529 37h.01M24 295h.01'/%3E%3Ccircle cx='1080' cy='135' r='190' fill='url(%23m)'/%3E%3Ccircle cx='1080' cy='135' r='29' fill='%23F1EFEA'/%3E%3Cpath fill='%23A596B8' d='M389 338L619 540H159zM576 383L749 540H403zM763 392L921 540H605zM893 360L1080 540H706zM1469 324L1714 540H1224zM-29 324L187 540H-245zM144 243L418 540H-130zM310 347L483 540H137zM1058 333L1245 540H871zM1202 230L1490 540H914zM1375 342L1562 540H1188z'/%3E%3Cpath fill='%235A6EA2' d='M389 338L375 419L401 479L361 540H159zM576 383L566 446L585 493L555 540H403zM763 392L754 451L771 496L744 540H605zM893 360L882 432L902 486L871 540H706zM1469 324L1454 410L1481 475L1440 540H1224zM-29 324L-42 410L-18 475L-55 540H-245zM144 243L128 362L158 451L111 540H-130zM310 347L300 424L319 482L289 540H137zM1058 333L1047 416L1067 478L1036 540H871zM1202 230L1185 354L1216 447L1167 540H914zM1375 342L1364 421L1384 481L1353 540H1188z'/%3E%3Cpath fill='%237084B4' d='M0 900L0 408L60 427L120 453L180 479L240 498L300 505L360 501L420 490L480 479L540 471L600 466L660 462L720 455L780 442L840 424L900 407L960 397L1020 399L1080 415L1140 439L1200 465L1260 485L1320 494L1380 495L1440 489V900z'/%3E%3Cpath fill='url(%23a)' d='M0 900L0 507L60 497L120 489L180 485L240 485L300 488L360 494L420 500L480 507L540 513L600 517L660 522L720 526L780 530L840 533L900 536L960 537L1020 536L1080 531L1140 524L1200 514L1260 503L1320 493L1380 486L1440 483V900z'/%3E%3Cpath fill='url(%23b)' d='M0 900L0 543L60 552L120 564L180 577L240 589L300 598L360 603L420 605L480 604L540 601L600 597L660 593L720 589L780 584L840 577L900 569L960 560L1020 551L1080 544L1140 540L1200 540L1260 546L1320 556L1380 569L1440 582V900z'/%3E%3Cpath fill='url(%23c)' d='M0 900L0 697L60 702L120 701L180 694L240 683L300 670L360 657L420 647L480 639L540 634L600 630L660 628L720 627L780 627L840 628L900 632L960 639L1020 649L1080 663L1140 677L1200 690L1260 699L1320 703L1380 700L1440 692V900z'/%3E%3Cpath fill='%2322395A' d='M20 398l18.7 41.8h-8.8l18.7 33h-11l22 35.2h-79.2l22 -35.2h-11l18.7 -33h-8.8zM92 390l11.1 24.7h-5.2l11.1 19.5h-6.5l13 20.8h-46.8l13 -20.8h-6.5l11.1 -19.5h-5.2zM110 402l13.6 30.4h-6.4l13.6 24h-8l16 25.6h-57.6l16 -25.6h-8l13.6 -24h-6.4zM156 419l12.8 28.5h-6l12.8 22.5h-7.5l15 24h-54l15 -24h-7.5l12.8 -22.5h-6zM212 393l16.1 36.1h-7.6l16.1 28.5h-9.5l19 30.4h-68.4l19 -30.4h-9.5l16.1 -28.5h-7.6zM248 404l18.7 41.8h-8.8l18.7 33h-11l22 35.2h-79.2l22 -35.2h-11l18.7 -33h-8.8zM314 398l8.8 19.8h-4.2l8.8 15.6h-5.2l10.4 16.6h-37.4l10.4 -16.6h-5.2l8.8 -15.6h-4.2zM394 402l10.9 24.3h-5.1l10.9 19.2h-6.4l12.8 20.5h-46.1l12.8 -20.5h-6.4l10.9 -19.2h-5.1zM719 389l11.1 24.7h-5.2l11.1 19.5h-6.5l13 20.8h-46.8l13 -20.8h-6.5l11.1 -19.5h-5.2zM758 412l17 38h-8l17 30h-10l20 32h-72l20 -32h-10l17 -30h-8zM863 390l13.6 30.4h-6.4l13.6 24h-8l16 25.6h-57.6l16 -25.6h-8l13.6 -24h-6.4zM931 410l18.7 41.8h-8.8l18.7 33h-11l22 35.2h-79.2l22 -35.2h-11l18.7 -33h-8.8zM1115 397l9.4 20.9h-4.4l9.4 16.5h-5.5l11 17.6h-39.6l11 -17.6h-5.5l9.4 -16.5h-4.4zM1220 397l9.4 20.9h-4.4l9.4 16.5h-5.5l11 17.6h-39.6l11 -17.6h-5.5l9.4 -16.5h-4.4zM1238 391l14.4 32.3h-6.8l14.4 25.5h-8.5l17 27.2h-61.2l17 -27.2h-8.5l14.4 -25.5h-6.8zM1328 392l7.8 17.5h-3.7l7.8 13.8h-4.6l9.2 14.7h-33.1l9.2 -14.7h-4.6l7.8 -13.8h-3.7z'/%3E%3Cpath fill='%23D6E4FB' d='M20 398l18.7 41.8l-13.2 -7.7l-8.8 6.6zM110 402l13.6 30.4l-9.6 -5.6l-6.4 4.8zM212 393l16.1 36.1l-11.4 -6.6l-7.6 5.7zM248 404l18.7 41.8l-13.2 -7.7l-8.8 6.6zM758 412l17.0 38.0l-12.0 -7.0l-8.0 6.0zM863 390l13.6 30.4l-9.6 -5.6l-6.4 4.8zM931 410l18.7 41.8l-13.2 -7.7l-8.8 6.6zM1238 391l14.4 32.3l-10.2 -6.0l-6.8 5.1z'/%3E%3Cpath fill='%231F3262' d='M832 536C821 612 777 711 331 920H878C648 738 907 603 867 536z'/%3E%3Cpath fill='%231B463F' d='M1022 300l40.8 91.2h-19.2l40.8 72h-24l48 76.8h-172.8l48 -76.8h-24l40.8 -72h-19.2z'/%3E%3Cpath stroke='%23FFD68A' stroke-width='5' stroke-linecap='round' d='M1006 380h.01M1036 402h.01M1000 430h.01M1048 452h.01M1020 466h.01M985 488h.01M1062 508h.01M1008 520h.01M1040 526h.01'/%3E%3Cg fill='url(%23w)'%3E%3Cellipse cx='1022' cy='542' rx='190' ry='34'/%3E%3Ccircle cx='1022' cy='298' r='44'/%3E%3Cellipse cx='590' cy='524' rx='150' ry='34'/%3E%3Ccircle cx='757' cy='622' r='60'/%3E%3Ccircle cx='786' cy='719' r='84'/%3E%3C/g%3E%3Cpath fill='none' stroke='%23141C39' stroke-width='4' d='M743 680V606h14M805 795V698h-19'/%3E%3Cpath fill='%23FFDFA0' d='M753 616h8v12h-8zM780 710h11v16h-11z'/%3E%3Cpath fill='%2333284A' d='M484 494h38v20h-38zM563 512h52v24h-52zM663 508h34v18h-34z'/%3E%3Cpath fill='%23DDE8FB' d='M480 496l12-14h26l8 14zM558 514l14-20h36l12 20zM659 510l9-13h24l8 13z'/%3E%3Cpath fill='%23FFCB79' d='M490 501h6v7h-6zM506 501h6v7h-6zM572 520h8v9h-8zM594 520h8v9h-8zM670 514h5v6h-5zM684 514h5v6h-5z'/%3E%3Cg stroke='%234A3928' stroke-width='5'%3E%3Cpath d='M824 528h62M825 490h64M825 499h64M828 488v50M884 488v50'/%3E%3C/g%3E%3Cpath stroke='%23E6EFFE' stroke-width='5' stroke-linecap='round' d='M826 487h62M823 525h62'/%3E%3C/svg%3E") center bottom / cover no-repeat;
+}
+
+body[data-theme="valley"][data-valley-season="winter"]::after {
+    background: linear-gradient(180deg, rgba(8, 14, 32, 0.26) 0%, rgba(10, 18, 40, 0.06) 42%, rgba(8, 14, 34, 0.34) 100%);
+}
+
+/*
+ * Night glass wherever text is read straight off the landscape. Live Blocks
+ * clears on its empty right side, so the great fir still stands in the window.
+ */
+[data-theme="valley"][data-valley-season="winter"] #live-head {
+    background: linear-gradient(90deg, rgba(9, 16, 36, 0.76) 0%, rgba(9, 16, 36, 0.7) 40%, rgba(9, 16, 36, 0.24) 62%, rgba(9, 16, 36, 0.24) 82%, rgba(9, 16, 36, 0.74) 94%);
+}
+
+[data-theme="valley"][data-valley-season="winter"] .site-handoff-shell {
+    background: linear-gradient(180deg, rgba(9, 16, 36, 0.72), rgba(9, 16, 36, 0.6));
+    border-color: rgba(176, 212, 255, 0.24);
+}
+
+[data-theme="valley"][data-valley-season="winter"] .pulse-ticker-strip {
+    border-radius: 16px;
+    background: rgba(9, 16, 36, 0.56);
+    box-shadow: 0 0 20px 10px rgba(9, 16, 36, 0.56);
+}
+
+[data-theme="valley"][data-valley-season="winter"] .chamber-category-head {
+    background: linear-gradient(90deg, transparent, rgba(9, 16, 36, 0.6) 3%, rgba(9, 16, 36, 0.46) 40%, rgba(9, 16, 36, 0.12) 66%, rgba(9, 16, 36, 0.5) 94%, transparent);
+    border-radius: 14px;
+}
+
+[data-theme="valley"][data-valley-season="winter"] :is(#live-head, .site-handoff-shell, .pulse-ticker-strip, .chamber-category-head, .feature-section-header) {
+    text-shadow: 0 1px 3px rgba(6, 12, 30, 0.6);
+}
+
+/* Snow has settled along the top of every letter. */
+[data-theme="valley"][data-valley-season="winter"] .title {
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='24' viewBox='0 0 120 24' preserveAspectRatio='none'%3E%3Cpath fill='%23FFFFFF' d='M0 0H120V15C112 15 110 20 102 20S92 14 84 14S74 22 64 22S52 15 44 15S34 19 26 19S12 15 0 15Z'/%3E%3C/svg%3E") 0 0.06em / 2.7em 0.62em repeat-x,
+        linear-gradient(180deg, #8FC4FF 30%, #BFE0FF 62%, #E2F1FF 100%) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    color: #CFE8FF !important;
+    text-shadow: none !important;
+    filter: drop-shadow(0 2px 10px rgba(6, 12, 30, 0.55)) !important;
+}
+
+/* And along the panels. The drift sits outside the layout and never takes a tap. */
+[data-theme="valley"][data-valley-season="winter"] #live-head::after {
+    content: '';
+    display: block;
+    position: absolute;
+    z-index: 1;
+    top: -9px;
+    right: 12px;
+    left: 12px;
+    height: 16px;
+    background: var(--valley-snow) 0 0 / 320px 16px repeat-x;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+    pointer-events: none;
+}
+
+[data-theme="valley"][data-valley-season="winter"] :is(.stat-card, .comparison-card, .whale-card) {
+    background:
+        var(--valley-snow) 0 -7px / 320px 16px repeat-x,
+        linear-gradient(145deg, rgba(31, 49, 84, 0.93), rgba(14, 24, 44, 0.92));
+    border-color: rgba(176, 212, 255, 0.24);
+    box-shadow: 0 12px 36px rgba(5, 10, 24, 0.3), inset 0 1px 0 rgba(243, 248, 255, 0.08);
+}
+
+[data-theme="valley"][data-valley-season="winter"] .header-nav-btn {
+    background-image: var(--valley-snow);
+    background-position: -36px -8px;
+    background-size: 260px 14px;
+    background-repeat: repeat-x;
+}
+
+[data-theme="valley"][data-valley-season="winter"] :is(.stat-card, .comparison-card, .whale-card):hover {
+    border-color: rgba(var(--valley-lantern), 0.5);
+    box-shadow: 0 16px 42px rgba(5, 10, 24, 0.38), 0 0 28px rgba(var(--valley-lantern), 0.12);
+}
+
+[data-theme="valley"][data-valley-season="winter"] :is(.settings-dropdown, .theme-picker-dropdown, .modal-content, .modal-large) {
+    background: rgba(17, 28, 50, 0.96);
+    border-color: rgba(176, 212, 255, 0.28);
+    box-shadow: 0 18px 48px rgba(5, 10, 24, 0.42), inset 0 1px 0 rgba(243, 248, 255, 0.08);
+}
+
+[data-theme="valley"][data-valley-season="winter"] .my-tezos-drawer {
+    background: #111C32;
+    border-left-color: rgba(176, 212, 255, 0.26);
+}
+
+/* Reach for something and the lanterns warm it. */
+[data-theme="valley"][data-valley-season="winter"] .glass-button:hover {
+    background-color: rgba(58, 46, 48, 0.94);
+    border-color: rgba(var(--valley-lantern), 0.55);
+}
+
+[data-theme="valley"][data-valley-season="winter"] :is(.glass-button.has-pulse::after, .uptime-pulse-dot) {
+    color: #8FE3B8;
+    background: #8FE3B8;
+    box-shadow: 0 0 8px rgba(143, 227, 184, 0.5);
+}
+
+[data-theme="valley"][data-valley-season="winter"] .comparison-col-tezos {
+    background: rgba(168, 216, 255, 0.08);
+    border-color: rgba(168, 216, 255, 0.26);
+}
+
+[data-theme="valley"][data-valley-season="winter"] .comparison-col-tezos .comparison-chain-value {
+    text-shadow: 0 0 10px rgba(168, 216, 255, 0.26);
+}
+
+[data-theme="valley"][data-valley-season="winter"] :is(.comparison-winner, .giant-balance .xtz) {
+    color: #FFCE85;
+    text-shadow: 0 1px 12px rgba(var(--valley-lantern), 0.24);
+}
+
+[data-theme="valley"][data-valley-season="winter"] .capacity-bar-fill {
+    background: linear-gradient(90deg, #5B8FD6, #CFE8FF);
+    box-shadow: 0 0 10px rgba(168, 216, 255, 0.22);
+}
+
+[data-theme="valley"][data-valley-season="winter"] :is(.trend-arrow.up, .price-change.positive) { color: #8FE3B8; }
+[data-theme="valley"][data-valley-season="winter"] :is(.trend-arrow.down, .price-change.negative) { color: #FF8B8B; }
+
+[data-theme="valley"][data-valley-season="winter"] .timeline-item.current {
+    border-color: rgba(var(--valley-lantern), 0.5);
+    box-shadow: 0 0 18px rgba(var(--valley-lantern), 0.16);
+}
+
+[data-theme="valley"][data-valley-season="winter"] .hero-cta-primary {
+    background: #FFCE85;
+    color: #0D1628;
+    box-shadow: 0 8px 24px rgba(5, 10, 24, 0.32);
+}
+
+[data-theme="valley"][data-valley-season="winter"] .hero-cta-primary:hover { box-shadow: 0 10px 30px rgba(var(--valley-lantern), 0.3); }
+
+[data-theme="valley"][data-valley-season="winter"] ::-webkit-scrollbar-track { background: rgba(13, 22, 40, 0.5); }
+[data-theme="valley"][data-valley-season="winter"] ::-webkit-scrollbar-thumb { background: rgba(168, 216, 255, 0.36); border-color: rgba(243, 248, 255, 0.1); }
+[data-theme="valley"][data-valley-season="winter"] ::-webkit-scrollbar-thumb:hover { background: rgba(168, 216, 255, 0.58); }
+[data-theme="valley"][data-valley-season="winter"] * { scrollbar-color: rgba(168, 216, 255, 0.36) rgba(13, 22, 40, 0.5); }
+
+@media (max-width: 800px) {
+    [data-theme="valley"][data-valley-season="winter"] { --glass-bg: rgba(14, 24, 44, 0.92); }
+    /* Phone rows use the full width, so the glass does too. */
+    [data-theme="valley"][data-valley-season="winter"] #live-head { background: rgba(9, 16, 36, 0.7); }
+}

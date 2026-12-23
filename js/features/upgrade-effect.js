@@ -4,7 +4,7 @@
  * Uses hardcoded historical data (from TzKT statistics/daily at activation dates)
  */
 
-import { getCurrentTheme } from '../ui/theme.js';
+import { getPaletteTheme } from '../ui/theme.js';
 import { ensureChartLibraries } from '../ui/chart-loader.js';
 
 let chartInstance = null;
@@ -50,7 +50,7 @@ const METRICS = [
  * Get theme-aware colors
  */
 function getColors() {
-    const theme = getCurrentTheme();
+    const theme = getPaletteTheme();
     const map = {
         matrix: { bar: '#00ff41', barBg: 'rgba(0,255,65,0.15)', step: 'rgba(0,255,0,0.6)', text: '#00ff00', grid: 'rgba(0,255,0,0.08)', highlight: '#00ff88' },
         dark: { bar: '#888', barBg: 'rgba(153,153,153,0.12)', step: 'rgba(200,200,200,0.4)', text: '#aaa', grid: 'rgba(255,255,255,0.05)', highlight: '#ccc' },
@@ -60,6 +60,7 @@ function getColors() {
         ember: { bar: '#f97316', barBg: 'rgba(249,115,22,0.12)', step: 'rgba(249,115,22,0.4)', text: '#fde0c0', grid: 'rgba(249,115,22,0.05)', highlight: '#ea580c' },
         signal: { bar: '#22c55e', barBg: 'rgba(34,197,94,0.12)', step: 'rgba(34,197,94,0.4)', text: '#c0e8d0', grid: 'rgba(34,197,94,0.05)', highlight: '#16a34a' },
         valley: { bar: '#E7B66C', barBg: 'rgba(231,182,108,0.12)', step: 'rgba(169,209,142,0.4)', text: '#FFF4D6', grid: 'rgba(231,182,108,0.06)', highlight: '#A9D18E' },
+        'valley-winter': { bar: '#A8D8FF', barBg: 'rgba(168,216,255,0.12)', step: 'rgba(255,206,133,0.45)', text: '#F3F8FF', grid: 'rgba(168,216,255,0.07)', highlight: '#FFCE85' },
     };
     return map[theme] || { bar: '#00d4ff', barBg: 'rgba(0,212,255,0.12)', step: 'rgba(0,212,255,0.4)', text: '#e8e8f0', grid: 'rgba(255,255,255,0.05)', highlight: '#00b8db' };
 }

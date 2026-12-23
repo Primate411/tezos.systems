@@ -5606,6 +5606,14 @@ async function instrumentBrowserForHermeticNetwork(rawBrowser, { baseUrl }) {
         return async (...args) => {
           const context = await target.newContext(...args);
           await installHermeticNetworkGuard(context, { baseUrl, violations });
+          // The Valley dresses by the calendar. Pin its meadow so results never
+          // depend on the date; the winter suite asks for its season by URL.
+          await context.addInitScript(() => {
+            try {
+              const key = 'tezos-systems-valley-season';
+              if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, 'meadow');
+            } catch { /* opaque origins have no storage */ }
+          });
           return context;
         };
       }
@@ -6177,6 +6185,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'share-actions', description: 'Share modal copy, post, download, native share, and mobile photo fallback buttons', run: () => smokeShareActions(browser, baseUrl) },
     { name: 'info-modals', extended: true, description: 'All section info modals and About Tezos launch-date copy', run: () => smokeInfoModals(browser, baseUrl) },
     { name: 'valley-theme', extended: true, description: 'Valley lazy renderer, data motion, lifecycle, reading-state preservation, reduced motion, and responsive geometry', run: () => smokeValleyTheme(browser, baseUrl) },
+    { name: 'valley-winter', extended: true, description: 'Snowy Wonderland season turns in an open tab, lazy winter files, complete and still scenes, and readable Live Blocks', run: () => smokeValleyWinter(browser, baseUrl) },
     { name: 'theme-effects-lazy', extended: true, description: 'Only selected background renderers load; previews, delayed imports, failure retries, reduced motion and Chamber handoff preserve one current painter', run: () => smokeThemeEffectsLazy(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'themes', extended: true, description: 'Theme picker availability and representative light/dark/colorful theme switching', run: () => smokeThemeSelection(browser, baseUrl) },
     { name: 'widget-builder', description: 'Standalone widget builder type picker, preview sizing, and embed code tabs', run: () => smokeWidgetBuilder(browser, baseUrl) },
@@ -6761,7 +6770,7 @@ const { smokeFeatureWorkflows, smokeShareActions, smokeInfoModals, smokeWidgetBu
   waitForShareModal
 });
 
-const { smokeValleyTheme, smokeThemeSelection } = createThemesSmokeSuites({
+const { smokeValleyTheme, smokeValleyWinter, smokeThemeSelection } = createThemesSmokeSuites({
   assert,
   assertLocatorCount,
   attachIssueCollectors,

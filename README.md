@@ -453,6 +453,13 @@ cross-platform alpha fidelity, and each grass band sets its
 stroke width once; the 30 fps cap and strict browser performance budgets stay
 in force. Picker previews and Chamber-to-home
 navigation reuse the loaded modules without installing another set of listeners.
+The Valley has two seasons. From December 1 through January 7 on the visitor's
+own clock it is a Snowy Wonderland; otherwise it is the meadow. The calendar
+lives only in `js/core/theme-preload.js`, which sets `data-valley-season` on the
+body before first paint and turns an open tab in place at each boundary, so no
+year is hardcoded. `css/valley-winter.css` and `js/effects/valley-winter.js` are
+requested only by a Valley in season. Preview either with `?season=winter` or
+`?season=meadow`; the choice lasts for that tab, and `?season=auto` clears it.
 Aurora's header title uses a desktop-specific multicolor sweep so the one-line
 wordmark stays as vivid as the wrapped mobile title.
 Character-by-character theme reveals reserve the settled text geometry: their
@@ -467,7 +474,7 @@ decorative instead of mutating readable data.
 
 | Theme | Role |
 |-------|------|
-| `valley` | Default warm painterly landscape with gently swaying trees, dense full-depth meadow grass, and an earthy path ending at a hilltop bench |
+| `valley` | Default warm painterly landscape with gently swaying trees, dense full-depth meadow grass, and an earthy path ending at a hilltop bench; a Snowy Wonderland from December 1 through January 7 |
 | `matrix` | Terminal/data-rain theme |
 | `hen` | hic et nunc terminal/CRT theme |
 | `default` | Midnight classic |

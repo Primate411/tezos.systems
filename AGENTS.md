@@ -660,6 +660,17 @@ Stamping gotchas:
 - `js/effects/valley-loader.js`: race-guarded lazy loader for the Valley
   painterly background in `js/effects/valley-effects.js`. Keep its early root
   subscription so it remembers statistics published before Valley is selected.
+- `js/effects/valley-winter.js` and `css/valley-winter.css`: the Valley's Snowy
+  Wonderland, December 1 through January 7 in visitor-local time every year.
+  `js/core/theme-preload.js` is the only owner of that calendar; everything else
+  reads `body[data-valley-season]`. Keep both files unrequested out of season
+  and keep every winter rule behind both attributes. The painter extends the
+  meadow's landforms and data mapping, so landscape changes there reach winter.
+  JavaScript colour maps use `getPaletteTheme()`, which returns `valley-winter`
+  in season. Preview with `?season=winter|meadow|auto`. The hermetic smoke
+  harness pins the meadow so no result depends on the date; `valley-winter`
+  and `tests/valley-season-check.mjs` cover the season itself. The root social
+  card deliberately stays the meadow.
 - `js/effects/arcade-effects.js`, `audio.js`, `vibes.js`: playful effects.
 
 Verified theme list in `theme.js`:

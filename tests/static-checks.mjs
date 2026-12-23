@@ -273,6 +273,8 @@ function collectCssRefs(file, css) {
   const urlPattern = /url\(([^)]+)\)/gi;
   for (const match of css.matchAll(urlPattern)) {
     const raw = match[1].trim().replace(/^["']|["']$/g, '');
+    // An encoded fragment points inside its own data: image, not at a file.
+    if (/^%23/i.test(raw)) continue;
     const resolved = resolveLocalRef(file, raw);
     if (resolved) refs.push({ raw, resolved });
   }

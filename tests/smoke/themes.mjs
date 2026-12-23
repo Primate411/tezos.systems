@@ -1,4 +1,6 @@
 // Browser workflows owned by themes. Shared dependencies remain explicit.
+import sharp from 'sharp';
+
 export function createThemesSmokeSuites({
   assert,
   assertLocatorCount,
@@ -753,6 +755,161 @@ export function createThemesSmokeSuites({
     log('ok - Valley data-reactive background lifecycle, accessibility, and responsive smoke');
   }
 
+  /**
+   * The lowest contrast of real rendered text against the scene behind it:
+   * read the text boxes, hide the text, then measure the pixels left over.
+   */
+  async function sceneTextContrast(page, selector) {
+    const texts = await page.locator(selector).first().evaluate((rootElement) => {
+      const found = [];
+      const walker = document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const element = node.parentElement;
+        if (!node.data.trim() || !element?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const box = range.getBoundingClientRect();
+        if (box.width < 8 || box.height < 8 || box.top < 0 || box.left < 0 || box.bottom > innerHeight || box.right > innerWidth) continue;
+        const top = document.elementFromPoint(box.x + (box.width / 2), box.y + (box.height / 2));
+        if (!top || !(top === element || element.contains(top))) continue;
+        const color = getComputedStyle(element).color;
+        const channels = (color.match(/[\d.]+/g) || []).map(Number);
+        const scale = color.startsWith('color(') ? 255 : 1;
+        let alpha = channels[3] ?? 1;
+        for (let parent = element; parent; parent = parent.parentElement) alpha *= Number(getComputedStyle(parent).opacity);
+        // Decorative separators are deliberately faint.
+        if (alpha < 0.5 || node.data.trim().length < 2) continue;
+        found.push({ text: node.data.trim().slice(0, 40), x: box.x, y: box.y, width: box.width, height: box.height, alpha, color: channels.slice(0, 3).map((value) => value * scale) });
+      }
+      return found;
+    });
+    const hideText = await page.addStyleTag({ content: '*{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;transition:none!important}' });
+    const { data, info } = await sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    await hideText.evaluate((element) => element.remove());
+    const luminance = (channels) => channels
+      .map((value) => (value / 255 <= 0.04045 ? value / 3294.6 : ((value / 255 + 0.055) / 1.055) ** 2.4))
+      .reduce((total, value, index) => total + value * [0.2126, 0.7152, 0.0722][index], 0);
+    return texts.map((item) => {
+      const ratios = [];
+      for (let y = Math.floor(item.y); y < item.y + item.height; y += 2) {
+        for (let x = Math.floor(item.x); x < item.x + item.width; x += 2) {
+          const offset = ((y * info.width) + x) * 3;
+          const behind = [data[offset], data[offset + 1], data[offset + 2]];
+          const front = item.color.map((value, index) => (value * item.alpha) + (behind[index] * (1 - item.alpha)));
+          const [light, dark] = [luminance(front), luminance(behind)].sort((left, right) => right - left);
+          ratios.push((light + 0.05) / (dark + 0.05));
+        }
+      }
+      // One snowflake or lit window may cross a word; a bright bank behind it may not.
+      ratios.sort((left, right) => left - right);
+      return { text: item.text, ratio: Number(ratios[Math.floor(ratios.length * 0.1)].toFixed(2)) };
+    }).sort((left, right) => left.ratio - right.ratio);
+  }
+
+  async function smokeValleyWinter(browser, baseUrl) {
+    const issues = [];
+    const openValley = async ({ at, label, query = 'season=auto', ...options }) => {
+      const context = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'America/New_York', serviceWorkers: 'block', ...options });
+      await installFeatureMocks(context);
+      await context.addInitScript(() => {
+        localStorage.setItem('tezos-toured', '1');
+        localStorage.setItem('tezos-welcomed', '1');
+        localStorage.setItem('tezos-systems-my-tezos-dismissed', '1');
+      });
+      const page = await context.newPage();
+      attachIssueCollectors(page, label, issues);
+      const winterRequests = [];
+      page.on('request', (request) => { if (request.url().includes('valley-winter')) winterRequests.push(new URL(request.url()).pathname); });
+      if (at) await page.clock.install({ time: new Date(at) });
+      const response = await page.goto(`${baseUrl}/?theme=valley&${query}`, { waitUntil: 'domcontentloaded' });
+      assert(response?.ok(), `${label}: dashboard failed with HTTP ${response?.status()}`);
+      await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
+      return { context, page, winterRequests };
+    };
+    const waitForScene = (page, season) => page.waitForFunction((expected) => {
+      const canvas = document.getElementById('valley-background-canvas');
+      return document.body.dataset.valleySeason === expected
+        && Number(canvas?.dataset.valleyFrame) > 0
+        && (canvas.dataset.valleySeason === 'winter') === (expected === 'winter');
+    }, season, { timeout: 15000 });
+    const readState = (page) => page.evaluate(() => ({
+      season: document.body.dataset.valleySeason,
+      canvases: document.querySelectorAll('#valley-background-canvas').length,
+      background: getComputedStyle(document.body).getPropertyValue('--bg-primary').trim().toUpperCase(),
+      chrome: document.querySelector('meta[name="theme-color"]')?.content,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      scrollY: Math.round(scrollY),
+      focus: document.activeElement?.id || '',
+      sameDocument: window.__valleySameDocument === true
+    }));
+
+    // Both turns happen in a tab that is already open, without moving its reader.
+    // The far-off years keep committed data receipts from ever looking future-dated.
+    await Promise.all([
+      { label: 'Valley thaw', at: '2041-01-08T04:58:00Z', from: 'winter', to: 'meadow' },
+      { label: 'Valley first snow', at: '2040-12-01T04:58:00Z', from: 'meadow', to: 'winter' }
+    ].map(async (turn) => {
+      const { context, page, winterRequests } = await openValley(turn);
+      await waitForScene(page, turn.from);
+      assert(turn.from === 'winter' || winterRequests.length === 0, `${turn.label}: winter files were fetched out of season: ${winterRequests}`);
+      await page.evaluate(() => {
+        window.__valleySameDocument = true;
+        Array.from(document.querySelectorAll('header button[id]')).find((button) => button.checkVisibility({ visibilityProperty: true, opacityProperty: true }))?.focus({ preventScroll: true });
+        window.scrollTo({ top: 420, behavior: 'instant' });
+      });
+      const before = await readState(page);
+      assert(before.season === turn.from && before.canvases === 1 && before.focus, `${turn.label}: wrong opening season: ${JSON.stringify(before)}`);
+      await page.clock.fastForward(3 * 60 * 1000);
+      await waitForScene(page, turn.to);
+      await page.waitForFunction((expected) => (
+        getComputedStyle(document.body).getPropertyValue('--bg-primary').trim().toUpperCase() === '#0D1628'
+      ) === (expected === 'winter'), turn.to, { timeout: 10000 });
+      const after = await readState(page);
+      assert(
+        after.sameDocument && after.canvases === 1 && after.focus === before.focus && Math.abs(after.scrollY - before.scrollY) <= 1 && after.overflow <= 1
+          && (after.chrome === '#0D1628') === (turn.to === 'winter') && after.chrome !== before.chrome,
+        `${turn.label}: the season must turn in place: ${JSON.stringify({ before, after })}`
+      );
+      await context.close();
+    }));
+
+    for (const view of [
+      { label: 'Winter Valley desktop', viewport: { width: 1366, height: 900 } },
+      { label: 'Winter Valley mobile', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+      { label: 'Winter Valley still', viewport: { width: 1366, height: 900 }, reducedMotion: 'reduce' }
+    ]) {
+      const { context, page } = await openValley({ ...view, query: 'season=winter' });
+      if (view.reducedMotion) {
+        await page.waitForFunction(() => getComputedStyle(document.body, '::before').backgroundImage.includes('data:image/svg+xml'), null, { timeout: 10000 });
+        await assertLocatorCount(page.locator('#valley-background-canvas'), 0, `${view.label} canvas`);
+      } else {
+        await waitForScene(page, 'winter');
+        const scene = await page.locator('#valley-background-canvas').evaluate((canvas) => ({ ...canvas.dataset }));
+        assert(
+          scene.valleyGrassProfile === 'snowfield' && scene.valleyDestination === 'hilltop-bench'
+            && Number(scene.valleyFlakes) > 40 && Number(scene.valleyBulbs) > 20 && Number(scene.valleyTrees) > 10,
+          `${view.label}: the wonderland is incomplete: ${JSON.stringify(scene)}`
+        );
+      }
+      const state = await readState(page);
+      assert(state.background === '#0D1628' && state.overflow <= 1, `${view.label}: winter interface missing or overflowing: ${JSON.stringify(state)}`);
+      await page.locator('#live-head-stack .live-head-row[data-live-head-level]').first().waitFor({ state: 'visible', timeout: 15000 });
+      const contrast = await sceneTextContrast(page, '#live-head');
+      assert(contrast.length > 3, `${view.label}: Live Blocks showed no text to measure: ${JSON.stringify(contrast)}`);
+      assert(contrast[0].ratio >= 3, `${view.label}: Live Blocks text is lost against the snow: ${JSON.stringify(contrast.slice(0, 5))}`);
+      if (view.label === 'Winter Valley desktop') {
+        await page.evaluate(async () => { (await import('/js/ui/theme.js')).openThemePicker(); });
+        const option = page.locator('#theme-picker-dropdown .theme-row[data-theme="valley"]');
+        await option.waitFor({ state: 'visible', timeout: 10000 });
+        assert(/Snowy Wonderland/.test(await option.innerText()), 'Theme picker must name the Valley for its season');
+      }
+      await context.close();
+    }
+
+    if (issues.length) throw new Error(issues.join('\n'));
+    log('ok - winter Valley: calendar turns in place, lazy season files, full scene, still scene and readable Live Blocks');
+  }
+
   async function smokeThemeSelection(browser, baseUrl) {
     const issues = [];
     const fontExpectations = {
@@ -1332,5 +1489,5 @@ export function createThemesSmokeSuites({
     log('ok - all-theme typography and selection smoke');
   }
 
-  return { smokeValleyTheme, smokeThemeSelection };
+  return { smokeValleyTheme, smokeValleyWinter, smokeThemeSelection };
 }

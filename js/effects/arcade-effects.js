@@ -4,6 +4,7 @@
  */
 
 import { initAudio, playClick, playHover, playActivate, toggleAudio } from './audio.js';
+import { getPaletteTheme } from '../ui/theme.js';
 import { debugLog, throttle, debounce } from '../core/utils.js';
 
 const ULTRA_MODES = {
@@ -49,7 +50,7 @@ let mouseVelocity = 0;
  * Get theme-aware colors
  */
 function getColors() {
-    const theme = document.body.getAttribute('data-theme') || 'default';
+    const theme = getPaletteTheme(document.body.getAttribute('data-theme') || 'default');
     switch (theme) {
         case 'matrix':
             return { primary: '#00ff41', secondary: '#00aa00', tertiary: '#005500', glow: 'rgba(0,255,65,0.3)', bg: '#000000' };
@@ -73,6 +74,8 @@ function getColors() {
             return { primary: '#50E850', secondary: '#38B838', tertiary: '#207020', glow: 'rgba(80,232,80,0.3)', bg: '#040C02' };
         case 'valley':
             return { primary: '#E7B66C', secondary: '#A9D18E', tertiary: '#6E8056', glow: 'rgba(231,182,108,0.24)', bg: '#171A12' };
+        case 'valley-winter':
+            return { primary: '#A8D8FF', secondary: '#FFCE85', tertiary: '#4C6C9C', glow: 'rgba(168,216,255,0.26)', bg: '#0D1628' };
         case 'warzone':
             return { primary: '#FFB800', secondary: '#FF8C00', tertiary: '#995200', glow: 'rgba(255,184,0,0.3)', bg: '#080a04' };
         default:

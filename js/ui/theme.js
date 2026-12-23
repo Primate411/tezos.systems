@@ -7,7 +7,7 @@ const THEME_KEY = 'tezos-systems-theme';
 export const THEMES = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
 // Valley — painted horizon default; calm, rich, and legible.
 export const DEFAULT_THEME = 'valley';
-const THEME_CSS_VERSION = '716';
+const THEME_CSS_VERSION = '717';
 const THEME_FONT_FAMILIES = {
     aurora: ['Chakra+Petch:wght@400;600;700'],
     matrix: ['Share+Tech+Mono'],
@@ -40,6 +40,12 @@ export const THEME_COLORS = {
     'moss': { bg: '#040C02', accent: '#50E850', text: '#D0E8B8' },
     'valley': { bg: '#171A12', accent: '#E7B66C', text: '#FFF4D6' },
     'warzone': { bg: '#080A02', accent: '#FFC000', text: '#E0D8A0' }
+};
+
+// The Valley's Snowy Wonderland, in season from December 1 through January 7.
+const VALLEY_WINTER = {
+    colors: { bg: '#0D1628', accent: '#A8D8FF', text: '#F3F8FF' },
+    vibe: { tagline: 'Snowy Wonderland', icon: '❄️' }
 };
 
 let currentPreviewTheme = null;
@@ -92,6 +98,14 @@ function preloadThemeStylesheets() {
         link.href = themeCssHref(theme);
         document.head.appendChild(link);
     });
+}
+
+/**
+ * Name the palette a theme is wearing: 'valley-winter' for a Valley in season,
+ * otherwise the theme itself. Color maps outside CSS key on this.
+ */
+export function getPaletteTheme(theme = getCurrentTheme()) {
+    return theme === 'valley' && document.body.dataset.valleySeason === 'winter' ? 'valley-winter' : theme;
 }
 
 /**
@@ -179,16 +193,18 @@ export function openThemePicker() {
     const CLASSIC_THEMES = ['default', 'dark', 'clean'];
 
     function renderThemeRow(theme) {
-        const vibe = THEME_VIBES[theme] || {};
+        const inWinter = getPaletteTheme(theme) === 'valley-winter';
+        const vibe = inWinter ? VALLEY_WINTER.vibe : THEME_VIBES[theme] || {};
+        const colors = inWinter ? VALLEY_WINTER.colors : THEME_COLORS[theme];
         const label = capitalizeTheme(theme);
         return `
             <div class="theme-row-shell" data-theme-choice="${theme}">
                 <label class="theme-row${theme === 'hen' ? ' theme-row-hen' : ''}" data-theme="${theme}">
                     <input class="theme-radio" type="radio" name="tezos-systems-theme" value="${theme}" ${currentTheme === theme ? 'checked' : ''} aria-label="${label}: ${vibe.tagline || 'theme'}">
                     <span class="theme-dots" aria-hidden="true">
-                        <span class="theme-dot" style="background-color: ${THEME_COLORS[theme].bg};"></span>
-                        <span class="theme-dot" style="background-color: ${THEME_COLORS[theme].accent};"></span>
-                        <span class="theme-dot" style="background-color: ${THEME_COLORS[theme].text};"></span>
+                        <span class="theme-dot" style="background-color: ${colors.bg};"></span>
+                        <span class="theme-dot" style="background-color: ${colors.accent};"></span>
+                        <span class="theme-dot" style="background-color: ${colors.text};"></span>
                     </span>
                     <span class="theme-label">${label}</span>
                     <span class="theme-tagline-hint">${vibe.tagline || ''}</span>
@@ -420,7 +436,7 @@ function updateThemeIcon(theme) {
             'warzone': '⚔️'
         };
 
-        icon.textContent = icons[theme] || '🎨';
+        icon.textContent = getPaletteTheme(theme) === 'valley-winter' ? VALLEY_WINTER.vibe.icon : icons[theme] || '🎨';
 
         // Update aria-label for accessibility
         const button = document.getElementById('theme-toggle');
@@ -454,7 +470,7 @@ export function getAvailableThemes() {
  */
 export function getThemeColors(theme) {
     const t = theme || document.body.getAttribute('data-theme') || 'matrix';
-    const colors = THEME_COLORS[t] || THEME_COLORS['matrix'];
+    const colors = getPaletteTheme(t) === 'valley-winter' ? VALLEY_WINTER.colors : THEME_COLORS[t] || THEME_COLORS['matrix'];
     return {
         accent: colors.accent,
         bg: colors.bg,

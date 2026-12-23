@@ -4,13 +4,15 @@
  * The substantial painterly renderer stays out of the critical module graph:
  * it is imported only when Valley is active. A generation guard prevents a
  * late import from mounting after a rapid theme-picker preview has moved on.
+ * The winter painter is a second import, requested only in season.
  */
 
 const VALLEY_THEME = 'valley';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let activeEffect = null;
-let effectModulePromise = null;
+let activeSeason = null;
+const effectModules = new Map();
 let requestGeneration = 0;
 let lastStatsDetail = null;
 
@@ -29,14 +31,19 @@ function stopActiveEffect() {
     effect?.stop?.();
 }
 
-function loadEffectModule() {
-    if (!effectModulePromise) {
-        effectModulePromise = import('./valley-effects.js').catch((error) => {
-            effectModulePromise = null;
+function currentSeason() {
+    return document.body?.dataset.valleySeason === 'winter' ? 'winter' : 'meadow';
+}
+
+function loadEffectModule(season) {
+    if (!effectModules.has(season)) {
+        const request = season === 'winter' ? import('./valley-winter.js') : import('./valley-effects.js');
+        effectModules.set(season, request.catch((error) => {
+            effectModules.delete(season);
             throw error;
-        });
+        }));
     }
-    return effectModulePromise;
+    return effectModules.get(season);
 }
 
 export async function syncValleyEffect(theme = document.body?.getAttribute('data-theme')) {
@@ -47,10 +54,12 @@ export async function syncValleyEffect(theme = document.body?.getAttribute('data
         stopActiveEffect();
         return null;
     }
-    if (activeEffect) return activeEffect;
+    const season = currentSeason();
+    if (activeEffect && activeSeason === season) return activeEffect;
+    // Keep last season's scene up while the next one loads.
 
     try {
-        const module = await loadEffectModule();
+        const module = await loadEffectModule(season);
         if (
             generation !== requestGeneration
             || document.body?.getAttribute('data-theme') !== VALLEY_THEME
@@ -61,7 +70,7 @@ export async function syncValleyEffect(theme = document.body?.getAttribute('data
 
         const factory = module.createValleyEffect || module.default;
         if (typeof factory !== 'function') {
-            throw new TypeError('valley-effects.js must export createValleyEffect()');
+            throw new TypeError(`The ${season} Valley must export createValleyEffect()`);
         }
 
         const effect = await factory();
@@ -74,6 +83,7 @@ export async function syncValleyEffect(theme = document.body?.getAttribute('data
             return null;
         }
 
+        stopActiveEffect();
         effect?.seedStats?.(lastStatsDetail);
         try {
             effect?.start?.();
@@ -82,6 +92,7 @@ export async function syncValleyEffect(theme = document.body?.getAttribute('data
             throw error;
         }
         activeEffect = effect;
+        activeSeason = season;
         return activeEffect;
     } catch (error) {
         if (generation === requestGeneration) {

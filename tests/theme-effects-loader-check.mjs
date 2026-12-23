@@ -6,7 +6,7 @@ const [html, entry, shared, standalone, valley] = await Promise.all([
   read('index.html'), read('js/effects/theme-loader.js'), read('js/ui/chamber-theme-effects.js'),
   read('js/core/standalone-chamber.js'), read('js/effects/valley-loader.js')
 ]);
-const painter = /(?:matrix-effects|bg-effects|valley-effects)\.js/;
+const painter = /(?:matrix-effects|bg-effects|valley-effects|valley-winter)\.js/;
 for (const tag of html.match(/<(?:script|link)\b[^>]*>/gi) || []) {
   assert.ok(!painter.test(tag), `Root must not eagerly request an optional renderer: ${tag}`);
 }
@@ -28,4 +28,5 @@ assert.ok(!/\b(?:setInterval|setTimeout)\s*\(/.test(shared), 'Theme retries wait
 assert.ok(!/dispatchEvent\s*\(/.test(shared), 'Import completion must not rebroadcast theme changes and restart existing painters');
 assert.match(valley, /addEventListener\(['"]stats-updated['"],\s*rememberStats\)/, 'Valley retains pre-import stats capture');
 assert.match(valley, /effect\?\.seedStats\?\.\(lastStatsDetail\)/, 'Valley retains private seed delivery');
+assert.match(valley, /season === 'winter' \? import\('\.\/valley-winter\.js'\) : import\('\.\/valley-effects\.js'\)/, 'The winter painter downloads only in season');
 console.log('ok - theme effects: no eager renderers, shared early lifecycle, canonical first loads, event-only retry and preserved Valley stats');

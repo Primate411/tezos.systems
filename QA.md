@@ -176,6 +176,15 @@ the standalone-to-home handoff. Keep Valley's early statistics subscription.
 Use the startup matrix to measure the net saving including the shared loader;
 do not count existing lazy theme styles, fonts or the Valley renderer as new savings.
 
+## Valley seasons
+
+Run `node tests/valley-season-check.mjs` and the `valley-winter` browser suite
+with `valley-theme` after changing the Valley, its loader or theme preload.
+Review `?theme=valley&season=winter` and `?theme=valley&season=meadow` on desktop
+and mobile, including reduced motion, a populated Chamber and a share image.
+Text must stay readable against the snow, and winter files must stay
+unrequested out of season. Use `?season=auto` to return the tab to the calendar.
+
 ## Unused-code review
 
 Run `npm run audit:unused`. Read `test-artifacts/unused-code/report.md` for

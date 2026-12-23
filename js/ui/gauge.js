@@ -3,10 +3,12 @@
  * ES Module - Add <script type="module" src="gauge.js"></script> to index.html
  */
 
+import { getPaletteTheme } from './theme.js';
+
 const TARGET = 50; // 50% staking target
 
 function getThemeColors() {
-    const theme = document.body.getAttribute('data-theme') || 'default';
+    const theme = getPaletteTheme(document.body.getAttribute('data-theme') || 'default');
     switch (theme) {
         case 'clean':
             return {
@@ -93,6 +95,17 @@ function getThemeColors() {
                 tickColor: 'rgba(231,182,108,0.2)',
                 lowColor: { r: 240, g: 140, b: 114 },
                 highColor: { r: 231, g: 182, b: 108 },
+                glowEnabled: true,
+                font: "'Nunito', sans-serif",
+            };
+        case 'valley-winter':
+            return {
+                textColor: '#CFE8FF',
+                subColor: 'rgba(198,216,240,0.72)',
+                bgArc: 'rgba(214,232,255,0.1)',
+                tickColor: 'rgba(168,216,255,0.22)',
+                lowColor: { r: 255, g: 139, b: 139 },
+                highColor: { r: 168, g: 216, b: 255 },
                 glowEnabled: true,
                 font: "'Nunito', sans-serif",
             };

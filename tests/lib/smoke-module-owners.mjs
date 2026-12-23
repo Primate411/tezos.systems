@@ -21,7 +21,7 @@ export const SMOKE_MODULE_RULES = [
   { suites: /^(?:staking-chamber|baker-directory|baker-wallet-actions)$/, files: ['tests/smoke/staking.mjs'] },
   { suites: /^(?:ledger-flow|whale-watch-chamber|cycle-history-chamber)$/, files: ['tests/smoke/activity.mjs'] },
   { suites: /^(?:feature-workflows-desktop|feature-workflows-mobile|share-actions|info-modals|widget-builder)$/, files: ['tests/smoke/tools.mjs'] },
-  { suites: /^(?:valley-theme|themes)$/, files: ['tests/smoke/themes.mjs'] },
+  { suites: /^(?:valley-theme|valley-winter|themes)$/, files: ['tests/smoke/themes.mjs'] },
   { suites: /^(?:optional-startup|hen-standalone|hen-mode)$/, files: ['tests/smoke/hen.mjs'] },
   { suites: /^(?:route-formatting|standalone-links)$/, files: ['tests/smoke/public-routes.mjs'] },
   { suites: /^(?:live-number-motion|quiet-refresh)$/, files: ['tests/smoke/quiet-refresh.mjs'] },

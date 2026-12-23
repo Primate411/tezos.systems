@@ -19,10 +19,10 @@ const GRASS_WAVE_SPEED_BASE = 0.9;
 const GRASS_WAVE_SPEED_WIND = 0.75;
 const TREE_SWAY_RATIO = 0.2;
 const EXTRA_GRASS_SEED_SALT = 0x9E3779B9;
-const TAU = Math.PI * 2;
+export const TAU = Math.PI * 2;
 
-const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
-const lerp = (from, to, amount) => from + ((to - from) * amount);
+export const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+export const lerp = (from, to, amount) => from + ((to - from) * amount);
 const finite = (value) => {
     const number = Number(value);
     return Number.isFinite(number) ? number : null;
@@ -40,7 +40,7 @@ function normalizeLog(value, min, max) {
     return clamp((Math.log10(Math.max(1, value)) - safeMin) / (safeMax - safeMin));
 }
 
-function seededRandom(seed) {
+export function seededRandom(seed) {
     let state = seed >>> 0;
     return () => {
         state += 0x6D2B79F5;
@@ -67,7 +67,8 @@ function roundedPolygon(ctx, points) {
     ctx.closePath();
 }
 
-class ValleyEffect {
+/** The meadow, and the lifecycle, data targets and landforms winter shares with it. */
+export class ValleyEffect {
     constructor() {
         this.canvas = null;
         this.ctx = null;
@@ -465,10 +466,7 @@ class ValleyEffect {
         }
     }
 
-    drawScene(deltaMs, staticFrame) {
-        const ctx = this.ctx;
-        if (!ctx || !this.width || !this.height) return;
-
+    settleTargets(deltaMs, staticFrame) {
         const settle = staticFrame ? 1 : 1 - Math.exp(-Math.max(1, deltaMs) / 1150);
         for (const key of Object.keys(this.current)) {
             this.current[key] = lerp(this.current[key], this.targets[key], settle);
@@ -476,6 +474,12 @@ class ValleyEffect {
         if (!staticFrame) {
             this.blockImpulse *= Math.exp(-Math.max(1, deltaMs) / 1350);
         }
+    }
+
+    drawScene(deltaMs, staticFrame) {
+        const ctx = this.ctx;
+        if (!ctx || !this.width || !this.height) return;
+        this.settleTargets(deltaMs, staticFrame);
 
         const time = this.sceneTime;
         const cameraX = staticFrame ? 0 : Math.sin(time * 0.09) * this.width * 0.006;
