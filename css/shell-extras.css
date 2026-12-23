@@ -6867,7 +6867,7 @@ body[data-theme]:not([data-theme="aurora"]) :is(.ecosystem-content, .ecosystem-e
 /* Narrow phones keep the brand and room crumbs; the third crumb is detail the
    title row already carries, and wrapping it costs the first screen a line. */
 @media (max-width: 480px) {
-    .chamber-content .chamber-house-header .lb-system-strip > span:nth-child(n + 3) { display: none; }
+    .chamber-content :is(.chamber-house-header, .chamber-header:not(.lb-header)) .lb-system-strip > span:nth-child(n + 3) { display: none; }
 }
 
 /* Phones: the title keeps its own row; chips and header actions share the next. */

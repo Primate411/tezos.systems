@@ -1,6 +1,11 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
-import votePlan from '../ui/chamber-plans/chamber.mjs';
+import ballotPlan from '../ui/chamber-plans/chamber.mjs';
+import betweenPlan from '../ui/chamber-plans/chamber-between.mjs';
 import proposalsPlan from '../ui/chamber-plans/chamber-proposals.mjs';
+import oneProposalPlan from '../ui/chamber-plans/chamber-proposals-one.mjs';
+import noProposalsPlan from '../ui/chamber-plans/chamber-proposals-none.mjs';
+import { governanceShape, governanceStage } from '../core/governance-stage.mjs';
+import publishedStage from '../../data/governance-stage.mjs';
 import { renderChamberVerdict, settleChamberArrival } from '../ui/chamber-reading.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
@@ -2415,25 +2420,25 @@ function initEpochNavListeners() {
 
 // ─── Open / Close ───
 
-// The proposal window and a ballot are different rooms to look at. Remember
-// which one the network was in until that period ends, so the frame is right.
+// Each stage of a vote is a different room to look at. Remember the one the
+// network was in, so the frame is right before the sources answer.
 const STAGE_KEY = 'tezos-systems-l1-stage';
+const STAGE_PLANS = { none: noProposalsPlan, one: oneProposalPlan, several: proposalsPlan, ballot: ballotPlan, between: betweenPlan };
 
 function rememberStage(period) {
-    try { localStorage.setItem(STAGE_KEY, JSON.stringify([period.kind, period.endTime])); } catch { /* private mode */ }
+    try { localStorage.setItem(STAGE_KEY, JSON.stringify(governanceStage(period))); } catch { /* private mode */ }
 }
 
-function expectsProposals() {
-    try {
-        const [kind, endTime] = JSON.parse(localStorage.getItem(STAGE_KEY)) || [];
-        if (Date.parse(endTime) > Date.now()) return kind === 'proposal';
-    } catch { /* unreadable: use the default stage */ }
-    return true;
+function expectedShape() {
+    let seen = null;
+    try { seen = JSON.parse(localStorage.getItem(STAGE_KEY)); } catch { /* unreadable: use the published stage */ }
+    return governanceShape([seen, publishedStage]);
 }
 
 function paintOpeningFrame(body) {
-    const proposals = expectsProposals();
-    paintChamberFrame(body, proposals ? proposalsPlan : votePlan, { label: 'Opening Tezos L1 Governance', title: proposals ? '' : 'Tezos L1 Governance' });
+    const plan = STAGE_PLANS[expectedShape()];
+    const proposals = plan !== ballotPlan && plan !== betweenPlan;
+    paintChamberFrame(body, plan, { label: 'Opening Tezos L1 Governance', title: proposals ? '' : 'Tezos L1 Governance' });
     const head = body.querySelector('.chamber-frame-head');
     if (!proposals || !head || document.getElementById('l1-proposals-css')?.sheet) return;
     // Its place is already held; show the title once its own styles are here.

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { governanceStage } from '../../js/core/governance-stage.mjs';
+import { installProposalWindow } from './l1-proposals-smoke.mjs';
 import { frames, heldPage, rooms, settled } from './text-loading-smoke.mjs';
 
 // A room must open in the shape it will finish in: the title already at its
@@ -21,6 +23,10 @@ const readRoom = (page, room) => page.evaluate(({ overlayId, dialogSelector }) =
     height: Math.max(...[dialog, ...dialog.querySelectorAll('*')].filter(node => node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY)).map(node => node.scrollHeight), dialog.scrollHeight),
     dialog: [base.left, base.top, base.width].map(Math.round),
     top: head ? Math.round(head.top - base.top) : null,
+    trail: [...overlay.querySelectorAll('.lb-system-strip')].filter(node => node.getClientRects().length).slice(0, 1).map(node => {
+      const crumbs = [...node.children].filter(crumb => crumb.getClientRects().length);
+      return { crumbs: crumbs.length, height: node.offsetHeight };
+    })[0] || null,
     titleText: title?.textContent.trim() || '',
     overflow: document.documentElement.scrollWidth - innerWidth
   };
@@ -32,7 +38,7 @@ async function measureChamberGeometry(browser, baseUrl, support, route, width) {
   try {
     const room = rooms[route];
     // The fixtures describe a ballot period; a returning reader already knows it.
-    if (route === 'chamber') await page.addInitScript(() => localStorage.setItem('tezos-systems-l1-stage', JSON.stringify(['exploration', '2100-01-01T00:00:00Z'])));
+    if (route === 'chamber') await page.addInitScript(() => localStorage.setItem('tezos-systems-l1-stage', JSON.stringify({ index: 9999, kind: 'exploration', endTime: '2100-01-01T00:00:00Z', proposals: 0 })));
     await page.goto(`${baseUrl}/${route}/`, { waitUntil: 'domcontentloaded' });
     await page.locator(`#${room.overlayId} [data-text-pending]`).first().waitFor({ state: 'attached' });
     await page.evaluate(() => document.fonts.ready);
@@ -60,6 +66,10 @@ function assertSteady({ before, after }, route, width) {
   if (!SELF_FRAMED.has(route)) assert.ok(before.framed, `${label}: the room must open on its measured frame`);
   assert.ok(before.text >= 12, `${label}: only ${before.text} pending lines while loading`);
   assert.deepEqual(before.dialog, after.dialog, `${label}: the room itself moved or resized when data arrived`);
+  // The vote stage as a third crumb only just fits a phone, so one font wraps it
+  // and another does not. Every trail keeps its lines when data arrives.
+  if (route === 'chamber' && width < 480) assert.ok(before.trail?.crumbs <= 2, `${label}: ${before.trail?.crumbs} breadcrumbs cannot fit a phone in every font`);
+  if (before.trail && after.trail) assert.ok(Math.abs(before.trail.height - after.trail.height) <= 2, `${label}: the breadcrumb went from ${before.trail.height}px to ${after.trail.height}px`);
   assert.equal(before.titleText, after.titleText, `${label}: the title changed when data arrived`);
   assert.ok(Math.abs(after.top - before.top) <= 2, `${label}: the title moved ${after.top - before.top}px when data arrived`);
   const screen = Math.min(after.height, 1000);
@@ -79,6 +89,34 @@ async function assertLinkedView(browser, baseUrl, support, link) {
       .catch(async error => { throw new Error(`${link}: opened as "${await page.locator('[data-chamber-frame]').first().getAttribute('data-chamber-frame').catch(() => 'no frame')}"`, { cause: error }); });
     held.release();
     await page.waitForFunction(id => !document.querySelector(`#${id} .chamber-frame`), rooms[route].overlayId, { timeout: 30000 });
+  } finally { held.release(); await held.context.close(); }
+}
+
+// L1 Governance is a different room at each stage of a vote. A first visit knows
+// the stage only from the record published with the site.
+async function assertGovernanceStage(browser, baseUrl, support, proposals, width) {
+  const held = await heldPage(browser, baseUrl, support.installFeatureMocks, { width, reducedMotion: true });
+  const { page } = held, room = rooms.chamber, label = `chamber with ${proposals} proposals ${width}px`;
+  try {
+    const period = await installProposalWindow(page, { proposals });
+    await page.route('**/data/governance-stage.mjs*', route => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(governanceStage(period))};` }));
+    // Those receipts answer at once, so read the frame as it is first painted.
+    await page.addInitScript(() => new MutationObserver((_, observer) => {
+      const frame = document.querySelector('#chamber-modal .chamber-frame');
+      if (!frame) return;
+      window.__stageFrame = { key: frame.dataset.chamberFrame, height: frame.offsetHeight };
+      if (window.__stageFrame.height) observer.disconnect();
+    }).observe(document, { childList: true, subtree: true, attributes: true }));
+    await page.goto(`${baseUrl}/chamber/`, { waitUntil: 'domcontentloaded' });
+    held.release();
+    await page.locator('#chamber-proposals .pr-rule').waitFor();
+    await settled(page, `#${room.overlayId}`);
+    const { frame, finished } = await page.evaluate(() => {
+      const body = document.querySelector('#chamber-modal .chamber-body');
+      const last = body.querySelector('.chamber-footer').getBoundingClientRect();
+      return { frame: window.__stageFrame, finished: Math.round(last.bottom - body.getBoundingClientRect().top) };
+    });
+    assert.ok(Math.abs(frame.height - finished) <= Math.max(120, finished * .2), `${label}: ${frame.key} held ${frame.height}px for a ${finished}px room`);
   } finally { held.release(); await held.context.close(); }
 }
 
@@ -179,6 +217,7 @@ export async function smokeChamberGeometry(browser, baseUrl, support) {
   }
   const links = [...LINKED_VIEWS];
   await Promise.all(Array.from({ length: 3 }, async () => { for (let link; (link = links.shift());) await attempt(() => assertLinkedView(browser, baseUrl, support, link)); }));
+  await Promise.all([390, 1440].flatMap(width => [0, 1, 2].map(count => attempt(() => assertGovernanceStage(browser, baseUrl, support, count, width)))));
   const refused = Object.keys(rooms).filter(route => !NOT_ROOMS.has(route));
   await Promise.all(Array.from({ length: 4 }, async () => { for (let route; (route = refused.shift());) await attempt(() => assertRoomGivesUp(browser, baseUrl, support, route)); }));
   // Light, HEN and monospaced themes each change how a card wraps or is padded.

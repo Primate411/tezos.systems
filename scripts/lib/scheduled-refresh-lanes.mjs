@@ -15,7 +15,7 @@ export const SCHEDULED_REFRESH_LANES = Object.freeze([
   {
     id: 'governance',
     label: 'Tezos governance',
-    targets: ['data/governance-votes.json', 'data/governance-refresh-report.json', 'feed.xml', 'data/baker-governance-signals.json'],
+    targets: ['data/governance-votes.json', 'data/governance-refresh-report.json', 'data/governance-stage.mjs', 'feed.xml', 'data/baker-governance-signals.json'],
     sharedTargets: ['data/baker-governance-signals.json'],
     refresh: [command('scripts/refresh-governance-data.mjs'), command('scripts/generate-baker-governance-signals.mjs')],
     validate: [command('scripts/generate-baker-governance-signals.mjs', ['--check']), command('tests/baker-governance-signals-check.mjs')]

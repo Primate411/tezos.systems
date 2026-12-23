@@ -793,10 +793,15 @@ export function createLoadingStaticChecks({
       for (const width of [390, 820, 1440]) {
         const layout = plan?.at?.[width];
         assert(layout?.height > 100 && layout.boxes.split(';').length >= 5, `${key}: no usable ${width}px plan; run npm run refresh:chamber-plans -- ${key}`);
+        // Text inside a closed disclosure has a box but no pixels; measured by
+        // mistake, it paints bars across the rows below it.
+        const lines = layout.boxes.split(';').filter(box => box[0] === 't').map(box => box.slice(1).split(',').map(Number));
+        const crossed = lines.filter(([x, y, w, h], at) => lines.some(([ox, oy, ow, oh], other) => other !== at && Math.min(x + w, ox + ow) - Math.max(x, ox) > 4 && Math.min(y + h, oy + oh) - Math.max(y, oy) > Math.min(h, oh) / 2));
+        assert(crossed.length <= 4, `${key} ${width}px: ${crossed.length} placeholder lines are drawn over each other; run npm run refresh:chamber-plans -- ${key}`);
       }
       // Header words come from the measured page. One that names a number is a
       // reading that will be wrong tomorrow, so it must be held as a bar.
-      for (const words of [...(plan.head?.strip || []), plan.head?.summary || '']) assert(typeof words === 'object' || !/\d/.test(words), `${key}: frame quotes a live value: ${words}`);
+      for (const words of [...(plan.head?.strip || []), plan.head?.summary || '']) assert(typeof words === 'object' || !/\d/.test(words.replace(/\bL[12]\b/, '')), `${key}: frame quotes a live value: ${words}`);
     }
     const app = await fs.readFile(path.join(ROOT, 'js/core/app.js'), 'utf8');
     assert(app.includes('Promise.allSettled(Object.entries(config.styles'), 'launcher cards must wait for their own stylesheet before replacing a placeholder');

@@ -636,7 +636,9 @@ Stamping gotchas:
   "Loading…" panel, and never hand-edit a plan: rerun
   `npm run refresh:chamber-plans -- <room>` after a layout change, a few rooms at
   a time because TzKT rate-limits. New `?view=` values belong in
-  `chamber-plans/index.mjs`. A waiting launcher card draws every tile it will
+  `chamber-plans/index.mjs`. L1 Governance has a plan per vote stage, chosen by
+  `js/core/governance-stage.mjs` from the last-read stage or the generated
+  `data/governance-stage.mjs`; both must stay synchronous. A waiting launcher card draws every tile it will
   finish with through `pendingText()`, whose filler must never read as an answer,
   and calls `settlePendingText()` when its first read fails. Reserved card heights
   live in `css/shell-extras.css`. Guarded by the static frame contract and the

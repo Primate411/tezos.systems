@@ -19,6 +19,7 @@ const COMPARE_PAGES = [
 const GOVERNANCE_TARGETS = [
   'data/governance-votes.json',
   'data/governance-refresh-report.json',
+  'data/governance-stage.mjs',
   'feed.xml'
 ];
 const ROUTE_TARGETS = CHAMBER_ROUTES.map((route) => `${route.slug}/index.html`);

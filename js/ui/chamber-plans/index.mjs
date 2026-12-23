@@ -9,10 +9,13 @@ export const CHAMBER_PLANS = Object.freeze({
     minerals: { route: 'minerals', region: '#minerals-chamber-body', views: ['supply', 'markets', 'etherlink', 'proofbook'] },
     metals: { route: 'metals', region: '#metals-chamber-body', views: ['markets', 'vnxau', 'proofbook'] },
     uranium: { route: 'uranium', region: '#uranium-chamber-body', views: ['markets', 'onchain', 'proofbook'] },
-    // L1 Governance has two shapes, told apart by `shows`. Outside a ballot
-    // period the ballot shape is measured from the latest epoch that held one.
-    chamber: { route: 'chamber', region: '#chamber-modal .chamber-body', shows: '#chamber-ballot-analysis', latestBallot: true, facts: '.lb-system-strip > :nth-child(3), .proposal-name' },
-    'chamber-proposals': { route: 'chamber', region: '#chamber-modal .chamber-body', shows: '.pr-heading' },
+    // L1 Governance has a shape for each stage of a vote (js/core/governance-stage.mjs).
+    // `replay` measures one from a real past period, as if it were open now.
+    chamber: { route: 'chamber', region: '#chamber-modal .chamber-body', replay: { epoch: 90, kind: 'exploration' }, facts: '.lb-system-strip > :nth-child(3), .proposal-name' },
+    'chamber-between': { route: 'chamber', region: '#chamber-modal .chamber-body', replay: { epoch: 90, kind: 'testing' }, facts: '.lb-system-strip > :nth-child(3), .proposal-name' },
+    'chamber-proposals': { route: 'chamber', region: '#chamber-modal .chamber-body', replay: { epoch: 103, kind: 'proposal' } },
+    'chamber-proposals-one': { route: 'chamber', region: '#chamber-modal .chamber-body', replay: { epoch: 90, kind: 'proposal' } },
+    'chamber-proposals-none': { route: 'chamber', region: '#chamber-modal .chamber-body', replay: { epoch: 102, kind: 'proposal' } },
     l2chamber: { route: 'l2chamber', region: '#etherlink-governance-body' },
     lb: { route: 'lb', region: '#liquidity-baking-modal .lb-body' },
     maxis: { route: 'maxis', region: '#maxis-modal .maxis-body', views: ['season', 'champions'] },
@@ -20,10 +23,10 @@ export const CHAMBER_PLANS = Object.freeze({
     domains: { route: 'domains', region: '#tezos-domains-modal .tezos-domains-body' },
     tezoscrp: { route: 'tezoscrp', region: '#tezoscrp-modal .tezoscrp-body', views: ['records', 'latest', 'categories', 'archive'] },
     tz4: { route: 'tz4', region: '#tz4-adoption-modal .tz4-body' },
-    health: { route: 'health', region: '#network-health-modal .health-body' },
+    health: { route: 'health', region: '#network-health-modal .health-body', serial: true },
     leaderboard: { route: 'leaderboard', region: '#baker-directory-body', views: ['directory', 'signals'] },
     funding: { route: 'funding', region: '#funding-panel', views: ['campaigns', 'history'] },
-    pulse: { route: 'pulse', region: '#network-pulse-modal .network-pulse-body' },
+    pulse: { route: 'pulse', region: '#network-pulse-modal .network-pulse-body', serial: true },
     whales: { route: 'whales', region: '#whale-watch-panel-overview', views: ['flows', 'dormant', 'awakenings'] },
     stake: { route: 'stake', region: '#staking-tape', serial: true },
     'ledger-summary': { route: 'ledger-flow', region: '#ledger-flow-summary' },

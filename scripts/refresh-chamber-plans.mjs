@@ -54,7 +54,8 @@ function capture({ selector, cutoff, fold, facts }) {
         const token = kind + value.join(',');
         if (!seen.has(token)) { seen.add(token); list.push([value[1], token]); }
     };
-    const visible = el => { const c = getComputedStyle(el); return c.display !== 'none' && c.visibility !== 'hidden' && c.position !== 'fixed' && el.getClientRects().length; };
+    // A closed disclosure still gives its hidden text a box.
+    const visible = el => { const c = getComputedStyle(el); return el.checkVisibility() && c.display !== 'none' && c.visibility !== 'hidden' && c.position !== 'fixed' && el.getClientRects().length; };
     const alpha = color => color === 'transparent' ? 0 : Number(/(?:,|\/)\s*([\d.]+)\)$/.exec(color)?.[1] ?? 1) * (/^rgb\(|^color\([^/]*\)$/.test(color) ? 1 : 1);
     const surfaced = c => (parseFloat(c.borderTopWidth) >= 1 && parseFloat(c.borderLeftWidth) >= 1 && c.borderTopStyle !== 'none' && alpha(c.borderTopColor) > .04)
         || alpha(c.backgroundColor) > .04 || (c.backgroundImage !== 'none' && c.webkitBackgroundClip !== 'text');
@@ -63,7 +64,7 @@ function capture({ selector, cutoff, fold, facts }) {
         const text = node => (node?.textContent || '').replace(/\s+/g, ' ').trim();
         const row = el.querySelector('.chamber-title-row'), title = row?.querySelector('.chamber-title'), summary = el.querySelector('.proposal-name');
         // Header words that depend on the source are held as bars, never quoted.
-        const held = node => /\d/.test(text(node)) || (facts && node.matches(facts)) ? { pending: text(node).length } : text(node);
+        const held = node => /\d/.test(text(node).replace(/\bL[12]\b/, '')) || (facts && node.matches(facts)) ? { pending: text(node).length } : text(node);
         const wrappers = [];
         for (let node = el.parentElement; node && node !== region; node = node.parentElement) {
             if (node.id || node.className) wrappers.unshift([node.id, node.className]);
@@ -96,7 +97,9 @@ function capture({ selector, cutoff, fold, facts }) {
                 for (const line of [...range.getClientRects()].slice(0, 3)) {
                     // A bar covers the letters, not the whole line box.
                     const trim = Math.round(line.height * .18);
-                    if (line.width > 6 && line.height > 6) add(texts, 't', new DOMRect(line.left, line.top + trim, line.width, line.height - trim * 2));
+                    // Text cut off with an ellipsis ends where its cell does.
+                    const shown = c.textOverflow === 'ellipsis' ? Math.min(line.right, r.right) - line.left : line.width;
+                    if (shown > 6 && line.height > 6) add(texts, 't', new DOMRect(line.left, line.top + trim, shown, line.height - trim * 2));
                 }
             } else if (node.nodeType === Node.ELEMENT_NODE) walk(node, depth, skip);
         }
@@ -124,6 +127,18 @@ function capture({ selector, cutoff, fold, facts }) {
     } };
 }
 
+/** Shows a past voting period as the open one, a week before it ends. */
+async function replayPeriod(page, { epoch, kind }) {
+    const response = await fetch(`https://api.tzkt.io/v1/voting/epochs/${epoch}`);
+    if (!response.ok) throw new Error(`a source refused to answer (${response.status} from api.tzkt.io)`);
+    const past = await response.json(), at = past.periods.findIndex(period => period.kind === kind), day = 86_400_000;
+    past.periods.length = at + 1;
+    Object.assign(past.periods[at], { epoch, status: 'active', startTime: new Date(Date.now() - 7 * day).toISOString(), endTime: new Date(Date.now() + 7 * day).toISOString() });
+    past.status = 'voting';
+    await page.route(/\/voting\/periods\/current/, route => route.fulfill({ json: past.periods[at] }));
+    await page.route(new RegExp(`/voting/epochs/(${epoch}|current)([?]|$)`), route => route.fulfill({ json: past }));
+}
+
 async function measure(browser, base, key, spec, [width, height]) {
     const room = Object.values(CHAMBER_FEATURES).find(feature => feature.standalone?.route === spec.route).standalone;
     const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -139,6 +154,7 @@ async function measure(browser, base, key, spec, [width, height]) {
         page.on('response', response => {
             if (response.status() === 429 || response.status() >= 500) refused.push(`${response.status()} from ${new URL(response.url()).host}`);
         });
+        if (spec.replay) await replayPeriod(page, spec.replay);
         await page.goto(`${base}/${room.route}/${spec.query || ''}`, { waitUntil: 'domcontentloaded' });
         await page.locator(spec.region).first().waitFor({ state: 'attached', timeout: 30_000 });
         // A region whose plan is still empty has no height until its data lands.
@@ -152,13 +168,6 @@ async function measure(browser, base, key, spec, [width, height]) {
             return root.children.length > 0 && now - window.__planSince > 2000;
         }, { region: spec.region }, { timeout: 90_000, polling: 100 });
         await finished();
-        const shown = async () => !spec.shows || await page.locator(`${spec.region} ${spec.shows}`).count() > 0;
-        if (!await shown() && spec.latestBallot) {
-            const { periodVotes } = JSON.parse(await fs.readFile(path.join(ROOT, 'data/governance-votes.json'), 'utf8'));
-            await page.evaluate(epoch => window._chamberNav(epoch - Number(document.querySelector('.chamber-epoch').textContent.replace(/\D/g, ''))), periodVotes.at(-1).epoch);
-            await finished();
-        }
-        if (!await shown()) return null;
         if (await page.locator(`${spec.region} .chamber-error, ${spec.region} .chamber-state-error`).count()) throw new Error('room rendered an error state');
         if (refused.length) throw new Error(`a source refused to answer (${refused[0]})`);
         return await page.evaluate(capture, { selector: spec.region, cutoff: height * 1.4, fold: height, facts: spec.facts || '' });
@@ -189,7 +198,6 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
             // Three copies of a full-history scan at once would be rate limited.
             if (spec.serial) for (const viewport of VIEWPORTS) results.push(await open(viewport));
             else results.push(...await Promise.all(VIEWPORTS.map(open)));
-            if (results.includes(null)) { console.log(`${key.padEnd(12)} skipped: the room is not showing this shape now`); continue; }
             const plan = { key, ...(spec.views ? { views: spec.views } : {}), head: results.at(-1).head, ...(results.at(-1).wayfinder ? { wayfinder: true } : {}), at: Object.fromEntries(VIEWPORTS.map(([width], index) => [width, results[index].layout])) };
             // A room caught in a partial or unavailable state is far shorter than
             // its last plan. A deliberate redesign passes --accept-shorter.

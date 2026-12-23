@@ -9,6 +9,7 @@ export const STATIC_CHECKS = Object.freeze([
   { "script": "tests/vibes-transition-check.mjs", "args": [] },
   { "script": "tests/live-head-motion-check.mjs", "args": [] },
   { "script": "tests/valley-season-check.mjs", "args": [] },
+  { "script": "tests/governance-stage-check.mjs", "args": [] },
   { "script": "tests/actions-recovery-check.mjs", "args": [] },
   { "script": "tests/smoke-server-check.mjs", "args": [] },
   { "script": "tests/stable-json-check.mjs", "args": [] },

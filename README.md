@@ -200,6 +200,7 @@ tezos.systems/
 │   ├── protocol-debates.json          # Debate/rejection narratives
 │   ├── governance-votes.json          # Generated governance vote history
 │   ├── governance-refresh-report.json # Generated stale-data/lore audit
+│   ├── governance-stage.mjs         # Generated open voting period
 │   ├── milestone-catalog.json         # Cadence-generated milestone thresholds
 │   ├── nakamoto-sources.json          # Dated external Nakamoto source ledger
 │   ├── chain-comparison-verification.json # Monthly double-check receipts for static comparison numbers
@@ -2528,7 +2529,10 @@ the data arrives; a view a link can open (`?view=`) has its own plan, fetched on
 when it is wanted. After changing a room's layout, measure it again with
 `npm run refresh:chamber-plans -- <room>`. The command reads live sources, keeps
 the existing plan when one refuses to answer, and needs `--accept-shorter` before
-it records a much shorter room. Launcher cards draw their own finished tiles with
+it records a much shorter room. L1 Governance has five plans, one for each stage of
+a vote; `js/core/governance-stage.mjs` picks one from the stage this browser last
+read or the one published in `data/governance-stage.mjs`, whichever is later, and
+the command measures each from a real past period. Launcher cards draw their own finished tiles with
 `pendingText()` and hold the heights reserved in `css/shell-extras.css`. The
 `chamber-geometry` smoke fails when a panel, header, card height or card tile
 count changes as data arrives.
@@ -3010,6 +3014,7 @@ It updates:
 
 - `data/governance-votes.json`
 - `data/governance-refresh-report.json` (compact JSON for the dashboard's initial load)
+- `data/governance-stage.mjs` (the open voting period, so L1 Governance opens in the right shape)
 - `feed.xml`
 
 The refresh report blocks when an accepted/current protocol is missing curated

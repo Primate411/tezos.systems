@@ -35,6 +35,8 @@ async function loadBrowserModule(relativePath, exposure, globals = {}) {
     quietlySyncHtml: () => {},
     activateChamberDialog: () => {},
     deactivateChamberDialog: () => {},
+    // First-paint frames are data; polling never reads them.
+    noProposalsPlan: null, oneProposalPlan: null, proposalsPlan: null, ballotPlan: null, betweenPlan: null,
     window: { CustomEvent: class CustomEvent {}, dispatchEvent() {} },
     document: {
       hidden: false,
