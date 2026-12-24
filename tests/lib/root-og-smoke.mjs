@@ -20,7 +20,8 @@ export async function smokeRootOgImage(browser, _baseUrl, { artifactsDir = '' } 
   const scenarios = [
     ['current', normal],
     ['wide', { ...normal, bakers: 10000, issuance: '100.00', tz4Pct: '100.0', stakingRatio: '100.0', supply: '123.45B', deltas: { bakers: 999.4, issuance: -100.5, tz4: 100.5, staking: -999.4, supply: 10000 } }],
-    ['zero-and-unavailable', { ...normal, deltas: { bakers: 0, issuance: null, tz4: 0.001, staking: -0.001, supply: Infinity } }]
+    ['zero-and-unavailable', { ...normal, deltas: { bakers: 0, issuance: null, tz4: 0.001, staking: -0.001, supply: Infinity } }],
+    ['no-protocol', { ...normal, protocolName: null }]
   ];
   const report = { scenarios: [], pixelEquality: true, deterministic: false, missingFontsPreserveLastGood: false };
   let firstImage;
@@ -30,7 +31,10 @@ export async function smokeRootOgImage(browser, _baseUrl, { artifactsDir = '' } 
     assert.equal(layout.width, 1200); assert.equal(layout.height, 630);
     assert.equal(layout.documentWidth, 1200); assert.equal(layout.documentHeight, 630);
     assert.equal(layout.canvas.width, 1200); assert.equal(layout.canvas.height, 630);
-    assert.equal(layout.cards.length, 6);
+    const named = Boolean(stats.protocolName);
+    assert.equal(layout.cards.length, named ? 6 : 5);
+    const [first, last] = [layout.cards[0].card, layout.cards.at(-1).card];
+    assert.ok(Math.abs(last.right - layout.cards[2].card.right) < 1 && Math.abs(layout.cards[3].card.x - first.x) < 1, `${id}: both rows of tiles fill the same width`);
     assert.equal(layout.cards.filter(card => card.delta).length, 5);
     assert.ok(layout.fonts.every(font => font.status === 'loaded'));
     assert.ok(layout.fonts.some(font => font.family === 'Orbitron'));
@@ -87,6 +91,6 @@ export async function smokeRootOgImage(browser, _baseUrl, { artifactsDir = '' } 
     report.missingFontsPreserveLastGood = true;
   } finally { await fs.rm(directory, { recursive: true, force: true }); }
   if (artifactsDir) await fs.writeFile(path.join(artifactsDir, 'root-og.json'), JSON.stringify(report, null, 2) + '\n');
-  console.log('ok - root OG: 3 real-font Valley layouts, five 50%-larger pills, no clipping/overlap, exact optimized pixels, deterministic frame, font-failure retention');
+  console.log('ok - root OG: 4 real-font Valley layouts, five 50%-larger pills, no clipping/overlap, exact optimized pixels, deterministic frame, font-failure retention');
   return report;
 }

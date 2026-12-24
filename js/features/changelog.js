@@ -9,7 +9,8 @@ export const CHANGELOG = [
         entries: [
             { type: '📈', text: 'The Baker Report Card and its shared image now show an attestation trend: the rate for each of the last eight completed cycles, the overall rate and the lowest cycle. A cycle without data stays a gap.' },
             { type: '🌐', text: 'Network Health has a Decentralization at a glance strip: how many bakers could halt or finalize the chain, the top ten bakers\' share, baking power on the latest Octez, and how many public RPCs and indexers are up. Share all five on one card.' },
-            { type: '❄️', text: 'On phones, Winter Valley snow lies flush along the top edge of the ticker, Live Blocks, Explore Tezos, The Handoff and the footer. The loose white band above Live Blocks is gone.' }
+            { type: '❄️', text: 'On phones, Winter Valley snow lies flush along the top edge of the ticker, Live Blocks, Explore Tezos, The Handoff and the footer. The loose white band above Live Blocks is gone.' },
+            { type: '🔧', text: 'Link previews on X and elsewhere can pick up the corrected Tezos Systems image, which names the live protocol. If the name cannot be confirmed, the preview leaves out the Protocol tile.' }
         ]
     },
     {

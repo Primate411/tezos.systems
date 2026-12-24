@@ -1082,8 +1082,11 @@ fall back for themes such as `nerv`, `abyss`, `moss`, and `warzone`.
 - `scripts/stamp-version.sh`: updates `version.json` and stages it.
 - `scripts/generate-og-image.js`: uses Playwright to generate OG imagery from
   live data. TzKT can leave a new protocol unnamed, so its name falls back to
-  `data/protocol-data.json` by hash; an unknown protocol fails the run and keeps
-  the last-good image. Never restore a placeholder name.
+  `data/protocol-data.json` by hash, then to the head block's protocol hash. With
+  no verified name the Protocol tile and subtitle name are dropped. Never restore
+  a placeholder name. X caches the picture by address: when a published image was
+  wrong, or the protocol changes, change the shared `og-image.png?v=` key on every
+  page that uses it.
 - `scripts/lib/playwright-browser.cjs`: shared Playwright Chromium launcher for
   smoke and OG scripts, including system-browser fallback.
 

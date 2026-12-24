@@ -22,9 +22,10 @@ assert.equal(resolveProtocolName({ hash: 'PtTALLiNtPec7mE7yY4m3k26J8Qukef3E3ehzh
 assert.equal(resolveProtocolName({ ...unnamed, extras: { alias: ' Named ' } }), 'Named', 'a published TzKT alias wins');
 for (const protocol of curated) assert.equal(resolveProtocolName({ hash: protocol.hash }), protocol.name);
 for (const unknown of [{ hash: 'PtUnknownProtocolHash' }, { hash: '' }, {}, null]) {
-  assert.throws(() => resolveProtocolName(unknown), /No name for current protocol/, 'an unnamed protocol never becomes a placeholder');
+  assert.equal(resolveProtocolName(unknown), null, 'an unnamed protocol never becomes a placeholder');
 }
 const liveFetch = globalThis.fetch;
+const liveWarn = console.warn;
 try {
   const day = new Date(Date.now() - 30 * 86400000).toISOString();
   const replies = [
@@ -45,7 +46,33 @@ try {
   assert.equal(stats.protocolName, 'Ushuaia2');
   const card = buildHTML(stats);
   assert.ok(card.includes('Ushuaia2 protocol') && !/>Current<|Current protocol/.test(card), 'the social card names the live protocol');
-} finally { globalThis.fetch = liveFetch; }
+  assert.ok(card.includes('<div class="stat-label">Protocol</div>') && !card.includes('stats-grid is-five'));
+
+  // A failed or unnamed TzKT reading falls back to the head block's own hash.
+  console.warn = () => {};
+  const respond = globalThis.fetch;
+  const unknown = { hash: 'PtUnknownProtocolHash' };
+  const withProtocols = (tzkt, head) => {
+    globalThis.fetch = async (url, options) => {
+      const route = [['/v1/protocols/current', tzkt], ['/blocks/head/protocols', head]].find(([part]) => String(url).includes(part));
+      if (!route) return respond(url, options);
+      if (route[1] instanceof Error) throw route[1];
+      return typeof route[1] === 'number' ? new Response('', { status: route[1] }) : new Response(JSON.stringify(route[1]));
+    };
+    return fetchStats();
+  };
+  for (const tzkt of [503, new Error('offline'), unknown, {}, null]) {
+    assert.equal((await withProtocols(tzkt, { protocol: unnamed.hash })).protocolName, 'Ushuaia2', 'the head block names the protocol when TzKT cannot');
+  }
+  for (const [tzkt, head] of [[503, 503], [new Error('offline'), new Error('offline')], [unknown, { protocol: unknown.hash }], [{}, {}], [null, null]]) {
+    const nameless = await withProtocols(tzkt, head);
+    assert.equal(nameless.protocolName, null);
+    const dropped = buildHTML(nameless);
+    assert.equal((dropped.match(/<div class="stat-card">/g) || []).length, 5, 'a failed lookup drops the Protocol tile');
+    assert.ok(dropped.includes('stats-grid is-five') && dropped.includes('Live Tezos + Tezos X intelligence</div>'));
+    assert.ok(!/<div class="stat-label">Protocol|>Current<|Current protocol|>null<|undefined|null protocol/.test(dropped), 'no fallback text stands in for the name');
+  }
+} finally { globalThis.fetch = liveFetch; console.warn = liveWarn; }
 
 const fontManifest = JSON.parse(await fs.readFile(new URL('./fixtures/og-fonts/sources.json', import.meta.url), 'utf8'));
 for (const receipt of fontManifest.receipts) {
@@ -111,4 +138,4 @@ try {
   assert.equal(await fs.readFile(path.join(occupied, 'keep.txt'), 'utf8'), 'last-good', 'failed atomic replacement preserves its target');
   assert.deepEqual((await fs.readdir(directory)).sort(), ['occupied', 'og-image.png'], 'temporary files are cleaned after success and failure');
 } finally { await fs.rm(directory, { recursive: true, force: true }); }
-console.log('ok - root OG: exact RGB/RGBA pixels, no palettes, never-larger PNG, metadata fallback, atomic last-good writes, import safety, five honest deltas, curated protocol name');
+console.log('ok - root OG: exact RGB/RGBA pixels, no palettes, never-larger PNG, metadata fallback, atomic last-good writes, import safety, five honest deltas, curated protocol name, dropped tile without one');

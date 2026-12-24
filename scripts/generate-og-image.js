@@ -111,8 +111,7 @@ function deltaHtml(value) {
 
 /**
  * TzKT leaves a newly activated protocol without an alias, so fall back to the
- * curated history by exact hash. Never publish a placeholder: an unnamed
- * protocol fails the run and the last-good image stays in place.
+ * curated history by exact hash. Returns null when neither source has a name.
  */
 function resolveProtocolName(protocol, curated = readCuratedProtocols()) {
     const alias = String(protocol?.extras?.alias || '').trim();
@@ -120,8 +119,31 @@ function resolveProtocolName(protocol, curated = readCuratedProtocols()) {
     const hash = String(protocol?.hash || '');
     // Older curated entries keep only the eight-character hash prefix.
     const entry = curated.find(item => item.hash?.length >= 8 && hash.startsWith(item.hash));
-    if (!entry?.name) throw new Error(`No name for current protocol ${hash || '(missing hash)'}; add it to data/protocol-data.json`);
-    return entry.name;
+    return entry?.name || null;
+}
+
+/**
+ * Name the live protocol from TzKT, then from the head block's own protocol
+ * hash. Null drops the Protocol tile: never publish a placeholder name.
+ */
+async function fetchProtocolName() {
+    const sources = [
+        ['https://api.tzkt.io/v1/protocols/current', body => body],
+        ['https://eu.rpc.tez.capital/chains/main/blocks/head/protocols', body => ({ hash: body?.protocol })]
+    ];
+    for (const [url, toProtocol] of sources) {
+        try {
+            const response = await fetchChecked(url, { signal: AbortSignal.timeout(10000) });
+            const protocol = toProtocol(await response.json());
+            const name = resolveProtocolName(protocol);
+            if (name) return name;
+            console.warn(`No name for protocol ${protocol?.hash || '(missing hash)'}; add it to data/protocol-data.json`);
+        } catch (error) {
+            console.warn(`Protocol lookup failed: ${error.message}`);
+        }
+    }
+    console.warn('The live protocol has no verified name, so the Protocol tile is left out');
+    return null;
 }
 
 function readCuratedProtocols() {
@@ -129,14 +151,12 @@ function readCuratedProtocols() {
 }
 
 async function fetchStats() {
-    const [statsResp, protocolResp, history] = await Promise.all([
+    const [statsResp, protocolName, history] = await Promise.all([
         fetchChecked('https://api.tzkt.io/v1/statistics/current'),
-        fetchChecked('https://api.tzkt.io/v1/protocols/current'),
+        fetchProtocolName(),
         fetchThirtyDayHistory()
     ]);
     const stats = await statsResp.json();
-    const protocolData = await protocolResp.json();
-    const protocolName = resolveProtocolName(protocolData);
 
     const supplyMutez = Number(stats.totalSupply || 0);
     const stakedMutez = (Number(stats.totalOwnStaked || 0) + Number(stats.totalExternalStaked || 0))
@@ -248,6 +268,10 @@ function buildHTML(stats) {
     display: grid; grid-template-columns: repeat(3, 1fr);
     gap: 16px;
   }
+  /* Without a protocol name the five remaining tiles still fill both rows. */
+  .stats-grid.is-five { grid-template-columns: repeat(6, 1fr); }
+  .is-five .stat-card { grid-column: span 2; }
+  .is-five .stat-card:nth-child(n + 4) { grid-column: span 3; }
   .stat-card {
     min-height: 121px;
     background: linear-gradient(145deg, rgba(35, 42, 27, 0.92), rgba(19, 24, 16, 0.88));
@@ -311,11 +335,11 @@ function buildHTML(stats) {
     <div class="header">
       <div>
         <div class="title">TEZOS SYSTEMS</div>
-        <div class="subtitle">Live Tezos + Tezos X intelligence · ${stats.protocolName} protocol</div>
+        <div class="subtitle">Live Tezos + Tezos X intelligence${stats.protocolName ? ` · ${stats.protocolName} protocol` : ''}</div>
       </div>
       <div class="live-badge"><div class="live-dot"></div>LIVE DATA</div>
     </div>
-    <div class="stats-grid">
+    <div class="stats-grid${stats.protocolName ? '' : ' is-five'}">
       <div class="stat-card">
         <div class="stat-label">Active Bakers</div>
         <div class="stat-value-row"><div class="stat-value live">${stats.bakers}</div>${deltaHtml(stats.deltas.bakers)}</div>
@@ -335,11 +359,11 @@ function buildHTML(stats) {
       <div class="stat-card">
         <div class="stat-label">Total Supply</div>
         <div class="stat-value-row"><div class="stat-value">${stats.supply}</div>${deltaHtml(stats.deltas.supply)}</div>
-      </div>
+      </div>${stats.protocolName ? `
       <div class="stat-card">
         <div class="stat-label">Protocol</div>
         <div class="stat-value" style="font-size: 40px;">${stats.protocolName}</div>
-      </div>
+      </div>` : ''}
     </div>
     <div class="footer">
       <div class="footer-left">Real-time network facts, chambers, and personal tools</div>
