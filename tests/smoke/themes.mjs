@@ -908,6 +908,16 @@ export function createThemesSmokeSuites({
           if (question.top < row.top || question.bottom > row.bottom || question.left < row.left + 8) found.push(`row question is clipped: ${head.textContent.trim().slice(0, 40)}`);
           for (const control of head.querySelectorAll('.chamber-category-count, .chamber-category-cue, .chamber-category-hide')) if (hits(question, box(control))) found.push(`row question runs into ${control.className}`);
         }
+        // Snow lies on a surface's own top edge; a drift drawn as its own strip hangs in the gap above.
+        const snowy = (style) => style.backgroundImage.includes("width='320' height='16'");
+        for (const element of document.body.querySelectorAll('*')) for (const strip of ['::before', '::after']) {
+          const style = getComputedStyle(element, strip);
+          if (!['none', 'normal'].includes(style.content) && snowy(style)) found.push(`snow floats off ${element.id || element.className}`);
+        }
+        for (const selector of ['.header-nav-btn', '.pulse-ticker-strip', '#live-head', '.feature-section-header', '#ecosystem-entry-card', '.site-handoff-shell', '.site-footer-inner']) {
+          const surface = [...document.querySelectorAll(selector)].find((element) => element.checkVisibility());
+          if (!surface || !snowy(getComputedStyle(surface))) found.push(`${selector} has no snow on its top edge`);
+        }
         const open = document.querySelector('.chamber-category[data-chamber-expanded="true"]');
         const gap = box(open.querySelector('.chamber-category-cards')).top - box(open.querySelector('.chamber-category-head')).bottom;
         if (gap < 6) found.push(`the first card crowds its row: ${gap}px`);

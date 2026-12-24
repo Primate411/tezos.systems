@@ -466,6 +466,7 @@ year is hardcoded. `css/valley-winter.css` and `js/effects/valley-winter.js` are
 requested only by a Valley in season. The stylesheet draws the landscape as
 flat vector art kept to the edges, the canvas adds sharp stars, moon and snow,
 and home rows, cards and footer are solid so no scenery shows behind text.
+On phones, snow lies only on a panel's own top edge, never as a strip above it.
 Preview either with `?season=winter` or
 `?season=meadow`; the choice lasts for that tab, and `?season=auto` clears it.
 Aurora's header title uses a desktop-specific multicolor sweep so the one-line

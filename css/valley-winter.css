@@ -226,8 +226,17 @@ body[data-theme="valley"][data-valley-season="winter"]::after { background: none
 
 @media (max-width: 720px) {
     /* The phone strip is as wide as the cards; its inner bar is not. */
-    [data-theme="valley"][data-valley-season="winter"] .pulse-ticker-strip { border-radius: 14px; background: #101B33; box-shadow: 0 0 0 1px rgba(176, 212, 255, 0.26); }
+    [data-theme="valley"][data-valley-season="winter"] .pulse-ticker-strip { border-radius: 14px; box-shadow: 0 0 0 1px rgba(176, 212, 255, 0.26); }
     [data-theme="valley"][data-valley-season="winter"] .pulse-ticker-bar { border-color: transparent; background: none; }
+
+    /* Snow lies on a panel's own top edge, cut by its corners. Panels sit too close
+       together here for a drift outside them, which reads as a band in mid-air. */
+    [data-theme="valley"][data-valley-season="winter"] #live-head::after { content: none; }
+    [data-theme="valley"][data-valley-season="winter"] :is(#live-head, .pulse-ticker-strip, .feature-section-header, .site-handoff-shell, .site-footer-inner) {
+        background: var(--valley-snow) var(--valley-drift, 0) -7px / 320px 16px repeat-x, #101B33;
+    }
+    [data-theme="valley"][data-valley-season="winter"] #live-head { --valley-drift: -130px; }
+    [data-theme="valley"][data-valley-season="winter"] .site-handoff-shell { --valley-drift: -70px; }
 }
 
 @media (max-width: 800px) {
