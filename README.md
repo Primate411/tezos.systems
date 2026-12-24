@@ -2541,7 +2541,11 @@ L1 Governance has five plans, one for each stage of
 a vote; `js/core/governance-stage.mjs` picks one from the stage this browser last
 read or the one published in `data/governance-stage.mjs`, whichever is later, and
 the command measures each from a real past period. Launcher cards draw their own finished tiles with
-`pendingText()` and hold the heights reserved in `css/shell-extras.css`. The
+`pendingText()` and hold the heights reserved in `css/shell-extras.css`. A room
+whose own stylesheet draws its launcher names that sheet in `styles` in
+`js/core/chamber-features.mjs`, so the card waits for it, and a reserved height
+fits the longest label the card can show, including last-good and unavailable
+readings. The
 `chamber-geometry` smoke fails when a panel, header, card height or card tile
 count changes as data arrives.
 

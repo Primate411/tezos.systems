@@ -805,6 +805,16 @@ export function createLoadingStaticChecks({
     }
     const app = await fs.readFile(path.join(ROOT, 'js/core/app.js'), 'utf8');
     assert(app.includes('Promise.allSettled(Object.entries(config.styles'), 'launcher cards must wait for their own stylesheet before replacing a placeholder');
+    // A lazy room that styles its own card but never names the sheet paints the
+    // card raw, then drags the card beside it along as the styles arrive.
+    for (const [id, config] of Object.entries(CHAMBER_FEATURES).filter(([, config]) => config.modulePath.startsWith('../features/') && config.standalone?.route !== 'health')) {
+      const source = await fs.readFile(path.join(ROOT, 'js/core', config.modulePath), 'utf8');
+      const sheets = new Set([...source.matchAll(/\/css\/([\w-]+)\.min\.css/g)].map(match => match[1]));
+      for (const sheet of sheets) {
+        const css = await fs.readFile(path.join(ROOT, `css/${sheet}.css`), 'utf8').catch(() => '');
+        if (/-entry-card\b/.test(css)) assert(Object.values(config.styles || {}).includes(sheet), `${id}: css/${sheet}.css styles its launcher card, so name it in that room's styles in js/core/chamber-features.mjs`);
+      }
+    }
     const refresh = await fs.readFile(path.join(ROOT, 'css/shell-extras.css'), 'utf8');
     assert(refresh.includes('[data-quiet-refreshing="true"]:not(.modal-content)'), 'a quiet refresh must not restart the room entrance');
     pass(`${keys.length} measured first-paint plans cover every Chamber that waits for data`);

@@ -23,7 +23,9 @@ export const CHANGELOG = [
             { type: '🗳️', text: 'Share L1 governance between votes, too. The Proposal card shows how each upgrade stands against the support it needs, Cooldown counts down to the Promotion vote, and Adoption to activation. Every card prints the date in UTC.' },
             { type: '🔧', text: 'The Capital card on the home page keeps its height when its XTZ price is more than an hour old.' },
             { type: '🔧', text: 'Shared Precious Metals, Critical Minerals and Uranium cards show the whole photo instead of one corner. A Chamber shared while it is still loading no longer prints placeholder figures.' },
-            { type: '🔧', text: 'Those three shared photos are now whole on phones and other high-resolution screens too.' }
+            { type: '🔧', text: 'Those three shared photos are now whole on phones and other high-resolution screens too.' },
+            { type: '🔧', text: 'The Protocol Anthology and Cycle History cards on the home page keep their height when you open the History topic.' },
+            { type: '🔧', text: 'The Capital card keeps its height when the XTZ price is a last-good or unavailable reading.' }
         ]
     },
     {

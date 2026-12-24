@@ -193,9 +193,9 @@ async function assertSteadyLaunchers(browser, baseUrl, support, width, theme, { 
       waiting?.closest('.chamber-entry-card').scrollIntoView({ block: 'center' });
       return !waiting;
     }, null, { timeout: 30000, polling: 120 }).catch(() => settled(page, '#chambers-grid'));
-    // An older price names its date, so the longest stamp must fit the same card.
+    // An older price names its date and may be a last-good one, so the longest stamp must fit the same card.
     if (!fail) await page.locator('#capital-entry-card .capital-entry-kpi small', { hasText: 'CoinGecko' }).evaluate(node => {
-      node.textContent = '-11.59% · 24h · CoinGecko · Dec 23, 23:02 UTC';
+      node.textContent = '-11.59% · 24h · CoinGecko unavailable · Dec 23, 23:02 UTC';
     });
     await frames(page);
     // A refused source must end the wait; an error may take less room.
@@ -210,6 +210,36 @@ async function assertSteadyLaunchers(browser, baseUrl, support, width, theme, { 
   } catch (error) {
     const waiting = await page.locator('#chambers-grid [data-chamber-skeleton]:not([data-chamber-entry-id="history"])').evaluateAll(cards => cards.map(card => card.dataset.chamberEntryId || card.id)).catch(() => []);
     throw waiting.length ? new Error(`${width}px launchers never opened: ${waiting}. ${error.message}`, { cause: error }) : error;
+  } finally { held.release(); await held.context.close(); }
+}
+
+// Cards in one row share a height, so a neighbour painted before its styles moves
+// them both. Opened on Home, with motion on and the stylesheet arriving late.
+async function assertSteadyHistoryPair(browser, baseUrl, support, width, theme = 'valley') {
+  const held = await heldPage(browser, baseUrl, support.installFeatureMocks, { width, theme });
+  const { page } = held;
+  try {
+    held.release();
+    await page.route('**/css/history-chamber*.css*', async route => {
+      await new Promise(resolve => setTimeout(resolve, 400));
+      await route.fallback();
+    });
+    await page.addInitScript(watchCards);
+    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
+    const topic = page.locator('[data-chamber-category="history"]'), toggle = topic.locator('.chamber-category-toggle');
+    await page.waitForFunction(() => document.documentElement.dataset.dashboardReady === 'true');
+    await toggle.scrollIntoViewIfNeeded();
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+    await page.evaluate(() => document.getElementById('cycle-history-entry-card').scrollIntoView({ block: 'center' }));
+    await page.locator('#cycle-history-entry-card:not([data-chamber-skeleton]) .cycle-history-entry-metrics').waitFor();
+    await page.waitForFunction(() => [...document.styleSheets].some(sheet => /history-chamber/.test(sheet.href || '')));
+    await page.evaluate(() => Promise.allSettled([...document.querySelectorAll('[data-chamber-category="history"] .chamber-entry-card')].flatMap(card => card.getAnimations()).filter(animation => animation instanceof CSSTransition).map(animation => animation.finished)));
+    await frames(page);
+    const seen = await page.evaluate(() => window.__launcherHeights);
+    const pair = ['anthology', 'history'].map(key => [key, seen[key] || []]);
+    assert.ok(pair.every(([, values]) => values.length), `${theme} ${width}px: the History topic never opened`);
+    const moved = pair.filter(([, values]) => Math.max(...values) - Math.min(...values) > 2).map(([key, values]) => `${key} ${values.join(' > ')}px`);
+    assert.deepEqual(moved, [], `${theme} ${width}px History cards changed height as the topic opened`);
   } finally { held.release(); await held.context.close(); }
 }
 
@@ -228,7 +258,11 @@ export async function smokeChamberGeometry(browser, baseUrl, support) {
   const refused = Object.keys(rooms).filter(route => !NOT_ROOMS.has(route));
   await Promise.all(Array.from({ length: 4 }, async () => { for (let route; (route = refused.shift());) await attempt(() => assertRoomGivesUp(browser, baseUrl, support, route)); }));
   // Light, HEN and monospaced themes each change how a card wraps or is padded.
-  await Promise.all([[1440, 'matrix'], [390, 'clean'], [390, 'hen'], [390, 'matrix']].map(([width, theme]) => attempt(() => assertSteadyLaunchers(browser, baseUrl, support, width, theme))));
+  // Valley is what most readers see, so it is always measured.
+  await Promise.all([1440, 1024, 768, 390].map(width => attempt(() => assertSteadyHistoryPair(browser, baseUrl, support, width))));
+  await attempt(() => assertSteadyHistoryPair(browser, baseUrl, support, 390, 'hen'));
+  await Promise.all([[1440, 'valley'], [390, 'valley'], [1440, 'matrix']].map(([width, theme]) => attempt(() => assertSteadyLaunchers(browser, baseUrl, support, width, theme))));
+  await Promise.all([[390, 'clean'], [390, 'hen'], [390, 'matrix']].map(([width, theme]) => attempt(() => assertSteadyLaunchers(browser, baseUrl, support, width, theme))));
   await attempt(() => assertSteadyLaunchers(browser, baseUrl, support, 1440, 'matrix', { fail: true }));
   assert.deepEqual(failures, [], failures.join('\n'));
 }
