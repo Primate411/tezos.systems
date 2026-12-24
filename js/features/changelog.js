@@ -26,7 +26,9 @@ export const CHANGELOG = [
             { type: '🔧', text: 'Those three shared photos are now whole on phones and other high-resolution screens too.' },
             { type: '🔧', text: 'The Protocol Anthology and Cycle History cards on the home page keep their height when you open the History topic.' },
             { type: '🔧', text: 'The Capital card keeps its height when the XTZ price is a last-good or unavailable reading.' },
-            { type: '🎨', text: 'In the Clean theme, labels on Capital, LB Monitor, Whale Watch, Network Pulse, L2 Governance and My Tezos rewards are easy to read again, and the Precious Metals, Critical Minerals and Uranium headline figures show up. Shared images match.' }
+            { type: '🎨', text: 'In the Clean theme, labels on Capital, LB Monitor, Whale Watch, Network Pulse, L2 Governance and My Tezos rewards are easy to read again, and the Precious Metals, Critical Minerals and Uranium headline figures show up. Shared images match.' },
+            { type: '🎨', text: 'A small Explore Tezos label replaces the large card above the topics on the home page, so the first topic sits higher.' },
+            { type: '🔧', text: 'The winter Valley moon no longer sits behind the governance vote signal on the narrowest phones.' }
         ]
     },
     {

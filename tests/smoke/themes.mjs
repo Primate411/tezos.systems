@@ -881,6 +881,8 @@ export function createThemesSmokeSuites({
       await page.locator('#chambers-grid').scrollIntoViewIfNeeded();
       await page.locator('#ecosystem-entry-card .ecosystem-entry-completed').waitFor({ state: 'visible', timeout: 15000 });
       await page.waitForFunction(() => document.getElementById('build-version')?.textContent.trim(), null, { timeout: 15000 });
+      // The beacon arrives late, and only while a vote is open; the moon must clear it too.
+      await page.waitForFunction(() => document.getElementById('governance-signal')?.checkVisibility({ opacityProperty: true }), null, { timeout: 15000 });
       const faults = await page.evaluate(() => {
         const found = [];
         const canvas = document.getElementById('valley-background-canvas');
@@ -915,7 +917,7 @@ export function createThemesSmokeSuites({
         scrollTo({ top: 0, behavior: 'instant' });
         const { x, y, radius } = JSON.parse(canvas.dataset.valleyMoon || '{"x":0,"y":0,"radius":9999}');
         const moon = { left: x - radius, right: x + radius, top: y - radius, bottom: y + radius };
-        for (const element of document.querySelectorAll('header :is(button, h1), .top-uptime-cluster')) if (element.checkVisibility({ opacityProperty: true }) && hits(moon, box(element))) found.push(`the moon sits behind ${element.id || element.className}`);
+        for (const element of document.querySelectorAll('header :is(button, h1), .top-uptime-cluster, .price-cta')) if (element.checkVisibility({ opacityProperty: true }) && hits(moon, box(element))) found.push(`the moon sits behind ${element.id || element.className}`);
         return found;
       });
       assert(faults.length === 0, `${label}: ${faults.join('; ')}`);

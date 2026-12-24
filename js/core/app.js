@@ -5183,13 +5183,6 @@ const SECTION_EXPLAINERS = Object.freeze({
         body: 'Live Pulse carries the most important network, market, governance, staking, and milestone signals across a quiet ticker. Hover, tap, or focus a signal to pause and read its full context.',
         href: '/pulse/',
         link: 'More information'
-    },
-    'chambers-info-btn': {
-        kicker: 'About Explore Tezos',
-        title: 'Focused views, organized by question',
-        body: 'Choose a topic to find the live data, history, governance, people, and account tools that answer that kind of question.',
-        href: '/chambers/',
-        link: 'More information'
     }
 });
 

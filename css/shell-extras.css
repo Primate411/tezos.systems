@@ -3416,44 +3416,53 @@
     }
 }
 
+/* A plain label over the topics, with its hide control beside the words. */
 .feature-section-header {
     position: relative;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 1rem;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 28px;
+    gap: 0.3rem;
 }
 
-.feature-section-heading {
-    display: grid;
-    min-width: 0;
-    gap: 0.12rem;
-}
-
-.feature-section-title-row,
-.feature-section-actions {
-    display: flex;
-    align-items: center;
-}
-
-.feature-section-title-row {
-    min-width: 0;
-    gap: 0.32rem;
-}
-
-.feature-section-actions {
-    flex: 0 0 auto;
-    justify-content: flex-end;
-    gap: 0.45rem;
+#chambers-section .feature-section-header {
+    margin-bottom: 0.75rem;
 }
 
 .feature-section-header .section-title {
     margin: 0;
     color: var(--text-primary);
     font-family: var(--font-display, 'Orbitron', 'JetBrains Mono', monospace);
-    font-size: clamp(1.05rem, 2vw, 1.45rem);
-    line-height: 1.15;
+    font-size: 1rem;
+    line-height: 1.2;
     letter-spacing: -0.01em;
     text-transform: none;
+}
+
+/* Dark underlines its section headers; under a short label that is a stray dash. */
+[data-theme="dark"] #chambers-section .feature-section-header {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+/* The target stays full size; only the row around it is short. */
+.feature-section-header .home-block-hide {
+    min-height: 34px;
+    margin-block: -3px;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+}
+
+.feature-section-header .home-block-hide:is(:hover, :focus-visible) {
+    color: var(--accent-cyan);
+}
+
+@media (max-width: 600px) {
+    .feature-section-header .home-block-hide {
+        min-height: 44px;
+        margin-block: -8px;
+    }
 }
 
 .section-collapse-button {
@@ -3487,21 +3496,6 @@
     transition: transform 0.3s ease, opacity 0.3s ease;
 }
 
-.feature-section-header .info-button,
-.feature-section-header .section-copy-link {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
-    margin-left: 0;
-}
-
-.feature-section-header .info-button.is-explaining {
-    border-color: color-mix(in srgb, var(--accent-cyan) 72%, var(--text-primary));
-    color: var(--accent-cyan);
-    box-shadow: 0 0 18px color-mix(in srgb, var(--accent-cyan) 18%, transparent);
-}
-
 .section-explain.top-continuity-explain,
 .section-explain.top-continuity-explain.is-visible {
     position: absolute;
@@ -3528,14 +3522,6 @@
 }
 
 @media (max-width: 720px) {
-    .feature-section-header {
-        align-items: flex-end;
-    }
-
-    .feature-section-actions {
-        gap: 0.32rem;
-    }
-
     .section-explain.top-continuity-explain,
     .section-explain.top-continuity-explain.is-visible {
         width: min(360px, calc(100vw - 2rem));

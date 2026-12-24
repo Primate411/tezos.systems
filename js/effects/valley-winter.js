@@ -120,7 +120,10 @@ class WinterValleyEffect extends ValleyEffect {
     /** Open sky at every width: beside the header's controls, never behind them. */
     moonAt() {
         const { cycle } = this.current;
-        if (this.width <= 800) return { x: this.width - lerp(48, 32, cycle), y: this.width < 360 ? 104 : 162, radius: 15 };
+        // On the narrowest phones an open vote fills the row beside the protocol chip,
+        // so the moon rides beside the title, below the price bar.
+        if (this.width < 360) return { x: this.width - lerp(33, 20, cycle), y: 58, radius: 15 };
+        if (this.width <= 800) return { x: this.width - lerp(48, 32, cycle), y: 162, radius: 15 };
         if (this.width < 1200) return { x: this.width * lerp(0.31, 0.35, cycle), y: 142, radius: 15 };
         return { x: this.width * lerp(0.31, 0.43, cycle), y: 144, radius: 20 };
     }

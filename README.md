@@ -607,7 +607,9 @@ inline modal styles in `js/core/app.js`.
   seven question-led topics: Ecosystem, Network, Capital, Bakers, Governance,
   People & Accounts, and History. ctez Oven Exit and KT1 Multisig Recovery stay off the
   default topic grid and open from Explore's collapsed Recovery tools drawer or
-  the corner gift tray launcher.
+  the corner gift tray launcher. A small label with the section's hide control sits
+  above the topics; it is never a panel of its own, and winter Valley gives it only
+  a tag that hugs the words so they stay readable over the snow.
   Each visible topic keeps independent expand/collapse and eye-off controls;
   hiding a topic removes its complete row, including the collapsed header.
   Each Chamber row is wrapped responsively so wide cards keep their companion

@@ -275,7 +275,7 @@ export function createHomeSmokeSuites({
     await expectCount(page, '#section-picker-modal input[type="checkbox"]', 2, label);
     await expectCount(page, '#section-picker-modal .section-picker-note', 1, label);
     const pickerLabels = await page.locator('#section-picker-modal .section-picker-label').allTextContents();
-    assert(pickerLabels.some((text) => text.includes('Choose a topic')), `${label}: share picker should include the visible Explore Tezos section`);
+    assert(pickerLabels.some((text) => text.includes('Explore Tezos')), `${label}: share picker should include the visible Explore Tezos section`);
     assert(!pickerLabels.includes('⛓️'), `${label}: share picker should not show emoji-only section names`);
     assert(!pickerLabels.includes('🧩 Embed Builder'), `${label}: share picker should not include hidden utility sections`);
     await page.locator('#section-picker-modal .share-modal-close').click();

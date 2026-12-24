@@ -906,13 +906,6 @@ export function createToolsSmokeSuites({
         section: '#pulse-ticker-strip',
         title: 'The signals most worth noticing now',
         href: '/pulse/'
-      },
-      {
-        button: '#chambers-info-btn',
-        panel: '#chambers-info-btn-panel',
-        section: '#chambers-section',
-        title: 'Focused views, organized by question',
-        href: '/chambers/'
       }
     ];
 
@@ -1042,23 +1035,53 @@ export function createToolsSmokeSuites({
 
     const sectionHeaderState = await page.evaluate(() => ({
       pulseLeadRail: Boolean(document.querySelector('#pulse-ticker-strip .pulse-ticker-rail, #pulse-ticker-strip .pulse-ticker-kicker, #pulse-ticker-dot, #pulse-ticker-strip .hot-today-clock-dot')),
-      exploreKicker: document.querySelector('#chambers-section .feature-kicker')?.textContent?.trim() || '',
       exploreTitle: document.querySelector('#chambers-section .section-title')?.textContent?.trim() || '',
       buildingEmoji: /🏛️/.test(document.querySelector('#chambers-section .section-header')?.textContent || ''),
       pulseInfo: document.querySelector('#pulse-ticker-strip #hot-today-info-btn')?.getAttribute('aria-controls') || '',
+      exploreControls: [...document.querySelectorAll('#chambers-section .section-header button')].map((button) => button.dataset.homeHide || button.id),
+      exploreLabel: (() => {
+        const box = document.querySelector('#chambers-section .section-header').getBoundingClientRect();
+        return { height: Math.round(box.height), share: box.width / document.getElementById('chambers-grid').getBoundingClientRect().width };
+      })(),
       exploreCopyCount: document.querySelectorAll('#chambers-section .section-copy-link').length,
       staleModal: Boolean(document.getElementById('chambers-modal'))
     }));
     assert(
       !sectionHeaderState.pulseLeadRail
-        && sectionHeaderState.exploreKicker === 'Explore Tezos'
-        && sectionHeaderState.exploreTitle === 'Choose a topic'
+        && sectionHeaderState.exploreTitle === 'Explore Tezos'
+        && sectionHeaderState.exploreControls.join() === 'explore'
+        && sectionHeaderState.exploreLabel.height <= 40
+        && sectionHeaderState.exploreLabel.share < 0.6
         && !sectionHeaderState.buildingEmoji
         && sectionHeaderState.pulseInfo === 'hot-today-info-btn-panel'
         && sectionHeaderState.exploreCopyCount === 0
         && !sectionHeaderState.staleModal,
       `descriptive section header contract failed ${JSON.stringify(sectionHeaderState)}`
     );
+
+    const labelHeights = await page.evaluate(async () => {
+      const header = document.querySelector('#chambers-section .section-header');
+      const theme = document.body.dataset.theme;
+      const tall = [];
+      for (const name of ['valley', 'dark', 'clean', 'hen', 'nerv', 'aurora', 'matrix']) {
+        // A theme's rules arrive only when it is chosen, so bring them here.
+        const sheet = document.createElement('link');
+        sheet.rel = 'stylesheet';
+        sheet.href = `/css/themes/${name}.min.css`;
+        await new Promise((resolve, reject) => {
+          sheet.onload = resolve;
+          sheet.onerror = () => reject(new Error(`${name} theme stylesheet did not load`));
+          document.head.append(sheet);
+        });
+        document.body.dataset.theme = name;
+        const { height } = header.getBoundingClientRect();
+        if (height > 40 || parseFloat(getComputedStyle(header).borderBottomWidth)) tall.push(`${name} ${Math.round(height)}px`);
+        sheet.remove();
+      }
+      document.body.dataset.theme = theme;
+      return tall;
+    });
+    assert(!labelHeights.length, `Explore Tezos should stay a small label, with no panel or rule of its own: ${labelHeights}`);
 
     const modalPairs = [
       ['#consensus-info-btn', '#consensus-modal', '#consensus-modal-close'],
@@ -1103,7 +1126,7 @@ export function createToolsSmokeSuites({
     assert(
       prettyRoute.pathname === '/chambers/'
         && prettyRoute.routeIdentity === 'chambers'
-        && prettyRoute.title === 'Choose a topic'
+        && prettyRoute.title === 'Explore Tezos'
         && prettyRoute.visible
         && !prettyRoute.modalOpen,
       `Explore Tezos pretty route identity failed ${JSON.stringify(prettyRoute)}`
