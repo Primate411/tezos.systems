@@ -17,6 +17,7 @@ function fixtures(now, overrides = {}) {
     maxisCareers: { generatedAt: recent },
     maxisL2Governance: { generatedAt: recent },
     nakamoto: { updatedAt: recent },
+    publicEndpoints: { checkedAt: recent },
     capital: { generatedAt: recent },
     capitalEntry: { generatedAt: recent },
     minerals: { generatedAt: recent },

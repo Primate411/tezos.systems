@@ -340,6 +340,15 @@ export async function smokeShareLibrary(browser, baseUrl, {
       }
     },
     {
+      name: 'decentralization',
+      path: '/#health',
+      expected: /Can halt.*\b1 \| largest baker holds over 1\/3.*Can finalize.*\b2 \| largest bakers hold over 2\/3.*Top 10 bakers.*100\.0%.*Latest Octez.*7 of 8.*5\/6 RPCs.*Public access checked \w/is,
+      run: async (page) => {
+        await page.locator('#health-decentralization-share').waitFor({ state: 'attached', timeout: 20000 });
+        await click(page, '#health-decentralization-share');
+      }
+    },
+    {
       name: 'network moment',
       expected: /Milestone Card/,
       run: (page) => page.evaluate(async () => {
@@ -389,7 +398,7 @@ export async function smokeShareLibrary(browser, baseUrl, {
     }
     const problems = [];
     checkClone(share, name, problems);
-    if (!expected.test(share.clone?.text || '')) problems.push(`${name} is missing its content: ${(share.clone?.text || '').slice(0, 300)}`);
+    if (!expected.test(share.clone?.text || '')) problems.push(`${name} is missing its content: ${(share.clone?.text || '').slice(0, 600)}`);
     assert(problems.length === 0, `${label}:\n${problems.join('\n')}`);
     await close();
     log(`ok - ${label}`);

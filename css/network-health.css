@@ -581,6 +581,112 @@ html:not([data-live-head-expanded="true"]) #health-recent-block-list .health-blo
     line-height: 1.5;
 }
 
+.health-decentralization-share {
+    margin-left: auto;
+}
+
+.health-decentralization-tiles {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.health-decentralization-tiles > div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+    padding: 12px 13px;
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.026);
+}
+
+.health-decentralization-tiles > div > strong {
+    color: var(--text-primary, #eaf0ff);
+    font-size: 1.6rem;
+    line-height: 1.15;
+}
+
+.health-decentralization-tiles > div > small {
+    line-height: 1.4;
+}
+
+.health-decentralization-tiles > [data-alert] > strong,
+.health-endpoint-list li:not([data-endpoint-status="up"]) > strong {
+    color: #f5d65b;
+}
+
+.health-endpoint-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.health-endpoint-list li {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 0.82rem;
+}
+
+.health-endpoint-list li > span {
+    min-width: 0;
+}
+
+.health-endpoint-list small,
+.health-endpoint-list code {
+    color: var(--text-secondary, #a5accb);
+    font-size: 0.75rem;
+}
+
+.health-endpoint-list code {
+    display: block;
+    font-family: var(--font-data, 'JetBrains Mono', monospace);
+    overflow-wrap: anywhere;
+}
+
+.health-endpoint-list li > strong {
+    flex: none;
+    color: #50e888;
+}
+
+@media (max-width: 900px) {
+    .health-decentralization-tiles {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .health-decentralization-tiles > div {
+        grid-column: span 2;
+    }
+
+    .health-decentralization-tiles > div:nth-child(-n + 2) {
+        grid-column: span 3;
+    }
+}
+
+@media (max-width: 560px) {
+    .health-decentralization-tiles > div:nth-child(n) {
+        grid-column: span 3;
+    }
+
+    .health-decentralization-tiles > div:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .health-endpoint-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .health-nc-current-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

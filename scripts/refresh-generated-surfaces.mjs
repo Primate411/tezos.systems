@@ -30,6 +30,7 @@ const LLMS_TARGETS = ['llms.txt'];
 const ROOT_OG_TARGETS = ['og-image.png'];
 const MILESTONE_TARGETS = ['data/milestone-catalog.json'];
 const NAKAMOTO_TARGETS = ['data/nakamoto-sources.json'];
+const PUBLIC_ENDPOINT_TARGETS = ['data/public-endpoints.json'];
 const CHAIN_COMPARISON_TARGETS = ['data/chain-comparison-verification.json', 'js/core/config.js'];
 const MAXIS_TARGETS = ['data/maxis-leaders.json', 'data/maxis'];
 const MAXIS_CAREER_TARGETS = ['data/maxis-careers.json'];
@@ -62,6 +63,7 @@ const GENERATED_TARGETS = unique([
   ...ROOT_OG_TARGETS,
   ...MILESTONE_TARGETS,
   ...NAKAMOTO_TARGETS,
+  ...PUBLIC_ENDPOINT_TARGETS,
   ...CHAIN_COMPARISON_TARGETS,
   ...MAXIS_TARGETS,
   ...MAXIS_CAREER_TARGETS,
@@ -262,6 +264,8 @@ async function main() {
     if (shouldStage) stageTargets(['data/baker-governance-signals.json']);
     nodeScript('scripts/refresh-nakamoto-sources.mjs', ['--check']);
     ran.push('nakamoto-check');
+    nodeScript('scripts/refresh-public-endpoints.mjs', ['--check']);
+    ran.push('public-endpoints-check');
     nodeScript('scripts/refresh-capital-data.mjs', ['--check']);
     ran.push('capital-check');
     nodeScript('scripts/refresh-minerals-data.mjs', ['--check']);
@@ -292,6 +296,9 @@ async function main() {
     nodeScript('scripts/refresh-nakamoto-sources.mjs');
     ran.push('nakamoto');
     if (shouldStage) stageTargets(NAKAMOTO_TARGETS);
+    nodeScript('scripts/refresh-public-endpoints.mjs');
+    ran.push('public-endpoints');
+    if (shouldStage) stageTargets(PUBLIC_ENDPOINT_TARGETS);
     nodeScript('scripts/refresh-capital-data.mjs');
     ran.push('capital');
     if (shouldStage) stageTargets(CAPITAL_TARGETS);

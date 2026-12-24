@@ -109,6 +109,20 @@
         }
       }
     },
+    "/data/public-endpoints.json": {
+      "get": {
+        "operationId": "getPublicEndpoints",
+        "summary": "Get the last public RPC and indexer check",
+        "description": "Whether each reviewed free public Tezos mainnet RPC and indexer returned a current head, with the level it reported and the check time.",
+        "x-refresh-cadence": "Scheduled generated refresh every few hours with last-known-good retention",
+        "x-license-boundary": "Original selection is CC BY 4.0 where owned; chain levels are public facts reported by each operator.",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JsonDocument"
+          }
+        }
+      }
+    },
     "/data/chain-comparison-verification.json": {
       "get": {
         "operationId": "getChainComparisonVerification",

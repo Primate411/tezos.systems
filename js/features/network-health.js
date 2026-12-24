@@ -10,6 +10,7 @@ import { requestChamberClose, bindChamberVisibility } from '../ui/chamber-access
 import { API_URLS, REFRESH_INTERVALS } from '../core/config.js';
 import { getCalendarElapsedTime } from '../core/anniversary.js';
 import { readDashboardContinuity, subscribeDashboardContinuity } from '../core/chain-continuity.js';
+import { fetchPublicEndpoints, renderDecentralizationStrip, wireDecentralizationShare } from './decentralization-strip.js';
 import { classifyOctezVersion, fetchOctezVersions, octezVersionsFallback } from '../core/octez-versions.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { escapeHtml, formatFreshnessStamp, refreshDataFreshnessStates, setDataFreshnessState } from '../core/utils.js';
@@ -3628,6 +3629,11 @@ function calculateNakamotoThreshold(powers, totalPower, numerator, denominator) 
     };
 }
 
+function largestBakers(powers, totalPower, count = 10) {
+    const largest = [...powers].sort((a, b) => (a === b ? 0 : a > b ? -1 : 1)).slice(0, count);
+    return { count: largest.length, share: Number(largest.reduce((sum, power) => sum + power, 0n) * 10000n / totalPower) / 100 };
+}
+
 function buildNakamotoCoefficients(payload) {
     if (!Array.isArray(payload) || payload.length < 2 || !/^\d+$/.test(String(payload[0]))) {
         throw new Error('Unexpected current-cycle baking power response');
@@ -3661,6 +3667,7 @@ function buildNakamotoCoefficients(payload) {
         powerByDelegate: Object.fromEntries(
             [...powerByDelegate.entries()].map(([delegate, power]) => [delegate, power.toString()])
         ),
+        topTen: largestBakers(powers, totalPower),
         thresholds: {
             oneThird: calculateNakamotoThreshold(powers, totalPower, 1, 3),
             twoThirds: calculateNakamotoThreshold(powers, totalPower, 2, 3)
@@ -4779,14 +4786,19 @@ function updateHealthVerdictPanel(data) {
     quietlySyncElement(panel, renderHealthVerdictPanel(data));
 }
 
+const renderDecentralizationPanel = (data) => renderDecentralizationStrip(data, {
+    ageLabel: (timestamp) => `<span${healthAgeAttr(timestamp)}>${escapeHtml(formatAge(timestamp))}</span>`
+});
+
 async function fetchNetworkHealthChamberData() {
     const requestOptions = { priority: 'interactive' };
     const standalone = !readDashboardContinuity();
-    const [chainHealthBlocks, cycleTiming, currentCycle, nakamoto, continuity] = await Promise.all([
+    const [chainHealthBlocks, cycleTiming, currentCycle, nakamoto, publicEndpoints, continuity] = await Promise.all([
         fetchRecentBlocks(CHAIN_HEALTH_BLOCK_LIMIT, requestOptions),
         fetchCycleTiming(requestOptions),
         fetchCurrentCycleProgress(),
         fetchNakamotoCoefficients(),
+        fetchPublicEndpoints(),
         standalone ? fetchChamberContinuity() : null
     ]);
     const blocks = chainHealthBlocks.slice(0, CHAMBER_BLOCK_LIMIT);
@@ -4841,6 +4853,7 @@ async function fetchNetworkHealthChamberData() {
         teztaleLens,
         octezVersions,
         nakamoto,
+        publicEndpoints,
         periods,
         cycleTiming: cycleTiming || cachedData?.cycleTiming || null,
         currentCycle
@@ -6229,6 +6242,7 @@ function renderNetworkHealthChamber(data, container) {
         ${renderHealthVerdictPanel(data)}
         ${renderRecentBlocksPanel(data)}
         <nav class="chamber-context-nav" aria-label="Network Health sections"><button type="button" data-chamber-scroll-to="health-cycle-timing">Cycle timing</button><button type="button" data-chamber-scroll-to="health-nakamoto-coefficient">Baking power</button><button type="button" data-chamber-scroll-to="health-teztale-consensus">Teztale consensus</button><button type="button" data-chamber-scroll-to="health-network-load">Network load</button></nav>
+        ${renderDecentralizationPanel(data)}
         <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="health-guide"><summary>How to read consensus health</summary><div class="chamber-disclosure-content"><section class="lb-explainer health-explainer chamber-anim-fade">
             <div class="lb-explainer-main">
                 <div class="lb-explainer-kicker">Right now</div>
@@ -6270,6 +6284,7 @@ function renderNetworkHealthChamber(data, container) {
     wireHealthBlockDepthControl(container);
     wireLiveHeadActivityFilter(container.querySelector('.health-block-filter'));
     syncLiveHeadMyTezosRows();
+    wireDecentralizationShare();
     wireNakamotoActions(container.querySelector('#health-nakamoto-coefficient'), data.nakamoto || {});
     initHealthBakerProfileLinks(container);
     refreshHealthAgeLabels(container);
@@ -6413,6 +6428,11 @@ function updateRecentBlockRows(blocks) {
 function updateHealthStoryPanels(data) {
     const continuity = document.getElementById('health-chain-proof');
     if (continuity) quietlySyncElement(continuity, renderContinuityProofPanel(data));
+    const decentralization = document.getElementById('health-decentralization');
+    if (decentralization) {
+        quietlySyncElement(decentralization, renderDecentralizationPanel(data));
+        wireDecentralizationShare();
+    }
     updateNakamotoCoefficientPanel(data);
     const consensus = document.getElementById('health-teztale-consensus');
     if (consensus) quietlySyncElement(consensus, renderTeztaleConsensusPanel(data));

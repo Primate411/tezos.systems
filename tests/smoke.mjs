@@ -35,6 +35,7 @@ import { smokeStandaloneChamberExpansion } from './lib/standalone-chamber-expans
 import { smokeChamberUx } from './lib/chamber-ux-smoke.mjs';
 import { smokeSelectAffordances } from './lib/select-affordances-smoke.mjs';
 import { fundingFixtures } from './fixtures/community-funding.mjs';
+import { PUBLIC_ENDPOINTS, buildEndpointSnapshot } from '../js/core/public-endpoints.mjs';
 import { buildFundingPreview } from '../js/core/community-funding.mjs';
 import { smokeCommunityFunding } from './lib/community-funding-smoke.mjs';
 import { smokeArchivePolling } from './archive-polling-smoke.mjs';
@@ -1710,6 +1711,11 @@ async function installFeatureMocks(context, options = {}) {
   await context.route(/\/data\/community-funding-(teztree|ttcrowd|hacktez)(?:-preview)?\.json/, route => {
     const source = route.request().url().match(/community-funding-(teztree|ttcrowd|hacktez)/)[1];
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(route.request().url().includes('-preview.json') ? buildFundingPreview(funding[source]) : funding[source]) });
+  });
+  await context.route(/\/data\/public-endpoints\.json/, (route) => {
+    const level = 16375492;
+    const levels = Object.fromEntries(PUBLIC_ENDPOINTS.map(({ id }) => [id, id === 'smartpy' ? null : level]));
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(buildEndpointSnapshot(levels, new Date(Date.now() - 2 * 60 * 60 * 1000 - 60 * 1000).toISOString())) });
   });
   const cycleMilestone = options.cycleMilestone && typeof options.cycleMilestone === 'object'
     ? options.cycleMilestone

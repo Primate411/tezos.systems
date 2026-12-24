@@ -100,7 +100,7 @@ const RULES = [
     files: [
       'js/ui/share*.js', 'js/ui/capture-support.js', 'js/features/my-tezos.js', 'js/features/streak.js', 'js/features/calculator.js',
       'js/features/baker-report-card.js', 'js/features/rewards-tracker.js', 'js/features/history.js', 'js/features/network-health.js',
-      'js/features/chamber.js', 'js/features/governance-proposals.js', 'js/features/governance-share.js',
+      'js/features/decentralization-strip.js', 'js/features/chamber.js', 'js/features/governance-proposals.js', 'js/features/governance-share.js',
       'tests/lib/share-library-smoke.mjs'
     ],
     tags: ['share', 'visual'],
@@ -207,6 +207,11 @@ const RULES = [
     files: [
       'js/features/network-health.js',
       'js/core/octez-versions.js',
+      'js/features/decentralization-strip.js',
+      'js/core/public-endpoints.mjs',
+      'data/public-endpoints.json',
+      'scripts/refresh-public-endpoints.mjs',
+      'tests/public-endpoints-check.mjs',
       'js/core/block-story.mjs',
       'tests/live-head-readability-smoke.mjs',
       'tests/live-head-depth-smoke.mjs',

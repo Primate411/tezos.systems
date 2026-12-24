@@ -203,6 +203,7 @@ tezos.systems/
 │   ├── governance-stage.mjs         # Generated open voting period
 │   ├── milestone-catalog.json         # Cadence-generated milestone thresholds
 │   ├── nakamoto-sources.json          # Dated external Nakamoto source ledger
+│   ├── public-endpoints.json          # Last scheduled check of public RPCs and indexers
 │   ├── chain-comparison-verification.json # Monthly double-check receipts for static comparison numbers
 │   ├── capital-snapshot.json          # Generated, source-receipted Capital snapshot
 │   ├── capital-entry-summary.json     # Compact integrity-checked Capital launcher projection
@@ -257,6 +258,7 @@ tezos.systems/
 │   ├── generate-baker-governance-signals.mjs # Compact Baker Directory governance projection
 │   ├── refresh-maxis-l2-governance.mjs # Canonical Etherlink governance career history
 │   ├── refresh-nakamoto-sources.mjs   # Dated external Nakamoto source ledger
+│   ├── refresh-public-endpoints.mjs   # Asks reviewed public RPCs and indexers for their head
 │   ├── refresh-capital-data.mjs       # Public-source Capital snapshot generator/checker
 │   ├── refresh-minerals-data.mjs      # Critical Minerals snapshot and launcher generator/checker
 │   ├── refresh-metals-data.mjs        # Precious Metals snapshot and launcher generator/checker
@@ -1769,6 +1771,7 @@ The governance SEO page also funnels high-intent searches into `/chamber/`,
 | Tez Capital RPC `https://eu.rpc.tez.capital` and `https://us.rpc.tez.capital` | Browser issuance, supply, constants, cycle/head metadata and read-only governance views share a bounded read pool. Concurrent reads use both hosts; failed, stalled, or regressed head reads can try the other within the original deadline. Current heads cannot move below a level already observed by the pool; unchanged heads remain valid during a genuine stall, and pinned historical reads are unaffected. Healthy reads are sent once, and wallet operation injection is never replayed. Server-side collectors still use their existing endpoint selection. |
 | Official Octez mainnet RPC `https://tezos-mainnet.octez.io` | Current-cycle baking-power distribution for Network Health's live one-third and two-thirds address coefficients, the seven-day baker-set baseline, and historical milestone fallback. Moving these reads to Tez Capital requires the corresponding helper access and retained history; the current baker set already uses the owned pool. |
 | Teztale `https://teztale-server-mainnet-ro-prd.octez.tech` | Consensus timing lens for Network Health, including earliest-observer, endorsing-power-weighted reception distributions, exact two-thirds and 90% arrival thresholds, validation-to-quorum phases, and observer count; Teztale is by Nomadic Labs |
+| `data/public-endpoints.json` | Network Health's "Decentralization at a glance" strip: public RPCs and indexers that returned a current mainnet head at the last scheduled check. Visitors never contact those services for it; the strip adds the live Nakamoto thresholds, top-ten baking power and Octez version share |
 | `data/nakamoto-sources.json` | Same-origin dated ledger of Chainspect, Edinburgh EDI, CoinClear, and explicitly marked Chainspect-derived historical reports; scheduled server-side refresh avoids third-party browser CORS limits |
 | Official Tezos, Ethereum, Solana, Cardano, and Algorand documentation plus source-native RPC samples | Monthly chain-comparison refresh; each published static number requires two distinct checks |
 | `data/chain-comparison-verification.json` | Same-origin monthly receipt ledger with the displayed value, observed source values, source hashes, check type, and fail-closed policy for every static comparison number; Solana checks compare the published mainnet activation epoch, slot target and finality against the rollout announcements and reject contradictory timing |
@@ -1841,7 +1844,9 @@ the reproducible Chainspect and
 Edinburgh EDI rows in `data/nakamoto-sources.json`; normal pre-commit runs only
 validate that ledger, while scheduled/full runs preserve last-known-good data
 if a third-party parser is temporarily unavailable. `npm run refresh:nakamoto`
-forces that source refresh directly. `npm run refresh:comparison` rechecks every
+forces that source refresh directly. `data/public-endpoints.json` records whether each
+reviewed public RPC and indexer returned a current mainnet head at the last scheduled
+check; `npm run refresh:endpoints` repeats that check. `npm run refresh:comparison` rechecks every
 static chain-comparison number against two sources, updates the dated
 snapshot only when all checks agree, and fails closed during ambiguous protocol
 transitions; `npm run check:comparison` validates the committed receipt offline.
@@ -2910,7 +2915,7 @@ Selected checks from the full browser catalog
 - `share-actions` (covers share modal copy, editable X post text, optional handle persistence, download, native share, Network Moment image cards, and mobile photo fallback buttons)
 - `share-library-cards`, `share-library-features`, and `share-library-clean` (run
   the real html2canvas for every launcher card, My Tezos, rewards, streak,
-  calculator, Baker Report with its attestation trend, Nakamoto, network moment, L1 governance, and Cycle History
+  calculator, Baker Report with its attestation trend, Nakamoto, decentralization, network moment, L1 governance, and Cycle History
   image, in Valley on desktop (2x) and phone (3x) and in Clean on a phone; fail on blank,
   cut-off, overprinted, or invisible content)
 - `card-contrast` (measures launcher labels and My Tezos reward cards against the

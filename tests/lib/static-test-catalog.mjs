@@ -15,6 +15,7 @@ export const STATIC_CHECKS = Object.freeze([
   { "script": "tests/smoke-server-check.mjs", "args": [] },
   { "script": "tests/stable-json-check.mjs", "args": [] },
   { "script": "tests/tezos-rpc-check.mjs", "args": [] },
+  { "script": "tests/public-endpoints-check.mjs", "args": [] },
   { "script": "tests/test-layout-check.mjs", "args": [] },
   { "script": "tests/live-head-stall-check.mjs", "args": [] },
   { "script": "tests/throughput-check.mjs", "args": [] },

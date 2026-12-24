@@ -613,6 +613,13 @@ Stamping gotchas:
   state, last-good data, the visibility gate, one motionless catch-up, reduced-
   motion behavior, first-fact reveal only once, and announcement-only-on-new-
   block behavior.
+- Decentralization at a glance: `js/features/decentralization-strip.js`, inside Network
+  Health with its own share card. It reuses the live Nakamoto and Octez readings; do not
+  fetch them again. `js/core/public-endpoints.mjs` is the reviewed list of free public
+  RPCs and indexers. Only the scheduled `public-endpoints` lane contacts them, so always
+  print when it last checked. "Up" needs a current mainnet head, not just an HTTP reply.
+  Baker counts are by address; keep that caveat on the strip and the card. Keep tz5
+  adoption out until a mainnet protocol enables it.
 - Staking Chamber: `js/features/staking-chamber.js`; `/stake/` combines strict
   applied explicit stake/unstake moves over 10,000 tez with the explanatory
   delegation/direct-staking guide. `/staking/` is a noindex compatibility

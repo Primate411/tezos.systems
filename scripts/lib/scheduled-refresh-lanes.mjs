@@ -59,6 +59,14 @@ export const SCHEDULED_REFRESH_LANES = Object.freeze([
     validate: [command('scripts/refresh-nakamoto-sources.mjs', ['--check'])]
   },
   {
+    id: 'public-endpoints',
+    retryTransient: true,
+    label: 'Public RPC and indexer check',
+    targets: ['data/public-endpoints.json'],
+    refresh: [command('scripts/refresh-public-endpoints.mjs')],
+    validate: [command('scripts/refresh-public-endpoints.mjs', ['--check'])]
+  },
+  {
     id: 'capital',
     label: 'Capital Chamber',
     targets: ['data/capital-snapshot.json', 'data/transports/v1/data/capital-snapshot.json', 'data/capital-entry-summary.json'],

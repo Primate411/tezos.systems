@@ -1527,6 +1527,25 @@ export function createNetworkHealthSmokeSuites({
     assert(/delegate addresses/.test(nakamotoHelpState.text) && /clustered/.test(nakamotoHelpState.text), `network health chamber: Nakamoto info address/entity caveat missing: ${nakamotoHelpState.text}`);
     assert(/snapshot dates/.test(nakamotoHelpState.text) && /historical block production/.test(nakamotoHelpState.text), `network health chamber: Nakamoto info methodology explanation missing: ${nakamotoHelpState.text}`);
 
+    const decentralization = await page.evaluate(() => {
+      const strip = document.querySelector('#health-decentralization');
+      strip.querySelector('details').open = true;
+      window.__healthDecentralizationNode = strip;
+      window.__healthDecentralizationShare = strip.querySelector('#health-decentralization-share');
+      return {
+        facts: Object.fromEntries([...strip.querySelectorAll('[data-decentralization-fact]')].map((tile) => [tile.dataset.decentralizationFact, tile.innerText.replace(/\s+/g, ' ')])),
+        cut: [...strip.querySelectorAll('.health-decentralization-tiles *')].filter((node) => node.scrollWidth > node.clientWidth + 1 && node.clientWidth).length,
+        endpoints: [...strip.querySelectorAll('.health-endpoint-list li')].map((row) => row.dataset.endpointStatus)
+      };
+    });
+    assert(/^can halt 1 largest baker holds over 1\/3/i.test(decentralization.facts.halt)
+        && /^can finalize \d largest bakers hold over 2\/3/i.test(decentralization.facts.quorum)
+        && /^top 10 bakers 100\.0%/i.test(decentralization.facts['top-ten'])
+        && /^latest octez \d+\.\d% of baking power runs v?\d/i.test(decentralization.facts.octez)
+        && /^public access up 7 of 8 5\/6 RPCs, 2\/2 indexers, checked 2h \dm ago/i.test(decentralization.facts.endpoints),
+      `network health chamber: decentralization strip facts mismatch ${JSON.stringify(decentralization)}`);
+    assert(decentralization.cut === 0 && decentralization.endpoints.length === 8 && decentralization.endpoints.filter((status) => status === 'down').length === 1,
+      `network health chamber: decentralization strip clips or miscounts ${JSON.stringify(decentralization)}`);
     const beforeSmoothRefresh = await page.evaluate(() => {
       const timer = (window.__tezosSystemsIntervals || []).filter((item) => item.timeout === 6000).at(-1);
       window.__healthBodyNode = document.querySelector('#network-health-modal .health-body');
@@ -1609,6 +1628,9 @@ export function createNetworkHealthSmokeSuites({
       bodySame: window.__healthBodyNode === document.querySelector('#network-health-modal .health-body'),
       headerSame: window.__healthHeaderNode === document.querySelector('#network-health-modal .health-header'),
       scorePanelSame: window.__healthScorePanelNode === document.querySelector('#network-health-modal .health-score-panel'),
+      decentralizationSame: window.__healthDecentralizationNode === document.querySelector('#health-decentralization')
+        && window.__healthDecentralizationShare === document.querySelector('#health-decentralization-share')
+        && document.querySelector('#health-decentralization details').open,
       ncPanelSame: window.__healthNcPanelNode === document.querySelector('#network-health-modal #health-nakamoto-coefficient'),
       ncPrintSame: window.__healthNcPrintNode === document.querySelector('#network-health-modal #health-nc-print'),
       ncShareSame: window.__healthNcShareNode === document.querySelector('#network-health-modal #health-nc-share'),
@@ -1648,6 +1670,7 @@ export function createNetworkHealthSmokeSuites({
     assert(smoothRefreshState.bodySame, 'network health chamber: smooth refresh replaced the chamber body');
     assert(smoothRefreshState.headerSame, 'network health chamber: smooth refresh replaced the header instead of updating in place');
     assert(smoothRefreshState.scorePanelSame, 'network health chamber: smooth refresh replaced the score panel instead of updating in place');
+    assert(smoothRefreshState.decentralizationSame, 'network health chamber: smooth refresh replaced or closed the decentralization strip');
     assert(smoothRefreshState.ncPanelSame, 'network health chamber: smooth refresh replaced the Nakamoto panel instead of updating in place');
     assert(smoothRefreshState.ncPrintSame && smoothRefreshState.ncShareSame, 'network health chamber: smooth refresh replaced Nakamoto print/share controls');
     assert(smoothRefreshState.cyclePanelSame && smoothRefreshState.cycleProgress === '11.4%', `network health chamber: quiet refresh replaced or lost current-cycle progress: ${JSON.stringify(smoothRefreshState)}`);
