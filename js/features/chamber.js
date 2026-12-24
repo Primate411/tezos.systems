@@ -23,7 +23,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 
 import { escapeHtml, formatFreshnessStamp, formatLiveCountdown, matchesTextQuery, setDataFreshnessState, startLiveTimeTicker } from '../core/utils.js';
 import { ballotProposal, proposalInfo, proposalRace, supportPercent } from '../core/proposal-race.mjs';
-import { showProposalRace } from './governance-proposals.js';
+import { closeGovernanceShare, showProposalRace } from './governance-proposals.js';
 import { quietlyMutate, quietlySyncElement, quietlySyncHtml } from '../core/quiet-refresh.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
 import { versionedAsset } from '../core/asset-version.js';
@@ -141,6 +141,7 @@ let _savedScrollY = 0;
 let _protocolHistoryPromise = null;
 let _governanceVotesPromise = null;
 let _governanceReportPromise = null;
+let governanceShareBusy = false;
 const _ballotTimelinePromises = new Map();
 
 function lockPageScrollForChamber() {
@@ -1218,6 +1219,7 @@ function markQuietPeriodClosed(root, data) {
         label('.gauge-context-meta', 'Recorded ballot result');
         label('.chamber-stage.active .stage-status', 'Closed');
         root.querySelector('.chamber-stage.active .stage-pulse')?.remove();
+        closeGovernanceShare(root);
         root.querySelector('.chamber-stage.active')?.classList.replace('active', 'completed');
         label('.chamber-historical-note', ended);
     });
@@ -1319,7 +1321,7 @@ function startLiveBallots(root, data) {
                     root.querySelector('.epoch-nav-label').textContent = `Epoch ${data.epoch.index}`;
                     root.querySelector('.chamber-reading-copy p').textContent = ended;
                     root.querySelector('.chamber-reading-note').textContent = 'Last observed ballots. Final totals may differ.';
-                    root.querySelector('#chamber-share-vote').disabled = true;
+                    closeGovernanceShare(root);
                     const label = root.querySelector('.gauge-context-label');
                     if (label) {
                         label.textContent = ended;
@@ -2153,7 +2155,7 @@ function renderProposalHeader(data) {
             <div class="chamber-title-row">
                 <h2 class="chamber-title">Tezos L1 Governance</h2>
                 ${badge}
-                ${isLiveVote ? '<button type="button" class="chamber-share-btn" id="chamber-share-vote">Share vote</button>' : ''}
+                ${isLive && currentPeriod ? `<button type="button" class="chamber-share-btn" id="chamber-share-vote"${isLiveVote ? '>Share vote' : ' aria-label="Share this governance period">Share'}</button>` : ''}
             </div>
             <div class="chamber-proposal-info">
                 <div class="proposal-name">${escapeHtml(proposalName)}</div>
@@ -2285,7 +2287,7 @@ function renderChamber(data, container) {
     
     if (data.race) {
         stopPeriodPolling = showProposalRace(container.querySelector('#chamber-proposals'), data.race,
-            path => fetchJson(`${TZKT}/${path}`), CHAMBER_LIVE_REFRESH_MS, () => navigateEpoch(0));
+            path => fetchJson(`${TZKT}/${path}`), CHAMBER_LIVE_REFRESH_MS, () => navigateEpoch(0), shareRace);
     }
     if (isLiveVote) stopPeriodPolling = startLiveBallots(container, data);
     else {
@@ -2302,82 +2304,125 @@ function renderChamber(data, container) {
     requestAnimationFrame(() => requestAnimationFrame(triggerAnimations));
 }
 
+function liveVoteShare(data) {
+    const proposalName = data.proposal?.hash
+        ? extractProtoName(data.proposal.hash, data.protocols || [])
+        : 'Tezos governance';
+    const stage = periodTitle(data.currentPeriod?.kind || data.votePeriod?.kind);
+    const supermajority = calcSupermajority(data.votePeriod);
+    const participation = calcEntryParticipation(data.votePeriod);
+    const quorum = Number(data.votePeriod?.ballotsQuorum);
+    const threshold = Number(data.votePeriod?.supermajority) || 80;
+    const votedCount = calcEntryBallots(data.votePeriod);
+    const voterCount = data.votePeriod?.totalBakers;
+    const closeLine = data.currentPeriod?.endTime ? `${fmtUtcDateTime(data.currentPeriod.endTime)} UTC` : 'Timing n/a';
+    return {
+        title: proposalName,
+        details: {
+            proposalName,
+            stage,
+            summary: governanceResolutionLine(data),
+            directUrl: 'tezos.systems/chamber/',
+            stats: [
+                {
+                    label: 'Quorum',
+                    value: Number.isFinite(participation) && Number.isFinite(quorum)
+                        ? `${participation.toFixed(1)}% / ${quorum.toFixed(1)}%`
+                        : 'n/a',
+                    tone: Number.isFinite(participation) && Number.isFinite(quorum) && participation >= quorum ? 'good' : 'risk',
+                    progress: participation,
+                    threshold: quorum
+                },
+                {
+                    label: 'Yay vote',
+                    value: Number.isFinite(supermajority)
+                        ? `${supermajority.toFixed(1)}% / ${threshold.toFixed(0)}%`
+                        : 'n/a',
+                    tone: Number.isFinite(supermajority) && supermajority >= threshold ? 'good' : 'risk',
+                    progress: supermajority,
+                    threshold
+                },
+                {
+                    label: 'Bakers voted',
+                    value: voterCount && votedCount !== null ? `${votedCount} / ${voterCount}` : 'n/a',
+                    tone: votedCount ? 'neutral' : 'risk'
+                },
+                {
+                    label: 'Closes',
+                    value: closeLine
+                }
+            ]
+        },
+        text: `${proposalName} is in a live ${stage} vote on Tezos.\n\nTrack quorum, supermajority, and baker votes at tezos.systems/chamber/`
+    };
+}
+
+async function quietPeriodShare(data) {
+    const { quietPeriodCard } = await import('./governance-share.js');
+    const name = proposalDisplayName(data);
+    const vote = data.votePeriod;
+    const ballots = calcEntryBallots(vote);
+    return {
+        title: name,
+        ...quietPeriodCard({
+            name,
+            period: data.currentPeriod,
+            result: vote && {
+                title: votePeriodTitle(vote),
+                participation: calcEntryParticipation(vote),
+                quorum: Number(vote.ballotsQuorum),
+                yay: calcSupermajority(vote),
+                threshold: Number(vote.supermajority) || 80,
+                ballots: vote.totalBakers && ballots !== null ? `${ballots} / ${vote.totalBakers}` : ''
+            }
+        })
+    };
+}
+
+async function shareRace(button, race) {
+    await runGovernanceShare(button, async () => {
+        const { proposalRaceCard } = await import('./governance-share.js');
+        const card = proposalRaceCard(race);
+        return { title: card.details.proposalName, ...card };
+    });
+}
+
+async function runGovernanceShare(button, buildCard) {
+    // A live refresh can redraw the button while its image is being made.
+    if (governanceShareBusy) return;
+    governanceShareBusy = true;
+    const originalText = button.textContent;
+    const settle = () => {
+        button.textContent = originalText;
+        button.disabled = Boolean(button.dataset.shareClosed);
+    };
+    button.disabled = true;
+    button.textContent = 'Capturing...';
+    try {
+        const target = document.querySelector('#chamber-modal .chamber-grid') || document.querySelector('#chamber-modal .chamber-body');
+        if (!target) throw new Error('Share target unavailable');
+        const { title, details, text } = await buildCard();
+        const { captureBrandedChamberShare, showShareModal } = await import('../ui/share.js');
+        const canvas = await captureBrandedChamberShare(target, details);
+        showShareModal(canvas, [{ label: 'Governance', text }], `Tezos L1 Governance: ${title}`);
+        settle();
+    } catch (error) {
+        console.warn('Chamber share failed', error);
+        button.textContent = 'Share failed';
+        setTimeout(settle, 1800);
+    } finally {
+        governanceShareBusy = false;
+    }
+}
+
 function initChamberShare(data) {
-    const button = document.getElementById('chamber-share-vote');
+    // The Proposal room redraws its own header, so it wires its own button.
+    const button = data.race ? null : document.getElementById('chamber-share-vote');
     if (!button || button.dataset.chamberShareWired) return;
     button.dataset.chamberShareWired = '1';
-    button.addEventListener('click', async (event) => {
+    button.addEventListener('click', (event) => {
         event.stopPropagation();
-        const originalText = button.textContent;
-        button.disabled = true;
-        button.textContent = 'Capturing...';
-        try {
-            const target = document.querySelector('#chamber-modal .chamber-grid') || document.querySelector('#chamber-modal .chamber-body');
-            if (!target) throw new Error('Share target unavailable');
-            const proposalName = data.proposal?.hash
-                ? extractProtoName(data.proposal.hash, data.protocols || [])
-                : 'Tezos governance';
-            const stage = periodTitle(data.currentPeriod?.kind || data.votePeriod?.kind);
-            const supermajority = calcSupermajority(data.votePeriod);
-            const participation = calcEntryParticipation(data.votePeriod);
-            const quorum = Number(data.votePeriod?.ballotsQuorum);
-            const threshold = Number(data.votePeriod?.supermajority) || 80;
-            const votedCount = calcEntryBallots(data.votePeriod);
-            const voterCount = data.votePeriod?.totalBakers;
-            const closeLine = data.currentPeriod?.endTime ? `${fmtUtcDateTime(data.currentPeriod.endTime)} UTC` : 'Timing n/a';
-            const { captureBrandedChamberShare, showShareModal } = await import('../ui/share.js');
-            const canvas = await captureBrandedChamberShare(target, {
-                proposalName,
-                stage,
-                summary: governanceResolutionLine(data),
-                directUrl: 'tezos.systems/chamber/',
-                stats: [
-                    {
-                        label: 'Quorum',
-                        value: Number.isFinite(participation) && Number.isFinite(quorum)
-                            ? `${participation.toFixed(1)}% / ${quorum.toFixed(1)}%`
-                            : 'n/a',
-                        tone: Number.isFinite(participation) && Number.isFinite(quorum) && participation >= quorum ? 'good' : 'risk',
-                        progress: participation,
-                        threshold: quorum
-                    },
-                    {
-                        label: 'Yay vote',
-                        value: Number.isFinite(supermajority)
-                            ? `${supermajority.toFixed(1)}% / ${threshold.toFixed(0)}%`
-                            : 'n/a',
-                        tone: Number.isFinite(supermajority) && supermajority >= threshold ? 'good' : 'risk',
-                        progress: supermajority,
-                        threshold
-                    },
-                    {
-                        label: 'Bakers voted',
-                        value: voterCount && votedCount !== null ? `${votedCount} / ${voterCount}` : 'n/a',
-                        tone: votedCount ? 'neutral' : 'risk'
-                    },
-                    {
-                        label: 'Closes',
-                        value: closeLine
-                    }
-                ]
-            });
-            showShareModal(canvas, [
-                {
-                    label: 'Governance',
-                    text: `${proposalName} is in a live ${stage} vote on Tezos.\n\nTrack quorum, supermajority, and baker votes at tezos.systems/chamber/`
-                }
-            ], `Tezos L1 Governance: ${proposalName}`);
-        } catch (error) {
-            console.warn('Chamber share failed', error);
-            button.textContent = 'Share failed';
-            setTimeout(() => {
-                button.textContent = originalText;
-                button.disabled = false;
-            }, 1800);
-            return;
-        }
-        button.textContent = originalText;
-        button.disabled = false;
+        runGovernanceShare(button, () => data.isLiveVote ? liveVoteShare(data) : quietPeriodShare(data));
     });
 }
 

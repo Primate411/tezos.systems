@@ -100,6 +100,7 @@ const RULES = [
     files: [
       'js/ui/share*.js', 'js/ui/capture-support.js', 'js/features/my-tezos.js', 'js/features/streak.js', 'js/features/calculator.js',
       'js/features/baker-report-card.js', 'js/features/rewards-tracker.js', 'js/features/history.js', 'js/features/network-health.js',
+      'js/features/chamber.js', 'js/features/governance-proposals.js', 'js/features/governance-share.js',
       'tests/lib/share-library-smoke.mjs'
     ],
     tags: ['share', 'visual'],

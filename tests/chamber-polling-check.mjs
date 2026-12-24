@@ -959,6 +959,34 @@ async function checkBallotCoverage() {
   assert.match(bar, /84\.35%/);
 }
 
+// A shared card outlives the page, so it must stay true without its context.
+async function checkGovernanceShareCards() {
+  const { api: utils } = await loadBrowserModule('js/core/utils.js', 'formatLiveCountdown, formatUtcDateTime');
+  const { api: room } = await loadBrowserModule('js/features/governance-proposals.js', 'formatProposalPower, raceSummary');
+  const { api: { proposalRaceCard, quietPeriodCard } } = await loadBrowserModule('js/features/governance-share.js',
+    'proposalRaceCard, quietPeriodCard', { ...utils, ...room, supportPercent });
+  const endTime = new Date(Date.now() + 76.5 * 3600000).toISOString();
+  const period = { epoch: 91, index: 172, status: 'active', kind: 'proposal', totalVotingPower: 100000000, upvotesQuorum: 5, lastLevel: 199, endTime };
+  const proposal = (n, votingPower) => ({ hash: `PtUnreviewedProposalHash${n}`, votingPower, upvotes: n });
+  const card = (...proposals) => proposalRaceCard(proposalRace({ index: 91, proposals, periods: [period] }, period));
+  const race = card(proposal(1, 4000000), proposal(2, 5000000), proposal(3, 1000000), proposal(4, 0)).details;
+  assert.match(race.proposalName, /^PtUnreview….{5} leads$/, 'An unreviewed hash still needs a readable name');
+  assert.deepEqual(Array.from(race.rows, ({ value, passed }) => [value, passed]), [['5.00%', true], ['4.00%', false], ['1.00%', false]]);
+  assert.equal(race.more, '+1 more proposal');
+  assert.match(race.countdown.detail, /^Estimated .+ UTC$/);
+  assert.match(card().details.proposalName, /No proposals/);
+  assert.equal(card().details.rows.length, 0);
+  assert.equal(card(proposal(1, 9), proposal(2, 9)).details.stats.length, 1, 'A tie has no lead to report');
+
+  const cooldown = quietPeriodCard({ name: 'Vienna B', period: { kind: 'testing', lastLevel: 199, endTime } });
+  assert.match(cooldown.details.countdown.label, /Promotion vote opens/, 'Cooldown decides nothing about activation');
+  assert.doesNotMatch(cooldown.text, /activat/i);
+  assert.match(cooldown.details.countdown.detail, /level 200$/, 'The next period starts one block later');
+  const adoption = quietPeriodCard({ name: 'Vienna B', period: { kind: 'adoption', lastLevel: 199, endTime: '' } });
+  assert.equal(adoption.details.countdown.value, 'Timing unavailable');
+  assert.doesNotMatch(adoption.text, /undefined|NaN|Invalid/);
+}
+
 async function checkVoterAvailability() {
   let status;
   const period = { kind: 'proposal', proposalsCount: 1 };
@@ -1065,6 +1093,7 @@ await checkVoterAvailability();
 await checkPulseReadings();
 await checkRollupReadings();
 await checkL1ProposalRace();
+await checkGovernanceShareCards();
 await checkSharedOctezReceipts();
 await checkWhaleForcedRefreshCoalescing();
 await checkConcurrentHistoryReceipts();

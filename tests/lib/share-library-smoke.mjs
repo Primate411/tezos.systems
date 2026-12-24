@@ -66,13 +66,23 @@ const CLONE_PROBE = `;(() => {
       return (Math.max(front, behind) + 0.05) / (Math.min(front, behind) + 0.05) < 1.6;
     });
     const arrows = [...root.querySelectorAll('select')].filter((node) => style(node).backgroundImage !== 'none').length;
-    return { arrows, text: painted.map(name).join(' | '), invisible: invisible.map(name), cutOff: cutOff.map(name), spilled, overprinted, wideCharts, width: rootFrame.width, height: root.scrollHeight };
+    const waiting = [...root.querySelectorAll('[data-text-pending]')].map((node) => node.textContent.trim()).filter((text) => text.length > 3);
+    const filler = painted.filter((node) => !node.closest('[data-text-pending]') && waiting.some((text) => node.textContent.includes(text))).map(name);
+    return { arrows, filler, text: painted.map(name).join(' | '), invisible: invisible.map(name), cutOff: cutOff.map(name), spilled, overprinted, wideCharts, width: rootFrame.width, height: root.scrollHeight };
   };
   window.html2canvas = (element, options = {}) => render(element, {
     ...options,
     onclone: async (doc, root) => {
       await options.onclone?.(doc, root);
-      window.__shareClone = inspect(doc, root);
+      const croppedPhotos = [];
+      for (const photo of root.querySelectorAll('img')) {
+        // The library reads naturalWidth as file pixels; responsive photos report CSS pixels.
+        const file = new Image();
+        file.src = photo.currentSrc || photo.src;
+        await file.decode().catch(() => {});
+        if (file.naturalWidth !== photo.naturalWidth) croppedPhotos.push(photo.src.split('/').pop());
+      }
+      window.__shareClone = { ...inspect(doc, root), croppedPhotos };
     }
   });
 })();`;
@@ -107,6 +117,33 @@ async function openLiveVote(context) {
     });
   });
 }
+
+// Proposal, Cooldown and Adoption, with the Vienna totals of December 23, 2026.
+const openQuietPeriod = (kind) => async (context) => {
+  const at = (hours) => new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+  const totals = { epoch: 103, totalBakers: 187, totalVotingPower: 657627160415998 };
+  const period = {
+    ...totals, index: 191, kind, status: 'active', firstLevel: 16277089, lastLevel: 16478688,
+    startTime: at(-150), endTime: at(76.5), ...(kind === 'proposal' ? { upvotesQuorum: 5, proposalsCount: 2 } : {})
+  };
+  const ballot = {
+    ...totals, index: 190, kind: kind === 'testing' ? 'exploration' : 'promotion', status: 'success',
+    startTime: at(-500), endTime: at(-150), ballotsQuorum: 46.6, supermajority: 80,
+    yayBallots: 120, yayVotingPower: 407728839457918, nayBallots: 3, nayVotingPower: 13152543208319,
+    passBallots: 20, passVotingPower: 65762716041599
+  };
+  const initiator = { address: `tz1${'a'.repeat(33)}`, alias: 'QA Baker' };
+  const proposals = [
+    { hash: 'PtViennaBpBo7SqMhW2PbXBeBDnKS4QyyaBb3pQNkAx86WL8Ezc', upvotes: 23, votingPower: 14364415459016, status: 'active', initiator },
+    { hash: 'PsViennaAZVMmEM7Fm8VfaY6fyRkyLiN7Cv96jM2yJywf24zK1N', upvotes: 6, votingPower: 4949215774794, status: kind === 'proposal' ? 'active' : 'skipped', initiator }
+  ];
+  const epoch = { index: 103, status: 'voting', proposals, periods: kind === 'proposal' ? [period] : [ballot, period] };
+  await context.route(/\/v1\/(voting\/periods\/(current|190\/voters)|voting\/epochs\/(current|103)|operations\/(ballots|proposals))(\?|$)/, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.includes('/epochs/')) return route.fulfill({ json: epoch });
+    return route.fulfill({ json: pathname.endsWith('/current') ? period : [] });
+  });
+};
 
 const LIBRARY_READBACK_NOTICE = /Canvas2D: Multiple readback operations using getImageData/;
 
@@ -166,6 +203,8 @@ export async function smokeShareLibrary(browser, baseUrl, {
       if (!isCard && clone.invisible.length) problems.push(`${label} hides: ${clone.invisible.join('; ')}`);
       if (!isCard && clone.spilled.length) problems.push(`${label} runs into its neighbor: ${clone.spilled.join('; ')}`);
       if (clone.arrows) problems.push(`${label}: ${clone.arrows} dropdown arrows would land mid-field`);
+      if (clone.croppedPhotos.length) problems.push(`${label} crops ${clone.croppedPhotos.join(', ')} to a corner`);
+      if (clone.filler.length) problems.push(`${label} prints loading filler as fact: ${clone.filler.join('; ')}`);
       if (clone.wideCharts) problems.push(`${label}: ${clone.wideCharts} charts run past their panel`);
     }
   };
@@ -207,6 +246,16 @@ export async function smokeShareLibrary(browser, baseUrl, {
     }, null, { timeout: 30000, polling: 250 });
     const ids = await page.evaluate(() => [...document.querySelectorAll('.chamber-entry-card[id]')]
       .filter((card) => card.querySelector(':scope > .card-share-btn')).map((card) => card.id));
+    // One card is shared while its facts are still on their way.
+    await page.evaluate(() => {
+      const wait = (selector, filler) => {
+        const slot = document.querySelector(`#tezlink-entry-card ${selector}`);
+        slot.innerHTML = `<span data-text-pending="true">${filler}</span>`;
+      };
+      wait('.stat-value', '$00.0M');
+      wait('.chamber-entry-status', 'Head 00,000,000');
+      wait('.tezlink-entry-metric strong', '000.0K');
+    });
     assert(ids.length >= count, `${label}: expected at least ${count} shareable cards, saw ${ids.join(', ')}`);
 
     const problems = [];
@@ -286,6 +335,14 @@ export async function smokeShareLibrary(browser, baseUrl, {
       expected: /Live Vote Room/,
       run: (page) => click(page, '#chamber-share-vote[data-chamber-share-wired]:not([disabled])')
     },
+    ...[
+      ['proposal race', 'proposal', /Vienna B leads.*Proposal period closes in \| 3d 4h \| Estimated .* UTC.*2\.18%.*0\.75%.*5% needed/],
+      ['cooldown', 'testing', /one more vote to go.*Promotion vote opens in \| 3d 4h \| Estimated .* UTC · level 16,.*Exploration turnout/],
+      ['adoption', 'adoption', /Activates in \| 3d 4h \| Estimated .* UTC · level 16,.*Promotion turnout/]
+    ].map(([name, kind, expected]) => ({
+      name: `governance ${name}`, path: '/#chamber', prepare: openQuietPeriod(kind), expected,
+      run: (page) => click(page, '#chamber-share-vote:not([disabled])')
+    })),
     {
       name: 'history window',
      

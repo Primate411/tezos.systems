@@ -193,6 +193,10 @@ async function assertSteadyLaunchers(browser, baseUrl, support, width, theme, { 
       waiting?.closest('.chamber-entry-card').scrollIntoView({ block: 'center' });
       return !waiting;
     }, null, { timeout: 30000, polling: 120 }).catch(() => settled(page, '#chambers-grid'));
+    // An older price names its date, so the longest stamp must fit the same card.
+    if (!fail) await page.locator('#capital-entry-card .capital-entry-kpi small', { hasText: 'CoinGecko' }).evaluate(node => {
+      node.textContent = '-11.59% · 24h · CoinGecko · Dec 23, 23:02 UTC';
+    });
     await frames(page);
     // A refused source must end the wait; an error may take less room.
     if (fail) return;

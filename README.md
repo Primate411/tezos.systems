@@ -2900,7 +2900,7 @@ Selected checks from the full browser catalog
 - `share-actions` (covers share modal copy, editable X post text, optional handle persistence, download, native share, Network Moment image cards, and mobile photo fallback buttons)
 - `share-library-cards`, `share-library-features`, and `share-library-clean` (run
   the real html2canvas for every launcher card, My Tezos, rewards, streak,
-  calculator, Baker Report, Nakamoto, network moment, L1 vote, and Cycle History
+  calculator, Baker Report, Nakamoto, network moment, L1 governance, and Cycle History
   image, in Valley on desktop and phone and in Clean on a phone; fail on blank,
   cut-off, overprinted, or invisible content)
 - `info-modals`

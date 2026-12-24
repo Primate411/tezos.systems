@@ -444,6 +444,12 @@ Stamping gotchas:
 ## Feature Modules
 
 - Governance: `js/features/governance.js`, `js/features/chamber.js`
+- Governance share cards: `js/features/governance-share.js` builds the Proposal,
+  Cooldown and Adoption cards, loaded on the first Share click; live votes keep
+  `liveVoteShare()` in `chamber.js`. A picture outlives its countdown, so always
+  print the closing time in UTC. Cooldown leads to the Promotion vote and must
+  never promise activation. The next period, or protocol, starts at
+  `lastLevel + 1`. A closed period disables Share through `closeGovernanceShare()`.
 - Governance beacon: `js/features/governance-alerts.js` lights `#governance-signal`
   beside the header protocol chip while an L1 or L2 vote is open, with details in
   a native popover. It is absolutely positioned and sheds words to fit measured
@@ -666,8 +672,11 @@ Stamping gotchas:
   Converts modern CSS colors html2canvas 1.4.1 cannot parse and drops shadows it
   paints as solid bands, and restores the stylesheet geometry of `::before` and
   `::after` and SVG sizes, which the library freezes at live-page pixels. Also
-  finishes entrance animations and drops closed `<details>` content. All in the
-  clone only. Never call html2canvas without it.
+  finishes entrance animations, drops closed `<details>` content, and pins a
+  multi-size photo to one file, because the library draws only the corner of a
+  `srcset` photo. All in the clone only. Never call html2canvas without it.
+- Share text comes from `compactShareText()`, which skips `[data-text-pending]`:
+  a card shared while loading must never print its filler as a figure.
 - Share images are guarded by the real library in `share-actions` and the three
   `share-library-*` suites; every other suite stubs it. Chamber cards are fitted
   inside the clone by `fitChamberSharePanel()`; its scale must stay on the

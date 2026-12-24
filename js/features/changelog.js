@@ -19,7 +19,10 @@ export const CHANGELOG = [
             { type: '🎨', text: 'Chambers open in their finished shape. Every panel, tile and row is outlined while its data is on the way, then fills in place, on phones and desktops and when a link opens a particular view. Cards on Home and Chambers keep their height and tiles too.' },
             { type: '🔧', text: 'L1 Governance opens in the right shape at every stage of a vote, on a first visit too: a quiet window, one proposal, several, an open ballot, or the wait between ballots.' },
             { type: '🔧', text: 'Shared Chamber cards fit the whole card, sharper than before, with the date and link always in view. Cycle History images no longer print hidden panels over the charts, and lifetime rewards export from My Tezos works again. The L1 vote card shows every figure and stage in full.' },
-            { type: '🔧', text: 'The Tezos Domains Chamber no longer shows an old .tez name for a moment before the featured one loads. Leaving any Chamber before it finishes opening no longer holds up Home.' }
+            { type: '🔧', text: 'The Tezos Domains Chamber no longer shows an old .tez name for a moment before the featured one loads. Leaving any Chamber before it finishes opening no longer holds up Home.' },
+            { type: '🗳️', text: 'Share L1 governance between votes, too. The Proposal card shows how each upgrade stands against the support it needs, Cooldown counts down to the Promotion vote, and Adoption to activation. Every card prints the date in UTC.' },
+            { type: '🔧', text: 'The Capital card on the home page keeps its height when its XTZ price is more than an hour old.' },
+            { type: '🔧', text: 'Shared Precious Metals, Critical Minerals and Uranium cards show the whole photo instead of one corner. A Chamber shared while it is still loading no longer prints placeholder figures.' }
         ]
     },
     {

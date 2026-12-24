@@ -330,7 +330,10 @@ function isChamberShareCard(card) {
     return card?.classList?.contains('chamber-entry-card');
 }
 
+// A waiting card holds its shape with filler such as "$00.0M", which never belongs
+// in a picture's own text.
 function compactShareText(node) {
+    if (node?.matches('[data-text-pending]') || node?.querySelector('[data-text-pending]')) return '';
     return node?.textContent?.replace(/\s+/g, ' ').trim() || '';
 }
 
@@ -1476,8 +1479,39 @@ async function doCaptureAndShare(selectedSections) {
     }
 }
 
+/** Countdown and standings for the governance periods that have no live ballot. */
+function renderGovernanceStandings({ countdown, rows = [], legend = '', more = '' }, { isClean, brandColor, softText, panelBorder }) {
+    const face = `border:1px solid ${panelBorder};border-radius:12px;background:${isClean ? 'rgba(255,255,255,0.76)' : 'rgba(255,255,255,0.045)'};`;
+    const passed = isClean ? '#047857' : '#00d084';
+    const tight = rows.length > 2;
+    const kicker = `font-size:12px;font-weight:850;letter-spacing:1.8px;text-transform:uppercase;color:${softText};`;
+    return `
+        <div style="${rows.length ? 'padding:16px 20px;' : 'flex:1;display:flex;flex-direction:column;justify-content:center;padding:28px;'}${face}">
+            <div style="${kicker}">${escapeHtml(countdown.label)}</div>
+            <div style="font-size:${countdown.value.length > 14 ? '32px' : rows.length ? '44px' : '76px'};line-height:1.12;font-weight:900;color:${brandColor};margin-top:4px;">${escapeHtml(countdown.value)}</div>
+            ${countdown.detail ? `<div style="font-size:15px;line-height:1.35;color:${softText};margin-top:4px;">${escapeHtml(countdown.detail)}</div>` : ''}
+        </div>
+        ${rows.length ? `<div style="flex:1;min-height:0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-evenly;padding:6px 20px;${face}">
+            ${rows.map((row) => `<div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;">
+                    <div style="font-size:${row.label.length > 20 ? '17px' : '21px'};line-height:1.2;font-weight:850;overflow-wrap:anywhere;">${escapeHtml(row.label)}${tight ? `<span style="margin-left:12px;font-size:14px;font-weight:500;color:${softText};">${escapeHtml(row.detail)}</span>` : ''}</div>
+                    <div style="font-size:${tight ? '22px' : '28px'};line-height:1.1;font-weight:900;color:${row.passed ? passed : brandColor};white-space:nowrap;">${escapeHtml(row.value)}</div>
+                </div>
+                <div style="position:relative;height:${tight ? '8px' : '12px'};margin:${tight ? '7px 0 0' : '8px 0'};border-radius:999px;background:${isClean ? 'rgba(15,23,42,0.10)' : 'rgba(255,255,255,0.12)'};">
+                    <div style="height:100%;width:${Math.max(0, Math.min(100, row.fill)).toFixed(2)}%;border-radius:999px;background:${row.passed ? passed : brandColor};"></div>
+                    ${row.marker === null ? '' : `<span style="position:absolute;top:-4px;bottom:-4px;left:${Math.max(0, Math.min(99.5, row.marker)).toFixed(2)}%;width:2px;background:${isClean ? 'rgba(15,23,42,0.6)' : 'rgba(255,255,255,0.8)'};"></span>`}
+                </div>
+                ${tight ? '' : `<div style="display:flex;justify-content:space-between;gap:16px;font-size:14px;line-height:1.3;color:${softText};">
+                    <span>${escapeHtml(row.detail)}</span><span style="font-weight:800;color:${row.passed ? passed : softText};">${escapeHtml(row.status)}</span>
+                </div>`}
+            </div>`).join('')}
+            ${tight ? `<div style="display:flex;justify-content:space-between;gap:16px;font-size:14px;color:${softText};"><span>${escapeHtml(legend)}</span><span>${escapeHtml(more)}</span></div>` : ''}
+        </div>` : ''}
+    `;
+}
+
 /**
- * Capture Tezos L1 Governance's live vote panel inside a branded 1200x630 share frame.
+ * Capture a Tezos L1 Governance period inside a branded 1200x630 share frame.
  */
 export async function captureBrandedChamberShare(target, details = {}) {
     if (!target) throw new Error('Share target unavailable');
@@ -1548,7 +1582,7 @@ export async function captureBrandedChamberShare(target, details = {}) {
             <div style="font-family:'Orbitron',sans-serif;font-size:28px;font-weight:900;letter-spacing:3px;text-transform:uppercase;color:${brandColor};text-shadow:${isClean || isDark ? 'none' : `0 0 28px rgba(${brandRgb},0.45)`};">TEZOS SYSTEMS</div>
             <div style="width:210px;height:1px;background:${brandColor};opacity:0.72;margin:14px 0 30px;"></div>
             <div style="font-size:13px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:${softText};">Tezos L1 Governance · ${escapeHtml(stage)}</div>
-            <h1 style="margin:16px 0 12px;font-size:${proposalName.length > 22 ? '52px' : '62px'};line-height:0.96;font-weight:850;letter-spacing:0;color:${brandColor};max-width:420px;overflow-wrap:anywhere;">${escapeHtml(proposalName)}</h1>
+            <h1 style="margin:16px 0 12px;font-size:${/\S{12}/.test(proposalName) ? '46px' : proposalName.length > 22 ? '52px' : '62px'};line-height:0.96;font-weight:850;letter-spacing:0;color:${brandColor};max-width:420px;overflow-wrap:anywhere;">${escapeHtml(proposalName)}</h1>
             <p style="margin:0 0 26px;font-size:19px;line-height:1.42;color:${softText};">${escapeHtml(summary)}</p>
         `;
 
@@ -1630,19 +1664,19 @@ export async function captureBrandedChamberShare(target, details = {}) {
 
         right.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:18px;">
-                <div style="font-size:13px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:${softText};">Live Vote Room</div>
+                <div style="font-size:13px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:${softText};">${escapeHtml(details.room || 'Live Vote Room')}</div>
                 <div style="font-size:13px;color:${mutedText};">Chamber signal card</div>
             </div>
             <div style="height:490px;border:1px solid ${panelBorder};border-radius:14px;background:${panelBg};box-shadow:${isClean ? '0 20px 54px rgba(17,24,39,0.10)' : `0 24px 64px rgba(0,0,0,0.32), inset 0 0 36px rgba(${brandRgb},0.035)`};overflow:hidden;padding:24px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;">
                 <div style="display:grid;grid-template-columns:repeat(5, auto);justify-content:space-between;gap:10px;padding:14px 16px;border:1px solid ${panelBorder};border-radius:12px;background:${isClean ? 'rgba(255,255,255,0.68)' : 'rgba(0,0,0,0.16)'};">
                     ${stageRail}
                 </div>
-                <div style="display:grid;grid-template-columns:1fr;gap:14px;">
+                ${details.countdown ? renderGovernanceStandings(details, { isClean, brandColor, softText, panelBorder }) : `<div style="display:grid;grid-template-columns:1fr;gap:14px;">
                     ${barRows}
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
                     ${smallStats}
-                </div>
+                </div>`}
             </div>
         `;
 

@@ -8,10 +8,10 @@ import { renderChamberVerdict } from '../ui/chamber-reading.js';
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 const exact = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
 const fullPower = value => value === null ? 'Unavailable' : `${exact.format(value / 1e6)} ꜩ`;
-const power = value => value === null || value < 10000 ? fullPower(value) : `${compact.format(value / 1e6)} ꜩ`;
+export const formatProposalPower = value => value === null || value < 10000 ? fullPower(value) : `${compact.format(value / 1e6)} ꜩ`;
 const out = 'target="_blank" rel="noopener"';
 
-function raceSummary({ leader, tied, gap, candidates, period }) {
+export function raceSummary({ leader, tied, gap, candidates, period }) {
     if (!candidates.length) return ['No proposals submitted yet', 'The window is open. Bakers can submit and upvote protocols.'];
     if (tied) return ['Tied for the lead', 'A tie at the close starts a new Proposal period.'];
     if (!leader) return ['Standings unavailable', 'Waiting for voting power totals from TzKT.'];
@@ -19,7 +19,7 @@ function raceSummary({ leader, tied, gap, candidates, period }) {
     if (gap === null) return [title, 'Proposal threshold unavailable.'];
     const threshold = `${period.upvotesQuorum}%`;
     return [title, gap > 0
-        ? `Needs ${power(gap)} more to reach the ${threshold} threshold for Exploration.`
+        ? `Needs ${formatProposalPower(gap)} more to reach the ${threshold} threshold for Exploration.`
         : `${threshold} threshold met. ${leader.name} advances to Exploration if it holds the sole lead.`];
 }
 
@@ -36,7 +36,7 @@ function renderStandings(race) {
         return `<article class="proposal-candidate" data-color="${p.color}" data-hash="${esc(p.hash)}">
             <div class="pr-pair"><h3>${esc(p.name)}</h3><strong>${esc(supportPercent(p, race))}</strong></div>
             <div class="pr-track" aria-hidden="true"><i style="width:${100 * (p.percent || 0) / scale}%"></i>${target !== null ? `<b style="left:${100 * target / scale}%"></b>` : ''}</div>
-            <div class="pr-pair pr-totals"><span title="${fullPower(p.power)}">${power(p.power)} · ${esc(p.upvotes ?? '—')} upvote${p.upvotes === 1 ? '' : 's'}</span>
+            <div class="pr-pair pr-totals"><span title="${fullPower(p.power)}">${formatProposalPower(p.power)} · ${esc(p.upvotes ?? '—')} upvote${p.upvotes === 1 ? '' : 's'}</span>
                 <a href="https://api.tzkt.io/v1/voting/proposals/${encodeURIComponent(p.hash)}" ${out} title="${esc(p.hash)}" aria-label="${esc(p.name)} on TzKT">${esc(p.hash.slice(0, 9))}… ↗</a>
             </div>
             ${description ? `<p>${esc(description)}</p>` : ''}
@@ -44,7 +44,7 @@ function renderStandings(race) {
         </article>`;
     }).join('');
     const eligible = Number.isSafeInteger(period.totalVotingPower) && period.totalVotingPower > 0
-        ? ` · <bdi>${power(period.totalVotingPower)}</bdi>` : '';
+        ? ` · <bdi>${formatProposalPower(period.totalVotingPower)}</bdi>` : '';
     return `<section id="proposal-standings" class="pr-panel" aria-label="Proposal standings">
         <div class="pr-pair pr-kicker"><span>Eligible power${eligible}</span><span>${target !== null ? `${target}% threshold` : 'Threshold unknown'}</span></div>
         ${rows}
@@ -135,7 +135,7 @@ function bakerRow(row, candidates, hidden) {
         <a class="pr-baker" href="https://tzkt.io/${encodeURIComponent(address)}" title="${esc(address)}" ${out}>${esc(bakerName(row))}</a>
         <span class="pr-choices">${links.join('')}</span>
         ${voteTime(row.timestamp)}
-        <span class="pr-weight" title="${fullPower(row.power)}">${power(row.power)}</span>
+        <span class="pr-weight" title="${fullPower(row.power)}">${formatProposalPower(row.power)}</span>
     </li>`;
 }
 
@@ -178,7 +178,8 @@ function renderResults(race, bakers, actions, state) {
     const stamp = end ? `<strong>Time left · <span data-live-countdown="${esc(end)}" data-live-ended="Closing">${esc(formatLiveCountdown(end))}</span></strong>
         <span>Est. close ${esc(formatUtcDateTime(end))} UTC</span>` : 'Close time unavailable';
     return `<div class="pr-heading">
-        ${renderChamberHeader({ room: 'chamber', strip: ['Tezos.Systems', 'L1 Governance', `Epoch ${period.epoch}`], title: 'Protocol proposals' })}
+        ${renderChamberHeader({ room: 'chamber', strip: ['Tezos.Systems', 'L1 Governance', `Epoch ${period.epoch}`], title: 'Protocol proposals',
+            chips: '<button type="button" class="chamber-share-btn" id="chamber-share-vote" aria-label="Share proposal standings">Share</button>' })}
         <div class="pr-clock">${stamp}</div>
     </div>
     <div id="proposal-summary">${renderChamberVerdict({ key: 'chamber', state: 'observed', sentence, note })}</div>
@@ -239,7 +240,13 @@ function captureReadingPosition(root) {
     };
 }
 
-export function showProposalRace(root, race, read, interval, openCurrentPeriod) {
+/** A finished period keeps its page, but its live card would be wrong. */
+export function closeGovernanceShare(root) {
+    const button = root.querySelector('#chamber-share-vote');
+    if (button) Object.assign(button, { disabled: true }).dataset.shareClosed = '1';
+}
+
+export function showProposalRace(root, race, read, interval, openCurrentPeriod, share) {
     let stopped = false;
     let pending = false;
     let catchUp = false;
@@ -272,6 +279,7 @@ export function showProposalRace(root, race, read, interval, openCurrentPeriod) 
                     button.textContent = 'View current period';
                     button.removeAttribute('aria-label');
                     root.querySelector('.pr-clock').textContent = 'Proposal period closed';
+                    closeGovernanceShare(root);
                     root.querySelector('#proposal-summary p').textContent = 'Final tally pending';
                     root.querySelector('#proposal-summary .chamber-reading-note').textContent = 'Select View current period to check the next stage.';
                     stopped = true;
@@ -321,6 +329,9 @@ export function showProposalRace(root, race, read, interval, openCurrentPeriod) 
             section.scrollIntoView({ block: 'start' });
         } else if (event.target.closest('#proposal-refresh') && stopped) {
             openCurrentPeriod();
+        } else if (event.target.closest('#chamber-share-vote')) {
+            // The race on screen, not the one the room opened with.
+            share(event.target.closest('#chamber-share-vote'), race);
         } else if (event.target.closest('#proposal-refresh') && !pending && visible()) {
             root.querySelector('#proposal-freshness').textContent = 'Checking TzKT…';
             refresh();

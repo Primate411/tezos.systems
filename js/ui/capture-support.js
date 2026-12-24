@@ -175,6 +175,29 @@ function settleAnimations(clonedDocument) {
     });
 }
 
+/**
+ * A photo offered in several sizes reports its width in CSS pixels, but the library
+ * reads it as file pixels and draws only the top-left corner. It also ignores
+ * object-fit, so padding letterboxes the photo instead.
+ */
+async function settlePhotos(clonedElement) {
+    const photos = [...clonedElement.querySelectorAll('picture > img, img[srcset]')];
+    await Promise.all(photos.map(async (photo) => {
+        const file = photo.currentSrc || photo.src;
+        photo.parentElement.querySelectorAll(':scope > source').forEach((source) => source.remove());
+        photo.removeAttribute('srcset');
+        photo.removeAttribute('sizes');
+        photo.loading = 'eager';
+        photo.src = file;
+        await photo.decode().catch(() => {});
+        const { clientWidth: width, clientHeight: height, naturalWidth, naturalHeight } = photo;
+        if (!naturalWidth || photo.ownerDocument.defaultView.getComputedStyle(photo).objectFit !== 'contain') return;
+        const scale = Math.min(width / naturalWidth, height / naturalHeight);
+        photo.style.boxSizing = 'border-box';
+        photo.style.padding = `${(height - naturalHeight * scale) / 2}px ${(width - naturalWidth * scale) / 2}px`;
+    }));
+}
+
 /** Prepare the clone for every html2canvas caller, around any onclone of its own. */
 export function installCaptureSupport() {
     const render = window.html2canvas;
@@ -188,6 +211,7 @@ export function installCaptureSupport() {
             removeSelectArrows(clonedElement);
             settleAnimations(clonedDocument);
             await options.onclone?.(clonedDocument, clonedElement);
+            await settlePhotos(clonedElement);
             prepareCaptureClone(clonedDocument, clonedElement);
         }
     });

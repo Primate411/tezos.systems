@@ -291,6 +291,7 @@ export function createGovernanceSmokeSuites({
           && receipts === ledgerReads && await page.locator('#chamber-modal [data-live-countdown]').count() === 0
           && await page.evaluate(() => window.__phaseReader.input === document.activeElement && window.__phaseReader.row.isConnected),
         kind + ' rollover must stop the clock and preserve the ledger until requested');
+        assert(await page.locator('#chamber-share-vote').isDisabled(), kind + ' cannot be shared as current once it has closed');
         await page.locator('#chamber-prev-epoch').click();
         await page.locator('#chamber-modal .chamber-badge.historical').waitFor();
         assert(await tick() === 0 && checks === before + 3, kind + ' historical epoch must not poll the current period');

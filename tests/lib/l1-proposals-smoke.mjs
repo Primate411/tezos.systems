@@ -166,12 +166,18 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
                 const context = document.createElement('canvas').getContext('2d');
                 context.font = style.fontSize + ' ' + style.fontFamily;
                 const available = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+                const middle = selector => {
+                    const box = document.querySelector(selector).getBoundingClientRect();
+                    return box.top + box.height / 2;
+                };
                 const left = selector => document.querySelector(selector).getBoundingClientRect().left;
                 return {
                     searchFits: context.measureText(input.placeholder).width + 20 <= available,
+                    shareGap: middle('#chamber-share-vote') - middle('#chamber-proposals .chamber-title'),
                     headerOffset: Math.abs(left('#chamber-proposals .chamber-title') - left('#proposal-summary'))
                 };
             });
+            assert.ok(width < 390 || Math.abs(layout.shareGap) < 10, `${width}: Share belongs beside the title, not on a row of its own`);
             assert.ok(layout.searchFits, `${width}: search prompt needs room for the clear control`);
             assert.ok(layout.headerOffset < 2, `${width}: clipped search text or misaligned heading ${JSON.stringify(layout)}`);
             await search.fill('Baker 23');
@@ -270,6 +276,7 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             const currentPeriod = room.getByRole('button', { name: 'View current period' });
             await currentPeriod.waitFor();
             assert.equal(await visible.count(), 2, 'Period rollover keeps the prior filtered receipts in place');
+            assert.equal(await room.locator('#chamber-share-vote').isDisabled(), true, 'A closed race cannot be shared as live');
             fixture = proposalFixture(0, now);
             await currentPeriod.click();
             await room.locator('#proposal-jump').filter({ hasText: 'Baker 26' }).waitFor();
