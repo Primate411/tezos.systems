@@ -1579,7 +1579,9 @@ inline modal styles in `js/core/app.js`.
   Baker Signal has its own `/my/?view=baker-signal` tab immediately after
   Overview. It owns live rights, Octez, attestation, DAL, grade and report card,
   capacity and participation stats, governance status, delegation guidance,
-  30-cycle reward history, and recent delegator/staker activity. Its live signal retains the 15-second refresh;
+  30-cycle reward history, and recent delegator/staker activity. The Baker Report Card and
+  its shared image plot the attestation rate of the last eight completed cycles, weighted by
+  slots; a cycle without a receipt stays a gap. Its live signal retains the 15-second refresh;
   supporting baker stats refresh with the existing 30-second drawer loop.
   Overview keeps personal earnings and rewards beside its account and network context.
   Transactions also exposes loaded receipt, transfer/call, NFT-interaction, and
@@ -2908,7 +2910,7 @@ Selected checks from the full browser catalog
 - `share-actions` (covers share modal copy, editable X post text, optional handle persistence, download, native share, Network Moment image cards, and mobile photo fallback buttons)
 - `share-library-cards`, `share-library-features`, and `share-library-clean` (run
   the real html2canvas for every launcher card, My Tezos, rewards, streak,
-  calculator, Baker Report, Nakamoto, network moment, L1 governance, and Cycle History
+  calculator, Baker Report with its attestation trend, Nakamoto, network moment, L1 governance, and Cycle History
   image, in Valley on desktop (2x) and phone (3x) and in Clean on a phone; fail on blank,
   cut-off, overprinted, or invisible content)
 - `card-contrast` (measures launcher labels and My Tezos reward cards against the

@@ -377,7 +377,18 @@ export async function smokeChainHealth(browser, baseUrl, { installFeatureMocks, 
   assert(await inspectedBar.evaluate((bar) => bar.classList.contains('strong')), 'A nearly full Strong block can still have a missed attester');
   await inspectedBar.scrollIntoViewIfNeeded();
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await inspectedBar.hover();
+  // hover() scrolls the page and retries while the resized row is still settling,
+  // and any scroll closes the inspector. Wait for the bar, then point at it.
+  const point = await (await page.waitForFunction((level) => {
+    const bar = document.querySelector(`[data-chain-health-level="${level}"]`);
+    const { x, y, width, height } = bar.getBoundingClientRect();
+    const spot = { x: x + width / 2, y: y + height / 2 };
+    const key = JSON.stringify([spot, scrollY]);
+    const settled = window.__chainHoverSpot === key;
+    window.__chainHoverSpot = key;
+    return settled && bar.contains(document.elementFromPoint(spot.x, spot.y)) && spot;
+  }, inspectedLevel, { polling: 100 })).jsonValue();
+  await page.mouse.move(point.x, point.y);
   const inspector = page.locator('#live-head-inspector');
   await inspector.waitFor({ state: 'visible' });
   assert((await inspector.textContent()).includes(`Receipt Baker ${inspectedLevel}`), 'The older Strong line shows its own missed baker');

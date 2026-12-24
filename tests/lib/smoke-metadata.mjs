@@ -189,6 +189,7 @@ const RULES = [
       'js/features/rewards-tracker.js',
       'js/core/my-tezos*',
       'js/core/baker-schedule.mjs',
+      'js/core/attestation-trend.mjs',
       'js/core/baker-incidents.mjs',
       'tests/baker-incidents-check.mjs',
       'tests/lib/baker-incidents-smoke.mjs',

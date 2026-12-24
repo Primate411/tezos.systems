@@ -5,6 +5,12 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-24',
+        entries: [
+            { type: '📈', text: 'The Baker Report Card and its shared image now show an attestation trend: the rate for each of the last eight completed cycles, the overall rate and the lowest cycle. A cycle without data stays a gap.' }
+        ]
+    },
+    {
         date: '2026-12-23',
         entries: [
             { type: '🗳️', text: 'Live L1 and L2 votes now glow beside the protocol name instead of dropping a bar into the page. Each ring fills as its voting window runs out; open it for support levels, your baker\'s vote and reminders. On phones the two sit centred as a pair. Page content stays put when a vote appears.' },

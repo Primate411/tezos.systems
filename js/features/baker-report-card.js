@@ -6,6 +6,7 @@
 
 import { API_URLS } from '../core/config.js';
 import { fetchWithDeadline } from '../core/api.js';
+import { ATTESTATION_TREND_ROWS, attestationTrend, attestationTrendFloor, formatAttestationRate } from '../core/attestation-trend.mjs';
 import { escapeHtml, formatMutez } from '../core/utils.js';
 import { loadHtml2Canvas, showShareModal, appendCardSeal } from '../ui/share.js';
 
@@ -138,9 +139,10 @@ async function fetchBakerReport(bakerAddress) {
     // Fetch participation from a completed cycle only. Current/future rows can
     // contain rights that have not yet come due and must not score as successes.
     let participation = null;
+    let trend = null;
     try {
         const [partResp, headResp] = await Promise.all([
-            fetchWithDeadline(`${TZKT}/rewards/bakers/${encodeURIComponent(bakerAddress)}?limit=8&sort.desc=cycle&select=cycle,expectedBlocks,blocks,missedBlocks,expectedAttestations,attestations,missedAttestations`, interactive),
+            fetchWithDeadline(`${TZKT}/rewards/bakers/${encodeURIComponent(bakerAddress)}?limit=${ATTESTATION_TREND_ROWS}&sort.desc=cycle&select=cycle,expectedBlocks,blocks,missedBlocks,expectedAttestations,attestations,missedAttestations`, interactive),
             fetchWithDeadline(`${TZKT}/head`, { ...interactive, cache: 'no-store' })
         ]);
         if (partResp.ok && headResp.ok) {
@@ -151,6 +153,7 @@ async function fetchBakerReport(bakerAddress) {
                 participation = Number.isFinite(currentCycle)
                     ? partData.find((cycle) => Number(cycle?.cycle) < currentCycle && Number(cycle?.expectedAttestations) > 0) || null
                     : null;
+                trend = attestationTrend(partData, head?.cycle);
             }
         }
     } catch {}
@@ -199,6 +202,7 @@ async function fetchBakerReport(bakerAddress) {
     return {
         baker,
         participation,
+        trend,
         rank,
         totalBakers,
         scores,
@@ -207,7 +211,6 @@ async function fetchBakerReport(bakerAddress) {
             delegators: baker.numDelegators || 0,
             stakers: baker.stakersCount || 0,
             externalStakerEdge: scores.externalStakerEdge,
-            uptimePct: scores.uptime,
             usedCapacityPct: usedPct,
             hasTz4,
         }
@@ -218,7 +221,7 @@ async function fetchBakerReport(bakerAddress) {
  * Build the report card DOM (for both display and screenshot)
  */
 function buildReportCardDOM(report) {
-    const { baker, rank, totalBakers, scores, stats } = report;
+    const { baker, trend, rank, totalBakers, scores, stats } = report;
     const overall = scores.hasParticipation
         ? letterGrade(scores.overall)
         : { grade: '—', color: '#94a3b8' };
@@ -257,6 +260,9 @@ function buildReportCardDOM(report) {
                 <span style="font-size:18px;font-weight:700;color:#00ff88;">${rank != null ? '#' + rank + ' <span style="font-size:12px;color:rgba(255,255,255,0.3);">of ' + totalBakers + '</span>' : 'N/A'}</span>
             </div>
 
+            <!-- Attestation trend -->
+            ${buildAttestationTrend(trend)}
+
             <!-- Score bars -->
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
                 ${buildScoreBar('Attestation', scores.uptime, '40%')}
@@ -271,7 +277,7 @@ function buildReportCardDOM(report) {
                 ${buildStatCell('Delegators', stats.delegators.toString())}
                 ${buildStatCell('Stakers', stats.stakers.toString())}
                 ${buildStatCell('External-staker edge', Number.isFinite(stats.externalStakerEdge) ? stats.externalStakerEdge.toFixed(1) + '%' : 'Unavailable')}
-                ${buildStatCell('Attest Rate', Number.isFinite(stats.uptimePct) ? stats.uptimePct.toFixed(1) + '%' : 'Unavailable')}
+                ${buildStatCell(trend ? `Attested, cycle ${trend.latest.cycle}` : 'Attest Rate', formatAttestationRate(trend?.latest.rate))}
                 ${buildStatCell('Capacity Used', stats.usedCapacityPct.toFixed(0) + '%')}
             </div>
 
@@ -284,6 +290,68 @@ function buildReportCardDOM(report) {
     `;
 
     return card;
+}
+
+function describeTrendWindow({ points, measured }) {
+    return measured === points.length
+        ? `the last ${measured} completed cycles`
+        : `${measured} of the last ${points.length} completed cycles`;
+}
+
+/** One dot per completed cycle. A cycle without a receipt breaks the line. */
+function buildAttestationTrend(trend) {
+    const panel = 'background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);border-radius:8px;padding:14px 16px;margin-bottom:20px;';
+    const heading = 'font-size:11px;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,0.5);';
+    if (!trend) {
+        return `<div style="${panel}">
+                <div style="${heading}margin-bottom:4px;">Attestation rate</div>
+                <div style="font-size:13px;color:rgba(255,255,255,0.6);">History unavailable</div>
+            </div>`;
+    }
+
+    const width = 384;
+    const height = 64;
+    const inset = 7;
+    const step = width / trend.points.length;
+    const floor = attestationTrendFloor(trend);
+    const place = ({ rate }, index) => [
+        (index + 0.5) * step,
+        inset + (1 - (rate - floor) / (100 - floor)) * (height - inset * 2)
+    ].map((value) => Number(value.toFixed(1)));
+    const lines = [];
+    const dots = trend.points.map((point, index) => {
+        if (point.rate === null) return '';
+        const [x, y] = place(point, index);
+        const previous = trend.points[index - 1];
+        if (previous && previous.rate !== null) {
+            const [fromX, fromY] = place(previous, index - 1);
+            lines.push(`<line x1="${fromX}" y1="${fromY}" x2="${x}" y2="${y}" stroke="#00ff88" stroke-width="2" stroke-linecap="round" opacity="0.6"/>`);
+        }
+        return `<circle cx="${x}" cy="${y}" r="4" fill="${letterGrade(point.rate).color}"/>`;
+    });
+    const guide = (y) => `<line x1="0" y1="${y}" x2="${width}" y2="${y}" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>`;
+    const lowest = trend.lowest.rate === 100
+        ? 'No missed slots'
+        : trend.measured > 1
+        ? `Lowest ${formatAttestationRate(trend.lowest.rate)}, cycle ${trend.lowest.cycle}`
+        : `Cycle ${trend.latest.cycle} only`;
+    const axis = 'font-size:10px;line-height:14px;color:rgba(255,255,255,0.5);';
+
+    return `<div data-attestation-trend style="${panel}display:flex;justify-content:space-between;gap:14px;">
+                <div style="width:186px;">
+                    <div style="${heading}">Attestation rate</div>
+                    <div style="font-size:28px;line-height:36px;font-weight:700;color:${letterGrade(trend.rate).color};">${formatAttestationRate(trend.rate)}</div>
+                    <div style="font-size:11px;line-height:16px;color:rgba(255,255,255,0.6);">${trend.measured === trend.points.length ? `Last ${trend.measured} completed cycles` : `${trend.measured} of the last ${trend.points.length} cycles`}</div>
+                    <div style="font-size:11px;line-height:16px;color:rgba(255,255,255,0.6);">${lowest}</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                    <div style="${axis}width:32px;height:${height}px;display:flex;flex-direction:column;justify-content:space-between;text-align:right;"><span>100%</span><span>${floor}%</span></div>
+                    <div style="width:${width}px;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block;">${guide(inset)}${guide(height - inset)}${lines.join('')}${dots.join('')}</svg>
+                        <div style="${axis}display:flex;margin-top:4px;">${trend.points.map(({ cycle, rate }) => `<span style="width:${step}px;text-align:center;">${rate === null ? 'no data' : cycle}</span>`).join('')}</div>
+                    </div>
+                </div>
+            </div>`;
 }
 
 function buildScoreBar(label, score, weight) {
@@ -364,12 +432,15 @@ export async function showBakerReportCard(bakerAddress) {
         const externalStakerEdgeText = Number.isFinite(report.stats.externalStakerEdge)
             ? `${report.stats.externalStakerEdge.toFixed(1)}%`
             : 'unavailable';
+        const trendText = report.trend
+            ? `Attested ${formatAttestationRate(report.trend.rate)} of its slots over ${describeTrendWindow(report.trend)}.`
+            : '';
         const tweetOptions = report.scores.hasParticipation
             ? (() => {
                 const grade = letterGrade(report.scores.overall).grade;
                 return [
-                    { label: '📋 Report Card', text: `${name} scores ${grade} on their source-metric Baker Report Card — ${rankText} among active bakers on Tezos.\n\nThe grade uses attestation, community, capacity, and consensus-key inputs. tezos.systems` },
-                    { label: '📊 Source metrics', text: `Baker Report Card: ${name}\nProfile grade: ${grade} | ${rankText}\nAttestation rate: ${report.stats.uptimePct.toFixed(1)}% | External-staker edge: ${externalStakerEdgeText}\n\nDelegation payout policy is off-chain and is not scored.\ntezos.systems` },
+                    { label: '📋 Report Card', text: `${name} scores ${grade} on their source-metric Baker Report Card — ${rankText} among active bakers on Tezos.${trendText && `\n\n${trendText}`}\n\nThe grade uses attestation, community, capacity, and consensus-key inputs. tezos.systems` },
+                    { label: '📊 Source metrics', text: `Baker Report Card: ${name}\nProfile grade: ${grade} | ${rankText}\n${trendText && `${trendText}\n`}External-staker edge: ${externalStakerEdgeText}\n\nDelegation payout policy is off-chain and is not scored.\ntezos.systems` },
                     { label: '🏆 Compare', text: `How does your Tezos baker compare? ${name} earned a ${grade} from displayed attestation, community, capacity, and consensus-key inputs. The external-staker edge is shown separately.\n\ntezos.systems` },
                 ];
             })()

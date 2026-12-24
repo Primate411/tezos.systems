@@ -120,6 +120,23 @@ async function openLiveVote(context) {
 }
 
 // Proposal, Cooldown and Adoption, with the Vienna totals of December 23, 2026.
+/** Ten finished cycles, one of them without a receipt, then the open and future ones. */
+async function openAttestationHistory(context) {
+  await context.route(/\/rewards\/bakers\/.*expectedAttestations/, async (route) => {
+    const head = 1278;
+    await route.fulfill({
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify(Array.from({ length: 12 }, (_, index) => head + 2 - index).filter((cycle) => cycle !== 1274).map((cycle) => ({
+        cycle,
+        expectedAttestations: 10000,
+        attestations: cycle > head ? 0 : cycle === head ? 4000 : cycle === 1272 ? 9300 : 9990,
+        missedAttestations: cycle > head ? 0 : cycle === head ? 900 : cycle === 1272 ? 700 : 10
+      })))
+    });
+  });
+}
+
 const openQuietPeriod = (kind) => async (context) => {
   const at = (hours) => new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
   const totals = { epoch: 103, totalBakers: 187, totalVotingPower: 657627160415998 };
@@ -295,7 +312,7 @@ export async function smokeShareLibrary(browser, baseUrl, {
     { name: 'My Tezos story', storage: account, expected: /Days on Tezos/, run: async (page) => { await openMyTezos(page); await click(page, '.story-share-btn'); } },
     { name: 'My Tezos era', storage: account, expected: /First seen/, run: async (page) => { await openMyTezos(page); await click(page, '.tezos-era-share-btn'); } },
     { name: 'My Tezos summary', storage: account, expected: /Portfolio/, run: async (page) => { await openMyTezos(page); await click(page, '#drawer-share-btn'); } },
-    { name: 'baker report', storage: account, expected: /Baker Report Card/, run: async (page) => { await openMyTezos(page); await click(page, '.report-card-btn'); } },
+    { name: 'baker report', storage: account, prepare: openAttestationHistory, expected: /Baker Report Card.*98\.91%.*7 of the last 8 cycles.*Lowest 93\.00%, cycle 1272.*90%.*1273.*no data.*1275.*1277.*Attested, cycle 1277.*99\.90%/is, run: async (page) => { await openMyTezos(page); await click(page, '.report-card-btn'); } },
     { name: 'rewards export', storage: account, expected: /Lifetime Rewards/, download: true, run: async (page) => { await openMyTezos(page); await click(page, '#rt-share-btn'); } },
     { name: 'streak', storage: { tezos_streak_count: '99', tezos_streak_last_visit: localDay }, expected: /100 days straight/, run: (page) => click(page, '.signal-bloom button') },
     {

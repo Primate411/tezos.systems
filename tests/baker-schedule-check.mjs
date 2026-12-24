@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { attestationTrend, attestationTrendFloor, formatAttestationRate } from '../js/core/attestation-trend.mjs';
 import { buildBakerSchedule, isBakerScheduleFresh, planBakerMaintenance, readBakerRewardThresholds } from '../js/core/baker-schedule.mjs';
 
 const now = Date.parse('2026-09-14T12:00:00Z');
@@ -130,3 +131,27 @@ assert.equal(retainSnapshot({ _myTezosData: previous }, 'baker-b').participation
 const reportSource = await fs.readFile(new URL('../js/features/baker-report-card.js', import.meta.url), 'utf8');
 assert.match(reportSource, /__tezosSystemsPriority: 'interactive'/, 'The user-triggered report has priority over timed refresh traffic');
 assert.equal((reportSource.match(/fetchWithDeadline\([^;]*?interactive/g) || []).length, 4, 'All report reads use interactive priority');
+
+const cycleRow = (cycle, attestations, missedAttestations) => ({ cycle, attestations, missedAttestations });
+const trend = attestationTrend([
+  cycleRow(102, 0, 0), cycleRow(101, 0, 0), cycleRow(100, 10, 90),
+  cycleRow(99, 999, 1), cycleRow(98, 3000, 0), cycleRow(96, 900, 100), cycleRow(95, 0, 0), cycleRow(91, 0, 1000)
+], 100);
+assert.deepEqual(trend.points.map(({ cycle }) => cycle), [92, 93, 94, 95, 96, 97, 98, 99], 'Only the eight completed cycles before the open one');
+assert.deepEqual(trend.points.map(({ rate }) => rate), [null, null, null, null, 90, null, 100, 99.9], 'A missing or empty cycle is a gap, never 100%');
+assert.equal(trend.measured, 3);
+assert.equal(trend.rate, 4899 / 5000 * 100, 'The rate weighs cycles by the slots drawn');
+assert.equal(trend.latest.cycle, 99);
+assert.equal(trend.lowest.cycle, 96);
+assert.equal(attestationTrendFloor(trend), 75, 'The lowest point stays above the chart floor');
+assert.equal(attestationTrendFloor({ lowest: { rate: 99.7 } }), 99);
+assert.equal(attestationTrendFloor({ lowest: { rate: 0 } }), 0);
+assert.equal(attestationTrend([], 100), null);
+assert.equal(attestationTrend([cycleRow(99, 1, 0)], null), null, 'No trend without a confirmed current cycle');
+assert.equal(attestationTrend([{ cycle: 99, expectedAttestations: 100 }], 100), null, 'Rights alone are not attestations');
+assert.equal(attestationTrend([cycleRow(1, 5, 0)], 2).points.length, 2);
+assert.equal(formatAttestationRate(99.9999), '99.99%', 'One missed slot never rounds up to 100%');
+assert.equal(formatAttestationRate(100), '100%');
+assert.equal(formatAttestationRate(99.95), '99.95%');
+assert.equal(formatAttestationRate(undefined), 'Unavailable');
+console.log('ok - completed-cycle attestation trend');

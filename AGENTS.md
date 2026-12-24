@@ -506,7 +506,9 @@ Stamping gotchas:
   unranked, never infer cross-layer ownership, and load only
   `data/ecosystem-entry-summary.json` before the room opens.
 - Baker tools: `leaderboard.js`, `my-baker.js`, `my-tezos.js`,
-  `rewards-tracker.js`, `baker-report-card.js`. `leaderboard.js` also owns the
+  `rewards-tracker.js`, `baker-report-card.js`. The report's attestation trend
+  (`js/core/attestation-trend.mjs`) divides attested by attested plus missed slots,
+  never by the protocol's estimate, keeps missing cycles as gaps, and rounds down. `leaderboard.js` also owns the
   `/leaderboard/` Baker Directory Chamber: Discover uses disclosed strict
   filters and lexicographic factual ordering, never a blended quality score.
 - Market tools: `price.js`, `price-intelligence.js`, `calculator.js`,
