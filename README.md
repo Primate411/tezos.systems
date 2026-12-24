@@ -2502,7 +2502,9 @@ adapts the cloned document to html2canvas 1.4.1: it rewrites `color-mix()` and
 other modern colors as `rgba()`, removes box shadows the library misdraws, and
 returns `::before`/`::after` and SVGs to their authored sizes at the capture
 width. It also finishes entrance animations and drops closed `<details>` content,
-which the library would otherwise paint half transparent or over its neighbors.
+which the library would otherwise paint half transparent or over its neighbors,
+and swaps each multi-size photo for one plain file, because the library draws only
+the corner of a `srcset` photo on high-resolution screens.
 Chamber entry cards try several layouts in that clone and keep the one that shows
 the most content once the whole card is scaled into the share panel.
 
@@ -2901,7 +2903,7 @@ Selected checks from the full browser catalog
 - `share-library-cards`, `share-library-features`, and `share-library-clean` (run
   the real html2canvas for every launcher card, My Tezos, rewards, streak,
   calculator, Baker Report, Nakamoto, network moment, L1 governance, and Cycle History
-  image, in Valley on desktop and phone and in Clean on a phone; fail on blank,
+  image, in Valley on desktop (2x) and phone (3x) and in Clean on a phone; fail on blank,
   cut-off, overprinted, or invisible content)
 - `info-modals`
 - `cycle-history-chamber` (covers direct range/metric routes, focused charts,

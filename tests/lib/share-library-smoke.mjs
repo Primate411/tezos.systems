@@ -156,6 +156,8 @@ export async function smokeShareLibrary(browser, baseUrl, {
     const issues = [];
     const context = await browser.newContext({
       viewport,
+      // Real screens: photos offered in several sizes only misreport themselves above 1x.
+      deviceScaleFactor: mobile ? 3 : 2,
       serviceWorkers: 'block',
       acceptDownloads: true,
       ...(mobile ? { hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Mobile Safari/537.36' } : {})

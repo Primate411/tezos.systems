@@ -22,7 +22,8 @@ export const CHANGELOG = [
             { type: '🔧', text: 'The Tezos Domains Chamber no longer shows an old .tez name for a moment before the featured one loads. Leaving any Chamber before it finishes opening no longer holds up Home.' },
             { type: '🗳️', text: 'Share L1 governance between votes, too. The Proposal card shows how each upgrade stands against the support it needs, Cooldown counts down to the Promotion vote, and Adoption to activation. Every card prints the date in UTC.' },
             { type: '🔧', text: 'The Capital card on the home page keeps its height when its XTZ price is more than an hour old.' },
-            { type: '🔧', text: 'Shared Precious Metals, Critical Minerals and Uranium cards show the whole photo instead of one corner. A Chamber shared while it is still loading no longer prints placeholder figures.' }
+            { type: '🔧', text: 'Shared Precious Metals, Critical Minerals and Uranium cards show the whole photo instead of one corner. A Chamber shared while it is still loading no longer prints placeholder figures.' },
+            { type: '🔧', text: 'Those three shared photos are now whole on phones and other high-resolution screens too.' }
         ]
     },
     {

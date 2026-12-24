@@ -182,14 +182,16 @@ function settleAnimations(clonedDocument) {
  */
 async function settlePhotos(clonedElement) {
     const photos = [...clonedElement.querySelectorAll('picture > img, img[srcset]')];
-    await Promise.all(photos.map(async (photo) => {
-        const file = photo.currentSrc || photo.src;
-        photo.parentElement.querySelectorAll(':scope > source').forEach((source) => source.remove());
+    await Promise.all(photos.map(async (responsive) => {
+        // Editing the original leaves its old size readable until the browser re-picks a file.
+        const photo = responsive.cloneNode();
         photo.removeAttribute('srcset');
         photo.removeAttribute('sizes');
         photo.loading = 'eager';
-        photo.src = file;
+        photo.src = responsive.currentSrc || responsive.src;
         await photo.decode().catch(() => {});
+        responsive.parentElement.querySelectorAll(':scope > source').forEach((source) => source.remove());
+        responsive.replaceWith(photo);
         const { clientWidth: width, clientHeight: height, naturalWidth, naturalHeight } = photo;
         if (!naturalWidth || photo.ownerDocument.defaultView.getComputedStyle(photo).objectFit !== 'contain') return;
         const scale = Math.min(width / naturalWidth, height / naturalHeight);

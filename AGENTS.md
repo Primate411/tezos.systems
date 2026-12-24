@@ -674,7 +674,7 @@ Stamping gotchas:
   `::after` and SVG sizes, which the library freezes at live-page pixels. Also
   finishes entrance animations, drops closed `<details>` content, and pins a
   multi-size photo to one file, because the library draws only the corner of a
-  `srcset` photo. All in the clone only. Never call html2canvas without it.
+  `srcset` photo above 1x. Check share images at 2x and 3x, never only 1x. All in the clone only. Never call html2canvas without it.
 - Share text comes from `compactShareText()`, which skips `[data-text-pending]`:
   a card shared while loading must never print its filler as a figure.
 - Share images are guarded by the real library in `share-actions` and the three
