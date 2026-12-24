@@ -3926,6 +3926,9 @@ body::before {
 .etherlink-gov-entry-metric.muted strong {
     color: var(--text-tertiary);
 }
+[data-theme="clean"] .etherlink-gov-entry-metric:is(.live, .good) strong { color: var(--chamber-good-color); }
+[data-theme="clean"] .etherlink-gov-entry-metric.risk strong { color: var(--chamber-risk-color); }
+[data-theme="clean"] .etherlink-gov-entry-metric.muted strong { color: var(--text-secondary); }
 
 .etherlink-gov-idle-preview {
     gap: 0.28rem;
@@ -24697,6 +24700,7 @@ body[data-theme="nerv"]::after {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+[data-theme="clean"] .portfolio-wallet-baker { color: var(--chamber-good-color); }
 .portfolio-wallet-actions {
     display: flex;
     justify-content: flex-end;
@@ -25156,6 +25160,8 @@ body[data-theme="nerv"]::after {
     background: rgba(183,148,246,0.12);
     color: #c5a7ff;
 }
+[data-theme="clean"] .portfolio-activity-direction { color: var(--accent-cyan); }
+[data-theme="clean"] .activity-item-nft .portfolio-activity-direction { color: #6D28D9; }
 .portfolio-activity-item > div,
 .tezosx-transaction-list > a > div { min-width: 0; display: grid; gap: 0.2rem; }
 .portfolio-activity-item > a {

@@ -682,6 +682,10 @@ Stamping gotchas:
   inside the clone by `fitChamberSharePanel()`; its scale must stay on the
   `.chamber-share-fit` wrapper because the library clips a scaled element at its
   unscaled size. Give share headings `!important` colors: Clean overrides `h1`.
+- Clean is the one light theme and fills every `.stat-value` with dark ink through
+  `-webkit-text-fill-color`. A card with a fixed dark well or a pale accent needs a
+  Clean rule beside it; a card that stays dark in Clean needs `currentColor` on its
+  headline. Guarded by the `card-contrast` smoke and the `share-library-*` suites.
 - `js/ui/gauge.js`: Stake-O-Meter canvas gauge.
 - `js/ui/title.js`: dynamic rotating page title.
 - `js/effects/matrix-effects.js`: Matrix rain.

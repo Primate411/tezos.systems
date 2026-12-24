@@ -348,8 +348,8 @@ function cycleColor(r) {
   if (total === 0) return '#555';
   const ratio = missed / total;
   if (ratio === 0) return 'var(--accent, #00ff88)';
-  if (ratio < 0.1) return '#f0c040';
-  return '#ff4444';
+  if (ratio < 0.1) return 'var(--rt-partial, #f0c040)';
+  return 'var(--rt-missed, #ff4444)';
 }
 
 // ─── Share / PNG Export ─────────────────────────────────────────────────────
@@ -457,8 +457,8 @@ function buildCSS() {
       font-family: 'Orbitron', monospace;
     }
     .rt-eff-high { background: rgba(0,255,136,0.15); color: var(--accent, #00ff88); }
-    .rt-eff-mid  { background: rgba(240,192,64,0.15); color: #f0c040; }
-    .rt-eff-low  { background: rgba(255,68,68,0.15); color: #ff4444; }
+    .rt-eff-mid  { background: rgba(240,192,64,0.15); color: var(--rt-partial, #f0c040); }
+    .rt-eff-low  { background: rgba(255,68,68,0.15); color: var(--rt-missed, #ff4444); }
     .rt-calendar {
       background: var(--bg-card, rgba(0,0,0,0.4));
       border: 1px solid var(--border, rgba(255,255,255,0.1));
@@ -498,6 +498,17 @@ function buildCSS() {
       border-radius: 4px;
       pointer-events: none;
       z-index: 10;
+    }
+    /* Clean prints dark ink, so these cards sit on its light surface. */
+    [data-theme="clean"] :is(.rt-card, .rt-calendar) {
+      --rt-partial: var(--chamber-watch-color);
+      --rt-missed: var(--chamber-risk-color);
+      background: var(--bg-primary);
+      border-color: var(--surface-control-border);
+    }
+    [data-theme="clean"] .rt-icon-btn {
+      background: var(--bg-secondary);
+      border-color: var(--surface-control-border);
     }
   `;
   document.head.appendChild(style);
@@ -664,7 +675,7 @@ function buildContainer(report, stats, xtzPrice) {
 
       <div class="rt-card" id="rt-lifetime-card">
         <div class="rt-card-title">🏆 Lifetime Rewards</div>
-        <div class="rt-sub" style="font-size:10px;opacity:0.5;margin-bottom:4px">${lifetimeSubtitle}</div>
+        <div class="rt-sub" style="font-size:10px;opacity:0.9;margin-bottom:4px">${lifetimeSubtitle}</div>
         <div class="rt-value">${fmt(lifetimeXtz, 4)} <span style="font-size:0.9rem">XTZ</span></div>
         <div class="rt-sub rt-lifetime-usd">${Number.isFinite(price) && price > 0 ? `≈ $${fmt(lifetimeXtz * price)} USD total` : 'USD price unavailable'}</div>
         <div class="rt-sub" style="margin-top:0.3rem">
@@ -679,7 +690,7 @@ function buildContainer(report, stats, xtzPrice) {
 
     <div class="rt-calendar" data-reward-kind="${rewardKind}">
       <div class="rt-cal-title">${rewardKind === 'baker'
-        ? '📅 30-Cycle Baker History &nbsp; <span style="color:var(--accent,#00ff88)">■</span> full &nbsp; <span style="color:#f0c040">■</span> partial &nbsp; <span style="color:#ff4444">■</span> missed'
+        ? '📅 30-Cycle Baker History &nbsp; <span style="color:var(--accent,#00ff88)">■</span> full &nbsp; <span style="color:var(--rt-partial,#f0c040)">■</span> partial &nbsp; <span style="color:var(--rt-missed,#ff4444)">■</span> missed'
         : '📅 30-Cycle Reward History &nbsp; <span style="color:var(--accent,#00ff88)">■</span> recorded &nbsp; <span style="color:#555">■</span> zero'}
       </div>
       <div class="rt-cal-grid" id="rt-cal-grid"></div>

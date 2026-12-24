@@ -185,6 +185,16 @@
     text-transform: uppercase;
 }
 
+/* Clean prints dark ink, so the launcher's dark wells become light ones. */
+[data-theme="clean"] .capital-entry-card .capital-entry-kpi { border-color: rgba(15, 23, 42, .12); background: var(--bg-tertiary); }
+[data-theme="clean"] .capital-entry-card :is(.capital-entry-kpi span, .capital-entry-kpi small, .capital-entry-price-copy, .capital-entry-price-empty) { color: var(--text-secondary); }
+[data-theme="clean"] .capital-entry-card :is(.capital-entry-price-chart, .capital-entry-price-empty) { background: var(--bg-tertiary); }
+[data-theme="clean"] .capital-entry-card .capital-entry-price-copy .is-positive { color: var(--chamber-good-color); }
+[data-theme="clean"] .capital-entry-card .capital-entry-price-copy .is-negative { color: var(--chamber-risk-color); }
+[data-theme="clean"] .capital-entry-card .capital-entry-price-copy .is-flat { color: var(--text-secondary); }
+[data-theme="clean"] .capital-entry-card .capital-entry-price-end { fill: var(--bg-secondary); }
+[data-theme="clean"] .capital-entry-card .capital-entry-price-area { fill: rgba(37, 99, 235, .14); }
+
 .capital-entry-rails {
     grid-column: 1 / -1;
     gap: 8px;

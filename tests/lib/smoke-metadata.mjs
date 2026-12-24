@@ -106,6 +106,12 @@ const RULES = [
     tags: ['share', 'visual'],
     risk: 'normal'
   },
+  {
+    suites: /^card-contrast$/,
+    files: ['css/capital.css', 'css/whale-chamber.css', 'css/shell-extras.css', 'css/metals-chamber.css', 'css/minerals-chamber.css', 'css/uranium-chamber.css', 'css/network-pulse.css', 'css/history-chamber.css', 'js/features/rewards-tracker.js', 'tests/lib/card-contrast-smoke.mjs'],
+    tags: ['visual'],
+    risk: 'normal'
+  },
   { suites: /^share-actions$/, files: ['js/ui/share*.js', 'js/ui/capture-support.js', 'tests/lib/section-capture-smoke.mjs'], tags: ['share', 'visual'], risk: 'normal' },
   {
     suites: /^widget-refresh$/,

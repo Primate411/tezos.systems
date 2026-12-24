@@ -2909,6 +2909,8 @@ Selected checks from the full browser catalog
   calculator, Baker Report, Nakamoto, network moment, L1 governance, and Cycle History
   image, in Valley on desktop (2x) and phone (3x) and in Clean on a phone; fail on blank,
   cut-off, overprinted, or invisible content)
+- `card-contrast` (measures launcher labels and My Tezos reward cards against the
+  backdrop the browser paints, in Clean and Valley on desktop and phone)
 - `info-modals`
 - `cycle-history-chamber` (covers direct range/metric routes, focused charts,
   close lifecycle, focus restoration, and collision-free mobile controls)

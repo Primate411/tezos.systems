@@ -51,7 +51,8 @@ const CLONE_PROBE = `;(() => {
     const luminance = () => [...brush.getImageData(0, 0, 1, 1).data].slice(0, 3)
       .map((value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4))
       .reduce((total, value, index) => total + value * [0.2126, 0.7152, 0.0722][index], 0);
-    const invisible = painted.filter((node) => {
+    const fainterThan = (limit) => painted.filter((node) => {
+      if (node.closest('[data-text-pending]')) return false; // Loading bubbles hide their filler on purpose.
       const layers = [];
       for (let box = node; box; box = box.parentElement) {
         const { backgroundColor, backgroundImage } = style(box);
@@ -63,12 +64,12 @@ const CLONE_PROBE = `;(() => {
       brush.fillStyle = style(node).color;
       brush.fillRect(0, 0, 1, 1);
       const front = luminance();
-      return (Math.max(front, behind) + 0.05) / (Math.min(front, behind) + 0.05) < 1.6;
-    });
+      return (Math.max(front, behind) + 0.05) / (Math.min(front, behind) + 0.05) < limit;
+    }).map(name);
     const arrows = [...root.querySelectorAll('select')].filter((node) => style(node).backgroundImage !== 'none').length;
     const waiting = [...root.querySelectorAll('[data-text-pending]')].map((node) => node.textContent.trim()).filter((text) => text.length > 3);
     const filler = painted.filter((node) => !node.closest('[data-text-pending]') && waiting.some((text) => node.textContent.includes(text))).map(name);
-    return { arrows, filler, text: painted.map(name).join(' | '), invisible: invisible.map(name), cutOff: cutOff.map(name), spilled, overprinted, wideCharts, width: rootFrame.width, height: root.scrollHeight };
+    return { arrows, filler, text: painted.map(name).join(' | '), invisible: fainterThan(1.6), faint: fainterThan(2.5), cutOff: cutOff.map(name), spilled, overprinted, wideCharts, width: rootFrame.width, height: root.scrollHeight };
   };
   window.html2canvas = (element, options = {}) => render(element, {
     ...options,
@@ -200,9 +201,8 @@ export async function smokeShareLibrary(browser, baseUrl, {
     else {
       if (clone.cutOff.length) problems.push(`${label} cuts off: ${clone.cutOff.join('; ')}`);
       if (clone.overprinted.length) problems.push(`${label} overprints: ${clone.overprinted.slice(0, 6).join('; ')}`);
-      // The Clean dashboard gives some launcher tiles this contrast itself, so only
-      // the images a feature composes on its own are held to it.
-      if (!isCard && clone.invisible.length) problems.push(`${label} hides: ${clone.invisible.join('; ')}`);
+      const hidden = isCard ? clone.faint : clone.invisible;
+      if (hidden.length) problems.push(`${label} hides: ${hidden.join('; ')}`);
       if (!isCard && clone.spilled.length) problems.push(`${label} runs into its neighbor: ${clone.spilled.join('; ')}`);
       if (clone.arrows) problems.push(`${label}: ${clone.arrows} dropdown arrows would land mid-field`);
       if (clone.croppedPhotos.length) problems.push(`${label} crops ${clone.croppedPhotos.join(', ')} to a corner`);

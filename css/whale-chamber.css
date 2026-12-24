@@ -167,6 +167,12 @@
     font: 600 9px/1.2 var(--font-data, "JetBrains Mono"), monospace;
 }
 
+/* Clean prints dark ink on a white card; the room behind it stays dark. */
+[data-theme="clean"] #whale-watch-entry-card { --whale-ink: var(--text-primary); --whale-muted: var(--text-secondary); }
+[data-theme="clean"] #whale-watch-entry-card .whale-watch-entry-metrics > div { border-color: rgba(15, 23, 42, .12); background: var(--bg-tertiary); }
+[data-theme="clean"] #whale-watch-entry-card .whale-watch-entry-metrics strong { color: var(--text-primary); }
+[data-theme="clean"] #whale-watch-entry-card .whale-watch-entry-rails span { color: var(--text-secondary); }
+
 .whale-watch-overlay {
     z-index: 10002 !important;
     padding: 14px;

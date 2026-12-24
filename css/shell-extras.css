@@ -4821,6 +4821,18 @@ body.release-update-safe-area-raised .chamber-room-scroll {
     white-space: nowrap;
 }
 
+[data-theme="valley"] .lb-entry-card .lb-vote-badge.off { color: #ff8c9b; }
+
+/* Clean prints dark ink, so the strip and its badges turn light on the card.
+   The LB Monitor room keeps its dark badges. */
+[data-theme="clean"] .lb-entry-card .lb-entry-switcher-strip { border-color: rgba(15, 23, 42, 0.12); background: var(--bg-tertiary); }
+[data-theme="clean"] .lb-entry-card .lb-entry-switcher-item { border-color: rgba(15, 23, 42, 0.1); background: var(--bg-secondary); }
+[data-theme="clean"] .lb-entry-card .lb-entry-switcher-head > span { color: var(--chamber-good-color); }
+[data-theme="clean"] .lb-entry-card :is(.lb-entry-switcher-head > small, .lb-entry-switcher-empty, .lb-entry-switcher-age, .lb-entry-switcher-arrow, .lb-entry-switcher-more) { color: var(--text-secondary); }
+[data-theme="clean"] .lb-entry-card .lb-vote-badge.on { color: var(--chamber-good-color); }
+[data-theme="clean"] .lb-entry-card .lb-vote-badge.off { color: var(--chamber-risk-color); }
+[data-theme="clean"] .lb-entry-card .lb-vote-badge.pass { color: var(--text-secondary); }
+
 .lb-entry-card.lb-entry-refresh-delayed .lb-entry-switcher-head > small {
     color: var(--chamber-watch-color);
 }
