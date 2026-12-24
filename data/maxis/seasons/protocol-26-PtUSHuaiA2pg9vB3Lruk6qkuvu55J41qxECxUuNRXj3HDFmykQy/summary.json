@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-23T23:01:33.275Z",
-  "observedAt": "2026-12-23T23:01:33.275Z",
+  "generatedAt": "2026-12-24T06:10:19.076Z",
+  "observedAt": "2026-12-24T06:10:19.076Z",
   "staleAfterHours": 48,
   "season": {
     "id": "protocol-26-PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy",
@@ -143,33 +143,33 @@
       "source": "TzKT operations/transactions",
       "mode": "exact-incremental-id-keyset-with-tail-reconciliation-v1",
       "statePath": "/data/maxis/seasons/protocol-26-PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy/transaction-state.json",
-      "stateHash": "0a764dad18486bf7926125b8fe95ea446078404aaa475bf95cfadb9698d362f7",
+      "stateHash": "c26ab4ec59397322c5565812ddf77f3a38ecfafa4d85aafab16a1e93a6f6a065",
       "stateSchema": 1,
       "stateVersion": "maxis-transactions-v2",
       "replayLevels": 128,
       "fromLevelInclusive": 16046689,
-      "levelExclusive": 16371962,
-      "throughExclusive": "2026-12-23T23:01:33.275Z",
-      "boundaryLevel": 16371961,
-      "boundaryHash": "BM5WZ6ncYfEKiU5FeVZcn1PJuXe8hhMmseKWTDUBp1VH8aSdjq9",
-      "boundaryTimestamp": "2026-12-23T23:01:19.000Z",
+      "levelExclusive": 16376237,
+      "throughExclusive": "2026-12-24T06:10:19.076Z",
+      "boundaryLevel": 16376236,
+      "boundaryHash": "BMPk1keGP2h6DiRARgpKHYHJWnvVNJyEPydbdV9tKyjD5KJX8JU",
+      "boundaryTimestamp": "2026-12-24T06:10:01.000Z",
       "boundaryMode": "confirmed-active",
-      "cursorLastId": "3151806898110464",
-      "expectedRawCount": 2615037,
-      "scannedRows": 2615037,
-      "eligibleTopLevelImplicitRows": 2212055,
-      "eligibleAddresses": 8260,
+      "cursorLastId": "3152414736646144",
+      "expectedRawCount": 2622053,
+      "scannedRows": 2622053,
+      "eligibleTopLevelImplicitRows": 2215229,
+      "eligibleAddresses": 8297,
       "clientFilters": {
         "status": "applied",
         "nonce": "null top-level only",
         "sender": "implicit tz1/tz2/tz3/tz4 only"
       },
       "exhaustion": {
-        "terminalPageSize": 2043,
+        "terminalPageSize": 7372,
         "requestedPageSize": 10000,
-        "terminalCursor": "3151806898110464"
+        "terminalCursor": "3152414736646144"
       },
-      "stateBytes": 3065599,
+      "stateBytes": 3020870,
       "stateBudgetBytes": 16777216,
       "complete": true,
       "completeClaim": "Complete against the observed confirmed TzKT index and matching full-range raw count; the last 128 levels are replacement-replayed on refresh.",
@@ -178,9 +178,9 @@
     "objktListingSales": {
       "source": "OBJKT listing_sale",
       "from": "2026-12-01T01:12:25.000Z",
-      "toExclusive": "2026-12-23T23:01:33.275Z",
-      "observedAt": "2026-12-23T23:01:33.275Z",
-      "rows": 25676,
+      "toExclusive": "2026-12-24T06:10:19.076Z",
+      "observedAt": "2026-12-24T06:10:19.076Z",
+      "rows": 25914,
       "pages": 52,
       "pageSize": 500,
       "maximumRows": 500000,
@@ -188,17 +188,17 @@
       "pagination": {
         "mode": "id-keyset-ascending",
         "firstId": "8871042",
-        "lastId": "8896885",
-        "nextAfter": "8896885",
+        "lastId": "8897123",
+        "nextAfter": "8897123",
         "strictlyIncreasingUniqueIds": true
       }
     },
     "objktMints": {
       "source": "OBJKT new-token event(event_type=mint, token.timestamp in season)",
       "from": "2026-12-01T01:12:25.000Z",
-      "toExclusive": "2026-12-23T23:01:33.275Z",
-      "observedAt": "2026-12-23T23:01:33.275Z",
-      "rows": 13815,
+      "toExclusive": "2026-12-24T06:10:19.076Z",
+      "observedAt": "2026-12-24T06:10:19.076Z",
+      "rows": 13907,
       "pages": 28,
       "pageSize": 500,
       "maximumRows": 500000,
@@ -206,16 +206,16 @@
       "pagination": {
         "mode": "id-keyset-ascending",
         "firstId": "76657892",
-        "lastId": "76908031",
-        "nextAfter": "76908031",
+        "lastId": "76909489",
+        "nextAfter": "76909489",
         "strictlyIncreasingUniqueIds": true
       }
     },
     "appTransactions": {
       "source": "TzKT recognized-contract transactions",
       "from": "2026-12-01T01:12:25.000Z",
-      "toExclusive": "2026-12-23T23:01:33.275Z",
-      "rows": 56333,
+      "toExclusive": "2026-12-24T06:10:19.076Z",
+      "rows": 56653,
       "contracts": 296,
       "maximumRowsPerContractBatch": 600000,
       "complete": true
@@ -244,22 +244,22 @@
     },
     "staking": {
       "source": "TzKT staking operations",
-      "rows": 4451,
+      "rows": 4508,
       "complete": true
     },
     "delegation": {
       "source": "TzKT delegation operations + current accounts",
-      "operations": 616,
-      "reconciledAccounts": 437,
+      "operations": 623,
+      "reconciledAccounts": 443,
       "reconciliationMode": "current delegate and balance snapshot",
       "balanceLevel": null,
       "complete": true
     },
     "builder": {
       "source": "TzKT originations + post-deploy transactions",
-      "originations": 732,
-      "originatedContracts": 309,
-      "postDeployCalls": 4106,
+      "originations": 737,
+      "originatedContracts": 310,
+      "postDeployCalls": 4329,
       "complete": true
     }
   },
@@ -338,7 +338,7 @@
       "reason": null,
       "coverageState": "exhaustive",
       "coverage": "Requires an exhaustive TzKT operation scan; no winner is published when the bounded source cannot be exhausted.",
-      "eligibleCount": 8260,
+      "eligibleCount": 8297,
       "publishedCount": 500,
       "completePublishedRanking": false
     },
@@ -349,7 +349,7 @@
       "reason": null,
       "coverageState": "exhaustive-within-objkt-index",
       "coverage": "OBJKT-indexed listing sales only. Private transfers and sales outside the OBJKT index are not counted.",
-      "eligibleCount": 1216,
+      "eligibleCount": 1224,
       "publishedCount": 500,
       "completePublishedRanking": false
     },
@@ -360,7 +360,7 @@
       "reason": null,
       "coverageState": "exhaustive-within-objkt-index",
       "coverage": "Collaborative-token volume is divided equally across unflagged creators so a single sale is not multiplied.",
-      "eligibleCount": 2987,
+      "eligibleCount": 3017,
       "publishedCount": 500,
       "completePublishedRanking": false
     },
@@ -371,7 +371,7 @@
       "reason": null,
       "coverageState": "exhaustive-within-objkt-index",
       "coverage": "OBJKT-indexed, non-reverted mint events for tokens first created during the season, joined to positive-price primary OBJKT listing sales. Remints of older tokens are excluded.",
-      "eligibleCount": 1627,
+      "eligibleCount": 1634,
       "publishedCount": 500,
       "completePublishedRanking": false
     },
@@ -382,8 +382,8 @@
       "reason": null,
       "coverageState": "curated-taxonomy",
       "coverage": "Curated TzKT-alias taxonomy. Unknown, unlabeled, or newly deployed app contracts are outside coverage until the next season taxonomy is frozen.",
-      "eligibleCount": 426,
-      "publishedCount": 426,
+      "eligibleCount": 429,
+      "publishedCount": 429,
       "completePublishedRanking": true
     },
     "gaming": {
@@ -415,8 +415,8 @@
       "reason": null,
       "coverageState": "exhaustive",
       "coverage": "Applied TzKT staking operations. This trajectory lane is separate from the live absolute-stake Crown Hall.",
-      "eligibleCount": 207,
-      "publishedCount": 207,
+      "eligibleCount": 208,
+      "publishedCount": 208,
       "completePublishedRanking": true
     },
     "delegation": {
@@ -457,8 +457,8 @@
       "reason": null,
       "coverageState": "exhaustive-season-originations",
       "coverage": "Conservative TzKT scope: top-level direct originations only. Factory/internal originations and deployments without independent use do not qualify.",
-      "eligibleCount": 18,
-      "publishedCount": 18,
+      "eligibleCount": 19,
+      "publishedCount": 19,
       "completePublishedRanking": true
     },
     "unicorn": {
@@ -588,12 +588,12 @@
     {
       "address": "tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
       "alias": "Stampfigang",
-      "lastActivity": "2026-12-23T23:00:55.000Z",
-      "volume": 12286464424,
-      "purchases": 1885,
-      "score": 753,
-      "artistCount": 753,
-      "tokenCount": 1882,
+      "lastActivity": "2026-12-24T03:36:37.000Z",
+      "volume": 12807599424,
+      "purchases": 1943,
+      "score": 769,
+      "artistCount": 769,
+      "tokenCount": 1940,
       "activeWeeks": [
         1,
         2,
@@ -609,22 +609,22 @@
           "metric": "artistCount",
           "label": "distinct artists collected",
           "unit": "artists",
-          "value": 753
+          "value": 769
         },
         {
           "metric": "volume",
           "label": "OBJKT buy volume",
           "unit": "mutez",
-          "value": 12286464424
+          "value": 12807599424
         },
         {
           "metric": "purchases",
           "label": "purchases",
           "unit": "sales",
-          "value": 1885
+          "value": 1943
         }
       ],
-      "scoreLabel": "753 artists · 12,286 ꜩ",
+      "scoreLabel": "769 artists · 12,808 ꜩ",
       "sourceUrl": "https://objkt.com/profile/tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
       "method": "Most distinct unflagged artists collected through OBJKT listing sales during the protocol season; buy volume and purchase count break ties.",
       "windowKind": "protocol-season",
@@ -640,9 +640,9 @@
     {
       "address": "tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
       "alias": "Stampfigang",
-      "lastActivity": "2026-12-23T21:59:28.000Z",
-      "volume": 596190000,
-      "sales": 244,
+      "lastActivity": "2026-12-24T02:37:28.000Z",
+      "volume": 597690000,
+      "sales": 245,
       "score": 77,
       "collectorCount": 77,
       "tokenCount": 60,
@@ -667,16 +667,16 @@
           "metric": "volume",
           "label": "attributed OBJKT sales volume",
           "unit": "mutez",
-          "value": 596190000
+          "value": 597690000
         },
         {
           "metric": "sales",
           "label": "sales",
           "unit": "sales",
-          "value": 244
+          "value": 245
         }
       ],
-      "scoreLabel": "77 collectors · 596 ꜩ",
+      "scoreLabel": "77 collectors · 598 ꜩ",
       "sourceUrl": "https://objkt.com/profile/tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
       "method": "Most distinct unflagged, non-self collectors of an artist's work in OBJKT listing sales during the protocol season; attributed volume and sales break ties.",
       "windowKind": "protocol-season",
@@ -692,13 +692,13 @@
     {
       "address": "tz2QrdpoDnE9epLMfGCsDGYH8rfNJ7zyxpjy",
       "alias": "nuv1914",
-      "lastActivity": "2026-12-23T16:55:55.000Z",
-      "editions": 111,
+      "lastActivity": "2026-12-24T03:11:07.000Z",
+      "editions": 114,
       "editionsSold": 63,
       "score": 63,
       "successfulDrops": 63,
-      "tokens": 91,
-      "mintOperations": 91,
+      "tokens": 94,
+      "mintOperations": 94,
       "independentCollectors": 26,
       "activeWeeks": [
         1,
@@ -721,7 +721,7 @@
           "metric": "tokens",
           "label": "distinct tokens minted",
           "unit": "mints",
-          "value": 91
+          "value": 94
         },
         {
           "metric": "independentCollectors",
@@ -736,7 +736,7 @@
           "value": 63
         }
       ],
-      "scoreLabel": "63 successful drops · 91 mints",
+      "scoreLabel": "63 successful drops · 94 mints",
       "sourceUrl": "https://objkt.com/profile/tz2QrdpoDnE9epLMfGCsDGYH8rfNJ7zyxpjy",
       "method": "Most season-minted tokens with a positive-price primary creator sale to an independent collector, then distinct mints, collectors, and primary-sale editions.",
       "windowKind": "protocol-season",
@@ -752,7 +752,7 @@
     {
       "address": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
       "alias": "Johnny Sins",
-      "lastActivity": "2026-12-23T23:00:25.000Z",
+      "lastActivity": "2026-12-24T05:56:07.000Z",
       "score": 7,
       "appCount": 7,
       "apps": [
@@ -765,7 +765,7 @@
         "youves"
       ],
       "contractCount": 142,
-      "calls": 10587,
+      "calls": 10678,
       "activeWeeks": [
         1,
         2,
@@ -787,7 +787,7 @@
           "metric": "calls",
           "label": "successful calls",
           "unit": "calls",
-          "value": 10587
+          "value": 10678
         },
         {
           "metric": "contractCount",
@@ -796,7 +796,7 @@
           "value": 142
         }
       ],
-      "scoreLabel": "7 apps · 10,587 calls",
+      "scoreLabel": "7 apps · 10,678 calls",
       "sourceUrl": "https://tzkt.io/tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
       "method": "Most distinct recognized DeFi apps used during the protocol season, then successful top-level wallet calls and recognized contracts.",
       "windowKind": "protocol-season",
@@ -975,10 +975,10 @@
     {
       "address": "tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
       "alias": "Everstake",
-      "lastActivity": "2026-12-23T12:59:01.000Z",
-      "retainedBalance": 49021122621,
-      "score": 40,
-      "retainedAssignments": 40,
+      "lastActivity": "2026-12-24T02:46:46.000Z",
+      "retainedBalance": 50990300555,
+      "score": 41,
+      "retainedAssignments": 41,
       "activeWeeks": [
         1,
         2,
@@ -994,16 +994,16 @@
           "metric": "retainedAssignments",
           "label": "in-season assignments retained",
           "unit": "assignments",
-          "value": 40
+          "value": 41
         },
         {
           "metric": "retainedBalance",
           "label": "retained account balance",
           "unit": "mutez",
-          "value": 49021122621
+          "value": 50990300555
         }
       ],
-      "scoreLabel": "40 retained assignments",
+      "scoreLabel": "41 retained assignments",
       "sourceUrl": "https://tzkt.io/tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
       "method": "Most non-self wallets whose latest in-season assignment changed baker and still points to that baker with positive account balance, then retained balance.",
       "windowKind": "protocol-season",
@@ -1161,15 +1161,15 @@
         },
         {
           "category": "delegation",
-          "rank": 32
+          "rank": 33
         },
         {
           "category": "liquidity",
           "rank": 5
         }
       ],
-      "points": 4.99,
-      "lastActivity": "2026-12-23T23:00:25.000Z",
+      "points": 4.98,
+      "lastActivity": "2026-12-24T05:56:07.000Z",
       "breadth": 6,
       "score": 6,
       "activeWeeks": [
@@ -1193,7 +1193,7 @@
           "metric": "points",
           "label": "normalized rank points",
           "unit": "points",
-          "value": 4.99
+          "value": 4.98
         }
       ],
       "scoreLabel": "6 qualifying lanes",
@@ -1534,16 +1534,16 @@
       {
         "address": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
         "alias": "Johnny Sins",
-        "transactions": 44837,
-        "activeDays": 21,
+        "transactions": 45203,
+        "activeDays": 22,
         "activeWeeks": [
           1,
           2,
           3,
           4
         ],
-        "lastActivity": "2026-12-23T23:00:25.000Z",
-        "score": 44837,
+        "lastActivity": "2026-12-24T05:56:07.000Z",
+        "score": 45203,
         "category": "transaction",
         "title": "Transaction Maxi",
         "status": "ready",
@@ -1553,16 +1553,16 @@
             "metric": "transactions",
             "label": "successful transactions",
             "unit": "transactions",
-            "value": 44837
+            "value": 45203
           },
           {
             "metric": "activeDays",
             "label": "active days",
             "unit": "days",
-            "value": 21
+            "value": 22
           }
         ],
-        "scoreLabel": "44,837 season transactions",
+        "scoreLabel": "45,203 season transactions",
         "sourceUrl": "https://tzkt.io/tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
         "method": "Most successful top-level transactions sent during the protocol season, then distinct active days.",
         "windowKind": "protocol-season",
@@ -1577,7 +1577,7 @@
               "metric": "transactions",
               "label": "successful transactions",
               "unit": "transactions",
-              "amount": 2054,
+              "amount": 1688,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -1585,13 +1585,13 @@
                 "metric": "transactions",
                 "label": "successful transactions",
                 "unit": "transactions",
-                "amount": 2053
+                "amount": 1687
               },
               {
                 "metric": "activeDays",
                 "label": "active days",
                 "unit": "days",
-                "amount": 3
+                "amount": 2
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -1604,7 +1604,7 @@
               "metric": "transactions",
               "label": "successful transactions",
               "unit": "transactions",
-              "amount": 1296434,
+              "amount": 1296068,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -1612,13 +1612,13 @@
                 "metric": "transactions",
                 "label": "successful transactions",
                 "unit": "transactions",
-                "amount": 1296433
+                "amount": 1296067
               },
               {
                 "metric": "activeDays",
                 "label": "active days",
                 "unit": "days",
-                "amount": 3
+                "amount": 2
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -1671,7 +1671,7 @@
               "metric": "transactions",
               "label": "successful transactions",
               "unit": "transactions",
-              "amount": 7874,
+              "amount": 8240,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -1679,7 +1679,13 @@
                 "metric": "transactions",
                 "label": "successful transactions",
                 "unit": "transactions",
-                "amount": 7873
+                "amount": 8239
+              },
+              {
+                "metric": "activeDays",
+                "label": "active days",
+                "unit": "days",
+                "amount": 1
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -1804,16 +1810,16 @@
       {
         "address": "tz1NvZJ8jT3tJo1ouSFoNtSxaW3mcLXV96Zo",
         "alias": null,
-        "transactions": 30980,
-        "activeDays": 23,
+        "transactions": 31397,
+        "activeDays": 24,
         "activeWeeks": [
           1,
           2,
           3,
           4
         ],
-        "lastActivity": "2026-12-23T23:00:37.000Z",
-        "score": 30980,
+        "lastActivity": "2026-12-24T06:09:37.000Z",
+        "score": 31397,
         "category": "transaction",
         "title": "Transaction Maxi",
         "status": "ready",
@@ -1823,16 +1829,16 @@
             "metric": "transactions",
             "label": "successful transactions",
             "unit": "transactions",
-            "value": 30980
+            "value": 31397
           },
           {
             "metric": "activeDays",
             "label": "active days",
             "unit": "days",
-            "value": 23
+            "value": 24
           }
         ],
-        "scoreLabel": "30,980 season transactions",
+        "scoreLabel": "31,397 season transactions",
         "sourceUrl": "https://tzkt.io/tz1NvZJ8jT3tJo1ouSFoNtSxaW3mcLXV96Zo",
         "method": "Most successful top-level transactions sent during the protocol season, then distinct active days.",
         "windowKind": "protocol-season",
@@ -1847,7 +1853,7 @@
               "metric": "transactions",
               "label": "successful transactions",
               "unit": "transactions",
-              "amount": 4480,
+              "amount": 4063,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -1855,13 +1861,7 @@
                 "metric": "transactions",
                 "label": "successful transactions",
                 "unit": "transactions",
-                "amount": 4479
-              },
-              {
-                "metric": "activeDays",
-                "label": "active days",
-                "unit": "days",
-                "amount": 1
+                "amount": 4062
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -1874,7 +1874,7 @@
               "metric": "transactions",
               "label": "successful transactions",
               "unit": "transactions",
-              "amount": 1310291,
+              "amount": 1309874,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -1882,13 +1882,7 @@
                 "metric": "transactions",
                 "label": "successful transactions",
                 "unit": "transactions",
-                "amount": 1310290
-              },
-              {
-                "metric": "activeDays",
-                "label": "active days",
-                "unit": "days",
-                "amount": 1
+                "amount": 1309873
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -1941,7 +1935,7 @@
               "metric": "transactions",
               "label": "successful transactions",
               "unit": "transactions",
-              "amount": 10422,
+              "amount": 10839,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -1949,13 +1943,13 @@
                 "metric": "transactions",
                 "label": "successful transactions",
                 "unit": "transactions",
-                "amount": 10421
+                "amount": 10838
               },
               {
                 "metric": "activeDays",
                 "label": "active days",
                 "unit": "days",
-                "amount": 2
+                "amount": 3
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -1992,16 +1986,16 @@
       {
         "address": "tz3W7k9v3uniY1f2HQRKxymJybNvH3FgvZ5N",
         "alias": null,
-        "transactions": 17231,
-        "activeDays": 22,
+        "transactions": 17468,
+        "activeDays": 23,
         "activeWeeks": [
           1,
           2,
           3,
           4
         ],
-        "lastActivity": "2026-12-23T22:48:07.000Z",
-        "score": 17231,
+        "lastActivity": "2026-12-24T06:07:49.000Z",
+        "score": 17468,
         "category": "transaction",
         "title": "Transaction Maxi",
         "status": "ready",
@@ -2011,16 +2005,16 @@
             "metric": "transactions",
             "label": "successful transactions",
             "unit": "transactions",
-            "value": 17231
+            "value": 17468
           },
           {
             "metric": "activeDays",
             "label": "active days",
             "unit": "days",
-            "value": 22
+            "value": 23
           }
         ],
-        "scoreLabel": "17,231 season transactions",
+        "scoreLabel": "17,468 season transactions",
         "sourceUrl": "https://tzkt.io/tz3W7k9v3uniY1f2HQRKxymJybNvH3FgvZ5N",
         "method": "Most successful top-level transactions sent during the protocol season, then distinct active days.",
         "windowKind": "protocol-season",
@@ -2035,7 +2029,7 @@
               "metric": "transactions",
               "label": "successful transactions",
               "unit": "transactions",
-              "amount": 3329,
+              "amount": 3092,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2043,13 +2037,7 @@
                 "metric": "transactions",
                 "label": "successful transactions",
                 "unit": "transactions",
-                "amount": 3328
-              },
-              {
-                "metric": "activeDays",
-                "label": "active days",
-                "unit": "days",
-                "amount": 1
+                "amount": 3091
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2062,7 +2050,7 @@
               "metric": "transactions",
               "label": "successful transactions",
               "unit": "transactions",
-              "amount": 1324040,
+              "amount": 1323803,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2070,13 +2058,13 @@
                 "metric": "transactions",
                 "label": "successful transactions",
                 "unit": "transactions",
-                "amount": 1324039
+                "amount": 1323802
               },
               {
                 "metric": "activeDays",
                 "label": "active days",
                 "unit": "days",
-                "amount": 2
+                "amount": 1
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2088,12 +2076,12 @@
       {
         "address": "tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
         "alias": "Stampfigang",
-        "lastActivity": "2026-12-23T23:00:55.000Z",
-        "volume": 12286464424,
-        "purchases": 1885,
-        "score": 753,
-        "artistCount": 753,
-        "tokenCount": 1882,
+        "lastActivity": "2026-12-24T03:36:37.000Z",
+        "volume": 12807599424,
+        "purchases": 1943,
+        "score": 769,
+        "artistCount": 769,
+        "tokenCount": 1940,
         "activeWeeks": [
           1,
           2,
@@ -2109,22 +2097,22 @@
             "metric": "artistCount",
             "label": "distinct artists collected",
             "unit": "artists",
-            "value": 753
+            "value": 769
           },
           {
             "metric": "volume",
             "label": "OBJKT buy volume",
             "unit": "mutez",
-            "value": 12286464424
+            "value": 12807599424
           },
           {
             "metric": "purchases",
             "label": "purchases",
             "unit": "sales",
-            "value": 1885
+            "value": 1943
           }
         ],
-        "scoreLabel": "753 artists · 12,286 ꜩ",
+        "scoreLabel": "769 artists · 12,808 ꜩ",
         "sourceUrl": "https://objkt.com/profile/tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
         "method": "Most distinct unflagged artists collected through OBJKT listing sales during the protocol season; buy volume and purchase count break ties.",
         "windowKind": "protocol-season",
@@ -2191,7 +2179,7 @@
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 555,
+              "amount": 571,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2199,13 +2187,13 @@
                 "metric": "artistCount",
                 "label": "distinct artists collected",
                 "unit": "artists",
-                "amount": 554
+                "amount": 570
               },
               {
                 "metric": "volume",
                 "label": "OBJKT buy volume",
                 "unit": "mutez",
-                "amount": 7803132296
+                "amount": 8324267296
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2218,7 +2206,7 @@
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 555,
+              "amount": 571,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2226,13 +2214,13 @@
                 "metric": "artistCount",
                 "label": "distinct artists collected",
                 "unit": "artists",
-                "amount": 554
+                "amount": 570
               },
               {
                 "metric": "volume",
                 "label": "OBJKT buy volume",
                 "unit": "mutez",
-                "amount": 7803132296
+                "amount": 8324267296
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2313,7 +2301,7 @@
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 597,
+              "amount": 613,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2321,13 +2309,13 @@
                 "metric": "artistCount",
                 "label": "distinct artists collected",
                 "unit": "artists",
-                "amount": 596
+                "amount": 612
               },
               {
                 "metric": "volume",
                 "label": "OBJKT buy volume",
                 "unit": "mutez",
-                "amount": 7794187525
+                "amount": 8315322525
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2415,7 +2403,7 @@
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 599,
+              "amount": 615,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2423,13 +2411,13 @@
                 "metric": "artistCount",
                 "label": "distinct artists collected",
                 "unit": "artists",
-                "amount": 598
+                "amount": 614
               },
               {
                 "metric": "volume",
                 "label": "OBJKT buy volume",
                 "unit": "mutez",
-                "amount": 10729264425
+                "amount": 11250399425
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2511,7 +2499,7 @@
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 622,
+              "amount": 638,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2519,13 +2507,109 @@
                 "metric": "artistCount",
                 "label": "distinct artists collected",
                 "unit": "artists",
-                "amount": 621
+                "amount": 637
               },
               {
                 "metric": "volume",
                 "label": "OBJKT buy volume",
                 "unit": "mutez",
-                "amount": 10329024425
+                "amount": 10850159425
+              }
+            ],
+            "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
+          }
+        }
+      },
+      {
+        "address": "tz1fhtTpbgeucfU9NKzmPyqewQrjfNP8193M",
+        "alias": "ArtMonochrome \"Colors\"",
+        "lastActivity": "2026-12-23T23:34:34.000Z",
+        "volume": 6060969999,
+        "purchases": 160,
+        "score": 118,
+        "artistCount": 118,
+        "tokenCount": 160,
+        "activeWeeks": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "category": "collector",
+        "title": "Collector Maxi",
+        "status": "ready",
+        "rank": 6,
+        "scoreVector": [
+          {
+            "metric": "artistCount",
+            "label": "distinct artists collected",
+            "unit": "artists",
+            "value": 118
+          },
+          {
+            "metric": "volume",
+            "label": "OBJKT buy volume",
+            "unit": "mutez",
+            "value": 6060969999
+          },
+          {
+            "metric": "purchases",
+            "label": "purchases",
+            "unit": "sales",
+            "value": 160
+          }
+        ],
+        "scoreLabel": "118 artists · 6,061 ꜩ",
+        "sourceUrl": "https://objkt.com/profile/tz1fhtTpbgeucfU9NKzmPyqewQrjfNP8193M",
+        "method": "Most distinct unflagged artists collected through OBJKT listing sales during the protocol season; buy volume and purchase count break ties.",
+        "windowKind": "protocol-season",
+        "previousRank": 7,
+        "delta": 1,
+        "deltaComparable": true,
+        "passGap": {
+          "next": {
+            "targetRank": 5,
+            "targetAddress": "tz1a8PYGc2Z4tQCJHCYr7tWxMwnAAiifGkxr",
+            "guaranteedPrimary": {
+              "metric": "artistCount",
+              "label": "distinct artists collected",
+              "unit": "artists",
+              "amount": 15,
+              "kind": "strictly-exceed-primary"
+            },
+            "conservativeVectorPath": [
+              {
+                "metric": "artistCount",
+                "label": "distinct artists collected",
+                "unit": "artists",
+                "amount": 14
+              }
+            ],
+            "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
+          },
+          "topTen": null,
+          "leader": {
+            "targetRank": 1,
+            "targetAddress": "tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
+            "guaranteedPrimary": {
+              "metric": "artistCount",
+              "label": "distinct artists collected",
+              "unit": "artists",
+              "amount": 652,
+              "kind": "strictly-exceed-primary"
+            },
+            "conservativeVectorPath": [
+              {
+                "metric": "artistCount",
+                "label": "distinct artists collected",
+                "unit": "artists",
+                "amount": 651
+              },
+              {
+                "metric": "volume",
+                "label": "OBJKT buy volume",
+                "unit": "mutez",
+                "amount": 6746629426
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2547,7 +2631,7 @@
         "category": "collector",
         "title": "Collector Maxi",
         "status": "ready",
-        "rank": 6,
+        "rank": 7,
         "scoreVector": [
           {
             "metric": "artistCount",
@@ -2573,114 +2657,12 @@
         "method": "Most distinct unflagged artists collected through OBJKT listing sales during the protocol season; buy volume and purchase count break ties.",
         "windowKind": "protocol-season",
         "previousRank": 6,
-        "delta": 0,
-        "deltaComparable": true,
-        "passGap": {
-          "next": {
-            "targetRank": 5,
-            "targetAddress": "tz1a8PYGc2Z4tQCJHCYr7tWxMwnAAiifGkxr",
-            "guaranteedPrimary": {
-              "metric": "artistCount",
-              "label": "distinct artists collected",
-              "unit": "artists",
-              "amount": 16,
-              "kind": "strictly-exceed-primary"
-            },
-            "conservativeVectorPath": [
-              {
-                "metric": "artistCount",
-                "label": "distinct artists collected",
-                "unit": "artists",
-                "amount": 15
-              },
-              {
-                "metric": "volume",
-                "label": "OBJKT buy volume",
-                "unit": "mutez",
-                "amount": 963308796
-              }
-            ],
-            "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
-          },
-          "topTen": null,
-          "leader": {
-            "targetRank": 1,
-            "targetAddress": "tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
-            "guaranteedPrimary": {
-              "metric": "artistCount",
-              "label": "distinct artists collected",
-              "unit": "artists",
-              "amount": 637,
-              "kind": "strictly-exceed-primary"
-            },
-            "conservativeVectorPath": [
-              {
-                "metric": "artistCount",
-                "label": "distinct artists collected",
-                "unit": "artists",
-                "amount": 636
-              },
-              {
-                "metric": "volume",
-                "label": "OBJKT buy volume",
-                "unit": "mutez",
-                "amount": 11292333220
-              }
-            ],
-            "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
-          }
-        }
-      },
-      {
-        "address": "tz1fhtTpbgeucfU9NKzmPyqewQrjfNP8193M",
-        "alias": "ArtMonochrome \"Colors\"",
-        "lastActivity": "2026-12-23T19:11:22.000Z",
-        "volume": 5818969999,
-        "purchases": 158,
-        "score": 116,
-        "artistCount": 116,
-        "tokenCount": 158,
-        "activeWeeks": [
-          1,
-          2,
-          3,
-          4
-        ],
-        "category": "collector",
-        "title": "Collector Maxi",
-        "status": "ready",
-        "rank": 7,
-        "scoreVector": [
-          {
-            "metric": "artistCount",
-            "label": "distinct artists collected",
-            "unit": "artists",
-            "value": 116
-          },
-          {
-            "metric": "volume",
-            "label": "OBJKT buy volume",
-            "unit": "mutez",
-            "value": 5818969999
-          },
-          {
-            "metric": "purchases",
-            "label": "purchases",
-            "unit": "sales",
-            "value": 158
-          }
-        ],
-        "scoreLabel": "116 artists · 5,819 ꜩ",
-        "sourceUrl": "https://objkt.com/profile/tz1fhtTpbgeucfU9NKzmPyqewQrjfNP8193M",
-        "method": "Most distinct unflagged artists collected through OBJKT listing sales during the protocol season; buy volume and purchase count break ties.",
-        "windowKind": "protocol-season",
-        "previousRank": 7,
-        "delta": 0,
+        "delta": -1,
         "deltaComparable": true,
         "passGap": {
           "next": {
             "targetRank": 6,
-            "targetAddress": "tz2XDF3MKMsGoH7sFBrHxVqYNHvoGjKocrCj",
+            "targetAddress": "tz1fhtTpbgeucfU9NKzmPyqewQrjfNP8193M",
             "guaranteedPrimary": {
               "metric": "artistCount",
               "label": "distinct artists collected",
@@ -2694,6 +2676,12 @@
                 "label": "distinct artists collected",
                 "unit": "artists",
                 "amount": 1
+              },
+              {
+                "metric": "volume",
+                "label": "OBJKT buy volume",
+                "unit": "mutez",
+                "amount": 5066838795
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2706,7 +2694,7 @@
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 638,
+              "amount": 653,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2714,13 +2702,13 @@
                 "metric": "artistCount",
                 "label": "distinct artists collected",
                 "unit": "artists",
-                "amount": 637
+                "amount": 652
               },
               {
                 "metric": "volume",
                 "label": "OBJKT buy volume",
                 "unit": "mutez",
-                "amount": 6467494426
+                "amount": 11813468220
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2776,12 +2764,12 @@
         "passGap": {
           "next": {
             "targetRank": 7,
-            "targetAddress": "tz1fhtTpbgeucfU9NKzmPyqewQrjfNP8193M",
+            "targetAddress": "tz2XDF3MKMsGoH7sFBrHxVqYNHvoGjKocrCj",
             "guaranteedPrimary": {
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 4,
+              "amount": 5,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2789,13 +2777,13 @@
                 "metric": "artistCount",
                 "label": "distinct artists collected",
                 "unit": "artists",
-                "amount": 3
+                "amount": 4
               },
               {
                 "metric": "volume",
                 "label": "OBJKT buy volume",
                 "unit": "mutez",
-                "amount": 5620056357
+                "amount": 795217563
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2808,7 +2796,7 @@
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 641,
+              "amount": 657,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2816,13 +2804,13 @@
                 "metric": "artistCount",
                 "label": "distinct artists collected",
                 "unit": "artists",
-                "amount": 640
+                "amount": 656
               },
               {
                 "metric": "volume",
                 "label": "OBJKT buy volume",
                 "unit": "mutez",
-                "amount": 12087550782
+                "amount": 12608685782
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2830,14 +2818,14 @@
         }
       },
       {
-        "address": "tz1WVqivavozC616zMhr1z26hasC41NzJeff",
-        "alias": "RiØVar",
-        "lastActivity": "2026-12-23T18:25:10.000Z",
-        "volume": 550582990,
-        "purchases": 187,
+        "address": "tz1XaKQ8MU5t778LYNcWgS53dKw76bVaPcuk",
+        "alias": "diarthouse.tez",
+        "lastActivity": "2026-12-24T01:13:22.000Z",
+        "volume": 2218330000,
+        "purchases": 119,
         "score": 93,
         "artistCount": 93,
-        "tokenCount": 133,
+        "tokenCount": 118,
         "activeWeeks": [
           1,
           2,
@@ -2859,21 +2847,21 @@
             "metric": "volume",
             "label": "OBJKT buy volume",
             "unit": "mutez",
-            "value": 550582990
+            "value": 2218330000
           },
           {
             "metric": "purchases",
             "label": "purchases",
             "unit": "sales",
-            "value": 187
+            "value": 119
           }
         ],
-        "scoreLabel": "93 artists · 551 ꜩ",
-        "sourceUrl": "https://objkt.com/profile/tz1WVqivavozC616zMhr1z26hasC41NzJeff",
+        "scoreLabel": "93 artists · 2,218 ꜩ",
+        "sourceUrl": "https://objkt.com/profile/tz1XaKQ8MU5t778LYNcWgS53dKw76bVaPcuk",
         "method": "Most distinct unflagged artists collected through OBJKT listing sales during the protocol season; buy volume and purchase count break ties.",
         "windowKind": "protocol-season",
-        "previousRank": 9,
-        "delta": 0,
+        "previousRank": 10,
+        "delta": 1,
         "deltaComparable": true,
         "passGap": {
           "next": {
@@ -2904,7 +2892,7 @@
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 661,
+              "amount": 677,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -2912,13 +2900,13 @@
                 "metric": "artistCount",
                 "label": "distinct artists collected",
                 "unit": "artists",
-                "amount": 660
+                "amount": 676
               },
               {
                 "metric": "volume",
                 "label": "OBJKT buy volume",
                 "unit": "mutez",
-                "amount": 11735881435
+                "amount": 10589269425
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -2926,14 +2914,14 @@
         }
       },
       {
-        "address": "tz1XaKQ8MU5t778LYNcWgS53dKw76bVaPcuk",
-        "alias": "diarthouse.tez",
-        "lastActivity": "2026-12-23T17:48:52.000Z",
-        "volume": 2173330000,
-        "purchases": 116,
-        "score": 91,
-        "artistCount": 91,
-        "tokenCount": 115,
+        "address": "tz1WVqivavozC616zMhr1z26hasC41NzJeff",
+        "alias": "RiØVar",
+        "lastActivity": "2026-12-23T18:25:10.000Z",
+        "volume": 550582990,
+        "purchases": 187,
+        "score": 93,
+        "artistCount": 93,
+        "tokenCount": 133,
         "activeWeeks": [
           1,
           2,
@@ -2949,45 +2937,45 @@
             "metric": "artistCount",
             "label": "distinct artists collected",
             "unit": "artists",
-            "value": 91
+            "value": 93
           },
           {
             "metric": "volume",
             "label": "OBJKT buy volume",
             "unit": "mutez",
-            "value": 2173330000
+            "value": 550582990
           },
           {
             "metric": "purchases",
             "label": "purchases",
             "unit": "sales",
-            "value": 116
+            "value": 187
           }
         ],
-        "scoreLabel": "91 artists · 2,173 ꜩ",
-        "sourceUrl": "https://objkt.com/profile/tz1XaKQ8MU5t778LYNcWgS53dKw76bVaPcuk",
+        "scoreLabel": "93 artists · 551 ꜩ",
+        "sourceUrl": "https://objkt.com/profile/tz1WVqivavozC616zMhr1z26hasC41NzJeff",
         "method": "Most distinct unflagged artists collected through OBJKT listing sales during the protocol season; buy volume and purchase count break ties.",
         "windowKind": "protocol-season",
-        "previousRank": 10,
-        "delta": 0,
+        "previousRank": 9,
+        "delta": -1,
         "deltaComparable": true,
         "passGap": {
           "next": {
             "targetRank": 9,
-            "targetAddress": "tz1WVqivavozC616zMhr1z26hasC41NzJeff",
+            "targetAddress": "tz1XaKQ8MU5t778LYNcWgS53dKw76bVaPcuk",
             "guaranteedPrimary": {
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 3,
+              "amount": 1,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
               {
-                "metric": "artistCount",
-                "label": "distinct artists collected",
-                "unit": "artists",
-                "amount": 2
+                "metric": "volume",
+                "label": "OBJKT buy volume",
+                "unit": "mutez",
+                "amount": 1667747011
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -3000,7 +2988,7 @@
               "metric": "artistCount",
               "label": "distinct artists collected",
               "unit": "artists",
-              "amount": 663,
+              "amount": 677,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -3008,13 +2996,13 @@
                 "metric": "artistCount",
                 "label": "distinct artists collected",
                 "unit": "artists",
-                "amount": 662
+                "amount": 676
               },
               {
                 "metric": "volume",
                 "label": "OBJKT buy volume",
                 "unit": "mutez",
-                "amount": 10113134425
+                "amount": 12257016435
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -3026,9 +3014,9 @@
       {
         "address": "tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
         "alias": "Stampfigang",
-        "lastActivity": "2026-12-23T21:59:28.000Z",
-        "volume": 596190000,
-        "sales": 244,
+        "lastActivity": "2026-12-24T02:37:28.000Z",
+        "volume": 597690000,
+        "sales": 245,
         "score": 77,
         "collectorCount": 77,
         "tokenCount": 60,
@@ -3053,16 +3041,16 @@
             "metric": "volume",
             "label": "attributed OBJKT sales volume",
             "unit": "mutez",
-            "value": 596190000
+            "value": 597690000
           },
           {
             "metric": "sales",
             "label": "sales",
             "unit": "sales",
-            "value": 244
+            "value": 245
           }
         ],
-        "scoreLabel": "77 collectors · 596 ꜩ",
+        "scoreLabel": "77 collectors · 598 ꜩ",
         "sourceUrl": "https://objkt.com/profile/tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
         "method": "Most distinct unflagged, non-self collectors of an artist's work in OBJKT listing sales during the protocol season; attributed volume and sales break ties.",
         "windowKind": "protocol-season",
@@ -3078,12 +3066,12 @@
       {
         "address": "tz1cKfERYdEfRi1MeRk4fSVzRorTkBWGFrVj",
         "alias": "sneketoshi.tez",
-        "lastActivity": "2026-12-23T21:48:31.000Z",
-        "volume": 515790000,
-        "sales": 80,
-        "score": 55,
-        "collectorCount": 55,
-        "tokenCount": 32,
+        "lastActivity": "2026-12-23T23:30:40.000Z",
+        "volume": 519780000,
+        "sales": 84,
+        "score": 56,
+        "collectorCount": 56,
+        "tokenCount": 35,
         "activeWeeks": [
           1,
           2,
@@ -3099,22 +3087,22 @@
             "metric": "collectorCount",
             "label": "distinct collectors",
             "unit": "collectors",
-            "value": 55
+            "value": 56
           },
           {
             "metric": "volume",
             "label": "attributed OBJKT sales volume",
             "unit": "mutez",
-            "value": 515790000
+            "value": 519780000
           },
           {
             "metric": "sales",
             "label": "sales",
             "unit": "sales",
-            "value": 80
+            "value": 84
           }
         ],
-        "scoreLabel": "55 collectors · 516 ꜩ",
+        "scoreLabel": "56 collectors · 520 ꜩ",
         "sourceUrl": "https://objkt.com/profile/tz1cKfERYdEfRi1MeRk4fSVzRorTkBWGFrVj",
         "method": "Most distinct unflagged, non-self collectors of an artist's work in OBJKT listing sales during the protocol season; attributed volume and sales break ties.",
         "windowKind": "protocol-season",
@@ -3129,7 +3117,7 @@
               "metric": "collectorCount",
               "label": "distinct collectors",
               "unit": "collectors",
-              "amount": 23,
+              "amount": 22,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -3137,13 +3125,13 @@
                 "metric": "collectorCount",
                 "label": "distinct collectors",
                 "unit": "collectors",
-                "amount": 22
+                "amount": 21
               },
               {
                 "metric": "volume",
                 "label": "attributed OBJKT sales volume",
                 "unit": "mutez",
-                "amount": 80400001
+                "amount": 77910001
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -3156,7 +3144,7 @@
               "metric": "collectorCount",
               "label": "distinct collectors",
               "unit": "collectors",
-              "amount": 23,
+              "amount": 22,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -3164,13 +3152,13 @@
                 "metric": "collectorCount",
                 "label": "distinct collectors",
                 "unit": "collectors",
-                "amount": 22
+                "amount": 21
               },
               {
                 "metric": "volume",
                 "label": "attributed OBJKT sales volume",
                 "unit": "mutez",
-                "amount": 80400001
+                "amount": 77910001
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -3231,7 +3219,7 @@
               "metric": "collectorCount",
               "label": "distinct collectors",
               "unit": "collectors",
-              "amount": 8,
+              "amount": 9,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -3239,7 +3227,7 @@
                 "metric": "collectorCount",
                 "label": "distinct collectors",
                 "unit": "collectors",
-                "amount": 7
+                "amount": 8
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -3548,7 +3536,7 @@
                 "metric": "volume",
                 "label": "attributed OBJKT sales volume",
                 "unit": "mutez",
-                "amount": 35690001
+                "amount": 37190001
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -3824,7 +3812,7 @@
                 "metric": "volume",
                 "label": "attributed OBJKT sales volume",
                 "unit": "mutez",
-                "amount": 539690001
+                "amount": 541190001
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -3920,7 +3908,7 @@
                 "metric": "volume",
                 "label": "attributed OBJKT sales volume",
                 "unit": "mutez",
-                "amount": 208090001
+                "amount": 209590001
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -3932,13 +3920,13 @@
       {
         "address": "tz2QrdpoDnE9epLMfGCsDGYH8rfNJ7zyxpjy",
         "alias": "nuv1914",
-        "lastActivity": "2026-12-23T16:55:55.000Z",
-        "editions": 111,
+        "lastActivity": "2026-12-24T03:11:07.000Z",
+        "editions": 114,
         "editionsSold": 63,
         "score": 63,
         "successfulDrops": 63,
-        "tokens": 91,
-        "mintOperations": 91,
+        "tokens": 94,
+        "mintOperations": 94,
         "independentCollectors": 26,
         "activeWeeks": [
           1,
@@ -3961,7 +3949,7 @@
             "metric": "tokens",
             "label": "distinct tokens minted",
             "unit": "mints",
-            "value": 91
+            "value": 94
           },
           {
             "metric": "independentCollectors",
@@ -3976,7 +3964,7 @@
             "value": 63
           }
         ],
-        "scoreLabel": "63 successful drops · 91 mints",
+        "scoreLabel": "63 successful drops · 94 mints",
         "sourceUrl": "https://objkt.com/profile/tz2QrdpoDnE9epLMfGCsDGYH8rfNJ7zyxpjy",
         "method": "Most season-minted tokens with a positive-price primary creator sale to an independent collector, then distinct mints, collectors, and primary-sale editions.",
         "windowKind": "protocol-season",
@@ -3992,14 +3980,14 @@
       {
         "address": "tz1LNDLoU3Juoc6sWeKbHRsoCNtP1GTJXvRQ",
         "alias": "leftsilverhand.tez",
-        "lastActivity": "2026-12-23T21:19:07.000Z",
-        "editions": 23399,
-        "editionsSold": 166,
+        "lastActivity": "2026-12-24T02:59:49.000Z",
+        "editions": 23406,
+        "editionsSold": 201,
         "score": 58,
         "successfulDrops": 58,
-        "tokens": 73,
-        "mintOperations": 73,
-        "independentCollectors": 16,
+        "tokens": 80,
+        "mintOperations": 80,
+        "independentCollectors": 18,
         "activeWeeks": [
           1,
           2,
@@ -4021,22 +4009,22 @@
             "metric": "tokens",
             "label": "distinct tokens minted",
             "unit": "mints",
-            "value": 73
+            "value": 80
           },
           {
             "metric": "independentCollectors",
             "label": "independent collectors",
             "unit": "collectors",
-            "value": 16
+            "value": 18
           },
           {
             "metric": "editionsSold",
             "label": "editions sold",
             "unit": "editions",
-            "value": 166
+            "value": 201
           }
         ],
-        "scoreLabel": "58 successful drops · 73 mints",
+        "scoreLabel": "58 successful drops · 80 mints",
         "sourceUrl": "https://objkt.com/profile/tz1LNDLoU3Juoc6sWeKbHRsoCNtP1GTJXvRQ",
         "method": "Most season-minted tokens with a positive-price primary creator sale to an independent collector, then distinct mints, collectors, and primary-sale editions.",
         "windowKind": "protocol-season",
@@ -4065,7 +4053,7 @@
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 19
+                "amount": 15
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4092,7 +4080,7 @@
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 19
+                "amount": 15
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4196,7 +4184,7 @@
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 8
+                "amount": 11
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4206,14 +4194,14 @@
       {
         "address": "tz1VYSNowYNPMGfyJpXHZz4xxq5c2Ru1mEeC",
         "alias": "NFT Retail 🏠︎",
-        "lastActivity": "2026-12-23T20:56:01.000Z",
+        "lastActivity": "2026-12-24T01:40:40.000Z",
         "editions": 140,
-        "editionsSold": 38,
-        "score": 33,
-        "successfulDrops": 33,
+        "editionsSold": 39,
+        "score": 34,
+        "successfulDrops": 34,
         "tokens": 70,
         "mintOperations": 70,
-        "independentCollectors": 9,
+        "independentCollectors": 10,
         "activeWeeks": [
           2,
           3,
@@ -4228,7 +4216,7 @@
             "metric": "successfulDrops",
             "label": "successful new drops",
             "unit": "drops",
-            "value": 33
+            "value": 34
           },
           {
             "metric": "tokens",
@@ -4240,16 +4228,16 @@
             "metric": "independentCollectors",
             "label": "independent collectors",
             "unit": "collectors",
-            "value": 9
+            "value": 10
           },
           {
             "metric": "editionsSold",
             "label": "editions sold",
             "unit": "editions",
-            "value": 38
+            "value": 39
           }
         ],
-        "scoreLabel": "33 successful drops · 70 mints",
+        "scoreLabel": "34 successful drops · 70 mints",
         "sourceUrl": "https://objkt.com/profile/tz1VYSNowYNPMGfyJpXHZz4xxq5c2Ru1mEeC",
         "method": "Most season-minted tokens with a positive-price primary creator sale to an independent collector, then distinct mints, collectors, and primary-sale editions.",
         "windowKind": "protocol-season",
@@ -4264,7 +4252,7 @@
               "metric": "successfulDrops",
               "label": "successful new drops",
               "unit": "drops",
-              "amount": 23,
+              "amount": 22,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -4272,7 +4260,7 @@
                 "metric": "successfulDrops",
                 "label": "successful new drops",
                 "unit": "drops",
-                "amount": 22
+                "amount": 21
               },
               {
                 "metric": "tokens",
@@ -4291,7 +4279,7 @@
               "metric": "successfulDrops",
               "label": "successful new drops",
               "unit": "drops",
-              "amount": 31,
+              "amount": 30,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -4299,13 +4287,13 @@
                 "metric": "successfulDrops",
                 "label": "successful new drops",
                 "unit": "drops",
-                "amount": 30
+                "amount": 29
               },
               {
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 22
+                "amount": 25
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4374,7 +4362,7 @@
               "metric": "successfulDrops",
               "label": "successful new drops",
               "unit": "drops",
-              "amount": 2,
+              "amount": 3,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -4382,7 +4370,7 @@
                 "metric": "successfulDrops",
                 "label": "successful new drops",
                 "unit": "drops",
-                "amount": 1
+                "amount": 2
               },
               {
                 "metric": "tokens",
@@ -4415,7 +4403,7 @@
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 59
+                "amount": 62
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4519,7 +4507,7 @@
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 13
+                "amount": 16
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4529,13 +4517,13 @@
       {
         "address": "tz1T36iQjF2kTkF1KvPYZKuq51u3UzLVB8nY",
         "alias": "Alice Monroe nft",
-        "lastActivity": "2026-12-23T14:35:58.000Z",
-        "editions": 61,
+        "lastActivity": "2026-12-23T23:12:40.000Z",
+        "editions": 62,
         "editionsSold": 29,
         "score": 29,
         "successfulDrops": 29,
-        "tokens": 63,
-        "mintOperations": 63,
+        "tokens": 64,
+        "mintOperations": 64,
         "independentCollectors": 9,
         "activeWeeks": [
           1,
@@ -4558,7 +4546,7 @@
             "metric": "tokens",
             "label": "distinct tokens minted",
             "unit": "mints",
-            "value": 63
+            "value": 64
           },
           {
             "metric": "independentCollectors",
@@ -4573,7 +4561,7 @@
             "value": 29
           }
         ],
-        "scoreLabel": "29 successful drops · 63 mints",
+        "scoreLabel": "29 successful drops · 64 mints",
         "sourceUrl": "https://objkt.com/profile/tz1T36iQjF2kTkF1KvPYZKuq51u3UzLVB8nY",
         "method": "Most season-minted tokens with a positive-price primary creator sale to an independent collector, then distinct mints, collectors, and primary-sale editions.",
         "windowKind": "protocol-season",
@@ -4596,7 +4584,7 @@
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 17
+                "amount": 16
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4623,7 +4611,7 @@
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 29
+                "amount": 31
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4633,13 +4621,13 @@
       {
         "address": "tz1cGFNhLmcoMyfwySaMQmoqP9TZh8RHbBU8",
         "alias": "Theo Laurent",
-        "lastActivity": "2026-12-23T15:55:43.000Z",
-        "editions": 112,
+        "lastActivity": "2026-12-23T23:18:52.000Z",
+        "editions": 113,
         "editionsSold": 49,
         "score": 29,
         "successfulDrops": 29,
-        "tokens": 43,
-        "mintOperations": 43,
+        "tokens": 44,
+        "mintOperations": 44,
         "independentCollectors": 19,
         "activeWeeks": [
           1,
@@ -4662,7 +4650,7 @@
             "metric": "tokens",
             "label": "distinct tokens minted",
             "unit": "mints",
-            "value": 43
+            "value": 44
           },
           {
             "metric": "independentCollectors",
@@ -4677,7 +4665,7 @@
             "value": 49
           }
         ],
-        "scoreLabel": "29 successful drops · 43 mints",
+        "scoreLabel": "29 successful drops · 44 mints",
         "sourceUrl": "https://objkt.com/profile/tz1cGFNhLmcoMyfwySaMQmoqP9TZh8RHbBU8",
         "method": "Most season-minted tokens with a positive-price primary creator sale to an independent collector, then distinct mints, collectors, and primary-sale editions.",
         "windowKind": "protocol-season",
@@ -4727,7 +4715,7 @@
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 49
+                "amount": 51
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4737,14 +4725,14 @@
       {
         "address": "tz2QMAADe94Vo5bnyoCcSFaPrNJ2G14hAYX9",
         "alias": "Handsdall23",
-        "lastActivity": "2026-12-23T17:26:10.000Z",
+        "lastActivity": "2026-12-24T05:48:25.000Z",
         "editions": 72,
-        "editionsSold": 49,
-        "score": 28,
-        "successfulDrops": 28,
+        "editionsSold": 51,
+        "score": 29,
+        "successfulDrops": 29,
         "tokens": 37,
         "mintOperations": 37,
-        "independentCollectors": 21,
+        "independentCollectors": 22,
         "activeWeeks": [
           1,
           2,
@@ -4760,7 +4748,7 @@
             "metric": "successfulDrops",
             "label": "successful new drops",
             "unit": "drops",
-            "value": 28
+            "value": 29
           },
           {
             "metric": "tokens",
@@ -4772,16 +4760,16 @@
             "metric": "independentCollectors",
             "label": "independent collectors",
             "unit": "collectors",
-            "value": 21
+            "value": 22
           },
           {
             "metric": "editionsSold",
             "label": "editions sold",
             "unit": "editions",
-            "value": 49
+            "value": 51
           }
         ],
-        "scoreLabel": "28 successful drops · 37 mints",
+        "scoreLabel": "29 successful drops · 37 mints",
         "sourceUrl": "https://objkt.com/profile/tz2QMAADe94Vo5bnyoCcSFaPrNJ2G14hAYX9",
         "method": "Most season-minted tokens with a positive-price primary creator sale to an independent collector, then distinct mints, collectors, and primary-sale editions.",
         "windowKind": "protocol-season",
@@ -4796,21 +4784,15 @@
               "metric": "successfulDrops",
               "label": "successful new drops",
               "unit": "drops",
-              "amount": 2,
+              "amount": 1,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
               {
-                "metric": "successfulDrops",
-                "label": "successful new drops",
-                "unit": "drops",
-                "amount": 1
-              },
-              {
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 7
+                "amount": 8
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4823,7 +4805,7 @@
               "metric": "successfulDrops",
               "label": "successful new drops",
               "unit": "drops",
-              "amount": 36,
+              "amount": 35,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -4831,13 +4813,13 @@
                 "metric": "successfulDrops",
                 "label": "successful new drops",
                 "unit": "drops",
-                "amount": 35
+                "amount": 34
               },
               {
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 55
+                "amount": 58
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4905,7 +4887,7 @@
               "metric": "successfulDrops",
               "label": "successful new drops",
               "unit": "drops",
-              "amount": 5,
+              "amount": 6,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -4913,7 +4895,7 @@
                 "metric": "successfulDrops",
                 "label": "successful new drops",
                 "unit": "drops",
-                "amount": 4
+                "amount": 5
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4940,7 +4922,7 @@
                 "metric": "tokens",
                 "label": "distinct tokens minted",
                 "unit": "mints",
-                "amount": 30
+                "amount": 33
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -4952,7 +4934,7 @@
       {
         "address": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
         "alias": "Johnny Sins",
-        "lastActivity": "2026-12-23T23:00:25.000Z",
+        "lastActivity": "2026-12-24T05:56:07.000Z",
         "score": 7,
         "appCount": 7,
         "apps": [
@@ -4965,7 +4947,7 @@
           "youves"
         ],
         "contractCount": 142,
-        "calls": 10587,
+        "calls": 10678,
         "activeWeeks": [
           1,
           2,
@@ -4987,7 +4969,7 @@
             "metric": "calls",
             "label": "successful calls",
             "unit": "calls",
-            "value": 10587
+            "value": 10678
           },
           {
             "metric": "contractCount",
@@ -4996,7 +4978,7 @@
             "value": 142
           }
         ],
-        "scoreLabel": "7 apps · 10,587 calls",
+        "scoreLabel": "7 apps · 10,678 calls",
         "sourceUrl": "https://tzkt.io/tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
         "method": "Most distinct recognized DeFi apps used during the protocol season, then successful top-level wallet calls and recognized contracts.",
         "windowKind": "protocol-season",
@@ -5012,7 +4994,7 @@
       {
         "address": "tz1WSCrcdrpufVzhKUcKxhD1ka3yaAACxP1J",
         "alias": null,
-        "lastActivity": "2026-12-23T23:00:55.000Z",
+        "lastActivity": "2026-12-24T05:56:13.000Z",
         "score": 6,
         "appCount": 6,
         "apps": [
@@ -5024,7 +5006,7 @@
           "youves"
         ],
         "contractCount": 124,
-        "calls": 7537,
+        "calls": 7557,
         "activeWeeks": [
           1,
           2,
@@ -5046,7 +5028,7 @@
             "metric": "calls",
             "label": "successful calls",
             "unit": "calls",
-            "value": 7537
+            "value": 7557
           },
           {
             "metric": "contractCount",
@@ -5055,7 +5037,7 @@
             "value": 124
           }
         ],
-        "scoreLabel": "6 apps · 7,537 calls",
+        "scoreLabel": "6 apps · 7,557 calls",
         "sourceUrl": "https://tzkt.io/tz1WSCrcdrpufVzhKUcKxhD1ka3yaAACxP1J",
         "method": "Most distinct recognized DeFi apps used during the protocol season, then successful top-level wallet calls and recognized contracts.",
         "windowKind": "protocol-season",
@@ -5084,7 +5066,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 3051
+                "amount": 3122
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -5111,7 +5093,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 3051
+                "amount": 3122
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -5187,7 +5169,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 7382
+                "amount": 7402
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -5214,7 +5196,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 10432
+                "amount": 10523
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -5224,7 +5206,7 @@
       {
         "address": "tz1Ke2hJ4LANdVJV8gCBLhW1s3oggMAsNsyJ",
         "alias": null,
-        "lastActivity": "2026-12-23T23:00:37.000Z",
+        "lastActivity": "2026-12-24T01:31:16.000Z",
         "score": 5,
         "appCount": 5,
         "apps": [
@@ -5235,7 +5217,7 @@
           "youves"
         ],
         "contractCount": 27,
-        "calls": 264,
+        "calls": 266,
         "activeWeeks": [
           4
         ],
@@ -5254,7 +5236,7 @@
             "metric": "calls",
             "label": "successful calls",
             "unit": "calls",
-            "value": 264
+            "value": 266
           },
           {
             "metric": "contractCount",
@@ -5263,7 +5245,7 @@
             "value": 27
           }
         ],
-        "scoreLabel": "5 apps · 264 calls",
+        "scoreLabel": "5 apps · 266 calls",
         "sourceUrl": "https://tzkt.io/tz1Ke2hJ4LANdVJV8gCBLhW1s3oggMAsNsyJ",
         "method": "Most distinct recognized DeFi apps used during the protocol season, then successful top-level wallet calls and recognized contracts.",
         "windowKind": "protocol-season",
@@ -5313,7 +5295,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 10324
+                "amount": 10413
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -5414,7 +5396,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 9488
+                "amount": 9579
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -5512,7 +5494,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 10505
+                "amount": 10596
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -5610,7 +5592,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 10577
+                "amount": 10668
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -5708,7 +5690,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 9811
+                "amount": 9902
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -5806,7 +5788,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 10510
+                "amount": 10601
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -5904,7 +5886,7 @@
                 "metric": "calls",
                 "label": "successful calls",
                 "unit": "calls",
-                "amount": 10524
+                "amount": 10615
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8244,10 +8226,10 @@
       {
         "address": "tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
         "alias": "Everstake",
-        "lastActivity": "2026-12-23T12:59:01.000Z",
-        "retainedBalance": 49021122621,
-        "score": 40,
-        "retainedAssignments": 40,
+        "lastActivity": "2026-12-24T02:46:46.000Z",
+        "retainedBalance": 50990300555,
+        "score": 41,
+        "retainedAssignments": 41,
         "activeWeeks": [
           1,
           2,
@@ -8263,16 +8245,16 @@
             "metric": "retainedAssignments",
             "label": "in-season assignments retained",
             "unit": "assignments",
-            "value": 40
+            "value": 41
           },
           {
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 49021122621
+            "value": 50990300555
           }
         ],
-        "scoreLabel": "40 retained assignments",
+        "scoreLabel": "41 retained assignments",
         "sourceUrl": "https://tzkt.io/tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
         "method": "Most non-self wallets whose latest in-season assignment changed baker and still points to that baker with positive account balance, then retained balance.",
         "windowKind": "protocol-season",
@@ -8289,7 +8271,7 @@
         "address": "tz3N81sVKX29idiZMdT5JJZrTQyx5csT2Vhy",
         "alias": "Temple Baker",
         "lastActivity": "2026-12-23T21:08:55.000Z",
-        "retainedBalance": 9668727923,
+        "retainedBalance": 9669207184,
         "score": 31,
         "retainedAssignments": 31,
         "activeWeeks": [
@@ -8313,7 +8295,7 @@
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 9668727923
+            "value": 9669207184
           }
         ],
         "scoreLabel": "31 retained assignments",
@@ -8331,7 +8313,7 @@
               "metric": "retainedAssignments",
               "label": "in-season assignments retained",
               "unit": "assignments",
-              "amount": 10,
+              "amount": 11,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -8339,13 +8321,13 @@
                 "metric": "retainedAssignments",
                 "label": "in-season assignments retained",
                 "unit": "assignments",
-                "amount": 9
+                "amount": 10
               },
               {
                 "metric": "retainedBalance",
                 "label": "retained account balance",
                 "unit": "mutez",
-                "amount": 39352394699
+                "amount": 41321093372
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8358,7 +8340,7 @@
               "metric": "retainedAssignments",
               "label": "in-season assignments retained",
               "unit": "assignments",
-              "amount": 10,
+              "amount": 11,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -8366,13 +8348,13 @@
                 "metric": "retainedAssignments",
                 "label": "in-season assignments retained",
                 "unit": "assignments",
-                "amount": 9
+                "amount": 10
               },
               {
                 "metric": "retainedBalance",
                 "label": "retained account balance",
                 "unit": "mutez",
-                "amount": 39352394699
+                "amount": 41321093372
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8383,7 +8365,7 @@
         "address": "tz3LV9aGKHDnAZHCtC9SjNtTrKRu678FqSki",
         "alias": "Ledger by Kiln",
         "lastActivity": "2026-12-21T13:55:52.000Z",
-        "retainedBalance": 73777560277,
+        "retainedBalance": 73778090297,
         "score": 30,
         "retainedAssignments": 30,
         "activeWeeks": [
@@ -8406,7 +8388,7 @@
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 73777560277
+            "value": 73778090297
           }
         ],
         "scoreLabel": "30 retained assignments",
@@ -8445,7 +8427,7 @@
               "metric": "retainedAssignments",
               "label": "in-season assignments retained",
               "unit": "assignments",
-              "amount": 11,
+              "amount": 12,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -8453,7 +8435,7 @@
                 "metric": "retainedAssignments",
                 "label": "in-season assignments retained",
                 "unit": "assignments",
-                "amount": 10
+                "amount": 11
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8464,7 +8446,7 @@
         "address": "tz1RCFbB9GpALpsZtu6J58sb74dm8qe6XBzv",
         "alias": "Kraken Baker",
         "lastActivity": "2026-12-23T21:04:55.000Z",
-        "retainedBalance": 403892351256,
+        "retainedBalance": 403901587550,
         "score": 14,
         "retainedAssignments": 14,
         "activeWeeks": [
@@ -8488,7 +8470,7 @@
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 403892351256
+            "value": 403901587550
           }
         ],
         "scoreLabel": "14 retained assignments",
@@ -8527,7 +8509,7 @@
               "metric": "retainedAssignments",
               "label": "in-season assignments retained",
               "unit": "assignments",
-              "amount": 27,
+              "amount": 28,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -8535,7 +8517,7 @@
                 "metric": "retainedAssignments",
                 "label": "in-season assignments retained",
                 "unit": "assignments",
-                "amount": 26
+                "amount": 27
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8546,7 +8528,7 @@
         "address": "tz1azM6fLiNVeqehddnRPU2f8jroyNmg6UWQ",
         "alias": "SuperBaker",
         "lastActivity": "2026-12-22T15:44:19.000Z",
-        "retainedBalance": 85216740532,
+        "retainedBalance": 85218964476,
         "score": 11,
         "retainedAssignments": 11,
         "activeWeeks": [
@@ -8570,7 +8552,7 @@
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 85216740532
+            "value": 85218964476
           }
         ],
         "scoreLabel": "11 retained assignments",
@@ -8602,7 +8584,7 @@
                 "metric": "retainedBalance",
                 "label": "retained account balance",
                 "unit": "mutez",
-                "amount": 318675610725
+                "amount": 318682623075
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8615,7 +8597,7 @@
               "metric": "retainedAssignments",
               "label": "in-season assignments retained",
               "unit": "assignments",
-              "amount": 30,
+              "amount": 31,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -8623,7 +8605,7 @@
                 "metric": "retainedAssignments",
                 "label": "in-season assignments retained",
                 "unit": "assignments",
-                "amount": 29
+                "amount": 30
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8634,7 +8616,7 @@
         "address": "tz1P6WKJu2rcbxKiKRZHKQKmKrpC9TfW1AwM",
         "alias": "TzC - BakeBuddy #1",
         "lastActivity": "2026-12-18T21:54:19.000Z",
-        "retainedBalance": 151939968007,
+        "retainedBalance": 151944979994,
         "score": 10,
         "retainedAssignments": 10,
         "activeWeeks": [
@@ -8656,7 +8638,7 @@
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 151939968007
+            "value": 151944979994
           }
         ],
         "scoreLabel": "10 retained assignments",
@@ -8695,7 +8677,7 @@
               "metric": "retainedAssignments",
               "label": "in-season assignments retained",
               "unit": "assignments",
-              "amount": 31,
+              "amount": 32,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -8703,7 +8685,7 @@
                 "metric": "retainedAssignments",
                 "label": "in-season assignments retained",
                 "unit": "assignments",
-                "amount": 30
+                "amount": 31
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8714,7 +8696,7 @@
         "address": "tz1ffYUjwjduZkoquw8ryKRQaUjoWJviFVK6",
         "alias": "Tez Nebraska",
         "lastActivity": "2026-12-23T06:33:10.000Z",
-        "retainedBalance": 3192073907,
+        "retainedBalance": 3193233089,
         "score": 9,
         "retainedAssignments": 9,
         "activeWeeks": [
@@ -8738,7 +8720,7 @@
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 3192073907
+            "value": 3193233089
           }
         ],
         "scoreLabel": "9 retained assignments",
@@ -8770,7 +8752,7 @@
                 "metric": "retainedBalance",
                 "label": "retained account balance",
                 "unit": "mutez",
-                "amount": 148747894101
+                "amount": 148751746906
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8783,7 +8765,7 @@
               "metric": "retainedAssignments",
               "label": "in-season assignments retained",
               "unit": "assignments",
-              "amount": 32,
+              "amount": 33,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -8791,13 +8773,13 @@
                 "metric": "retainedAssignments",
                 "label": "in-season assignments retained",
                 "unit": "assignments",
-                "amount": 31
+                "amount": 32
               },
               {
                 "metric": "retainedBalance",
                 "label": "retained account balance",
                 "unit": "mutez",
-                "amount": 45829048715
+                "amount": 47797067467
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8871,7 +8853,7 @@
               "metric": "retainedAssignments",
               "label": "in-season assignments retained",
               "unit": "assignments",
-              "amount": 33,
+              "amount": 34,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -8879,13 +8861,13 @@
                 "metric": "retainedAssignments",
                 "label": "in-season assignments retained",
                 "unit": "assignments",
-                "amount": 32
+                "amount": 33
               },
               {
                 "metric": "retainedBalance",
                 "label": "retained account balance",
                 "unit": "mutez",
-                "amount": 9276981934
+                "amount": 11246159868
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8896,7 +8878,7 @@
         "address": "tz1bHKi24yP4kDdjtbzznfrsjLR93yZvUkBR",
         "alias": "Bake Nug ᵈᵉˡᵘˣᵉ",
         "lastActivity": "2026-12-18T02:43:01.000Z",
-        "retainedBalance": 169889003507,
+        "retainedBalance": 169893752290,
         "score": 6,
         "retainedAssignments": 6,
         "activeWeeks": [
@@ -8919,7 +8901,7 @@
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 169889003507
+            "value": 169893752290
           }
         ],
         "scoreLabel": "6 retained assignments",
@@ -8958,7 +8940,7 @@
               "metric": "retainedAssignments",
               "label": "in-season assignments retained",
               "unit": "assignments",
-              "amount": 35,
+              "amount": 36,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -8966,7 +8948,7 @@
                 "metric": "retainedAssignments",
                 "label": "in-season assignments retained",
                 "unit": "assignments",
-                "amount": 34
+                "amount": 35
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -8974,14 +8956,15 @@
         }
       },
       {
-        "address": "tz1bZ8vsMAXmaWEV7FRnyhcuUs2fYMaQ6Hkk",
-        "alias": "GOLD TZ",
-        "lastActivity": "2026-12-05T23:39:10.000Z",
-        "retainedBalance": 18444205021,
+        "address": "tz1S5WxdZR5f9NzsPXhr7L9L1vrEb5spZFur",
+        "alias": "Baking Benjamins",
+        "lastActivity": "2026-12-24T04:30:52.000Z",
+        "retainedBalance": 91784290279,
         "score": 6,
         "retainedAssignments": 6,
         "activeWeeks": [
-          1
+          3,
+          4
         ],
         "category": "delegation",
         "title": "Delegation Maxi",
@@ -8998,15 +8981,15 @@
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 18444205021
+            "value": 91784290279
           }
         ],
         "scoreLabel": "6 retained assignments",
-        "sourceUrl": "https://tzkt.io/tz1bZ8vsMAXmaWEV7FRnyhcuUs2fYMaQ6Hkk",
+        "sourceUrl": "https://tzkt.io/tz1S5WxdZR5f9NzsPXhr7L9L1vrEb5spZFur",
         "method": "Most non-self wallets whose latest in-season assignment changed baker and still points to that baker with positive account balance, then retained balance.",
         "windowKind": "protocol-season",
-        "previousRank": 10,
-        "delta": 0,
+        "previousRank": 11,
+        "delta": 1,
         "deltaComparable": true,
         "passGap": {
           "next": {
@@ -9024,7 +9007,7 @@
                 "metric": "retainedBalance",
                 "label": "retained account balance",
                 "unit": "mutez",
-                "amount": 151444798487
+                "amount": 78109462012
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -9037,7 +9020,7 @@
               "metric": "retainedAssignments",
               "label": "in-season assignments retained",
               "unit": "assignments",
-              "amount": 35,
+              "amount": 36,
               "kind": "strictly-exceed-primary"
             },
             "conservativeVectorPath": [
@@ -9045,13 +9028,7 @@
                 "metric": "retainedAssignments",
                 "label": "in-season assignments retained",
                 "unit": "assignments",
-                "amount": 34
-              },
-              {
-                "metric": "retainedBalance",
-                "label": "retained account balance",
-                "unit": "mutez",
-                "amount": 30576917601
+                "amount": 35
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -10963,15 +10940,15 @@
           },
           {
             "category": "delegation",
-            "rank": 32
+            "rank": 33
           },
           {
             "category": "liquidity",
             "rank": 5
           }
         ],
-        "points": 4.99,
-        "lastActivity": "2026-12-23T23:00:25.000Z",
+        "points": 4.98,
+        "lastActivity": "2026-12-24T05:56:07.000Z",
         "breadth": 6,
         "score": 6,
         "activeWeeks": [
@@ -10995,7 +10972,7 @@
             "metric": "points",
             "label": "normalized rank points",
             "unit": "points",
-            "value": 4.99
+            "value": 4.98
           }
         ],
         "scoreLabel": "6 qualifying lanes",
@@ -11033,7 +11010,7 @@
           }
         ],
         "points": 3.63,
-        "lastActivity": "2026-12-23T23:00:55.000Z",
+        "lastActivity": "2026-12-24T03:36:37.000Z",
         "breadth": 4,
         "score": 4,
         "activeWeeks": [
@@ -11089,7 +11066,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 1.3601000000000003
+                "amount": 1.3501000000000005
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11116,7 +11093,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 1.3601000000000003
+                "amount": 1.3501000000000005
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11222,7 +11199,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 1.8301
+                "amount": 1.8201000000000003
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11243,14 +11220,14 @@
           },
           {
             "category": "artist",
-            "rank": 34
+            "rank": 35
           },
           {
             "category": "minter",
             "rank": 3
           }
         ],
-        "points": 2.56,
+        "points": 2.55,
         "lastActivity": "2026-12-23T21:39:55.000Z",
         "breadth": 4,
         "score": 4,
@@ -11275,7 +11252,7 @@
             "metric": "points",
             "label": "normalized rank points",
             "unit": "points",
-            "value": 2.56
+            "value": 2.55
           }
         ],
         "scoreLabel": "4 qualifying lanes",
@@ -11301,7 +11278,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 0.6001000000000001
+                "amount": 0.6101000000000003
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11328,7 +11305,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 2.4301000000000004
+                "amount": 2.430100000000001
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11341,11 +11318,11 @@
         "categories": [
           {
             "category": "transaction",
-            "rank": 95
+            "rank": 94
           },
           {
             "category": "collector",
-            "rank": 19
+            "rank": 20
           },
           {
             "category": "artist",
@@ -11353,11 +11330,11 @@
           },
           {
             "category": "minter",
-            "rank": 60
+            "rank": 62
           }
         ],
-        "points": 2.12,
-        "lastActivity": "2026-12-23T21:19:07.000Z",
+        "points": 2.1,
+        "lastActivity": "2026-12-24T04:37:46.000Z",
         "breadth": 4,
         "score": 4,
         "activeWeeks": [
@@ -11381,7 +11358,7 @@
             "metric": "points",
             "label": "normalized rank points",
             "unit": "points",
-            "value": 2.12
+            "value": 2.1
           }
         ],
         "scoreLabel": "4 qualifying lanes",
@@ -11407,7 +11384,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 0.44009999999999994
+                "amount": 0.4500999999999997
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11434,7 +11411,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 2.8701000000000003
+                "amount": 2.8801000000000005
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11447,7 +11424,7 @@
         "categories": [
           {
             "category": "transaction",
-            "rank": 12
+            "rank": 13
           },
           {
             "category": "defi",
@@ -11458,8 +11435,8 @@
             "rank": 2
           }
         ],
-        "points": 2.87,
-        "lastActivity": "2026-12-23T23:00:55.000Z",
+        "points": 2.86,
+        "lastActivity": "2026-12-24T05:56:13.000Z",
         "breadth": 3,
         "score": 3,
         "activeWeeks": [
@@ -11483,7 +11460,7 @@
             "metric": "points",
             "label": "normalized rank points",
             "unit": "points",
-            "value": 2.87
+            "value": 2.86
           }
         ],
         "scoreLabel": "3 qualifying lanes",
@@ -11536,7 +11513,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 2.1201000000000003
+                "amount": 2.1201000000000008
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11549,7 +11526,7 @@
         "categories": [
           {
             "category": "collector",
-            "rank": 12
+            "rank": 13
           },
           {
             "category": "artist",
@@ -11560,8 +11537,8 @@
             "rank": 39
           }
         ],
-        "points": 2.5,
-        "lastActivity": "2026-12-23T21:48:31.000Z",
+        "points": 2.49,
+        "lastActivity": "2026-12-24T01:03:10.000Z",
         "breadth": 3,
         "score": 3,
         "activeWeeks": [
@@ -11585,7 +11562,7 @@
             "metric": "points",
             "label": "normalized rank points",
             "unit": "points",
-            "value": 2.5
+            "value": 2.49
           }
         ],
         "scoreLabel": "3 qualifying lanes",
@@ -11611,7 +11588,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 0.3701000000000001
+                "amount": 0.37009999999999965
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11651,7 +11628,7 @@
         "categories": [
           {
             "category": "artist",
-            "rank": 50
+            "rank": 41
           },
           {
             "category": "minter",
@@ -11662,8 +11639,8 @@
             "rank": 12
           }
         ],
-        "points": 2.39,
-        "lastActivity": "2026-12-23T21:19:07.000Z",
+        "points": 2.48,
+        "lastActivity": "2026-12-24T02:59:49.000Z",
         "breadth": 3,
         "score": 3,
         "activeWeeks": [
@@ -11687,7 +11664,7 @@
             "metric": "points",
             "label": "normalized rank points",
             "unit": "points",
-            "value": 2.39
+            "value": 2.48
           }
         ],
         "scoreLabel": "3 qualifying lanes",
@@ -11713,7 +11690,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 0.11009999999999988
+                "amount": 0.01010000000000023
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11740,7 +11717,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 2.6001000000000003
+                "amount": 2.5001000000000007
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11765,7 +11742,7 @@
           }
         ],
         "points": 2.37,
-        "lastActivity": "2026-12-23T23:00:13.000Z",
+        "lastActivity": "2026-12-24T03:48:13.000Z",
         "breadth": 3,
         "score": 3,
         "activeWeeks": [
@@ -11813,7 +11790,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 0.020100000000000017
+                "amount": 0.11009999999999988
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11840,7 +11817,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 2.6201000000000003
+                "amount": 2.6101000000000005
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11857,15 +11834,15 @@
           },
           {
             "category": "artist",
-            "rank": 27
+            "rank": 26
           },
           {
             "category": "minter",
             "rank": 9
           }
         ],
-        "points": 2.12,
-        "lastActivity": "2026-12-23T17:57:28.000Z",
+        "points": 2.13,
+        "lastActivity": "2026-12-24T05:48:25.000Z",
         "breadth": 3,
         "score": 3,
         "activeWeeks": [
@@ -11889,7 +11866,7 @@
             "metric": "points",
             "label": "normalized rank points",
             "unit": "points",
-            "value": 2.12
+            "value": 2.13
           }
         ],
         "scoreLabel": "3 qualifying lanes",
@@ -11915,7 +11892,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 0.2501
+                "amount": 0.2401000000000002
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -11942,7 +11919,7 @@
                 "metric": "points",
                 "label": "normalized rank points",
                 "unit": "points",
-                "amount": 2.8701000000000003
+                "amount": 2.8501000000000007
               }
             ],
             "caveat": "The guaranteed path strictly exceeds the primary metric. The conservative vector path ignores a later-activity tie-break and can overstate the static-snapshot minimum; it also cannot predict other wallets moving."
@@ -12003,19 +11980,19 @@
         "rank": 10,
         "address": "tz3W7k9v3uniY1f2HQRKxymJybNvH3FgvZ5N",
         "alias": null,
-        "scoreLabel": "17,231 season transactions",
+        "scoreLabel": "17,468 season transactions",
         "scoreVector": [
           {
             "metric": "transactions",
             "label": "successful transactions",
             "unit": "transactions",
-            "value": 17231
+            "value": 17468
           },
           {
             "metric": "activeDays",
             "label": "active days",
             "unit": "days",
-            "value": 22
+            "value": 23
           }
         ],
         "sourceUrl": "https://tzkt.io/tz3W7k9v3uniY1f2HQRKxymJybNvH3FgvZ5N",
@@ -12045,7 +12022,7 @@
         "delta": 0,
         "previousRank": 100
       },
-      "eligibleCount": 8260,
+      "eligibleCount": 8297,
       "publishedDeepCount": 500
     },
     "collector": {
@@ -12053,25 +12030,25 @@
         "rank": 1,
         "address": "tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
         "alias": "Stampfigang",
-        "scoreLabel": "753 artists · 12,286 ꜩ",
+        "scoreLabel": "769 artists · 12,808 ꜩ",
         "scoreVector": [
           {
             "metric": "artistCount",
             "label": "distinct artists collected",
             "unit": "artists",
-            "value": 753
+            "value": 769
           },
           {
             "metric": "volume",
             "label": "OBJKT buy volume",
             "unit": "mutez",
-            "value": 12286464424
+            "value": 12807599424
           },
           {
             "metric": "purchases",
             "label": "purchases",
             "unit": "sales",
-            "value": 1885
+            "value": 1943
           }
         ],
         "sourceUrl": "https://objkt.com/profile/tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
@@ -12109,32 +12086,32 @@
       },
       "topTen": {
         "rank": 10,
-        "address": "tz1XaKQ8MU5t778LYNcWgS53dKw76bVaPcuk",
-        "alias": "diarthouse.tez",
-        "scoreLabel": "91 artists · 2,173 ꜩ",
+        "address": "tz1WVqivavozC616zMhr1z26hasC41NzJeff",
+        "alias": "RiØVar",
+        "scoreLabel": "93 artists · 551 ꜩ",
         "scoreVector": [
           {
             "metric": "artistCount",
             "label": "distinct artists collected",
             "unit": "artists",
-            "value": 91
+            "value": 93
           },
           {
             "metric": "volume",
             "label": "OBJKT buy volume",
             "unit": "mutez",
-            "value": 2173330000
+            "value": 550582990
           },
           {
             "metric": "purchases",
             "label": "purchases",
             "unit": "sales",
-            "value": 116
+            "value": 187
           }
         ],
-        "sourceUrl": "https://objkt.com/profile/tz1XaKQ8MU5t778LYNcWgS53dKw76bVaPcuk",
-        "delta": 0,
-        "previousRank": 10
+        "sourceUrl": "https://objkt.com/profile/tz1WVqivavozC616zMhr1z26hasC41NzJeff",
+        "delta": -1,
+        "previousRank": 9
       },
       "topHundred": {
         "rank": 100,
@@ -12165,7 +12142,7 @@
         "delta": 0,
         "previousRank": 100
       },
-      "eligibleCount": 1216,
+      "eligibleCount": 1224,
       "publishedDeepCount": 500
     },
     "artist": {
@@ -12173,7 +12150,7 @@
         "rank": 1,
         "address": "tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
         "alias": "Stampfigang",
-        "scoreLabel": "77 collectors · 596 ꜩ",
+        "scoreLabel": "77 collectors · 598 ꜩ",
         "scoreVector": [
           {
             "metric": "collectorCount",
@@ -12185,13 +12162,13 @@
             "metric": "volume",
             "label": "attributed OBJKT sales volume",
             "unit": "mutez",
-            "value": 596190000
+            "value": 597690000
           },
           {
             "metric": "sales",
             "label": "sales",
             "unit": "sales",
-            "value": 244
+            "value": 245
           }
         ],
         "sourceUrl": "https://objkt.com/profile/tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
@@ -12202,25 +12179,25 @@
         "rank": 2,
         "address": "tz1cKfERYdEfRi1MeRk4fSVzRorTkBWGFrVj",
         "alias": "sneketoshi.tez",
-        "scoreLabel": "55 collectors · 516 ꜩ",
+        "scoreLabel": "56 collectors · 520 ꜩ",
         "scoreVector": [
           {
             "metric": "collectorCount",
             "label": "distinct collectors",
             "unit": "collectors",
-            "value": 55
+            "value": 56
           },
           {
             "metric": "volume",
             "label": "attributed OBJKT sales volume",
             "unit": "mutez",
-            "value": 515790000
+            "value": 519780000
           },
           {
             "metric": "sales",
             "label": "sales",
             "unit": "sales",
-            "value": 80
+            "value": 84
           }
         ],
         "sourceUrl": "https://objkt.com/profile/tz1cKfERYdEfRi1MeRk4fSVzRorTkBWGFrVj",
@@ -12258,9 +12235,9 @@
       },
       "topHundred": {
         "rank": 100,
-        "address": "tz1hWgeCVVXDWBPLC9qf4PrXrwLYL2sa4pjt",
-        "alias": "Esra Eslen",
-        "scoreLabel": "13 collectors · 500 ꜩ",
+        "address": "tz1RXX6uAGeSmXgMgVCz9WPsrUaMf9M6jntz",
+        "alias": "annamalina.tez",
+        "scoreLabel": "13 collectors · 909 ꜩ",
         "scoreVector": [
           {
             "metric": "collectorCount",
@@ -12272,20 +12249,20 @@
             "metric": "volume",
             "label": "attributed OBJKT sales volume",
             "unit": "mutez",
-            "value": 499824000
+            "value": 908989310
           },
           {
             "metric": "sales",
             "label": "sales",
             "unit": "sales",
-            "value": 16
+            "value": 22
           }
         ],
-        "sourceUrl": "https://objkt.com/profile/tz1hWgeCVVXDWBPLC9qf4PrXrwLYL2sa4pjt",
-        "delta": 0,
-        "previousRank": 100
+        "sourceUrl": "https://objkt.com/profile/tz1RXX6uAGeSmXgMgVCz9WPsrUaMf9M6jntz",
+        "delta": -2,
+        "previousRank": 98
       },
-      "eligibleCount": 2987,
+      "eligibleCount": 3017,
       "publishedDeepCount": 500
     },
     "minter": {
@@ -12293,7 +12270,7 @@
         "rank": 1,
         "address": "tz2QrdpoDnE9epLMfGCsDGYH8rfNJ7zyxpjy",
         "alias": "nuv1914",
-        "scoreLabel": "63 successful drops · 91 mints",
+        "scoreLabel": "63 successful drops · 94 mints",
         "scoreVector": [
           {
             "metric": "successfulDrops",
@@ -12305,7 +12282,7 @@
             "metric": "tokens",
             "label": "distinct tokens minted",
             "unit": "mints",
-            "value": 91
+            "value": 94
           },
           {
             "metric": "independentCollectors",
@@ -12328,7 +12305,7 @@
         "rank": 2,
         "address": "tz1LNDLoU3Juoc6sWeKbHRsoCNtP1GTJXvRQ",
         "alias": "leftsilverhand.tez",
-        "scoreLabel": "58 successful drops · 73 mints",
+        "scoreLabel": "58 successful drops · 80 mints",
         "scoreVector": [
           {
             "metric": "successfulDrops",
@@ -12340,19 +12317,19 @@
             "metric": "tokens",
             "label": "distinct tokens minted",
             "unit": "mints",
-            "value": 73
+            "value": 80
           },
           {
             "metric": "independentCollectors",
             "label": "independent collectors",
             "unit": "collectors",
-            "value": 16
+            "value": 18
           },
           {
             "metric": "editionsSold",
             "label": "editions sold",
             "unit": "editions",
-            "value": 166
+            "value": 201
           }
         ],
         "sourceUrl": "https://objkt.com/profile/tz1LNDLoU3Juoc6sWeKbHRsoCNtP1GTJXvRQ",
@@ -12429,7 +12406,7 @@
         "delta": 0,
         "previousRank": 100
       },
-      "eligibleCount": 1627,
+      "eligibleCount": 1634,
       "publishedDeepCount": 500
     },
     "defi": {
@@ -12437,7 +12414,7 @@
         "rank": 1,
         "address": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
         "alias": "Johnny Sins",
-        "scoreLabel": "7 apps · 10,587 calls",
+        "scoreLabel": "7 apps · 10,678 calls",
         "scoreVector": [
           {
             "metric": "appCount",
@@ -12449,7 +12426,7 @@
             "metric": "calls",
             "label": "successful calls",
             "unit": "calls",
-            "value": 10587
+            "value": 10678
           },
           {
             "metric": "contractCount",
@@ -12466,7 +12443,7 @@
         "rank": 2,
         "address": "tz1WSCrcdrpufVzhKUcKxhD1ka3yaAACxP1J",
         "alias": null,
-        "scoreLabel": "6 apps · 7,537 calls",
+        "scoreLabel": "6 apps · 7,557 calls",
         "scoreVector": [
           {
             "metric": "appCount",
@@ -12478,7 +12455,7 @@
             "metric": "calls",
             "label": "successful calls",
             "unit": "calls",
-            "value": 7537
+            "value": 7557
           },
           {
             "metric": "contractCount",
@@ -12522,8 +12499,8 @@
       },
       "topHundred": {
         "rank": 100,
-        "address": "tz1cM2bB4K87vfF5rYQnj4hwaoDWLwFpL9Bd",
-        "alias": "moby",
+        "address": "tz1U6qRNFk1R4CgKVjCtW2tZ9vmU6YVdz5ig",
+        "alias": null,
         "scoreLabel": "1 apps · 4 calls",
         "scoreVector": [
           {
@@ -12545,12 +12522,12 @@
             "value": 1
           }
         ],
-        "sourceUrl": "https://tzkt.io/tz1cM2bB4K87vfF5rYQnj4hwaoDWLwFpL9Bd",
-        "delta": 0,
-        "previousRank": 100
+        "sourceUrl": "https://tzkt.io/tz1U6qRNFk1R4CgKVjCtW2tZ9vmU6YVdz5ig",
+        "delta": -1,
+        "previousRank": 99
       },
-      "eligibleCount": 426,
-      "publishedDeepCount": 426
+      "eligibleCount": 429,
+      "publishedDeepCount": 429
     },
     "gaming": {
       "leader": {
@@ -12843,27 +12820,27 @@
         "delta": 0,
         "previousRank": 100
       },
-      "eligibleCount": 207,
-      "publishedDeepCount": 207
+      "eligibleCount": 208,
+      "publishedDeepCount": 208
     },
     "delegation": {
       "leader": {
         "rank": 1,
         "address": "tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
         "alias": "Everstake",
-        "scoreLabel": "40 retained assignments",
+        "scoreLabel": "41 retained assignments",
         "scoreVector": [
           {
             "metric": "retainedAssignments",
             "label": "in-season assignments retained",
             "unit": "assignments",
-            "value": 40
+            "value": 41
           },
           {
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 49021122621
+            "value": 50990300555
           }
         ],
         "sourceUrl": "https://tzkt.io/tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
@@ -12886,7 +12863,7 @@
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 9668727923
+            "value": 9669207184
           }
         ],
         "sourceUrl": "https://tzkt.io/tz3N81sVKX29idiZMdT5JJZrTQyx5csT2Vhy",
@@ -12895,8 +12872,8 @@
       },
       "topTen": {
         "rank": 10,
-        "address": "tz1bZ8vsMAXmaWEV7FRnyhcuUs2fYMaQ6Hkk",
-        "alias": "GOLD TZ",
+        "address": "tz1S5WxdZR5f9NzsPXhr7L9L1vrEb5spZFur",
+        "alias": "Baking Benjamins",
         "scoreLabel": "6 retained assignments",
         "scoreVector": [
           {
@@ -12909,12 +12886,12 @@
             "metric": "retainedBalance",
             "label": "retained account balance",
             "unit": "mutez",
-            "value": 18444205021
+            "value": 91784290279
           }
         ],
-        "sourceUrl": "https://tzkt.io/tz1bZ8vsMAXmaWEV7FRnyhcuUs2fYMaQ6Hkk",
-        "delta": 0,
-        "previousRank": 10
+        "sourceUrl": "https://tzkt.io/tz1S5WxdZR5f9NzsPXhr7L9L1vrEb5spZFur",
+        "delta": 1,
+        "previousRank": 11
       },
       "topHundred": null,
       "eligibleCount": 48,
@@ -13127,8 +13104,8 @@
         "previousRank": 10
       },
       "topHundred": null,
-      "eligibleCount": 18,
-      "publishedDeepCount": 18
+      "eligibleCount": 19,
+      "publishedDeepCount": 19
     },
     "unicorn": {
       "leader": {
@@ -13147,7 +13124,7 @@
             "metric": "points",
             "label": "normalized rank points",
             "unit": "points",
-            "value": 4.99
+            "value": 4.98
           }
         ],
         "sourceUrl": "https://tzkt.io/tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
@@ -13193,7 +13170,7 @@
             "metric": "points",
             "label": "normalized rank points",
             "unit": "points",
-            "value": 2.12
+            "value": 2.13
           }
         ],
         "sourceUrl": "https://tzkt.io/tz2QMAADe94Vo5bnyoCcSFaPrNJ2G14hAYX9",
@@ -13322,7 +13299,7 @@
           "checkpointTo": "2026-12-19T21:23:31.909Z"
         }
       ],
-      "comparedWith": "2026-12-23T21:57:31.928Z"
+      "comparedWith": "2026-12-23T23:01:33.275Z"
     },
     "topTenDebut": {
       "status": "ready",
@@ -14635,9 +14612,16 @@
           "category": "minter",
           "rankAtDebut": 2,
           "firstRecordedAt": "2026-12-23T21:57:31.928Z"
+        },
+        {
+          "address": "tz1S5WxdZR5f9NzsPXhr7L9L1vrEb5spZFur",
+          "alias": "Baking Benjamins",
+          "category": "delegation",
+          "rankAtDebut": 10,
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
         }
       ],
-      "newSinceLastSnapshot": 0
+      "newSinceLastSnapshot": 1
     },
     "activeWeekStreak": {
       "status": "ready",
@@ -14692,7 +14676,8 @@
           "activeWeeks": [
             1,
             2,
-            3
+            3,
+            4
           ]
         },
         {
@@ -14768,7 +14753,7 @@
         "address": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
         "alias": "Johnny Sins",
         "breadth": 7,
-        "rankSum": 1518,
+        "rankSum": 1526,
         "lanes": [
           {
             "category": "transaction",
@@ -14776,7 +14761,7 @@
           },
           {
             "category": "minter",
-            "rank": 1411
+            "rank": 1418
           },
           {
             "category": "defi",
@@ -14792,7 +14777,7 @@
           },
           {
             "category": "delegation",
-            "rank": 32
+            "rank": 33
           },
           {
             "category": "liquidity",
@@ -14805,7 +14790,7 @@
           "address": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
           "alias": "Johnny Sins",
           "breadth": 7,
-          "rankSum": 1518,
+          "rankSum": 1526,
           "lanes": [
             {
               "category": "transaction",
@@ -14813,7 +14798,7 @@
             },
             {
               "category": "minter",
-              "rank": 1411
+              "rank": 1418
             },
             {
               "category": "defi",
@@ -14829,7 +14814,7 @@
             },
             {
               "category": "delegation",
-              "rank": 32
+              "rank": 33
             },
             {
               "category": "liquidity",
@@ -14841,19 +14826,19 @@
           "address": "tz1ME2KSCFbuA3WJas7NP8QKHrydyWc414Kw",
           "alias": "minblue",
           "breadth": 6,
-          "rankSum": 1202,
+          "rankSum": 1213,
           "lanes": [
             {
               "category": "transaction",
-              "rank": 376
+              "rank": 380
             },
             {
               "category": "collector",
-              "rank": 206
+              "rank": 207
             },
             {
               "category": "artist",
-              "rank": 205
+              "rank": 206
             },
             {
               "category": "minter",
@@ -14861,7 +14846,7 @@
             },
             {
               "category": "defi",
-              "rank": 313
+              "rank": 318
             },
             {
               "category": "builder",
@@ -14873,19 +14858,19 @@
           "address": "tz1bYbSpByuVfVkdjkvHXYcM1UcuLiiuxa67",
           "alias": "paraxeno-glitch.tez",
           "breadth": 5,
-          "rankSum": 385,
+          "rankSum": 381,
           "lanes": [
             {
               "category": "transaction",
-              "rank": 161
+              "rank": 158
             },
             {
               "category": "collector",
-              "rank": 64
+              "rank": 62
             },
             {
               "category": "artist",
-              "rank": 31
+              "rank": 32
             },
             {
               "category": "minter",
@@ -14901,15 +14886,15 @@
           "address": "tz1LTd9oQKEkQzJzL3xJHj8Sr7ESPw21dFo2",
           "alias": "OGD",
           "breadth": 5,
-          "rankSum": 490,
+          "rankSum": 493,
           "lanes": [
             {
               "category": "transaction",
-              "rank": 156
+              "rank": 157
             },
             {
               "category": "collector",
-              "rank": 110
+              "rank": 111
             },
             {
               "category": "artist",
@@ -14921,7 +14906,7 @@
             },
             {
               "category": "defi",
-              "rank": 126
+              "rank": 127
             }
           ]
         },
@@ -14929,7 +14914,7 @@
           "address": "tz1Y6Ex2CPbVarXnRv2DazeLJfZjvGLymb1t",
           "alias": "Turon",
           "breadth": 5,
-          "rankSum": 507,
+          "rankSum": 512,
           "lanes": [
             {
               "category": "transaction",
@@ -14941,7 +14926,7 @@
             },
             {
               "category": "artist",
-              "rank": 34
+              "rank": 35
             },
             {
               "category": "minter",
@@ -14949,7 +14934,7 @@
             },
             {
               "category": "defi",
-              "rank": 359
+              "rank": 363
             }
           ]
         },
@@ -14957,7 +14942,7 @@
           "address": "tz1fACJsEiupoaUtVJhptJvZSTRtgZh57DVc",
           "alias": "NoN Stop",
           "breadth": 5,
-          "rankSum": 559,
+          "rankSum": 564,
           "lanes": [
             {
               "category": "transaction",
@@ -14965,19 +14950,19 @@
             },
             {
               "category": "collector",
-              "rank": 13
+              "rank": 15
             },
             {
               "category": "artist",
-              "rank": 188
+              "rank": 189
             },
             {
               "category": "minter",
-              "rank": 159
+              "rank": 160
             },
             {
               "category": "defi",
-              "rank": 135
+              "rank": 136
             }
           ]
         },
@@ -14985,11 +14970,11 @@
           "address": "tz1Rp9JKe57opKQt4wcUbRiCSctNsbYhqQGB",
           "alias": "Edward J",
           "breadth": 5,
-          "rankSum": 589,
+          "rankSum": 573,
           "lanes": [
             {
               "category": "transaction",
-              "rank": 203
+              "rank": 185
             },
             {
               "category": "collector",
@@ -15001,11 +14986,11 @@
             },
             {
               "category": "minter",
-              "rank": 44
+              "rank": 45
             },
             {
               "category": "defi",
-              "rank": 82
+              "rank": 83
             }
           ]
         },
@@ -15013,7 +14998,7 @@
           "address": "tz1WVqivavozC616zMhr1z26hasC41NzJeff",
           "alias": "RiØVar",
           "breadth": 5,
-          "rankSum": 922,
+          "rankSum": 928,
           "lanes": [
             {
               "category": "transaction",
@@ -15021,15 +15006,15 @@
             },
             {
               "category": "collector",
-              "rank": 9
+              "rank": 10
             },
             {
               "category": "artist",
-              "rank": 386
+              "rank": 388
             },
             {
               "category": "minter",
-              "rank": 394
+              "rank": 397
             },
             {
               "category": "defi",
@@ -15041,27 +15026,27 @@
           "address": "tz1QRpNvWXH3SsoeUnr4E2F6DMaGxDGrFc3X",
           "alias": "Valter",
           "breadth": 5,
-          "rankSum": 944,
+          "rankSum": 948,
           "lanes": [
             {
               "category": "transaction",
-              "rank": 240
+              "rank": 238
             },
             {
               "category": "collector",
-              "rank": 226
+              "rank": 227
             },
             {
               "category": "artist",
-              "rank": 183
+              "rank": 185
             },
             {
               "category": "minter",
-              "rank": 127
+              "rank": 125
             },
             {
               "category": "defi",
-              "rank": 168
+              "rank": 173
             }
           ]
         },
@@ -15069,23 +15054,23 @@
           "address": "tz2QhmKtUWRyArfaqfBedvVdidgKpCcckMXV",
           "alias": "guruguruhyena.tez",
           "breadth": 5,
-          "rankSum": 976,
+          "rankSum": 987,
           "lanes": [
             {
               "category": "transaction",
-              "rank": 403
+              "rank": 406
             },
             {
               "category": "collector",
-              "rank": 74
+              "rank": 78
             },
             {
               "category": "artist",
-              "rank": 341
+              "rank": 344
             },
             {
               "category": "minter",
-              "rank": 143
+              "rank": 144
             },
             {
               "category": "builder",
@@ -23309,11 +23294,67 @@
           "rankAtDebut": 1211,
           "scoreLabelAtDebut": "1 artists · 0 ꜩ",
           "firstRecordedAt": "2026-12-23T23:01:33.275Z"
+        },
+        {
+          "address": "tz2KPGpeEUFYugHvVbdgDAEQ3KhVKetNCQwG",
+          "alias": "ashwinikumar.tez",
+          "rankAtDebut": 449,
+          "scoreLabelAtDebut": "4 artists · 8 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1PaRUWBBXBfBPqXtmNMucyzqNHSQ3NP6F2",
+          "alias": "sigrid.tez",
+          "rankAtDebut": 675,
+          "scoreLabelAtDebut": "2 artists · 20 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1ZU7vwEU4aoKard1acgnpGi8fFc4VkKzbP",
+          "alias": "cutterchop.tez",
+          "rankAtDebut": 772,
+          "scoreLabelAtDebut": "1 artists · 9,500 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1ghJLuav1AQBZLaZCf77yRGtkZgtg2rCeo",
+          "alias": null,
+          "rankAtDebut": 859,
+          "scoreLabelAtDebut": "1 artists · 51 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1N8DybeoXioJsxf1VD2KdBGJMQ9gDEhyVM",
+          "alias": null,
+          "rankAtDebut": 1055,
+          "scoreLabelAtDebut": "1 artists · 5 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1auCawFp4NNik86NLKifEAHXFojbC7PTkg",
+          "alias": "ΞMФJI",
+          "rankAtDebut": 1126,
+          "scoreLabelAtDebut": "1 artists · 2 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1PuoMyzd6YBTdNppANZWWwGXnp2YjyNMCw",
+          "alias": null,
+          "rankAtDebut": 1194,
+          "scoreLabelAtDebut": "1 artists · 1 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1YgHi6zM3HLG53jgUEt3n5vSf5AiJKD1tz",
+          "alias": "PenAI",
+          "rankAtDebut": 1209,
+          "scoreLabelAtDebut": "1 artists · 0 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
         }
       ],
-      "recordedCount": 1160,
-      "newSinceLastSnapshot": 1,
-      "comparedWith": "2026-12-23T21:57:31.928Z",
+      "recordedCount": 1168,
+      "newSinceLastSnapshot": 8,
+      "comparedWith": "2026-12-23T23:01:33.275Z",
       "claimScope": "first recorded since the prior same-season snapshot; not first-ever on-chain"
     },
     "artistDebut": {
@@ -43823,11 +43864,221 @@
           "rankAtDebut": 2876,
           "scoreLabelAtDebut": "1 collectors · 0 ꜩ",
           "firstRecordedAt": "2026-12-23T23:01:33.275Z"
+        },
+        {
+          "address": "tz1amJyXrTxZMAQfcyGyTobnP1WtdWFa2HSP",
+          "alias": "Protobacillus",
+          "rankAtDebut": 925,
+          "scoreLabelAtDebut": "2 collectors · 69 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1VddSch4BeRHvEvJvFYwiCoSaphAFQakyy",
+          "alias": "choen.tez",
+          "rankAtDebut": 1026,
+          "scoreLabelAtDebut": "2 collectors · 23 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz2DkLiKSEG9d8GinQmesfEKd9k6Xdwfp5Sf",
+          "alias": "actarus",
+          "rankAtDebut": 1478,
+          "scoreLabelAtDebut": "1 collectors · 45 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1VSH1z4Ywq1VH4DUWcL7Qym2ELDF1uehBD",
+          "alias": "nisamodaresi",
+          "rankAtDebut": 1537,
+          "scoreLabelAtDebut": "1 collectors · 34 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1b4JcDNPXHpqiwvhhY2mAgCiA87vnWf2py",
+          "alias": "Haami",
+          "rankAtDebut": 1606,
+          "scoreLabelAtDebut": "1 collectors · 24 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1iqo8DfiB1Q29yNpu777GnCjued8QcKLth",
+          "alias": "Mir Auqib",
+          "rankAtDebut": 1722,
+          "scoreLabelAtDebut": "1 collectors · 16 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1YS76nW5159nMmgZqm9NaeaeTxJXWyec57",
+          "alias": "Helen Jones",
+          "rankAtDebut": 1724,
+          "scoreLabelAtDebut": "1 collectors · 16 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1arbspxNeGpVccGMvw1X5e3gbUzcKp6s7h",
+          "alias": "Pxl_Ddy",
+          "rankAtDebut": 1734,
+          "scoreLabelAtDebut": "1 collectors · 15 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz2Uio26Y15J3Rdwmdv42GrqEtc2ojdZuU1w",
+          "alias": "AnG3L's Art",
+          "rankAtDebut": 1735,
+          "scoreLabelAtDebut": "1 collectors · 15 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1ioMft82buZ2nqURiq2XNjBDx5uotiG1jp",
+          "alias": "Arfat_sulyman_",
+          "rankAtDebut": 1813,
+          "scoreLabelAtDebut": "1 collectors · 12 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1YPGvGcfmBhdNetiyHajvY2aCBS8Euzocy",
+          "alias": "TrippyScreen",
+          "rankAtDebut": 1859,
+          "scoreLabelAtDebut": "1 collectors · 11 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1UYprhUd4GQ2f3dhjdzJXX3RmL8ahuXqvT",
+          "alias": "VIKONSTANTI",
+          "rankAtDebut": 1875,
+          "scoreLabelAtDebut": "1 collectors · 10 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1eqZUeScpyKHZaHTdn9Q5Kb9kZGXszJxhH",
+          "alias": "mari.ozer",
+          "rankAtDebut": 1981,
+          "scoreLabelAtDebut": "1 collectors · 9 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1RvpxwYFrL1it56ekQv7DYuAU7k7yJLUXE",
+          "alias": "Irina Yufereva",
+          "rankAtDebut": 1995,
+          "scoreLabelAtDebut": "1 collectors · 8 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1aTa4LNZgFchSX3wMGRHKkx2aLqfVSo9Ad",
+          "alias": "prmvm",
+          "rankAtDebut": 1999,
+          "scoreLabelAtDebut": "1 collectors · 8 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1PHHfhwid3PTUPWpoS8GJ7X4fJDRJ6Lqrd",
+          "alias": "666_40200",
+          "rankAtDebut": 2045,
+          "scoreLabelAtDebut": "1 collectors · 7 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1LuYQv1CDfgonGyLzDf6Vf8HB4v7vCVxfi",
+          "alias": "Graphic Catharsis",
+          "rankAtDebut": 2058,
+          "scoreLabelAtDebut": "1 collectors · 7 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz292ScnJgaALPjxYG7tJFhwKvXqRhMPyZLj",
+          "alias": "Edub",
+          "rankAtDebut": 2094,
+          "scoreLabelAtDebut": "1 collectors · 7 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1hzczaZ7ruSYTSUdqXEfnTdvbob9EfkiEG",
+          "alias": null,
+          "rankAtDebut": 2257,
+          "scoreLabelAtDebut": "1 collectors · 5 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1XFuPXPK3wXRRqJFew4S7oAvAajXgdfhnZ",
+          "alias": "pix_india11",
+          "rankAtDebut": 2272,
+          "scoreLabelAtDebut": "1 collectors · 4 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz2B8qWU8FGtNdbAKJPjVST8mCFucvdYxdqm",
+          "alias": "ocote.tez",
+          "rankAtDebut": 2290,
+          "scoreLabelAtDebut": "1 collectors · 4 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1RN7nz8QC7xEQuwjMRmxVK5v8WoWRdwngA",
+          "alias": "House of The Model",
+          "rankAtDebut": 2341,
+          "scoreLabelAtDebut": "1 collectors · 3 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1VwTNDotKUSqoLFWmXTJ336DkuHTayX7di",
+          "alias": "GENERATION",
+          "rankAtDebut": 2367,
+          "scoreLabelAtDebut": "1 collectors · 3 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1bqZDuFFV9NacXzVPSdKZNn1RUi2exwwdq",
+          "alias": "Errl",
+          "rankAtDebut": 2474,
+          "scoreLabelAtDebut": "1 collectors · 2 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1SRkgo1APXBW5ZdRUaKNfZhNbv3YEwdT13",
+          "alias": null,
+          "rankAtDebut": 2560,
+          "scoreLabelAtDebut": "1 collectors · 2 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1YMmaUqaSX6oFSq8UyLNsoM9aWSPpncgjV",
+          "alias": "Mina Art Magazine",
+          "rankAtDebut": 2561,
+          "scoreLabelAtDebut": "1 collectors · 2 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz2RpFG1dYfyVbGcL1GujzBEG6zgzrbmHNmJ",
+          "alias": "DaggaX",
+          "rankAtDebut": 2587,
+          "scoreLabelAtDebut": "1 collectors · 1 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1PwzqAqmV8rYFo83RkfyMPXP4HqSc5pNNy",
+          "alias": "Pari_Nft",
+          "rankAtDebut": 2606,
+          "scoreLabelAtDebut": "1 collectors · 1 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz1TCymx64JAYYvLXCi48Rewsk3Vm7rpPPsQ",
+          "alias": "Louvre Museum",
+          "rankAtDebut": 2791,
+          "scoreLabelAtDebut": "1 collectors · 1 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
+        },
+        {
+          "address": "tz2Sfwbxb3ZDxBtDcrv69b4R6pqB2Xjrqbzj",
+          "alias": "Malfunk",
+          "rankAtDebut": 2987,
+          "scoreLabelAtDebut": "1 collectors · 0 ꜩ",
+          "firstRecordedAt": "2026-12-24T06:10:19.076Z"
         }
       ],
-      "recordedCount": 2918,
-      "newSinceLastSnapshot": 9,
-      "comparedWith": "2026-12-23T21:57:31.928Z",
+      "recordedCount": 2948,
+      "newSinceLastSnapshot": 30,
+      "comparedWith": "2026-12-23T23:01:33.275Z",
       "claimScope": "first recorded since the prior same-season snapshot; not first-ever on-chain"
     },
     "comeback": {
@@ -43837,8 +44088,8 @@
         "alias": null,
         "category": "artist",
         "previousRank": 8710,
-        "rank": 394,
-        "delta": 8316
+        "rank": 396,
+        "delta": 8314
       },
       "candidates": [
         {
@@ -43846,80 +44097,80 @@
           "alias": null,
           "category": "artist",
           "previousRank": 8710,
-          "rank": 394,
-          "delta": 8316
+          "rank": 396,
+          "delta": 8314
         },
         {
           "address": "tz1ikeUpGGZT18Gd93udYa7tWPy1dAMybX9Q",
           "alias": null,
           "category": "artist",
           "previousRank": 8754,
-          "rank": 610,
-          "delta": 8144
+          "rank": 615,
+          "delta": 8139
         },
         {
           "address": "tz1NRc7jmFLQRbKyN6kNUEL8aTcaSRSQ6Uef",
           "alias": "Ella Ra",
           "category": "artist",
           "previousRank": 8561,
-          "rank": 604,
-          "delta": 7957
+          "rank": 609,
+          "delta": 7952
         },
         {
           "address": "tz1R88w5BLbSB5fuvztRbt15ueQ4wcooF8Xy",
           "alias": "Korrigan",
           "category": "artist",
           "previousRank": 8418,
-          "rank": 487,
-          "delta": 7931
+          "rank": 492,
+          "delta": 7926
         },
         {
           "address": "tz1bNX1Q193GB8qKKdWGikGA2MNgaVG79RP4",
           "alias": "Ali golestani",
           "category": "artist",
           "previousRank": 8709,
-          "rank": 783,
-          "delta": 7926
+          "rank": 792,
+          "delta": 7917
         },
         {
           "address": "tz1gete2WnrVnuzbmUwf64oKTShr6pBziRTw",
           "alias": "LeDropWithCheese",
           "category": "artist",
           "previousRank": 8713,
-          "rank": 800,
-          "delta": 7913
+          "rank": 809,
+          "delta": 7904
         },
         {
           "address": "tz1UueguV8dov4fmZMDw6Y1jrYGDJBst5zRF",
           "alias": null,
           "category": "artist",
           "previousRank": 8372,
-          "rank": 590,
-          "delta": 7782
+          "rank": 595,
+          "delta": 7777
         },
         {
           "address": "tz2TkZxgfzi5bnuhCpf5rXVU6BHntcwYeDMy",
           "alias": "SHITWOLF",
           "category": "artist",
           "previousRank": 8528,
-          "rank": 746,
-          "delta": 7782
+          "rank": 754,
+          "delta": 7774
         },
         {
           "address": "tz1MYcrucAt9ASDYribkWUbgSxHwWSPT3kYr",
           "alias": "Lumière",
           "category": "artist",
           "previousRank": 8440,
-          "rank": 797,
-          "delta": 7643
+          "rank": 806,
+          "delta": 7634
         },
         {
           "address": "tz1bXvpxtLXWRFtsZuJqqhTPuDTvyTKdM1qM",
           "alias": "Balint_82",
           "category": "artist",
           "previousRank": 8696,
-          "rank": 1248,
-          "delta": 7448
+          "rank": 1262,
+          "delta": 7434
         }
       ],
       "previousSeasonId": "protocol-25-PsUshuai9QapM5TGj1JpuVGkdxz5GykdnEvS6Rh8SUVrARvZLCY",
@@ -43955,8 +44206,8 @@
     }
   },
   "history": {
-    "snapshotCount": 31,
-    "previousGeneratedAt": "2026-12-23T21:57:31.928Z",
+    "snapshotCount": 32,
+    "previousGeneratedAt": "2026-12-23T23:01:33.275Z",
     "topTenByLane": {
       "transaction": [
         "tz1LonSbajvsh48sEp35EHrYNAWi6hUXz1vX",
@@ -44163,6 +44414,7 @@
         "tz1P6WKJu2rcbxKiKRZHKQKmKrpC9TfW1AwM",
         "tz1PWCDnz783NNGGQjEFFsHtrcK5yBW4E2rm",
         "tz1RCFbB9GpALpsZtu6J58sb74dm8qe6XBzv",
+        "tz1S5WxdZR5f9NzsPXhr7L9L1vrEb5spZFur",
         "tz1XXayQohB8XRXN7kMoHbf2NFwNiH3oMRQQ",
         "tz1aRoaRhSpRYvFdyvgWLL6TGyRoGF51wDjM",
         "tz1azM6fLiNVeqehddnRPU2f8jroyNmg6UWQ",
@@ -44243,7 +44495,7 @@
   },
   "passports": {
     "storage": "chamber-json-shapes-v1",
-    "indexedAddresses": 25635,
+    "indexedAddresses": 25672,
     "shardCount": 64,
     "nonemptyShards": [
       "00",
@@ -44314,72 +44566,72 @@
     "shardAlgorithm": "sha256-first-byte-mask-3f-v1",
     "algorithm": "sha256-compact-json-v1",
     "shardHashes": {
-      "10": "7dd4f422a94ce0ddfc8fea2c9b2b96aa4518d0c8d48a13afe3a30b25a8dd4aaf",
-      "11": "faf781813872a101df8ad4892507e8cc615eb67d69a18ccbd7f537b292442f36",
-      "12": "31c4c157f8aeef9656abf71861b1ad5a415242cdfce73c052b5a4f1243ae9cb1",
-      "13": "29b857c3101b83ae8776cb62db04a663d3511c1920bf7c92c8d25844013f46b0",
-      "14": "2af532729e8bdace5c3b21c2f6f1e839884153e3d1abc54e3116f74b3c3b7ffb",
-      "15": "902f236612d868a0ce3645b17cb044ea35bc694b37f741edad0a0f5878f88ea1",
-      "16": "91ff8625d37b5b032e2ab49324aa3e7e0d4a584d5b15f49377f6b5b70c1143c6",
-      "17": "1b0521eb34e860578988ee23ecffe8115bd651fe4912e85d633606867fa27b5d",
-      "18": "1b39fb05b0eae186601736774d6ec7c772c3c6236c5e41a1cfea9d7f44d81472",
-      "19": "b1976123b67fb1e9f3836cc31f9096530a3128d84707acb5ad53a8f08b5267e9",
-      "20": "977956a1d3a73eb3805adfd12f5a0ed37fa473cbe27455226ef419000306cb78",
-      "21": "23c433c9f81c57d5ede68ceef4d35fc7fb181ea640cea727ca29356a98b5b0ac",
-      "22": "2ea5fb93bfaeca89e8386bfdb0b1462f29da86f96f73918aba0222fe581611c6",
-      "23": "7d224530c798568c9b32bf0015cf679b63dd9f325759824849e1b5c7cee31eec",
-      "24": "be72d9e5658c09fe0d4508d4c92c2ccc22b0a5b9174364f80bdfe13936d47bbf",
-      "25": "08ae4b353ea9cd8c910491c4c627e036e0aaf5a13e2103a4e3b2fc997e93a833",
-      "26": "ecbea89882c671cb8c20624729b45df1caf8377cedca64c2d3e67005a213f33d",
-      "27": "71583a3c7dab1a294d3389224244a0087f49f576dff75de0650519c5b7ffbf93",
-      "28": "14cbc5ad0bd1a1dd2bf2341d410ee2f2c3f8f390ed9ede18a5579ed6c61f529d",
-      "29": "53a5e5e3dabb217c5bef5fd59ae720206c68e9b28b75b231b0457058d6299fc4",
-      "30": "cd3b8d0fc4fcb85ed07311c55969d7231c5a804a32c36e47349c87257f260e1e",
-      "31": "e0feb3d698066f83b686b06c06874cae2f89b07105bcc03c8d46240119fbf546",
-      "32": "f17c994069e6f2accefda61ff128dc8ebf2bf5aac3471558485c56dd10ffd2e0",
-      "33": "0bcb0883f41124c6aa649514c2cd48af59fc52901a0178bace2eed83fd59a6f1",
-      "34": "0f34749da25f100aa79efbbf4550d991af748248a85008b6ad04764753ccd56d",
-      "35": "86ebc8cede29276f250181f3f65a20be342e0d56297d675ec423caaa27b9d16d",
-      "36": "92f6e2c9bb1a7ca66adc5acd584639fe69518c1f708c6b68e03dafc26eb5844d",
-      "37": "0b7fd6194ec89e5631895c23df1f3e03bb19d4f5c37101e26f8f6cffd0c79dce",
-      "38": "3d83833212ff142888bbb235abdfceb7beaaa314b44183ad667e88d48ad11a86",
-      "39": "ff61b169d4a2861a515b85459e2271c8d6aa8c481bac6f7ee4f033b4bbcba245",
-      "00": "271754c549d3a1a52609b2f367f75b48f1b3aa44d0d8a3c393ab25771c922d22",
-      "01": "951ffc8d1e4d81917963d33a654c3e85422a5522391a394e90e54be127e53ad5",
-      "02": "b30df0a822af0a93cfebaa9c4978f4b6409e4f38fd5d7ad11470e071f4a0303b",
-      "03": "684328ebc82f16a0f9dbcedba34768845404675f278b010198db3970ecdc6e2c",
-      "04": "9ad001e4491e808238062b74f6e01e364973345f1d4882dbe1eb48847720c31c",
-      "05": "bbe9ca3fc40cfe090a2729a49ea635947e78d27519112d06d54b43ee878c0f86",
-      "06": "fa68552021738da5c7c1e570b5d92e65cebd03a82e6ce2963f51dd1ed0843b16",
-      "07": "f125c312e8983fa15fd11892a655ee2813a14da00125a7d0b224b868044b9bb6",
-      "08": "efaafa1f84fd245ec0ceed1621c106ef6029e435622d873c1b48d911ee950e44",
-      "09": "122962dab996dc3bc8f36389f45fccb62d05b2860bb2b0655226d1c59fd93e47",
-      "0a": "355e20a3ff54545aaae314d478b15a6128a2cdf0e6a3f15f0d89f1b4b25547ac",
-      "0b": "a0df7bbf4b7ab37fc21e7515f97890211651e696d87b29062d3cff3ae5918990",
-      "0c": "f44f1303a6ac5ebb27562222449e3bb9ab9f979ebd933658b218f60cbae1ef2c",
-      "0d": "8fa8f906109ab5cd34f0bdcd6c75b995235e9bf7f1c0c5e38b575fc12a01a1a8",
-      "0e": "dbcdbbd847b8791d9e6c396bccd0b740d15cc299109a459e3dac307ac90c5d16",
-      "0f": "babcf8d6a85381292d6d9cd4d966843dad26b79e71a5bcbea92583b7821f1e48",
-      "1a": "f5187079064eea4e5e13c770aede58305f22f7323977bc24a4228964ebf45783",
-      "1b": "29a6f21f7ebccbbf6a7a3baf59ad57b713452a5f670507f2a867d124ca0d9843",
-      "1c": "b730dc90ec2a81ce3cd35fb18d8c167be15474c7cbd233c1a6de580728aefa49",
-      "1d": "808ccfcf8ecab17bd85fded49cf2b96380b5b33f310277cdd53b5d05b67eda93",
-      "1e": "5dc983929da20c498fad38f4aa8e4071e7aac3185a767e208e52ef82ddd44673",
-      "1f": "3dd956b42f5a31bc45c1c5b07c302df8a862b4fb776b1c7904aefd200bebd3d7",
-      "2a": "54c6bbd99199314b761d3468eb3be78004a55a42853ee0844ccb912538e4151b",
-      "2b": "cb319e5cac02e56b59802a4971d912cb6cafef32e5b65ea596c0e4394e843edf",
-      "2c": "088212da97c5ac6b62e58c6ff32c89707209122f8aa9e55689cfd10798600281",
-      "2d": "5a8d84af66f1960787bb7aa04ddc61d9fe5f3c9247255ef8e75834bc529051bc",
-      "2e": "2b5704e3b93344077b0e2350fc90edff7645b193ccb0a8be3e7dc24ca6da4c9f",
-      "2f": "821a38026c5968a591dd93079974b54b89dc2aa1841a60c06997d309a8a356cc",
-      "3a": "6137a5e425043f5f2595071c6234ee5b862ef52ebc9fb6aba0682a8dab3ff64d",
-      "3b": "19cf3d19814b356d3e095f9b6c553427f425086195af7f27919c4469b543d9d1",
-      "3c": "9155a280cb9e6380726d02d88155083e34ea4c71235c8c192d12e9cde4d063d0",
-      "3d": "5a25c97ff23d87f95e5163c5fabddc1b9c3a52e59abc2778a71788785df78bf1",
-      "3e": "274c386d8cee763742e478c7585ef66ab43f2cf72bee35367ab67c1765dae154",
-      "3f": "59d959e63971537b57ec13d4ef207b5d46e17931cf519d3afbd7bde1d9f449c6"
+      "10": "986cd72f9fc5e507cb88a053f4cb9a7d2cd30c4fc1a9057ab9359464407454fe",
+      "11": "c721431fd82bc12cb57fbf854657e131751586561569874c33904da4b2bc8257",
+      "12": "bdc43420694b44d89d3333231044869144a392eb0210775985a3732f82827593",
+      "13": "ce90f515890ba7ca9b98fca59eabba73d050e5c30b66835d85fcbcffa758db39",
+      "14": "c84bb0b5d33317c71dce9c6978d56c3a0986a29bd3459beca8e74d85de781385",
+      "15": "a86116a5e3fe1bcddae325e58fcc3fb082d468d999567eb3dd5d467eddae7873",
+      "16": "08395c2e3475f9eb47e3398caf7e15f69ddeaf82567f965a600153b37dddec26",
+      "17": "ee45ff7ff54c86e5bc5de26658f3ab22c2010df22c072fa05006480c82a3be59",
+      "18": "490ffaf648b8f28899576e9c7d1f4f453d9b0567d131487d1bd467a9b168e23f",
+      "19": "8ec1bbdeec996d6f567ea3bad2f33ca37ad78a5ad5949aac6de5dc26bef70fb0",
+      "20": "87203ac3eacb511cbd327b9634ab63ad2a9333d882dc975353dc1f21a7ce4e79",
+      "21": "fe67ba168f782c473faeb201c3346c7b3a20e8a437dc47999d8951eff7aa7500",
+      "22": "65b57c4c72d6170bb4442f0d794b5f87c43103bd929463afae9af8873c88f2cd",
+      "23": "a3800ce4f657528a1d104eb5833740038f9b34edb69b1bdc1adf8a7a2b7e2950",
+      "24": "a4122b89254196960df3b121dfeb5d19be4a168c5e6fa417f31864189f70f925",
+      "25": "700943a20b11fbcf539f94f58c51b71afd3b3f88ed19d38aaf8294118cef6157",
+      "26": "f10fcf82b3d753c83ffcccf0b2cc9f555034b365f85b0f2bd9b9a5ca0cab9e1a",
+      "27": "10e52640616d1078e93b462cecd879cd3059e8392b743cbb15392a290f823eb4",
+      "28": "ab0201387b64e4bb29931f7b62e71adfc341276300dc5ad9f358ebee348d1f59",
+      "29": "ad796c70f1befc6563faf21107c6297278438de3f1e583dc1bde1672df9e66ab",
+      "30": "1418723a34073c0d46b47494bf960f214560e393b6ddf8c4384f1d93399ce0b1",
+      "31": "ea4abb456e3421f8384884b2bcea34ce7b0e2c23d5db3b72f9aac74cfefb6c16",
+      "32": "867a86136cef23136162b75dfc51c65499417023b2d1ac5e208c1e9a06bb3385",
+      "33": "6585e633a372dd3bdf0422359f13392e037c142397c00fee19ec7ff9dc1ae1ac",
+      "34": "b7b18b201a755c5718df4d7214029920f62f80898f2dca76fd9c6b4f6c7e69c9",
+      "35": "9fc93627c0678273ac0417ecf469c4bbb66ad71874ca83b61f2715d1e5911532",
+      "36": "8261b61d63e300e627a25ef3aa330fecf1664eaa5104ec4062917bf358f26055",
+      "37": "4674f7700ebf1e483d38cf913713a3add6eb69838408954c67fb731e02eb2897",
+      "38": "5bc8f38238ef26167f9aaff64f9bea7350b953e563fb190dbf0653d7eccdd7d1",
+      "39": "8d4d53c0ed900604f4de72a3eb50ce1eae75df6a4bb993334f1ca6aa9f0bd217",
+      "00": "1e175b057332f362560efa6d725a90007ae38d78a871449600f07354bd49a77d",
+      "01": "c5918c16897d16592730c46b0a04758696dc55b8329d7de55d0b610634cdaade",
+      "02": "4fcddaa53f61a16a184d9edc0b6ac9cedca8c792afa419d956e0a2bc430c9dc4",
+      "03": "441c3f37946aa3f938cd1bbec31d6489722c98a2391ebe7f985d983a0a7079c4",
+      "04": "6ca6cf912c335419dc38668cf40741943d2b768db7bee22a4e3b0aa59612b7e8",
+      "05": "d2051949302bdd13871de77cb65cf27105e5920454f9284c5da32b735c4730b0",
+      "06": "6dadd846b4e842a3d522e1aa4bc517d58a64256fac6e0e291226d5a10ee14aad",
+      "07": "129a57cab3da0eed2c755e0be1ef276612b4abdb53d64c476f400ff5aa5bc465",
+      "08": "d3642070d2f4dd1644d5a9733e3f44faaf68ab9063182ef0e0d0629d560de321",
+      "09": "39ee3db81845197f1ddaf6858e47ee9bdc669d22f94cc232bbed4190d413846a",
+      "0a": "edacdbbb8ed72c63bafd9e8db189098adccfb4823a7e0a7ddda4ff0b3f0a53f5",
+      "0b": "27663f52a38f2cb2ce276f58d62a1f26fea122ccea5ccc801501ac880670d7fb",
+      "0c": "5a8e65c78162a44dc7957a02647ce47600ed719f61844635edb56868e23239b5",
+      "0d": "294b89655f3a08b95d510ad54251791f86b62cddef3fb63ea9eebc64c367074e",
+      "0e": "ff44b4b3f12c68cc673c3706feebf334494620e0c25864a22e1b4c391bd619d5",
+      "0f": "000815795dbbbdde66e19be570a28c2c44cc0b1d9a7bf8f3dbf639065b4eaccd",
+      "1a": "a2e74708ed7b9dd86f202d1926f408647cb54818818041d7c5d9d568074b006b",
+      "1b": "6082841bbfcf4f97014e60c51cc201cf49b91a19bb6512b73f61596cd1d5a02e",
+      "1c": "1a4084685be85f64b5f73cd3347defdec1a50b8845df1d7da98206c3c6a14c34",
+      "1d": "e54ea7df9077e1badd32eac4d7bca4775afdcc16e2ac428d3bb531fd089f976a",
+      "1e": "83b0c1b662103867ca2c956649bd2adef3a587a291a5714cf9c6a0ad0cf126e7",
+      "1f": "577ddb09b380dcb4da93b16a85096ab4ad93ff5bf2d2ddf8d1112efa44859037",
+      "2a": "dfdc9da8f207b82809b619b0349c56376abfaac47f118bd06fdf53382fbc90f7",
+      "2b": "a1a574589a69e2f727816616dd279a4e3624692561cb4a399e412b212ff98d4a",
+      "2c": "aa8702bb8226a78472d6a8b7f75b7555cb3cd4c1a5cc85929afbfabb765a6eed",
+      "2d": "4039d444ba24184cec23a5e86ce04cd30e52962a7bc07e51fccfc1d7a0a83069",
+      "2e": "3c7113b182389c2605e1744e06ed9d9d60821bd42e4ac1ea3a196739a4728a9d",
+      "2f": "98bd1316d59b00b3a375b024b997d4e63936af034597db56b5671e80bf3f5b34",
+      "3a": "5786891f225380b1129c0fb137a8f9aa48264abdca924886e77e384c5f1fdef2",
+      "3b": "f0c8ea74d8a01127b6850853ebc0288a7b06ce0d97ba82ab50a0a94f9f3d6a39",
+      "3c": "5eaf84e0a8d33f2cacea6fe8fba5a1f616ed8006976c9748d1f8b6dc13bccbe8",
+      "3d": "165f7af579485d4ef4cb68ba39d789aa197d80179565d79cfa8c7b8ce86eb0e6",
+      "3e": "bc8a842d9bdd52bf92d7644afc6a95445233bf5cfd17fb225c2960d8ffe10bfd",
+      "3f": "b2d3b250c985ad7e1eff986ce8931ceac0a9f326a927daa20c00cec10837391a"
     },
-    "contentRoot": "d205153ddb0080523e90b577b787d5194a947da059635c409824e43d7cdfcd97",
+    "contentRoot": "4de34f8ac1e824df051a15d6ba3e4c4e251989475b38b751d3f5fba775f03a75",
     "pathTemplate": "/data/maxis/seasons/protocol-26-PtUSHuaiA2pg9vB3Lruk6qkuvu55J41qxECxUuNRXj3HDFmykQy/passports/{shard}.json"
   },
   "offchainBadges": {
@@ -44395,14 +44647,14 @@
     "schema": 1,
     "measurement": "utf8-compact-state-shaped-shards-v3",
     "rulesBytes": 324116,
-    "summaryBytes": 1584016,
-    "transactionStateBytes": 1838143,
-    "passportShardsBytes": 49132615,
-    "totalBytes": 52878890,
+    "summaryBytes": 1593388,
+    "transactionStateBytes": 1804866,
+    "passportShardsBytes": 49265689,
+    "totalBytes": 52988059,
     "shardCount": 64,
     "maxShard": {
       "shard": "2a",
-      "bytes": 896679
+      "bytes": 896832
     },
     "limits": {
       "transactionStateBytes": 16777216,
