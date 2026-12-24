@@ -71,9 +71,10 @@ assert.match(workflow, /workflows:.*Nightly Smoke Canary/, 'long-running canarie
 assert.equal(plan([healthyRoot], { 100: { lanes: [null] } }, history).actions[0].workflow, HISTORY_WORKFLOW);
 console.log('ok - recovery cooldowns, caps, trusted runs, missed schedules, source selection and independent history clocks');
 
+const catalog = selectScheduledRefreshLanes();
 const complete = { schemaVersion: 1, fatal: null, startedAt: ago(0.8), completedAt: ago(0.5),
-  summary: { total: 16, attempted: 16, succeeded: 16, failed: 0, skipped: 0 },
-  lanes: selectScheduledRefreshLanes().map(lane => ({ id: lane.id, status: 'succeeded' })) };
+  summary: { total: catalog.length, attempted: catalog.length, succeeded: catalog.length, failed: 0, skipped: 0 },
+  lanes: catalog.map(lane => ({ id: lane.id, status: 'succeeded' })) };
 const completeRun = run(999, { conclusion: 'success', created_at: ago(0.9), updated_at: ago(0.4) });
 const canCoalesce = (overrides = {}) => isRecentCompleteRefresh({ run: completeRun, report: complete, now, repository, ...overrides });
 assert(canCoalesce(), 'a completed full catch-up can absorb an immediately following scheduled scan');
