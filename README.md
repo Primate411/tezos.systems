@@ -1956,15 +1956,20 @@ smart-contract and asset catalogs, resolves and freezes the reviewed contract
 universe, reconstructs every completed UTC week from the earliest declared app
 start, and writes a separate explicitly partial current-week pulse. Full
 Etherlink backfills use Blockscout's complete per-address transaction CSV
-export once per reviewed contract. Routine incremental refreshes need no API
-key: they use the public `/api/v2/addresses/{address}/transactions?filter=to`
+export once per reviewed contract. Routine incremental refreshes
+use the `/api/v2/addresses/{address}/transactions?filter=to`
 endpoint, follow explicit page cursors newest-first to the fixed warm-up
 boundary, and reject incomplete pages, repeated cursors, invalid receipts, and
 changed ordering. Shared pacing stays below the public request limit.
-An optional `BLOCKSCOUT_API_KEY` Actions secret selects authenticated bounded
-JSON ranges of at most seven days through `https://api.blockscout.com/42793/api`.
-That optional credential must be a PRO key from the Blockscout developer portal;
-keys stay out of published artifacts and logs. The client respects `Retry-After`
+Since December 23, 2026 the public explorer answers scripts with a browser check,
+so scheduled jobs need the `BLOCKSCOUT_API_KEY` Actions secret: a key from
+`https://dev.blockscout.com`, whose free plan covers the roughly 200 requests a
+refresh makes. With it, every scripted explorer read (Ecosystem, Capital, Uranium,
+Metals, Minerals and Tezos X history) uses the same path and the same completeness
+checks on `https://api.blockscout.com/42793/api`. Without it those reads fail with
+that instruction and keep last-good data; never work around the browser check.
+Visitors' browsers still read the public explorer directly, so no key ships to
+the site. Keys stay out of published artifacts and logs. The client respects `Retry-After`
 and Blockscout's
 millisecond `X-RateLimit-Reset`, including shared cooldowns across workers.
 A reset longer than five minutes stops the lane with an actionable quota error

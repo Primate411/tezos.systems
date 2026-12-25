@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { buildProjection, serializeProjection } from '../scripts/generate-ecosystem-entry-summary.mjs';
-import { blockscoutRetryDelay, createBlockscoutClient } from '../scripts/lib/blockscout-client.mjs';
+import { blockscoutApiUrl, blockscoutFetch, blockscoutRetryDelay, createBlockscoutClient } from '../scripts/lib/blockscout-client.mjs';
 import { fetchBlockscoutHistory } from '../scripts/lib/blockscout-history.mjs';
 import {
   addWeeks,
@@ -140,8 +140,38 @@ for (const status of [200, 429]) {
   await client.pace();
   assert.equal(time, 61200, 'a worker rechecks a cooldown extended while it was asleep');
 }
-const workflow = await fs.readFile(new URL('../.github/workflows/refresh-governance-surfaces.yml', import.meta.url), 'utf8');
-assert(workflow.includes('BLOCKSCOUT_API_KEY: ${{ secrets.BLOCKSCOUT_API_KEY }}'), 'scheduled refresh receives the private API credential');
+for (const name of ['refresh-governance-surfaces', 'collect-chamber-history']) {
+  const workflow = await fs.readFile(new URL(`../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
+  assert(workflow.includes('BLOCKSCOUT_API_KEY: ${{ secrets.BLOCKSCOUT_API_KEY }}'), `${name} receives the private API credential`);
+}
+{
+  // Every scripted explorer read shares one keyed route; only the open stats
+  // service, links and other hosts keep their original address.
+  const token = `https://explorer.etherlink.com/api/v2/tokens/0x${'1'.repeat(40)}/counters`;
+  assert.equal(blockscoutApiUrl(token, ''), token);
+  assert.equal(blockscoutApiUrl(token, ' k&y '), `https://api.blockscout.com/42793/api/v2/tokens/0x${'1'.repeat(40)}/counters?apikey=k%26y`);
+  for (const open of ['https://explorer.etherlink.com/stats-service/api/v1/lines/activeAccounts?resolution=DAY', 'https://api.tzkt.io/api/v2/stats', 'https://explorer.etherlink.com/token/0x1']) {
+    assert.equal(blockscoutApiUrl(open, 'secret'), open, 'a key never leaves for an address that does not need it');
+  }
+  const challenge = () => new Response('<!DOCTYPE html><html><head><title>Just a moment...</title>', { status: 403, headers: { 'cf-mitigated': 'challenge' } });
+  const calls = [];
+  const record = (response) => async (url, options) => { calls.push({ url, options }); return response(); };
+  await assert.rejects(blockscoutFetch(token, {}, { apiKey: '', fetchImpl: record(challenge) }), /returned HTTP 403: .*BLOCKSCOUT_API_KEY/);
+  assert.equal((await blockscoutFetch(token, { headers: { Accept: 'x' } }, { apiKey: 'secret', fetchImpl: record(success), gapMs: 0 })).status, 200);
+  assert.equal(calls[1].options.redirect, 'error', 'a keyed request never follows a redirect');
+  assert.equal(calls[1].options.headers.Accept, 'x');
+  assert.equal((await blockscoutFetch('https://example.com/data', {}, { apiKey: 'secret', fetchImpl: record(challenge) })).status, 403, 'other hosts keep their own errors');
+  assert.deepEqual([calls[2].url, calls[2].options], ['https://example.com/data', {}]);
+  const { client, calls: scans } = clientFixture([challenge()]);
+  await assert.rejects(client.requestJson(endpoint), /BLOCKSCOUT_API_KEY/);
+  assert.equal(scans.length, 1, 'a browser check is reported once, never retried or worked around');
+  for (const script of ['scripts/refresh-capital-data.mjs', 'scripts/refresh-uranium-data.mjs', 'scripts/refresh-metals-data.mjs', 'scripts/refresh-minerals-data.mjs']) {
+    const text = await fs.readFile(new URL(`../${script}`, import.meta.url), 'utf8');
+    assert(text.includes('await blockscoutFetch(url, {') && !/await fetch\(url/.test(text), `${script} reads the explorer through the shared route`);
+  }
+  const collector = await fs.readFile(new URL('../.github/scripts/collect-chamber-history.js', import.meta.url), 'utf8');
+  assert(collector.includes("explorer('/stats')") && collector.includes("explorer('/stats/charts/transactions')") && !collector.includes('fetchWithRetry(`${ETHERLINK_EXPLORER}'));
+}
 {
   const address = `0x${'1'.repeat(40)}`;
   const from = '2026-09-07T00:00:00Z';
@@ -177,7 +207,10 @@ assert(workflow.includes('BLOCKSCOUT_API_KEY: ${{ secrets.BLOCKSCOUT_API_KEY }}'
   await assert.rejects(fetchBlockscoutHistory(address, from, to, async () => ({ items: [row(20 - count++, from)], next_page_params: next })), /continuation did not advance/);
   const { client, calls: restCalls } = clientFixture([Response.json({ items: [], next_page_params: null })]);
   await fetchBlockscoutHistory(address, from, to, client.requestJson);
-  assert.equal(new URL(restCalls[0].url).origin, 'https://explorer.etherlink.com', 'normal REST refresh needs no credential');
+  assert.equal(new URL(restCalls[0].url).origin, 'https://explorer.etherlink.com');
+  const { client: keyed, calls: keyedCalls } = clientFixture([Response.json({ items: [row(11, '2026-09-11T00:00:00Z')], next_page_params: next }), Response.json({ items: [], next_page_params: null })], { apiKey: 'proapi_test' });
+  assert.equal((await fetchBlockscoutHistory(address, from, to, keyed.requestJson)).length, 1);
+  assert(keyedCalls.length === 2 && keyedCalls.every(({ url }) => url.startsWith(`https://api.blockscout.com/42793/api/v2/addresses/${address}/transactions?`)), 'a keyed scan follows the same continuation receipts');
 }
 assert.deepEqual(validateManifest(manifest), [], 'reviewed app manifest should validate');
 assert.equal(manifest.apps.length, 23, 'the launch universe should retain 23 disclosed apps');

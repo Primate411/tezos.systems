@@ -59,7 +59,7 @@ jobs:
         if: steps.cadence.outputs.skip != 'true'
         id: refresh
         env:
-          # Optional: absent credentials use the public paginated REST API.
+          # Blockscout's public explorer refuses scripts; see README, Ecosystem Activity.
           BLOCKSCOUT_API_KEY: ${{ secrets.BLOCKSCOUT_API_KEY }}
           GENERATED_REFRESH_LANES: ${{ inputs.lanes }}
         continue-on-error: true

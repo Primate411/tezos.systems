@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
+import { blockscoutFetch } from './lib/blockscout-client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_PATH = 'data/minerals-snapshot.json';
@@ -291,7 +292,7 @@ async function request(url, { accept = 'application/json' } = {}) {
     const timer = setTimeout(() => controller.abort(), 35_000);
     let delay = Math.min(8_000, 500 * (2 ** attempt));
     try {
-      const response = await fetch(url, {
+      const response = await blockscoutFetch(url, {
         headers: {
           Accept: accept,
           'User-Agent': 'tezos.systems Critical Minerals snapshot refresher/1.0'

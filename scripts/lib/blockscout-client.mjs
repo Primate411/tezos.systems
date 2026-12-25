@@ -15,6 +15,43 @@ function blockscoutRateLimited(payload) {
   );
 }
 
+const EXPLORER_ORIGIN = 'https://explorer.etherlink.com';
+
+// Public explorers answer scripts with a browser check. The supported route is
+// the same path on the multichain API with a key. The stats service stays put.
+// https://docs.blockscout.com/devs/pro-api-responses-and-routes
+export function blockscoutApiUrl(url, apiKey = process.env.BLOCKSCOUT_API_KEY || '') {
+  const request = new URL(url);
+  const key = apiKey.trim();
+  if (!key || request.origin !== EXPLORER_ORIGIN || !/^\/api(\/|$)/.test(request.pathname)) return request.href;
+  request.hostname = 'api.blockscout.com';
+  request.pathname = `/42793${request.pathname}`;
+  request.searchParams.set('apikey', key);
+  return request.href;
+}
+
+export function blockscoutChallenge(response, body = '') {
+  return response.status === 403
+    && (response.headers.get('cf-mitigated') === 'challenge' || /<title>Just a moment/i.test(body));
+}
+const CHALLENGE_MESSAGE = 'Blockscout returned HTTP 403: its public API now asks automated clients for a browser check. Set the BLOCKSCOUT_API_KEY Actions secret to a key from https://dev.blockscout.com';
+
+let nextKeyedRequestAt = 0;
+// fetch() for the snapshot scripts: keyed when possible, paced under the free
+// plan's five requests a second, and never forwarding a key through a redirect.
+export async function blockscoutFetch(url, options = {}, { apiKey = process.env.BLOCKSCOUT_API_KEY || '', fetchImpl = fetch, gapMs = 250 } = {}) {
+  const target = blockscoutApiUrl(url, apiKey);
+  const keyed = target !== new URL(url).href;
+  if (keyed) {
+    const startAt = Math.max(Date.now(), nextKeyedRequestAt);
+    nextKeyedRequestAt = startAt + gapMs;
+    if (startAt > Date.now()) await new Promise((resolve) => setTimeout(resolve, startAt - Date.now()));
+  }
+  const response = await fetchImpl(target, keyed ? { ...options, redirect: 'error' } : options);
+  if (new URL(url).origin === EXPLORER_ORIGIN && blockscoutChallenge(response)) throw new Error(CHALLENGE_MESSAGE);
+  return response;
+}
+
 export function createBlockscoutClient({
   apiKey = process.env.BLOCKSCOUT_API_KEY || '',
   fetchImpl = fetch,
@@ -66,23 +103,17 @@ export function createBlockscoutClient({
   }
   async function requestJson(url, { attempts = 10 } = {}) {
     const request = new URL(url);
-    if (request.origin !== 'https://explorer.etherlink.com' || request.username || request.password) throw new Error('Unexpected Blockscout origin');
+    if (request.origin !== EXPLORER_ORIGIN || request.username || request.password) throw new Error('Unexpected Blockscout origin');
     if (request.pathname !== '/api' && !/^\/api\/v2\/addresses\/0x[\da-f]{40}\/transactions$/i.test(request.pathname)) throw new Error('Unexpected Blockscout API path');
-    // PRO keys use the multichain proxy, not the old per-explorer key route.
-    // Preserve every timestamp, direction, and row-limit parameter unchanged.
-    // https://docs.blockscout.com/devs/pro-api-responses-and-routes
+    // Preserve every cursor, direction, and row-limit parameter unchanged.
     request.searchParams.delete('apikey');
-    if (apiKey) {
-      request.hostname = 'api.blockscout.com';
-      request.pathname = `/42793${request.pathname}`;
-      request.searchParams.set('apikey', apiKey);
-    }
+    const target = blockscoutApiUrl(request, apiKey);
     let lastError;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       await pace();
       let retryMs = 0;
       try {
-        const response = await fetchImpl(request.href, {
+        const response = await fetchImpl(target, {
           signal: AbortSignal.timeout(60_000),
           redirect: 'error',
           headers: { Accept: 'application/json', 'User-Agent': 'tezos.systems ecosystem stats generator' }
@@ -101,7 +132,7 @@ export function createBlockscoutClient({
         }
         retryMs = limited ? Math.max(60_000, blockscoutRetryDelay(response.headers, now()))
           : Math.max(0, blockscoutRetryDelay(new Headers({ 'retry-after': response.headers.get('retry-after') || '' }), now()));
-        lastError = new Error(`HTTP ${response.status}: ${redact(body)}`);
+        lastError = new Error(blockscoutChallenge(response, body) ? CHALLENGE_MESSAGE : `HTTP ${response.status}: ${redact(body)}`);
         if (!limited && ![500, 502, 503, 504].includes(response.status)) throw Object.assign(lastError, { permanent: true });
       } catch (error) {
         if (error.permanent) throw new Error(redact(error));

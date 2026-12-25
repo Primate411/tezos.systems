@@ -33,15 +33,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST_FILE = path.join(ROOT, 'data/ecosystem-apps.json');
 const OUTPUT_FILE = path.join(ROOT, 'data/ecosystem-stats.json');
 const TZKT = 'https://api.tzkt.io/v1';
-const ETHERLINK = 'https://explorer.etherlink.com/api';
 const ETHERLINK_STATS = 'https://explorer.etherlink.com/stats-service/api/v1';
 const TZKT_PAGE_SIZE = 10_000;
 const TZKT_ADDRESS_BATCH = 25;
-const BLOCKSCOUT_MAX_ROWS = 10_000;
 const REQUEST_CONCURRENCY = 8;
 const BLOCKSCOUT_REQUEST_CONCURRENCY = 2;
 const BLOCKSCOUT_REQUEST_GAP_MS = 1_200;
-const BLOCKSCOUT_MAX_QUERY_RANGE_MS = 7 * 24 * 60 * 60 * 1000;
 const TZKT_NETWORK_REQUEST_GAP_MS = 350;
 const RECENT_WEEKS_TO_REBUILD = 3;
 const tzktCatalogReceipt = [];
@@ -450,55 +447,6 @@ function blockscoutSucceeded(row) {
   return row?.isError === '0' && (!row.txreceipt_status || row.txreceipt_status === '1');
 }
 
-function compactBlockscoutRow(row) {
-  return {
-    timestamp: blockscoutTimestamp(row),
-    from: row?.from,
-    to: row?.to,
-    hash: row?.hash,
-    isError: row?.isError,
-    txreceipt_status: row?.txreceipt_status
-  };
-}
-
-async function fetchBlockscoutSlice(address, from, to, depth = 0) {
-  const fromMs = new Date(from).getTime();
-  const toMs = new Date(to).getTime();
-  assert(Number.isFinite(fromMs) && Number.isFinite(toMs) && fromMs < toMs, `Invalid Blockscout range for ${address}`);
-  if (toMs - fromMs > BLOCKSCOUT_MAX_QUERY_RANGE_MS) {
-    assert(depth < 20, `Blockscout range subdivision did not converge for ${address}`);
-    const middle = new Date(fromMs + BLOCKSCOUT_MAX_QUERY_RANGE_MS);
-    const left = await fetchBlockscoutSlice(address, from, middle, depth + 1);
-    const right = await fetchBlockscoutSlice(address, middle, to, depth + 1);
-    return [...left, ...right];
-  }
-  const query = new URLSearchParams({
-    module: 'account',
-    action: 'txlist',
-    address,
-    start_timestamp: String(Math.floor(new Date(from).getTime() / 1000)),
-    end_timestamp: String(Math.max(0, Math.floor(new Date(to).getTime() / 1000) - 1)),
-    filter_by: 'to',
-    page: '1',
-    offset: String(BLOCKSCOUT_MAX_ROWS),
-    sort: 'asc'
-  });
-  const payload = await requestBlockscoutJson(`${ETHERLINK}?${query}`);
-  const rows = Array.isArray(payload?.result) ? payload.result : [];
-  if (payload?.status === '0' && !/No transactions found/i.test(payload?.message || payload?.result || '')) {
-    throw new Error(`Blockscout txlist failed for ${address}: ${payload?.message || payload?.result}`);
-  }
-  if (rows.length < BLOCKSCOUT_MAX_ROWS) {
-    return rows.map(compactBlockscoutRow).filter(({ timestamp }) => Number.isFinite(timestamp));
-  }
-  assert(depth < 20, `Blockscout range subdivision did not converge for ${address}`);
-  const middle = new Date(fromMs + Math.floor((toMs - fromMs) / 2));
-  assert(middle.getTime() > fromMs && middle.getTime() < toMs, `Blockscout range cannot be divided for ${address}`);
-  const left = await fetchBlockscoutSlice(address, from, middle, depth + 1);
-  const right = await fetchBlockscoutSlice(address, middle, to, depth + 1);
-  return [...left, ...right];
-}
-
 function blockscoutTimestamp(row) {
   const seconds = Number(row?.timeStamp ?? row?.timestamp);
   if (Number.isFinite(seconds)) return seconds * 1000;
@@ -606,13 +554,11 @@ async function prepareBlockscoutHistory(manifest, resolved, from, to) {
   if (!assignments.length) return new Map();
   const csvBackfill = hasFlag('--backfill');
   const authenticated = Boolean(process.env.BLOCKSCOUT_API_KEY?.trim());
-  console.log(`Prefetching Etherlink history for ${assignments.length} reviewed contracts via ${csvBackfill ? 'complete CSV exports' : authenticated ? 'bounded JSON ranges' : 'public paginated REST'}`);
+  console.log(`Prefetching Etherlink history for ${assignments.length} reviewed contracts via ${csvBackfill ? 'complete CSV exports' : authenticated ? 'keyed paginated REST' : 'public paginated REST'}`);
   const results = await mapLimit(assignments, csvBackfill ? 1 : BLOCKSCOUT_REQUEST_CONCURRENCY, async (assignment, index) => {
     const rows = csvBackfill
       ? await fetchBlockscoutCsv(assignment.address, assignment.from, to)
-      : authenticated
-        ? await fetchBlockscoutSlice(assignment.address, assignment.from, to)
-        : await fetchBlockscoutHistory(assignment.address, assignment.from, to, requestBlockscoutJson);
+      : await fetchBlockscoutHistory(assignment.address, assignment.from, to, requestBlockscoutJson);
     if ((index + 1) % 10 === 0 || index === assignments.length - 1) {
       console.log(`Fetched Etherlink contract ${index + 1}/${assignments.length}`);
     }
@@ -636,9 +582,7 @@ async function fetchBlockscoutMetrics(assignments, to, history = null) {
       }))
     : await mapLimit(assignments, BLOCKSCOUT_REQUEST_CONCURRENCY, async (assignment) => ({
         assignment,
-        rows: process.env.BLOCKSCOUT_API_KEY?.trim()
-          ? await fetchBlockscoutSlice(assignment.address, assignment.from, to)
-          : await fetchBlockscoutHistory(assignment.address, assignment.from, to, requestBlockscoutJson)
+        rows: await fetchBlockscoutHistory(assignment.address, assignment.from, to, requestBlockscoutJson)
       }));
   for (const { assignment, rows } of results) {
     const target = assignment.address.toLowerCase();

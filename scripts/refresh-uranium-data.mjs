@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
+import { blockscoutFetch } from './lib/blockscout-client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_PATH = 'data/uranium-snapshot.json';
@@ -197,7 +198,7 @@ async function request(url, { accept = 'application/json', body = null, headers 
     const timer = setTimeout(() => controller.abort(), 35_000);
     let delay = Math.min(8_000, 500 * (2 ** attempt));
     try {
-      const response = await fetch(url, {
+      const response = await blockscoutFetch(url, {
         method,
         body,
         headers: {

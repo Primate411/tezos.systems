@@ -548,14 +548,12 @@ export function createChambersStaticChecks({
       "'alias.null': 'false'",
       "'sort.asc': 'id'",
       'catalog keyset did not advance',
-      "filter_by: 'to'",
       "row?.isError === '0'",
       'createBlockscoutClient',
       'fetchBlockscoutHistory',
       'public paginated REST',
       'extendBlockscoutCooldown',
       'BLOCKSCOUT_REQUEST_GAP_MS',
-      'BLOCKSCOUT_MAX_QUERY_RANGE_MS',
       'prepareBlockscoutHistory',
       '/transactions/csv',
       'from_period',
@@ -576,11 +574,8 @@ export function createChambersStaticChecks({
     ]) {
       if (!generator.includes(snippet)) fail(`Ecosystem source/continuity contract is missing: ${snippet}`);
     }
-    const blockscoutSliceStart = generator.indexOf('async function fetchBlockscoutSlice');
-    const blockscoutPreSplit = generator.indexOf('if (toMs - fromMs > BLOCKSCOUT_MAX_QUERY_RANGE_MS)', blockscoutSliceStart);
-    const blockscoutRequest = generator.indexOf('const payload = await requestBlockscoutJson', blockscoutSliceStart);
-    if (blockscoutSliceStart < 0 || blockscoutPreSplit < blockscoutSliceStart || blockscoutPreSplit > blockscoutRequest) {
-      fail('Ecosystem incremental Blockscout scans must subdivide oversized time ranges before making the request');
+    if (generator.includes("action: 'txlist'")) {
+      fail('Ecosystem incremental Blockscout scans must follow explicit continuation receipts; a short txlist page does not prove completeness');
     }
     for (const snippet of ['combineNetworkActivity', 'contractUniverseHash', 'retentionRate', 'summarizeApp', 'tezosNetworkWallet', 'rankApps', 'snapshotContentHash', 'validateManifest', 'validateSnapshot']) {
       if (!library.includes(snippet)) fail(`Ecosystem deterministic library contract is missing: ${snippet}`);

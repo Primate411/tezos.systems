@@ -186,16 +186,21 @@ function normalizeChartRows(payload, keys) {
 }
 
 async function collectTezosXHistory() {
+  const { blockscoutApiUrl } = await import('../../scripts/lib/blockscout-client.mjs');
+  const explorer = path => fetchWithRetry(blockscoutApiUrl(`${ETHERLINK_EXPLORER}${path}`), { redirect: 'error' });
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const [chainsResult, protocolsResult, statsResult, txChartResult, activeAccountsResult, rpcHeadResult, rpcGasResult] = await Promise.allSettled([
     fetchWithRetry(`${DEFILLAMA_API}/v2/chains`),
     fetchWithRetry(`${DEFILLAMA_API}/protocols`),
-    fetchWithRetry(`${ETHERLINK_EXPLORER}/stats`),
-    fetchWithRetry(`${ETHERLINK_EXPLORER}/stats/charts/transactions`),
+    explorer('/stats'),
+    explorer('/stats/charts/transactions'),
     fetchWithRetry(new URL(`/stats-service/api/v1/lines/activeAccounts?resolution=DAY&from=${yesterday}&to=${yesterday}`, ETHERLINK_EXPLORER).href),
     rpcCall('eth_blockNumber'),
     rpcCall('eth_gasPrice')
   ]);
+  if (statsResult.status === 'rejected') {
+    console.log(`::warning title=Tezos X history has gaps::Etherlink explorer totals are unavailable (${statsResult.reason?.message}); check the BLOCKSCOUT_API_KEY secret`);
+  }
 
   const chains = chainsResult.status === 'fulfilled' && Array.isArray(chainsResult.value) ? chainsResult.value : [];
   const protocols = protocolsResult.status === 'fulfilled' && Array.isArray(protocolsResult.value) ? protocolsResult.value : [];

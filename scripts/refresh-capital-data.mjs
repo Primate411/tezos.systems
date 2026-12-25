@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchCoinGeckoTickerCatalog, validateCoinGeckoTickerCoverage } from './lib/coingecko-ticker-page.mjs';
+import { blockscoutFetch } from './lib/blockscout-client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUT_FILE = path.join(ROOT, 'data/capital-snapshot.json');
@@ -234,7 +235,7 @@ async function requestJsonUncached(url, options = {}) {
     const timer = setTimeout(() => controller.abort(), 35_000);
     let retryDelay = Math.min(8000, 500 * (2 ** attempt));
     try {
-      const response = await fetch(url, {
+      const response = await blockscoutFetch(url, {
         ...options,
         headers: {
           Accept: 'application/json',
