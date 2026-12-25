@@ -1275,12 +1275,16 @@ export function createGovernanceSmokeSuites({
     assert(etherlinkSlowState.activeTab === 'slow', `governance testing period: Etherlink SLOW tab did not activate, saw ${etherlinkSlowState.activeTab}`);
     assert(/No active SLOW proposal/.test(etherlinkSlowState.text), `governance testing period: Etherlink SLOW empty state missing: ${etherlinkSlowState.text.slice(0, 240)}`);
     assert(etherlinkSlowState.historyRows >= 2 && /Farfadet/.test(etherlinkSlowState.text), `governance testing period: Etherlink SLOW history missing: ${etherlinkSlowState.text.slice(0, 320)}`);
-    const retry = page.locator('[data-track-retry="slow"]');
-    await Promise.all([
-      page.waitForResponse((response) => response.url().includes('/contracts/KT1AXRU3wLc87WNhLhVGrgqDGubLACUMUgPb/storage')),
-      retry.click()
-    ]);
-    await page.waitForFunction(() => document.querySelector('[data-track-retry="slow"]')?.textContent === 'Retry SLOW', null, { timeout: 5000 });
+    // Retry is offered only while the last read of this track has failed.
+    const retry = page.locator('[data-track-retry="slow"]'), slowStorage = /\/contracts\/KT1AXRU3wLc87WNhLhVGrgqDGubLACUMUgPb\/storage/;
+    assert(await retry.isHidden(), 'Tezos X Governance: Retry shows although nothing failed');
+    const refuse = (route) => route.fulfill({ status: 503, body: 'Governance smoke: storage unavailable' });
+    await page.route(slowStorage, refuse);
+    await retry.evaluate((button) => button.click());
+    await retry.waitFor({ state: 'visible', timeout: 15000 });
+    await page.unroute(slowStorage, refuse);
+    await Promise.all([page.waitForResponse((response) => slowStorage.test(response.url()) && response.ok()), retry.click()]);
+    await retry.waitFor({ state: 'hidden', timeout: 15000 });
     assert(await page.locator('#etherlink-gov-tab-slow').getAttribute('aria-selected') === 'true', 'Retry preserves the selected idle track while FAST is active');
     await page.locator('#etherlink-governance-modal [data-etherlink-track="sequencer"]').click();
     const etherlinkSequencerState = await page.evaluate(() => ({

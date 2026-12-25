@@ -18,10 +18,12 @@
     <meta property="og:image" content="https://tezos.systems/og/tz4.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="tz4 Adoption preview card from Tezos Systems. Monitor Tezos bakers moving to tz4/BLS consensus keys, pending queues, power milestones, and switch momentum.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="tz4 Adoption Chamber - Tezos BLS Consensus Keys">
     <meta name="twitter:description" content="Monitor Tezos bakers moving to tz4/BLS consensus keys, pending queues, power milestones, and switch momentum.">
     <meta name="twitter:image" content="https://tezos.systems/og/tz4.png">
+    <meta name="twitter:image:alt" content="tz4 Adoption preview card from Tezos Systems. Monitor Tezos bakers moving to tz4/BLS consensus keys, pending queues, power milestones, and switch momentum.">
     <meta name="twitter:site" content="@TezCapital">
     <link rel="alternate" type="application/rss+xml" title="Tezos Systems Governance RSS" href="https://tezos.systems/feed.xml">
 
@@ -51,10 +53,10 @@
     <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#45E0C8">
     <link rel="manifest" href="/site.webmanifest">
 
-    <link rel="stylesheet" href="/css/styles.min.css?v=739">
-    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=739">
-    <link rel="stylesheet" href="/css/loading.min.css?v=739">
-    <link rel="stylesheet" href="/css/site-map.min.css?v=739">
+    <link rel="stylesheet" href="/css/styles.min.css?v=740">
+    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=740">
+    <link rel="stylesheet" href="/css/loading.min.css?v=740">
+    <link rel="stylesheet" href="/css/site-map.min.css?v=740">
     <link id="hen-shared-css" rel="stylesheet" href="/css/hen-mode.min.css?v=100">
 
     <!-- Modulepreload critical JS for parallel fetch -->
@@ -133,14 +135,19 @@
     </style>
 </head>
 <body>
-    <script src="/js/core/theme-preload.js?v=739"></script>
+    <script src="/js/core/theme-preload.js?v=740"></script>
     <div id="standalone-chamber-shell">
         <a class="skip-link" href="#main-content">Skip to main content</a>
-        <main id="main-content" class="chamber-loading" aria-live="polite">
+        <main id="main-content" class="chamber-loading">
             <h1>tz4 Adoption</h1>
-            <p id="standalone-chamber-status">Opening tz4 Adoption…</p>
+            <div class="standalone-page-summary">
+                <p>Monitor Tezos bakers moving to tz4/BLS consensus keys, pending queues, power milestones, and switch momentum.</p>
+                <p><strong>Has my baker adopted a tz4 consensus key?</strong> BLS consensus keys, pending switches, adoption power, and holdouts.</p>
+                <p>Related: <a href="/health/">Network Health</a> · <a href="/bakers/">Bakers Directory Guide</a> · <a href="/pulse/">Network Pulse</a> · <a href="/stake/">Staking Chamber</a></p>
+            </div>
+            <p id="standalone-chamber-status" role="status">Opening tz4 Adoption…</p>
             <button type="button" id="standalone-chamber-retry" class="glass-button" hidden>Retry opening the Chamber</button>
-            <noscript><p>JavaScript is required for this interactive Chamber.</p></noscript>
+            <noscript><style>#standalone-chamber-status { display: none; }</style><p>JavaScript is required for this interactive Chamber.</p></noscript>
             <p><a href="/">Return to Tezos Systems</a></p>
         </main>
         <footer class="footer site-footer-separate" id="site-footer" role="contentinfo" data-site-footer data-site-context="home" data-home-block="credits">
@@ -167,6 +174,6 @@
         <noscript><style>[data-chamber-first-paint] { display: none !important; }</style></noscript>
     </div>
 
-    <script type="module" src="/js/core/standalone-chamber.js?v=739" data-dashboard-src="/js/core/app.js?v=739"></script>
+    <script type="module" src="/js/core/standalone-chamber.js?v=740" data-dashboard-src="/js/core/app.js?v=740"></script>
 </body>
 </html>

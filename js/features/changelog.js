@@ -9,7 +9,11 @@ export const CHANGELOG = [
         entries: [
             { type: '⚡', text: 'Links to My Tezos show the room at once, already in its finished shape, with your saved account or the start screen, instead of an opening message.' },
             { type: '🔧', text: 'Chamber titles stay put on a desktop when their data arrives. Status labels keep the width of their longest wording.' },
-            { type: '🔧', text: 'Precious Metals and Critical Minerals no longer list Metals.io and VNX pages as failing. Those sites refuse automated requests, so their claims now show the date they were last read. The U.S. critical minerals list comes from the Federal Register\'s official service.' }
+            { type: '🔧', text: 'Precious Metals and Critical Minerals no longer list Metals.io and VNX pages as failing. Those sites refuse automated requests, so their claims now show the date they were last read. The U.S. critical minerals list comes from the Federal Register\'s official service.' },
+            { type: '🌐', text: 'Every Chamber and protocol page now carries its own written summary, which search engines and browsers without JavaScript can read. The Protocol Anthology lists all its protocols the same way.' },
+            { type: '🎨', text: 'Each protocol page and each widget has its own link preview image, and preview images are described in words.' },
+            { type: '⚡', text: 'The Staking room gives its 24-hour answer from the first reply instead of waiting for the complete tape. The Bakers and Governance guides hold their places while figures load.' },
+            { type: '🔧', text: 'Tezos X Governance offers Retry only when a track could not be read. Notes on the comparison pages are easier to read, and Home downloads a few bytes instead of 47 KB to show the latest version.' }
         ]
     },
     {

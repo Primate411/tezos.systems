@@ -1735,6 +1735,11 @@ function renderTrackPanel(track) {
     `;
 }
 
+/** A retry is offered only when part of this track's last read failed. */
+function trackNeedsRetry(track) {
+    return track.phase === 'error' || !track.lastSuccessAt || track.bakerVotesReady === false || Boolean(track.activityDelayed);
+}
+
 function renderChamber(data, container, { quiet = false } = {}) {
     const track = data.tracks.find((item) => item.key === activeTrackKey) || data.tracks[0];
     const status = trackStatus(track);
@@ -1769,7 +1774,7 @@ function renderChamber(data, container, { quiet = false } = {}) {
         <div class="etherlink-governance-source-links">
             <span>${escapeHtml(track.label)} · ${track.lastSuccessAt ? `last read ${escapeHtml(formatDate(track.lastSuccessAt))}` : 'No successful read yet'}</span>
             <a href="https://tzkt.io/${escapeHtml(GOVERNANCE_CURRENT_CONTRACTS[track.key])}/storage/" target="_blank" rel="noopener">Contract storage ↗</a>
-            <button type="button" class="chamber-retry-btn" data-track-retry="${escapeHtml(track.key)}">Retry ${escapeHtml(track.label)}</button>
+            <button type="button" class="chamber-retry-btn" data-track-retry="${escapeHtml(track.key)}"${trackNeedsRetry(track) ? '' : ' hidden'}>Retry ${escapeHtml(track.label)}</button>
         </div>
         ${renderTrackPanel(track)}
         <div class="chamber-footer chamber-anim-fade" style="animation-delay:220ms">
@@ -1939,7 +1944,10 @@ async function refreshChamber({ force = false, retryKey = '' } = {}) {
             const state = document.getElementById('etherlink-governance-refresh-state');
             if (state) state.textContent = 'Refresh delayed · showing last read';
             const retry = body.querySelector('[data-track-retry]');
-            if (retry) retry.textContent = `Retry ${retry.dataset.trackRetry.toUpperCase()}`;
+            if (retry) {
+                retry.hidden = false;
+                retry.textContent = `Retry ${retry.dataset.trackRetry.toUpperCase()}`;
+            }
         } else {
             body.innerHTML = `
                 <div class="chamber-error">

@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { CHAMBER_ROUTES } from './lib/chamber-routes.mjs';
+import { protocolSlug } from './lib/page-summary.mjs';
+import { WIDGET_CARDS } from './lib/widget-cards.mjs';
 import playwrightBrowser from './lib/playwright-browser.cjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -216,7 +218,7 @@ export function routeDetails(route, report) {
 }
 
 export function renderCard(route, report) {
-  const details = routeDetails(route, report);
+  const details = route.details || routeDetails(route, report);
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -343,12 +345,12 @@ export function renderCard(route, report) {
       <div class="eyebrow">${escapeHtml(route.eyebrow)}</div>
       <h1>${escapeHtml(route.shortTitle)}</h1>
       <div class="value">${escapeHtml(details.value)}</div>
-      <p>${escapeHtml(details.body)}</p>
+      ${details.body ? `<p>${escapeHtml(details.body)}</p>` : ''}
       <div class="chips">${details.chips.map((chip) => `<span class="chip">${escapeHtml(chip)}</span>`).join('')}</div>
     </div>
     <div class="foot">
       <div>${escapeHtml(details.kicker)}</div>
-      <div class="url">tezos.systems/${route.slug}/</div>
+      <div class="url">tezos.systems/${route.path || `${route.slug}/`}</div>
     </div>
   </div>
 </body>
@@ -372,6 +374,23 @@ async function optimizePng(file) {
   return { before, after: Math.min(before, optimized.length) };
 }
 
+/** One card for each protocol story and widget. They change only with their words. */
+async function storyCards() {
+  const { protocols } = JSON.parse(await fs.readFile(path.join(ROOT, 'data', 'protocol-data.json'), 'utf8'));
+  const activated = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  return [
+    ...protocols.map((protocol) => ({
+      slug: `protocols/${protocolSlug(protocol.name)}`, path: `anthology/${protocolSlug(protocol.name)}/`,
+      accent: '#45e0c8', eyebrow: `Tezos protocol ${protocol.number}`, shortTitle: protocol.name,
+      details: { badge: 'Protocol Anthology', kicker: `Activated ${activated(protocol.date)}`, value: protocol.headline, body: '', chips: (protocol.changes || []).slice(0, 3) }
+    })),
+    ...Object.entries(WIDGET_CARDS).map(([slug, [shortTitle, value, body, chips]]) => ({
+      slug: `widgets/${slug}`, path: `widgets/${slug}.html`, accent: '#60a5fa', eyebrow: 'Embeddable widget', shortTitle,
+      details: { badge: 'Widget', kicker: 'Free to embed', value, body, chips }
+    }))
+  ];
+}
+
 function selectedRoutes() {
   const inline = process.argv.find((arg) => arg.startsWith('--only='));
   const flagIndex = process.argv.indexOf('--only');
@@ -391,8 +410,8 @@ function selectedRoutes() {
 
 async function main() {
   const report = await readGovernanceReport();
-  const routes = selectedRoutes();
-  await fs.mkdir(OUT_DIR, { recursive: true });
+  const routes = process.argv.includes('--stories') ? await storyCards() : selectedRoutes();
+  await Promise.all(['', 'protocols', 'widgets'].map((dir) => fs.mkdir(path.join(OUT_DIR, dir), { recursive: true })));
   const browser = await launchChromium(chromium, { headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });

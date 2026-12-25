@@ -1,4 +1,5 @@
 import { renderDirectorySearch } from './chamber-catalog.mjs';
+import { renderRoomSummary } from './page-summary.mjs';
 import { firstPaintStyles, renderFirstPaint } from './standalone-first-paint.mjs';
 
 // Standalone rooms keep route metadata and shared styles, not the dashboard body or
@@ -68,22 +69,24 @@ export function renderStandaloneChamberShell(html, route, featureId = route.slug
     }
     </style>
 </head>`);
-  const opening = `<p id="standalone-chamber-status">Opening ${title}…</p>
+  const summary = renderRoomSummary(route);
+  const opening = `<p id="standalone-chamber-status" role="status">Opening ${title}…</p>
             <button type="button" id="standalone-chamber-retry" class="glass-button" hidden>Retry opening the Chamber</button>`;
-  const scriptless = '<noscript><p>JavaScript is required for this interactive Chamber.</p></noscript>';
+  const scriptless = '<noscript><style>#standalone-chamber-status { display: none; }</style><p>JavaScript is required for this interactive Chamber.</p></noscript>';
   const homeLink = '<a href="/">Return to Tezos Systems</a>';
   const main = isDirectory
     ? `<main id="main-content" class="main-content">
             <h1 class="standalone-page-title">${title}</h1>
-            <div class="standalone-opening" aria-live="polite">
+            <div class="standalone-opening">
             ${opening}
             </div>
-            ${scriptless}
+            <noscript>${summary}<p>JavaScript is required for this interactive directory.</p></noscript>
             <nav class="standalone-directory-nav" aria-label="Explore controls">${homeLink}${customize.replace('data-home-layout-count', 'data-home-layout-count hidden')}</nav>
             ${directory.replace('class="stats-section', 'class="active stats-section')}
         </main>`
-    : `<main id="main-content" class="chamber-loading" aria-live="polite">
+    : `<main id="main-content" class="chamber-loading">
             <h1>${title}</h1>
+            ${summary}
             ${opening}
             ${scriptless}
             <p>${homeLink}</p>

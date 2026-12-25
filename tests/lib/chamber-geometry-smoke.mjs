@@ -99,6 +99,33 @@ async function assertLinkedView(browser, baseUrl, support, link) {
   } finally { held.release(); await held.context.close(); }
 }
 
+// The guides are plain pages: their figures and table arrive into held places.
+async function assertSteadyGuide(browser, baseUrl, support, guide, width) {
+  const held = await heldPage(browser, baseUrl, support.installFeatureMocks, { width });
+  const { page } = held, label = `${guide} guide ${width}px`;
+  await page.route(/\/delegates\?active=true/, async route => {
+    await held.opened;
+    return route.fulfill({ json: Array.from({ length: 12 }, (_, index) => ({ address: `tz1${String(index).repeat(33).slice(0, 33)}`, alias: index % 3 ? `Baker ${index}` : `A long baker name number ${index} of twelve`, stakingBalance: 5e13, bakingPower: (12 - index) * 5e12, numDelegators: 60092 - index })) });
+  });
+  const read = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.live-stat, .landing-section, .landing-table tr')].map((node, index) => {
+    const { left, top, height } = node.getBoundingClientRect();
+    return [`${node.className || node.tagName} ${index}`, [left, top + scrollY, height].map(Math.round)];
+  })));
+  try {
+    await page.goto(`${baseUrl}/${guide}/`, { waitUntil: 'load' });
+    await page.evaluate(() => document.fonts.ready);
+    const before = await read();
+    held.release();
+    if (guide === 'bakers') await page.locator('.landing-table a').nth(9).waitFor();
+    await page.locator('.live-loaded').first().waitFor();
+    await frames(page);
+    const after = await read();
+    const moved = Object.keys(before).filter(key => !after[key] || before[key].some((value, index) => Math.abs(value - after[key][index]) > 2)).map(key => `${key} ${before[key]} > ${after[key]}`);
+    assert.deepEqual(moved, [], `${label}: moved when its data arrived`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label}: too wide`);
+  } finally { held.release(); await held.context.close(); }
+}
+
 // L1 Governance is a different room at each stage of a vote. A first visit knows
 // the stage only from the record published with the site.
 async function assertGovernanceStage(browser, baseUrl, support, proposals, width) {
@@ -261,6 +288,7 @@ export async function smokeChamberGeometry(browser, baseUrl, support) {
   await Promise.all(Array.from({ length: 4 }, async () => { for (let job; (job = pages.shift());) await attempt(() => assertRoomFirstPaint(browser, baseUrl, support, ...job)); }));
   await Promise.all([390, 1440].map(width => attempt(() => assertExploreFirstPaint(browser, baseUrl, support, width))));
   await Promise.all([390, 1440].flatMap(width => ['', 'tz1gUNyn3hmnEWqkusWPzxRaon1cs7ndWh7h'].map(address => attempt(() => assertMyTezosFirstPaint(browser, baseUrl, support, width, address)))));
+  await Promise.all(['bakers', 'governance'].flatMap(guide => [390, 1440].map(width => attempt(() => assertSteadyGuide(browser, baseUrl, support, guide, width)))));
   await attempt(() => assertLauncherFocusReturns(browser, baseUrl, support, ['ecosystem-entry-card', 'capital-entry-card', 'metals-entry-card']));
   const links = [...LINKED_VIEWS];
   await Promise.all(Array.from({ length: 3 }, async () => { for (let link; (link = links.shift());) await attempt(() => assertLinkedView(browser, baseUrl, support, link)); }));

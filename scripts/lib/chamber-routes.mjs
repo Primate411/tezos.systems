@@ -249,3 +249,8 @@ export function routeUrl(route) {
 export function routeImage(route) {
   return `https://tezos.systems/og/${route.imageSlug || route.canonicalSlug || route.slug}.png`;
 }
+
+/** What the preview image shows, for readers who cannot see it. */
+export function routeImageAlt(route) {
+  return `${route.shortTitle} preview card from Tezos Systems. ${route.description}`;
+}

@@ -2163,11 +2163,7 @@ async function installFeatureMocks(context, options = {}) {
     }
 
     if (url.includes('api.github.com/repos/Primate411/tezos.systems/commits/main')) {
-      return fulfillJson(route, {
-        sha: 'cafebabecafebabecafebabecafebabecafebabe',
-        html_url: 'https://github.com/Primate411/tezos.systems/commit/cafebabe',
-        commit: { committer: { date: '2026-06-07T00:00:00Z' } }
-      });
+      return route.fulfill({ contentType: 'application/vnd.github.sha', headers: { 'access-control-allow-origin': '*' }, body: 'cafebabecafebabecafebabecafebabecafebabe' });
     }
 
     if (url.includes('tezos-mainnet.octez.io') && url.includes('/context/delegates?active=true')) {

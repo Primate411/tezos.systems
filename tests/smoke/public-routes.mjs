@@ -177,11 +177,7 @@ export function createPublicRoutesSmokeSuites({
       const mocks = await installFeatureMocks(context, { whaleChamberMocks: true, ledgerFlowMocks: true });
       await context.route('https://api.tzkt.io/v1/operations/transactions**', (route) => fulfillJson(route, []));
       await context.route('https://api.tzkt.io/v1/operations/staking**', (route) => fulfillJson(route, []));
-      await context.route('https://api.github.com/repos/Primate411/tezos.systems/commits/main', (route) => fulfillJson(route, {
-        sha: 'cafebabecafebabecafebabecafebabecafebabe',
-        html_url: 'https://github.com/Primate411/tezos.systems/commit/cafebabe',
-        commit: { committer: { date: '2026-06-07T00:00:00Z' } }
-      }));
+      await context.route('https://api.github.com/repos/Primate411/tezos.systems/commits/main', (route) => route.fulfill({ contentType: 'application/vnd.github.sha', body: 'cafebabecafebabecafebabecafebabecafebabe' }));
       await context.addInitScript(() => {
         localStorage.setItem('tezos-systems-theme', 'matrix');
         localStorage.setItem('tezos-toured', '1');

@@ -63,7 +63,7 @@ export async function heldPage(browser, baseUrl, installFeatureMocks, { width = 
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
-  return { page, context, release: () => { holding = false; release(); } };
+  return { page, context, opened: gate, release: () => { holding = false; release(); } };
 }
 
 export async function settled(page, root) {

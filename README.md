@@ -241,7 +241,7 @@ tezos.systems/
 │                                      # SEO and standalone pages
 ├── chamber/ pulse/ capital/ minerals/ uranium/ metals/ ecosystem/ whales/ stake/ leaderboard/ history/ maxis/ tezoscrp/ health/ tezosx/ l2chamber/ tz4/ lb/ ledger-flow/ domains/ ctez/
 │                                      # Pretty share/OG routes into live Chambers
-├── og/                                # Generated per-chamber OG images
+├── og/                                # Generated OG images: Chambers, og/protocols, og/widgets
 ├── feed.xml                           # Generated Tezos governance RSS feed
 ├── llms.txt                           # Generated canonical routes and public-data catalogue
 ├── _config.yml                        # Include dot-prefixed public paths in GitHub Pages
@@ -276,7 +276,7 @@ tezos.systems/
 │   ├── check-generated-freshness.mjs   # Cross-family cadence and rollover alarm
 │   ├── generate-chamber-routes.mjs    # Pretty Chamber route generator
 │   ├── generate-anthology-routes.mjs  # Per-chapter Anthology share-route generator
-│   ├── generate-chamber-og-images.mjs # Per-Chamber OG image generator
+│   ├── generate-chamber-og-images.mjs # Chamber OG images; --stories for protocols and widgets
 │   ├── generate-milestone-catalog.mjs # 14-day/100-commit milestone refresh
 │   ├── bake-compare-pages.mjs         # Static compare-page content baker
 │   ├── build-css.mjs                  # Base/theme CSS splitter and minifier

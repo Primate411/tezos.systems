@@ -290,7 +290,7 @@ export async function loadBakerData() {
                 if (xtz >= 1e3) return (xtz / 1e3).toFixed(1) + 'K';
                 return xtz.toFixed(0);
             };
-            let html = '<table class="landing-table"><thead><tr><th>#</th><th>Baker</th><th>Baking Power</th><th>Delegators</th></tr></thead><tbody>';
+            let html = '<table class="landing-table landing-table-bakers"><thead><tr><th>#</th><th>Baker</th><th>Baking Power</th><th>Delegators</th></tr></thead><tbody>';
             topBakers.forEach((b, i) => {
                 const name = b.alias || (b.address.slice(0, 10) + '…');
                 const address = b.address || '';
@@ -302,5 +302,12 @@ export async function loadBakerData() {
         }
     } catch (e) {
         console.warn('Live baker data unavailable:', e);
+        // Say so in the table's own space instead of leaving it waiting for ever.
+        const table = document.querySelector('#top-bakers-list [aria-busy="true"]');
+        if (table) {
+            table.setAttribute('aria-label', 'Top bakers, unavailable');
+            table.removeAttribute('aria-busy');
+            table.tBodies[0].innerHTML = '<tr class="landing-table-unavailable"><td colspan="4">Live baker data is unavailable right now. The full directory link below still works.</td></tr>';
+        }
     }
 }

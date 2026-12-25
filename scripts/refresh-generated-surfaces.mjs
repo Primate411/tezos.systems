@@ -377,7 +377,8 @@ async function main() {
     /^scripts\/generate-anthology-routes\.mjs$/,
     /^scripts\/lib\/chamber-routes\.mjs$/,
     /^scripts\/lib\/standalone-chamber-shell\.mjs$/,
-    /^scripts\/lib\/standalone-first-paint\.mjs$/,
+    /^scripts\/lib\/(?:standalone-first-paint|page-summary|chamber-catalog)\.mjs$/,
+    /^js\/core\/site-map\.js$/,
     /^js\/ui\/chamber-(?:frame\.js|plans\/.*)$/,
     /^js\/core\/chamber-features\.mjs$/,
     /^data\/protocol-data\.json$/,
@@ -435,11 +436,22 @@ async function main() {
     /^scripts\/lib\/chamber-routes\.mjs$/,
     /^data\/governance-refresh-report\.json$/,
     /^data\/protocol-data\.json$/,
-    /^og\/.*\.png$/
+    /^og\/[^/]*\.png$/
   ])) {
     ran.push('chamber-og');
     nodeScript('scripts/generate-chamber-og-images.mjs');
     if (shouldStage) stageTargets(CHAMBER_OG_TARGETS);
+  }
+
+  if (shouldRun(modeName, touched, [
+    /^scripts\/generate-chamber-og-images\.mjs$/,
+    /^scripts\/lib\/widget-cards\.mjs$/,
+    /^data\/protocol-data\.json$/,
+    /^og\/(?:protocols|widgets)\/.*\.png$/
+  ])) {
+    ran.push('story-og');
+    nodeScript('scripts/generate-chamber-og-images.mjs', ['--stories']);
+    if (shouldStage) stageTargets(['og/protocols', 'og/widgets']);
   }
 
   ran.push('root-og');

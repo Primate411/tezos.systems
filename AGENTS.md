@@ -944,7 +944,10 @@ fall back for themes such as `nerv`, `abyss`, `moss`, and `warzone`.
   Commit mode refreshes governance/feed and root OG on every normal commit, plus
   staged-source outputs for CSS bundles, pretty chamber route shells, sitemap,
   chamber OG images, and compare pages; manual all mode refreshes the full
-  generated set. `sitemap.xml` is rendered from `js/core/site-map.js`, while
+  generated set. `scripts/lib/page-summary.mjs` writes each room's and protocol's no-
+  JavaScript summary into its page. Protocol and widget preview cards
+  (`generate-chamber-og-images.mjs --stories`, words in
+  `scripts/lib/widget-cards.mjs`) regenerate only when their source changes. `sitemap.xml` is rendered from `js/core/site-map.js`, while
   pretty Chamber shells remain generated from `scripts/lib/chamber-routes.mjs`;
   static contracts keep those two route identities aligned.
 - `scripts/refresh-scheduled-data.mjs`: scheduled dynamic-data runner. Its lane

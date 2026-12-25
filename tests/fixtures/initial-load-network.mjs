@@ -189,7 +189,7 @@ export function createInitialLoadFixtureResponder({ epoch = FIXTURE_TIME, savedW
     // analytics work is allowed to escape. The runner reports this limitation.
     if (host === 'fonts.googleapis.com' && route === '/css2') return response('/* Fixed benchmark: system fallback fonts. */', { contentType: 'text/css' });
     if (host === 'gc.zgo.at' && route === '/count.js') return response('/* Analytics disabled in startup measurement. */', { contentType: 'application/javascript' });
-    if (host === 'api.github.com' && route === '/repos/Primate411/tezos.systems/commits/main') return response({ sha: 'cafebabecafebabecafebabecafebabecafebabe', commit: { committer: { date: iso() } } });
+    if (host === 'api.github.com' && route === '/repos/Primate411/tezos.systems/commits/main') return response('cafebabecafebabecafebabecafebabecafebabe', { contentType: 'application/vnd.github.sha; charset=utf-8' });
     if (host === 'api.coingecko.com') {
       if (route === '/api/v3/simple/price') return response({ tezos: { usd: 0.74, eur: 0.69, btc: 0.000007, usd_24h_change: 2.5, usd_market_cap: 780_000_000, usd_24h_vol: 18_000_000 } });
       if (route === '/api/v3/coins/markets') return response([{ id: 'tezos', current_price: 0.74, market_cap: 780_000_000, total_volume: 18_000_000, price_change_percentage_24h_in_currency: 2.5, price_change_percentage_7d_in_currency: -4.2, price_change_percentage_30d_in_currency: 9.8 }]);

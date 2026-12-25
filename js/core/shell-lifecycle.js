@@ -41,15 +41,12 @@ async function fetchLatestMainCommit() {
     try {
         const response = await fetch(GITHUB_MAIN_COMMIT_URL, {
             cache: 'no-store',
-            headers: { 'Accept': 'application/vnd.github+json' }
+            // Just the 40-character hash; the full commit record is about 47 KB.
+            headers: { 'Accept': 'application/vnd.github.sha' }
         });
         if (!response.ok) return null;
-        const data = await response.json();
-        return {
-            sha: data?.sha || '',
-            date: data?.commit?.committer?.date || '',
-            url: data?.html_url || ''
-        };
+        const sha = (await response.text()).trim();
+        return /^[0-9a-f]{40}$/.test(sha) ? { sha } : null;
     } catch (_) {
         return null;
     }
@@ -86,7 +83,6 @@ async function renderBuildVersion() {
     if (latest?.sha) titleParts.push(`Latest main commit: ${latest.sha}`);
     else titleParts.push('Latest main commit unavailable');
     if (version?.commit) titleParts.push(`Stamped parent commit: ${version.commit}`);
-    if (latest?.date) titleParts.push(`Latest commit date: ${new Date(latest.date).toISOString().slice(0, 10)}`);
     el.title = titleParts.join(' · ');
 }
 

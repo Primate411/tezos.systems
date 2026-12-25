@@ -99,8 +99,21 @@ export function createStakingSmokeSuites({
       `${label}: compact launcher must sit beside the wider Whale Watch preview in Capital ${JSON.stringify(cardState)}`
     );
 
+    // The headline needs one day of moves: it must not wait for the complete tape.
+    let releaseTape;
+    const tape = new Promise((resolve) => { releaseTape = resolve; });
+    const holdTape = async (route) => { await tape; await route.fallback(); };
+    await page.route(/\/operations\/staking\?.*limit=10000/, holdTape);
     await page.locator('#staking-entry-card .chamber-expand-cue').click();
     await page.locator('#staking-chamber-modal.active .staking-chamber-content').waitFor({ state: 'visible', timeout: 10000 });
+    const answer = page.locator('#staking-chamber-modal [data-chamber-verdict="staking-chamber"]');
+    await answer.filter({ hasText: /In the last 24 hours 1 stake and 1 unstake moved/ }).waitFor({ timeout: 10000 });
+    const early = await page.evaluate(() => ({
+      tape: Boolean(document.querySelector('#staking-archive-rows')),
+      readable: [...document.querySelectorAll('.staking-chamber-body [data-text-pending]')].filter((node) => !node.closest('[aria-hidden="true"]')).map((node) => node.textContent.trim())
+    }));
+    assert(!early.tape && early.readable.length === 0, `${label}: placeholders can be read aloud as facts, or the tape was not held ${JSON.stringify(early)}`);
+    releaseTape();
     await assertNormalizedChamberShell(page, '#staking-chamber-modal.active', '.staking-chamber-content', 'standard', label);
     await page.waitForFunction(() => /Showing 4 of 4 complete >10K moves/.test(document.querySelector('#staking-archive-count')?.textContent || ''), null, { timeout: 30000 });
 

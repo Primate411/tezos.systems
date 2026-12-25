@@ -6872,6 +6872,13 @@ body[data-theme]:not([data-theme="aurora"]) :is(.ecosystem-content, .ecosystem-e
 #standalone-chamber-shell #main-content > p > a[href="/"]:only-child::before { content: '←'; color: var(--accent-cyan, #45e0c8); }
 #standalone-chamber-shell #main-content > p > a[href="/"]:only-child:is(:hover, :focus-visible) { color: var(--text-primary, #eaf0ff); }
 
+/* The words a page carries when its room cannot draw over them. */
+.standalone-page-summary { max-width: 68ch; padding-inline: 20px; color: var(--text-secondary, #a5accb); font-size: 15px; line-height: 1.55; }
+.standalone-page-summary :is(p, ul) { margin: 0 0 12px; }
+.standalone-page-summary ul { padding-left: 20px; }
+.standalone-page-summary h2 { margin: 18px 0 8px; color: var(--text-primary, #eaf0ff); font-size: 17px; }
+.standalone-page-summary a { color: var(--accent-cyan, #45e0c8); }
+
 /* Small visual controls keep their size but get a 24px+ hit area. */
 .live-head-info,
 .lb-help-trigger { position: relative; }

@@ -3,7 +3,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CHAMBER_ROUTES, routeImage, routeUrl } from './lib/chamber-routes.mjs';
+import { CHAMBER_ROUTES, routeImage, routeImageAlt, routeUrl } from './lib/chamber-routes.mjs';
 import { renderStandaloneChamberShell } from './lib/standalone-chamber-shell.mjs';
 import { CHAMBER_FEATURES, standaloneFeatureForRoute } from '../js/core/chamber-features.mjs';
 
@@ -192,6 +192,8 @@ function renderRoute(route, dashboardShell) {
   html = replaceTag(html, /<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${image}">`);
   html = replaceTag(html, /<meta property="og:image:width" content="[^"]*">/, '<meta property="og:image:width" content="1200">');
   html = replaceTag(html, /<meta property="og:image:height" content="[^"]*">/, '<meta property="og:image:height" content="630">');
+  html = replaceTag(html, /<meta property="og:image:alt" content="[^"]*">/, `<meta property="og:image:alt" content="${escapeHtml(routeImageAlt(route))}">`);
+  html = replaceTag(html, /<meta name="twitter:image:alt" content="[^"]*">/, `<meta name="twitter:image:alt" content="${escapeHtml(routeImageAlt(route))}">`);
   html = replaceTag(html, /<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${escapedTitle}">`);
   html = replaceTag(html, /<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${escapedDescription}">`);
   html = replaceTag(html, /<meta name="twitter:image" content="[^"]*">/, `<meta name="twitter:image" content="${image}">`);

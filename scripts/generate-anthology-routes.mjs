@@ -3,6 +3,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { protocolSlug as slugify, renderProtocolSummary } from './lib/page-summary.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -12,10 +13,6 @@ function escapeHtml(value) {
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
-}
-
-function slugify(value) {
-  return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
 function replaceRequired(html, pattern, replacement) {
@@ -61,7 +58,7 @@ function structuredData(protocol, url, description) {
   return `    <!-- Route-specific structured data: generated, do not edit in route shells -->\n    <script type="application/ld+json">\n${JSON.stringify(value, null, 2).replaceAll('<', '\\u003c')}\n    </script>`;
 }
 
-function renderStoryRoute(shell, protocol) {
+function renderStoryRoute(shell, protocol, protocols) {
   const slug = slugify(protocol.name);
   const url = `https://tezos.systems/anthology/${slug}/`;
   const storyTitle = protocol.history?.title || `${protocol.name} Protocol`;
@@ -78,6 +75,12 @@ function renderStoryRoute(shell, protocol) {
   html = replaceRequired(html, /<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${url}">`);
   html = replaceRequired(html, /<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${escapedTitle}">`);
   html = replaceRequired(html, /<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${escapedDescription}">`);
+  const image = `https://tezos.systems/og/protocols/${slug}.png`;
+  const alt = escapeHtml(`${protocol.name} preview card from Tezos Systems. Tezos protocol ${protocol.number}: ${protocol.headline}.`);
+  html = replaceRequired(html, /<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${image}">`);
+  html = replaceRequired(html, /<meta property="og:image:alt" content="[^"]*">/, `<meta property="og:image:alt" content="${alt}">`);
+  html = replaceRequired(html, /<meta name="twitter:image" content="[^"]*">/, `<meta name="twitter:image" content="${image}">`);
+  html = replaceRequired(html, /<meta name="twitter:image:alt" content="[^"]*">/, `<meta name="twitter:image:alt" content="${alt}">`);
   html = replaceRequired(html, /<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${escapedTitle}">`);
   html = replaceRequired(html, /<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${escapedDescription}">`);
   html = replaceRequired(
@@ -85,6 +88,7 @@ function renderStoryRoute(shell, protocol) {
     /\s*<!-- Route-specific structured data: generated, do not edit in route shells -->\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/,
     `\n${structuredData(protocol, url, description)}`
   );
+  html = replaceRequired(html, /<h1>[^<]*<\/h1>\s*<div class="standalone-page-summary">[\s\S]*?<\/div>/, () => `<h1>${escapeHtml(storyTitle)}</h1>\n            ${renderProtocolSummary(protocol, protocols)}`);
   return html.replace(/[ \t]+$/gm, '');
 }
 
@@ -97,7 +101,7 @@ async function main() {
     const slug = slugify(protocol.name);
     if (!slug) continue;
     const filename = path.join(ROOT, 'anthology', slug, 'index.html');
-    const expected = renderStoryRoute(shell, protocol);
+    const expected = renderStoryRoute(shell, protocol, data.protocols);
     if (checkOnly) {
       const current = await fs.readFile(filename, 'utf8').catch(() => '');
       if (current !== expected) drift.push(`anthology/${slug}/index.html`);

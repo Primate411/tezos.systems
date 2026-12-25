@@ -18,10 +18,12 @@
     <meta property="og:image" content="https://tezos.systems/og/tezosx.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Tezos X preview card from Tezos Systems. Follow Etherlink activity, L1 anchors, gas signals, TVL direction, and L2 token concentration.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Tezos X Chamber - Etherlink Activity Monitor">
     <meta name="twitter:description" content="Follow Etherlink activity, L1 anchors, gas signals, TVL direction, and L2 token concentration.">
     <meta name="twitter:image" content="https://tezos.systems/og/tezosx.png">
+    <meta name="twitter:image:alt" content="Tezos X preview card from Tezos Systems. Follow Etherlink activity, L1 anchors, gas signals, TVL direction, and L2 token concentration.">
     <meta name="twitter:site" content="@TezCapital">
     <link rel="alternate" type="application/rss+xml" title="Tezos Systems Governance RSS" href="https://tezos.systems/feed.xml">
 
@@ -51,10 +53,10 @@
     <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#45E0C8">
     <link rel="manifest" href="/site.webmanifest">
 
-    <link rel="stylesheet" href="/css/styles.min.css?v=739">
-    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=739">
-    <link rel="stylesheet" href="/css/loading.min.css?v=739">
-    <link rel="stylesheet" href="/css/site-map.min.css?v=739">
+    <link rel="stylesheet" href="/css/styles.min.css?v=740">
+    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=740">
+    <link rel="stylesheet" href="/css/loading.min.css?v=740">
+    <link rel="stylesheet" href="/css/site-map.min.css?v=740">
     <link id="hen-shared-css" rel="stylesheet" href="/css/hen-mode.min.css?v=100">
 
     <!-- Modulepreload critical JS for parallel fetch -->
@@ -133,14 +135,19 @@
     </style>
 </head>
 <body>
-    <script src="/js/core/theme-preload.js?v=739"></script>
+    <script src="/js/core/theme-preload.js?v=740"></script>
     <div id="standalone-chamber-shell">
         <a class="skip-link" href="#main-content">Skip to main content</a>
-        <main id="main-content" class="chamber-loading" aria-live="polite">
+        <main id="main-content" class="chamber-loading">
             <h1>Tezos X</h1>
-            <p id="standalone-chamber-status">Opening Tezos X…</p>
+            <div class="standalone-page-summary">
+                <p>Follow Etherlink activity, L1 anchors, gas signals, TVL direction, and L2 token concentration.</p>
+                <p><strong>What is happening on Etherlink?</strong> Etherlink TVL, transaction tape, gas oracle, and L2 activity.</p>
+                <p>Related: <a href="/minerals/">Critical Minerals</a> · <a href="/uranium/">Uranium</a> · <a href="/l2chamber/">Tezos X Governance</a> · <a href="/pulse/">Network Pulse</a></p>
+            </div>
+            <p id="standalone-chamber-status" role="status">Opening Tezos X…</p>
             <button type="button" id="standalone-chamber-retry" class="glass-button" hidden>Retry opening the Chamber</button>
-            <noscript><p>JavaScript is required for this interactive Chamber.</p></noscript>
+            <noscript><style>#standalone-chamber-status { display: none; }</style><p>JavaScript is required for this interactive Chamber.</p></noscript>
             <p><a href="/">Return to Tezos Systems</a></p>
         </main>
         <footer class="footer site-footer-separate" id="site-footer" role="contentinfo" data-site-footer data-site-context="home" data-home-block="credits">
@@ -167,6 +174,6 @@
         <noscript><style>[data-chamber-first-paint] { display: none !important; }</style></noscript>
     </div>
 
-    <script type="module" src="/js/core/standalone-chamber.js?v=739" data-dashboard-src="/js/core/app.js?v=739"></script>
+    <script type="module" src="/js/core/standalone-chamber.js?v=740" data-dashboard-src="/js/core/app.js?v=740"></script>
 </body>
 </html>

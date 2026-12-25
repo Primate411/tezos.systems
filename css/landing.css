@@ -152,11 +152,12 @@ body {
 
 /* Live stat badges in hero */
 .live-stats-row {
-    display: flex;
-    justify-content: center;
+    /* Equal columns: a figure arriving never pushes its neighbours sideways. */
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 32px;
-    margin-top: 32px;
-    flex-wrap: wrap;
+    max-width: 760px;
+    margin: 32px auto 0;
 }
 
 .live-stat {
@@ -303,6 +304,15 @@ body {
     color: var(--text);
 }
 
+/* The waiting table and the live one share fixed columns and row heights. */
+.landing-table-bakers { table-layout: fixed; }
+.landing-table-bakers th:nth-child(1) { width: 9%; }
+.landing-table-bakers th:nth-child(2) { width: 41%; }
+.landing-table-bakers th:nth-child(3) { width: 27%; }
+.landing-table-bakers a { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.landing-table-bakers .landing-table-unavailable td { height: 380px; text-align: center; }
+.landing-pending { border-radius: 4px; background: rgba(255, 255, 255, 0.09); color: transparent; }
+
 .landing-table a {
     color: var(--accent);
     text-decoration: none;
@@ -448,7 +458,13 @@ body {
 @media (max-width: 640px) {
     .landing-hero { padding: 48px 16px 32px; }
     .landing-content { padding: 0 16px 48px; }
-    .live-stats-row { gap: 16px; }
+    .live-stats-row { grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .live-stats-row:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
+    .landing-table-bakers td { height: 64px; }
+    .landing-table-bakers :is(th, td) { padding-inline: 6px; }
+    .landing-table-bakers th { letter-spacing: 0; }
+    .landing-table-bakers th:nth-child(2) { width: 38%; }
+    .live-stat > a { font-size: 0.82rem; white-space: nowrap; }
     .live-stat-value { font-size: 1.2rem; }
     .landing-nav {
         padding: 10px 16px;

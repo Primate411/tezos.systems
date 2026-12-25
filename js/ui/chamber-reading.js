@@ -36,7 +36,7 @@ export function renderAgeingLabel(label, value, previousAge) {
  */
 export function renderChamberVerdict({ key, state = 'snapshot', sentence, note = '', receipts = [], timestamp, clockLabel = 'Generated', pending = false }) {
     // A pending summary carries representative copy, so it wraps like the answer.
-    const text = value => pending ? `<span data-text-pending="true">${escapeHtml(value)}</span>` : escapeHtml(value);
+    const text = value => pending ? `<span data-text-pending="true" aria-hidden="true">${escapeHtml(value)}</span>` : escapeHtml(value);
     const status = STATES.has(state) ? state : 'unavailable';
     return `<section class="chamber-reading-verdict" data-quiet-key="verdict-${escapeHtml(key)}" data-chamber-verdict="${escapeHtml(key)}" data-state="${status}" aria-label="Room summary">
         <span class="chamber-reading-state">${escapeHtml(status)}</span>

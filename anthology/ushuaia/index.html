@@ -15,13 +15,15 @@
     <meta property="og:url" content="https://tezos.systems/anthology/ushuaia/">
     <meta property="og:title" content="Ushuaia Goes Live: Scaling Now, Experiments Behind Flags — Protocol Anthology">
     <meta property="og:description" content="Protocol 25 activates Tezos X infrastructure while sTEZ, tz5, and SWRR stay staged">
-    <meta property="og:image" content="https://tezos.systems/og/anthology.png">
+    <meta property="og:image" content="https://tezos.systems/og/protocols/ushuaia.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Ushuaia preview card from Tezos Systems. Tezos protocol 25: 10 MB/s DAL, dynamic lag, rollup-governed PVMs.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Ushuaia Goes Live: Scaling Now, Experiments Behind Flags — Protocol Anthology">
     <meta name="twitter:description" content="Protocol 25 activates Tezos X infrastructure while sTEZ, tz5, and SWRR stay staged">
-    <meta name="twitter:image" content="https://tezos.systems/og/anthology.png">
+    <meta name="twitter:image" content="https://tezos.systems/og/protocols/ushuaia.png">
+    <meta name="twitter:image:alt" content="Ushuaia preview card from Tezos Systems. Tezos protocol 25: 10 MB/s DAL, dynamic lag, rollup-governed PVMs.">
     <meta name="twitter:site" content="@TezCapital">
     <link rel="alternate" type="application/rss+xml" title="Tezos Systems Governance RSS" href="https://tezos.systems/feed.xml">
 
@@ -51,10 +53,10 @@
     <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#45E0C8">
     <link rel="manifest" href="/site.webmanifest">
 
-    <link rel="stylesheet" href="/css/styles.min.css?v=739">
-    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=739">
-    <link rel="stylesheet" href="/css/loading.min.css?v=739">
-    <link rel="stylesheet" href="/css/site-map.min.css?v=739">
+    <link rel="stylesheet" href="/css/styles.min.css?v=740">
+    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=740">
+    <link rel="stylesheet" href="/css/loading.min.css?v=740">
+    <link rel="stylesheet" href="/css/site-map.min.css?v=740">
     <link id="hen-shared-css" rel="stylesheet" href="/css/hen-mode.min.css?v=100">
 
     <!-- Modulepreload critical JS for parallel fetch -->
@@ -121,7 +123,7 @@
     <script src="/js/core/goatcounter-init.js" defer></script>
     <script data-goatcounter="https://tezsys.goatcounter.com/count"
             src="//gc.zgo.at/count.js" async></script>
-<link rel="preload" as="style" data-room-style="protocol-anthology-css" href="/css/protocol-anthology.min.css?v=739">
+<link rel="preload" as="style" data-room-style="protocol-anthology-css" href="/css/protocol-anthology.min.css?v=740">
     <style>
     #standalone-chamber-shell [hidden] { display: none !important; }
     #standalone-chamber-retry, [data-dashboard-transition] button {
@@ -136,14 +138,22 @@
     </style>
 </head>
 <body>
-    <script src="/js/core/theme-preload.js?v=739"></script>
+    <script src="/js/core/theme-preload.js?v=740"></script>
     <div id="standalone-chamber-shell">
         <a class="skip-link" href="#main-content">Skip to main content</a>
-        <main id="main-content" class="chamber-loading" aria-live="polite">
-            <h1>Protocol Anthology</h1>
-            <p id="standalone-chamber-status">Opening Protocol Anthology…</p>
+        <main id="main-content" class="chamber-loading">
+            <h1>Ushuaia Goes Live: Scaling Now, Experiments Behind Flags</h1>
+            <div class="standalone-page-summary">
+                <p><strong>10 MB/s DAL, dynamic lag, rollup-governed PVMs.</strong> Ushuaia is Tezos protocol 25, activated on June 30, 2026 at block 13,857,889.</p>
+                <h2>What changed</h2>
+                <ul><li>DAL bandwidth 0.66→10 MB/s</li><li>Dynamic DAL attestation lag</li><li>Rollup-aligned PVM activation</li><li>sTEZ, tz5, and SWRR gated on mainnet</li></ul>
+                <h2>The debate</h2>
+                <p>Ushuaia activated as Protocol 25 at level 13,857,889 on 2026-06-30 UTC. The active mainnet payload, 10 MB/s DAL capacity, dynamic DAL attestation lag, and rollup-aligned PVM feature activation, drew little direct TezosAgora opposition. The real debate concentrated on bundled testnet or readiness issues: whether protocol-native sTEZ would distort staking incentives or undercut existing liquid-staking projects, whether baker fee and capacity settings should be competitive or fixed by protocol constants, how slashing and allocation caps should work, and whether core teams were informing the community too late in the design process. Near activation, operators also pressed for clarity on DAL penalty semantics and remote-signer support. The feature-flag approach made Ushuaia acceptable as a mainnet scaling upgrade, but it did not settle the protocol-economics and public-goods questions queued for Protocol V.</p>
+                <p><a href="/anthology/tallinn/">Before: Tallinn</a> · <a href="/anthology/ushuaia2/">After: Ushuaia2</a> · <a href="/anthology/">All protocols</a></p>
+            </div>
+            <p id="standalone-chamber-status" role="status">Opening Protocol Anthology…</p>
             <button type="button" id="standalone-chamber-retry" class="glass-button" hidden>Retry opening the Chamber</button>
-            <noscript><p>JavaScript is required for this interactive Chamber.</p></noscript>
+            <noscript><style>#standalone-chamber-status { display: none; }</style><p>JavaScript is required for this interactive Chamber.</p></noscript>
             <p><a href="/">Return to Tezos Systems</a></p>
         </main>
         <footer class="footer site-footer-separate" id="site-footer" role="contentinfo" data-site-footer data-site-context="home" data-home-block="credits">
@@ -170,6 +180,6 @@
         <noscript><style>[data-chamber-first-paint] { display: none !important; }</style></noscript>
     </div>
 
-    <script type="module" src="/js/core/standalone-chamber.js?v=739" data-dashboard-src="/js/core/app.js?v=739"></script>
+    <script type="module" src="/js/core/standalone-chamber.js?v=740" data-dashboard-src="/js/core/app.js?v=740"></script>
 </body>
 </html>
