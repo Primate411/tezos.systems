@@ -43,6 +43,16 @@ function isRoomRoute() {
         && (!location.hash || location.hash.startsWith('#theme='));
 }
 
+// The page paints this room's window before its code arrives. The real window
+// replaces it in one step, or a failure uncovers the message and Retry behind it.
+function removeFirstPaint() {
+    document.querySelector('[data-chamber-first-paint]')?.remove();
+}
+
+document.addEventListener('tezos:chamber-dialog-active', event => {
+    if (event.detail?.overlay?.id === room.overlayId) removeFirstPaint();
+});
+
 function openStandaloneChamber() {
     const intent = ++roomOpenIntent;
     const requestedRoute = location.href;
@@ -305,6 +315,7 @@ window.addEventListener('tezos:routechange', routeChanged, { signal: pilotEvents
 
 function showBootError(error) {
     console.warn('Chamber startup unavailable:', error);
+    removeFirstPaint();
     const status = document.getElementById('standalone-chamber-status');
     if (status) status.textContent = 'This Chamber could not open. Retry or return to the dashboard.';
     document.getElementById('standalone-chamber-retry')?.removeAttribute('hidden');

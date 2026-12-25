@@ -197,7 +197,11 @@ the highest-risk gotchas.
   - bounded Critical Minerals history for its exact ten matching products;
     preserve product forms and units, and never substitute thermal coal for
     metallurgical coal
-- IMF Primary Commodity Price System monthly workbook
+- IMF Primary Commodity Price System, through the public SDMX data service at
+  `https://api.imf.org` (dataflow `IMF.RES/PCPS`)
+  - The spreadsheet download refuses automated clients. The service starts in
+    1992, so earlier months keep the values already committed from the workbook;
+    `joinImfHistory` fails closed when the overlap stops matching.
   - canonical comparable Precious Metals history for gold, silver, platinum,
     and palladium is completed-month USD per troy ounce, never a live close
 - Gold API public price endpoints
@@ -656,8 +660,11 @@ Stamping gotchas:
   `data/governance-stage.mjs`; both must stay synchronous. A waiting launcher card draws every tile it will
   finish with through `pendingText()`, whose filler must never read as an answer,
   and calls `settlePendingText()` when its first read fails. Reserved card heights
-  live in `css/shell-extras.css`. Guarded by the static frame contract and the
-  `chamber-geometry` smoke.
+  live in `css/shell-extras.css`. A direct link's page already holds the room's
+  window, built by `scripts/lib/standalone-first-paint.mjs` from the same plans:
+  a new room needs an entry there, and `npm run routes:chambers` after any new
+  measurement. Never put an opening message back in front of a room. Guarded by
+  the static frame contract and the `chamber-geometry` smoke.
 - Chamber finish: the last section of `css/shell-extras.css` gives every room
   its lit edge (shell `::after`), cut room sigil, round glass exit (chrome on
   the exit's `::after`), theme-face summary, tone-carrying verdict pills and

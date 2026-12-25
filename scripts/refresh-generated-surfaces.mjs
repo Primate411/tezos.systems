@@ -377,6 +377,8 @@ async function main() {
     /^scripts\/generate-anthology-routes\.mjs$/,
     /^scripts\/lib\/chamber-routes\.mjs$/,
     /^scripts\/lib\/standalone-chamber-shell\.mjs$/,
+    /^scripts\/lib\/standalone-first-paint\.mjs$/,
+    /^js\/ui\/chamber-(?:frame\.js|plans\/.*)$/,
     /^js\/core\/chamber-features\.mjs$/,
     /^data\/protocol-data\.json$/,
     ...ROUTE_TARGETS

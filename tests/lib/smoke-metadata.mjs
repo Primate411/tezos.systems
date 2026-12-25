@@ -152,7 +152,7 @@ const RULES = [
   },
   {
     suites: /^chamber-geometry$/,
-    files: ['js/ui/chamber-frame.js', 'js/ui/chamber-plans/**', 'js/features/**', 'js/core/governance-stage.mjs', 'js/core/chamber-features.mjs', 'css/loading*', 'css/shell-extras*', 'tests/lib/chamber-geometry-smoke.mjs', 'tests/lib/text-loading-smoke.mjs'],
+    files: ['js/ui/chamber-frame.js', 'js/ui/chamber-plans/**', 'js/features/**', 'js/core/governance-stage.mjs', 'js/core/chamber-features.mjs', 'css/loading*', 'css/shell-extras*', 'scripts/lib/standalone-first-paint.mjs', 'scripts/lib/standalone-chamber-shell.mjs', 'js/core/standalone-chamber.js', 'js/ui/chamber-accessibility.js', 'tests/lib/chamber-geometry-smoke.mjs', 'tests/lib/standalone-first-paint-smoke.mjs', 'tests/lib/text-loading-smoke.mjs'],
     tags: ['chamber', 'first-paint', 'loading', 'responsive'],
     risk: 'high'
   },

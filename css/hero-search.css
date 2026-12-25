@@ -6955,7 +6955,8 @@ body.hen-active .hero-search-overlay.live-head-panel :is(.hero-search-submit, .h
 @media (max-width: 719px) {
     .live-head-controls { --live-head-control-height: 48px; padding-block: 0; }
     .live-head-topline { grid-template-rows: 44px auto; row-gap: 6px; }
-    .live-head-topline .live-head-hide.home-block-hide { top: 0; }
+    /* The tablet grid cell would anchor this to the row below, over Chain health. */
+    .live-head-topline .live-head-hide.home-block-hide { grid-area: auto; top: 0; }
     .live-head-topline .live-head-controls {
         grid-template-columns: minmax(0, 1fr) clamp(110px, 29vw, 140px);
         gap: 6px;

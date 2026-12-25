@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { inflateRawSync } from 'node:zlib';
 import { blockscoutFetch } from './lib/blockscout-client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,7 +18,17 @@ const ENTRY_TOKEN_HISTORY_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const GOLD_API = 'https://api.gold-api.com';
-const IMF_WORKBOOK = 'https://www.imf.org/-/media/files/research/commodityprices/monthly/external-data.xlsx';
+// The IMF's public data service. Its spreadsheet download refuses automated clients.
+const IMF_DATA_API = 'https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.RES/PCPS/+';
+const IMF_PRICES_URL = `${IMF_DATA_API}/G001.PGOLD+PSILVER+PPALLA+PPLAT.USD.M`;
+const IMF_INDEX_URL = `${IMF_DATA_API}/G001.PPMETA.INDEX.M`;
+const IMF_SERIES = {
+  XAU: ['PGOLD', 'Gold, Fixing Committee of the London Bullion Market Association, London 3 PM fixed price, US$ per troy ounce'],
+  XAG: ['PSILVER', 'Silver, London Bullion Market Association, USD/troy ounce'],
+  XPD: ['PPALLA', 'Palladium, LME spot price, USD/ troy ounce'],
+  XPT: ['PPLAT', 'Platinum, LME spot price, USD/troy ounce']
+};
+const IMF_INDEX_DESCRIPTION = 'Precious Metals Price Index, 2016 = 100, includes Gold, Silver, Palladium and Platinum Price Indices';
 const COINGECKO = 'https://api.coingecko.com/api/v3';
 const BLOCKSCOUT = 'https://explorer.etherlink.com';
 const TZKT = 'https://api.tzkt.io/v1';
@@ -83,9 +92,10 @@ const SOURCE_DEFINITIONS = Object.freeze({
   imfPcps: {
     label: 'IMF Primary Commodity Price System',
     url: 'https://www.imf.org/en/research/commodity-prices',
-    credit: 'Completed-month precious-metals averages and index, retained with the workbook source descriptions',
+    credit: 'Completed-month precious-metals averages and index, retained with the IMF source descriptions',
     endpoints: [
-      IMF_WORKBOOK,
+      IMF_PRICES_URL,
+      IMF_INDEX_URL,
       'https://www.imf.org/-/media/Files/Research/CommodityPrices/Monthly/pcps-technical-documentation.ashx',
       'https://www.imf.org/en/about/copyright-and-terms'
     ]
@@ -436,80 +446,8 @@ async function buildGoldApiQuote(marketSymbol, expectedName, previousQuote) {
   };
 }
 
-function decodeXml(value) {
-  return String(value || '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#x([\da-f]+);/gi, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, decimal) => String.fromCodePoint(Number(decimal)));
-}
-
-function readZipEntry(archive, wantedName) {
-  let end = -1;
-  for (let offset = archive.length - 22; offset >= Math.max(0, archive.length - 70_000); offset -= 1) {
-    if (archive.readUInt32LE(offset) === 0x06054b50) {
-      end = offset;
-      break;
-    }
-  }
-  assert(end >= 0, 'IMF workbook ZIP has no end-of-central-directory record');
-  const entryCount = archive.readUInt16LE(end + 10);
-  let cursor = archive.readUInt32LE(end + 16);
-  for (let index = 0; index < entryCount; index += 1) {
-    assert(archive.readUInt32LE(cursor) === 0x02014b50, 'IMF workbook central directory is malformed');
-    const method = archive.readUInt16LE(cursor + 10);
-    const compressedSize = archive.readUInt32LE(cursor + 20);
-    const nameLength = archive.readUInt16LE(cursor + 28);
-    const extraLength = archive.readUInt16LE(cursor + 30);
-    const commentLength = archive.readUInt16LE(cursor + 32);
-    const localOffset = archive.readUInt32LE(cursor + 42);
-    const name = archive.subarray(cursor + 46, cursor + 46 + nameLength).toString('utf8');
-    if (name === wantedName) {
-      assert(archive.readUInt32LE(localOffset) === 0x04034b50, `IMF workbook local header is malformed for ${wantedName}`);
-      const localNameLength = archive.readUInt16LE(localOffset + 26);
-      const localExtraLength = archive.readUInt16LE(localOffset + 28);
-      const dataOffset = localOffset + 30 + localNameLength + localExtraLength;
-      const compressed = archive.subarray(dataOffset, dataOffset + compressedSize);
-      if (method === 0) return compressed;
-      if (method === 8) return inflateRawSync(compressed);
-      throw new Error(`Unsupported IMF workbook ZIP compression method ${method}`);
-    }
-    cursor += 46 + nameLength + extraLength + commentLength;
-  }
-  throw new Error(`IMF workbook is missing ${wantedName}`);
-}
-
-function parseSharedStrings(xml) {
-  return [...xml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((match) => (
-    [...match[1].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)]
-      .map((text) => decodeXml(text[1]))
-      .join('')
-  ));
-}
-
-function parseSheetRows(xml, sharedStrings) {
-  const rows = [];
-  for (const rowMatch of xml.matchAll(/<row\b[^>]*r="(\d+)"[^>]*>([\s\S]*?)<\/row>/g)) {
-    const row = {};
-    for (const cellMatch of rowMatch[2].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>|<c\b([^>]*)\/>/g)) {
-      const attributes = cellMatch[1] || cellMatch[3] || '';
-      const body = cellMatch[2] || '';
-      const column = /\br="([A-Z]+)\d+"/.exec(attributes)?.[1];
-      if (!column) continue;
-      const type = /\bt="([^"]+)"/.exec(attributes)?.[1];
-      const raw = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? '';
-      row[column] = type === 's' ? sharedStrings[Number(raw)] : decodeXml(raw);
-    }
-    rows.push({ number: Number(rowMatch[1]), cells: row });
-  }
-  return rows;
-}
-
 function monthFromImf(value) {
-  const match = /^(\d{4})M(\d{1,2})$/.exec(String(value || ''));
+  const match = /^(\d{4})-M(\d{2})$/.exec(String(value || ''));
   if (!match) return null;
   const month = Number(match[2]);
   if (month < 1 || month > 12) return null;
@@ -579,35 +517,48 @@ function alignedRatio(numeratorSymbol, denominatorSymbol, numeratorRows, denomin
   };
 }
 
-function parseImfWorkbook(bytes) {
-  const sharedStrings = parseSharedStrings(readZipEntry(bytes, 'xl/sharedStrings.xml').toString('utf8'));
-  const rows = parseSheetRows(readZipEntry(bytes, 'xl/worksheets/sheet1.xml').toString('utf8'), sharedStrings);
-  const ids = rows.find((row) => row.number === 1)?.cells || {};
-  const descriptions = rows.find((row) => row.number === 2)?.cells || {};
-  const dataTypes = rows.find((row) => row.number === 3)?.cells || {};
-  const frequencies = rows.find((row) => row.number === 4)?.cells || {};
-  const columnById = Object.fromEntries(Object.entries(ids).map(([column, id]) => [id, column]));
-  const requested = { XAU: 'PGOLD', XAG: 'PSILVER', XPD: 'PPALLA', XPT: 'PPLAT' };
-  const series = {};
-  for (const [symbol, seriesId] of Object.entries(requested)) {
-    const column = columnById[seriesId];
-    assert(column, `IMF workbook is missing ${seriesId}`);
-    assert(dataTypes[column] === 'USD' && frequencies[column] === 'Monthly', `IMF ${seriesId} units/frequency changed`);
-    const values = rows.slice(4).flatMap(({ cells }) => {
-      const month = monthFromImf(cells.A);
-      const price = number(cells[column]);
-      return month && price !== null && price > 0 ? [{ month, priceUsdPerTroyOunce: round(price, 6) }] : [];
-    });
-    assert(values.length >= 120, `IMF ${seriesId} has fewer than 10 years of monthly observations`);
-    series[symbol] = decorateMarketSeries(seriesId, descriptions[column], values);
+/** One monthly SDMX response, as rows per indicator. Annual, quarterly and undated values are refused. */
+export function parseImfSeries(payload, transformation) {
+  const structure = payload?.data?.structures?.[0];
+  const dimensions = structure?.dimensions?.series || [];
+  const months = structure?.dimensions?.observation?.[0]?.values || [];
+  assert(dimensions.map(({ id }) => id).join('.') === 'COUNTRY.INDICATOR.DATA_TRANSFORMATION.FREQUENCY', 'IMF series dimensions changed');
+  const scale = (structure.attributes?.series || []).find(({ id }) => id === 'SCALE')?.values || [];
+  assert(scale.every(({ id }) => id === '0'), 'IMF series scale changed');
+  const byIndicator = {};
+  for (const [key, series] of Object.entries(payload.data.dataSets?.[0]?.series || {})) {
+    const [, indicator, unit, frequency] = key.split(':').map((position, index) => dimensions[index].values[Number(position)]?.id);
+    assert(unit === transformation && frequency === 'M', `IMF ${indicator} units/frequency changed`);
+    byIndicator[indicator] = Object.entries(series.observations || {}).flatMap(([position, [observed]]) => {
+      const month = monthFromImf(months[Number(position)]?.value);
+      const value = number(observed);
+      return month && value !== null && value > 0 ? [{ month, value: round(value, 6) }] : [];
+    }).sort((left, right) => left.month.localeCompare(right.month));
   }
-  const indexColumn = columnById.PPMETA;
-  assert(indexColumn && dataTypes[indexColumn] === 'Index' && frequencies[indexColumn] === 'Monthly', 'IMF PPMETA units/frequency changed');
-  const indexRows = rows.slice(4).flatMap(({ cells }) => {
-    const month = monthFromImf(cells.A);
-    const value = number(cells[indexColumn]);
-    return month && value !== null ? [{ month, value: round(value, 6) }] : [];
-  });
+  return byIndicator;
+}
+
+/**
+ * The data service starts in 1992. Months before that keep the values already
+ * published from the IMF workbook, provided both sources agree where they overlap.
+ */
+export function joinImfHistory(seriesId, rows, retained = []) {
+  assert(rows?.length >= 120, `IMF ${seriesId} has fewer than 10 years of monthly observations`);
+  const current = new Map(rows.map(({ month, value }) => [month, value]));
+  const settled = retained.filter(({ month }) => month < subtractMonths(retained.at(-1).month, 11) && current.has(month));
+  const moved = settled.filter(({ month, value }) => Math.abs((current.get(month) / value) - 1) > 0.02);
+  assert(moved.length <= settled.length / 50, `IMF ${seriesId} no longer matches its published history`);
+  return [...retained.filter(({ month }) => month < rows[0].month), ...rows];
+}
+
+function buildImfMarketHistory(prices, index, previous) {
+  const series = {};
+  for (const [symbol, [seriesId, description]] of Object.entries(IMF_SERIES)) {
+    const retained = (previous?.series?.[symbol]?.rows || []).map(({ month, priceUsdPerTroyOunce }) => ({ month, value: priceUsdPerTroyOunce }));
+    series[symbol] = decorateMarketSeries(seriesId, description, joinImfHistory(seriesId, prices[seriesId], retained)
+      .map(({ month, value }) => ({ month, priceUsdPerTroyOunce: value })));
+  }
+  const indexRows = joinImfHistory('PPMETA', index.PPMETA, previous?.preciousMetalsIndex?.rows || []);
   const latestMonths = Object.values(series).map((item) => item.coverage.to);
   assert(new Set(latestMonths).size === 1, 'IMF precious-metal series do not share one latest completed month');
   return {
@@ -618,12 +569,12 @@ function parseImfWorkbook(bytes) {
     unit: 'USD per troy ounce',
     coverage: {
       latestCompletedMonth: latestMonths[0],
-      note: 'Each series retains every positive monthly observation available in the workbook; starts differ by series.'
+      note: 'Each series retains every positive monthly observation published by the IMF; starts differ by series.'
     },
     series,
     preciousMetalsIndex: {
       seriesId: 'PPMETA',
-      description: descriptions[indexColumn],
+      description: IMF_INDEX_DESCRIPTION,
       unit: '2016 = 100',
       coverage: rowCoverage(indexRows),
       latest: indexRows.at(-1) || null,
@@ -638,22 +589,25 @@ function parseImfWorkbook(bytes) {
       role: 'Authoritative completed-month historical and comparison backbone for this Chamber.',
       alignment: 'Cross-metal ratios use only rows where both IMF series report the same completed month.',
       currentQuoteSeparation: 'Gold API indicative values are not appended to, substituted into, or compared as if they were IMF monthly observations.',
-      reuseBoundary: 'The IMF workbook is attributed here; its commodity descriptions identify underlying benchmark sources, so downstream reuse should also review IMF copyright and third-party-content terms.'
+      reuseBoundary: 'The IMF data is attributed here; its commodity descriptions identify underlying benchmark sources, so downstream reuse should also review IMF copyright and third-party-content terms.'
     }
   };
 }
 
-async function buildImfHistory() {
-  const bytes = await requestBytes(IMF_WORKBOOK);
-  assert(bytes.length > 100_000, 'IMF workbook response is implausibly small');
-  const data = parseImfWorkbook(bytes);
+async function buildImfHistory(previous) {
+  const [prices, index] = await Promise.all([requestBytes(IMF_PRICES_URL), requestBytes(IMF_INDEX_URL)]);
+  const data = buildImfMarketHistory(
+    parseImfSeries(JSON.parse(prices), 'USD'), parseImfSeries(JSON.parse(index), 'INDEX'), previous
+  );
   const latest = data.coverage.latestCompletedMonth;
   return {
     data,
     observedAt: monthEndIso(latest),
     receipt: {
-      workbookSha256: sha256(bytes),
-      workbookBytes: bytes.length,
+      pricesSha256: sha256(prices),
+      pricesBytes: prices.length,
+      indexSha256: sha256(index),
+      indexBytes: index.length,
       latestCompletedMonth: latest,
       observationClock: 'month label; not a retrieval or intraday market timestamp'
     }
@@ -1117,7 +1071,7 @@ function unavailableHistorySummary(marketSymbol) {
     coverage: { from: null, to: null, observations: 0 },
     latest: null,
     performancePct: { oneYear: null, fiveYear: null, tenYear: null },
-    note: 'The selected IMF PCPS workbook does not provide this minor-PGM series.'
+    note: 'The selected IMF PCPS series do not provide this minor-PGM series.'
   };
 }
 
@@ -1452,7 +1406,7 @@ async function refresh() {
     buildWithFallback('imfPcps', previous?.marketHistory, previousSources.imfPcps, {
       sourceKey: 'imfPcps', frequency: 'monthly completed-period averages', currency: 'USD', unit: 'USD per troy ounce',
       coverage: { latestCompletedMonth: null, note: 'unavailable' }, series: {}, preciousMetalsIndex: { rows: [] }, alignedRatios: {}, methodology: {}
-    }, buildImfHistory),
+    }, () => buildImfHistory(previous?.marketHistory)),
     buildWithFallback('coinGeckoVnxau', previous?.vnxau?.market, previousSources.coinGeckoVnxau, {
       sourceKey: 'coinGeckoVnxau', coin: null, priceHistoryUsd: [], venueMappings: [], boundaries: {
         mapping: 'No CoinGecko mapping was accepted; mappings do not independently prove issuer identity, custody, backing, redemption, or legal rights.',

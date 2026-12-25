@@ -1,4 +1,5 @@
 import { renderDirectorySearch } from './chamber-catalog.mjs';
+import { firstPaintStyles, renderFirstPaint } from './standalone-first-paint.mjs';
 
 // Standalone rooms keep route metadata and shared styles, not the dashboard body or
 // its preload graph. The canonical index remains the deferred dashboard source.
@@ -31,6 +32,11 @@ export function renderStandaloneChamberShell(html, route, featureId = route.slug
     .replace(/\s*<link id="hero-search-css"[^>]+>/, '')
     .replace(/\s*<script src="[^"]*\/hen-init\.js[^>]+><\/script>/, '');
   head = head.replace(`data-chamber-route="${escape(route.slug)}"`, `data-chamber-route="${escape(route.slug)}" data-chamber-boot="${escape(featureId)}" data-dashboard-boot="manual"`);
+  // The room's own stylesheets are asked for with the page, so its first paint is
+  // final. theme-preload.js applies them: a stalled one must not hold the page.
+  const assetVersion = appSrc.split('?')[1];
+  const roomStyles = Object.entries({ ...room.styles, ...firstPaintStyles(room.route) }).map(([id, name]) => `<link rel="preload" as="style" data-room-style="${id}" href="/css/${name}.min.css?${assetVersion}">\n    `).join('');
+  const isDirectory = room.controller === 'chambers';
   const fragments = (room.fragments || []).map(id => {
     let fragment = extractElement(html, id);
     if (id === 'chambers-section') {
@@ -45,8 +51,11 @@ export function renderStandaloneChamberShell(html, route, featureId = route.slug
       fragment = fragment.replace(header, () => `${header}\n            ${renderDirectorySearch()}`);
     }
     return id === 'my-tezos-btn' ? `<div data-standalone-control hidden>${fragment}</div>` : fragment;
-  }).join('\n');
-  head = head.replace('</head>', `<style>
+  });
+  // The directory is this page's content, so it ships in its finished place.
+  const [directory = ''] = isDirectory ? fragments.splice(0, 1) : [];
+  const customize = isDirectory ? fragments.pop() : '';
+  head = head.replace('</head>', `${roomStyles}<style>
     #standalone-chamber-shell [hidden] { display: none !important; }
     #standalone-chamber-retry, [data-dashboard-transition] button {
         display: inline-flex; width: auto; height: auto; min-height: 44px;
@@ -59,20 +68,37 @@ export function renderStandaloneChamberShell(html, route, featureId = route.slug
     }
     </style>
 </head>`);
+  const opening = `<p id="standalone-chamber-status">Opening ${title}…</p>
+            <button type="button" id="standalone-chamber-retry" class="glass-button" hidden>Retry opening the Chamber</button>`;
+  const scriptless = '<noscript><p>JavaScript is required for this interactive Chamber.</p></noscript>';
+  const homeLink = '<a href="/">Return to Tezos Systems</a>';
+  const main = isDirectory
+    ? `<main id="main-content" class="main-content">
+            <h1 class="standalone-page-title">${title}</h1>
+            <div class="standalone-opening" aria-live="polite">
+            ${opening}
+            </div>
+            ${scriptless}
+            <nav class="standalone-directory-nav" aria-label="Explore controls">${homeLink}${customize.replace('data-home-layout-count', 'data-home-layout-count hidden')}</nav>
+            ${directory.replace('class="stats-section', 'class="active stats-section')}
+        </main>`
+    : `<main id="main-content" class="chamber-loading" aria-live="polite">
+            <h1>${title}</h1>
+            ${opening}
+            ${scriptless}
+            <p>${homeLink}</p>
+        </main>`;
+  const firstPaint = renderFirstPaint(room.route || route.slug, { child: route.slug.includes('/') });
   return `${head}<body>
     ${preload}
     <div id="standalone-chamber-shell">
         <a class="skip-link" href="#main-content">Skip to main content</a>
-        <main id="main-content" class="chamber-loading" aria-live="polite">
-            <h1>${title}</h1>
-            <p id="standalone-chamber-status">Opening ${title}…</p>
-            <button type="button" id="standalone-chamber-retry" class="glass-button" hidden>Retry opening the Chamber</button>
-            <noscript><p>JavaScript is required for this interactive Chamber.</p></noscript>
-            <p><a href="/">Return to Tezos Systems</a></p>
-        </main>
+        ${main}
         ${footer}
+        ${firstPaint}
+        ${firstPaint ? '<noscript><style>[data-chamber-first-paint] { display: none !important; }</style></noscript>' : ''}
     </div>
-    ${fragments}
+    ${fragments.join('\n')}
     <script type="module" src="${bootSrc}" data-dashboard-src="${appSrc}"></script>
 </body>
 </html>

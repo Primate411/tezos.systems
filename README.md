@@ -2564,6 +2564,17 @@ readings. The
 `chamber-geometry` smoke fails when a panel, header, card height or card tile
 count changes as data arrives.
 
+A direct room link paints before any script runs. `npm run routes:chambers` builds
+that room's own window, with its measured placeholders for three screen widths and
+its own stylesheets, into the page (`scripts/lib/standalone-first-paint.mjs`). The
+room's sheets load at once but never hold the page (`data-room-style`, applied by
+`js/core/theme-preload.js`), so a stalled one still leaves a way out. The real
+window replaces the placeholder without an entrance animation; a failed start removes it
+and shows Retry. Rooms that draw their own header are measured whole under a
+`-room` plan marked `shell: true`. A `?view=` link holds only the header until the
+room knows its view. Explore Tezos ships its directory already in place. After
+measuring a room again, run `npm run routes:chambers` too.
+
 Capital, Critical Minerals, Ecosystem Activity, and Maxis Passport shards use
 independent versioned transports under `data/transports/v1/data/`. Decoding
 reconstructs the exact expanded bytes before existing source, schema, and hash

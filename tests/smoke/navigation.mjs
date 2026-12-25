@@ -432,6 +432,26 @@ export function createNavigationSmokeSuites({
       `breakpoint accessibility: selected result contrast or decorative Enter semantics regressed ${JSON.stringify(cleanSelectionContrast)}`
     );
 
+    // An invisible 44px Hide button once lay over the Chain health bars on every
+    // phone, so a tap there hid Live Blocks. It belongs in the title row.
+    const hidePage = await openDashboard(breakpointContext, 'Live Blocks hide button');
+    for (const width of [320, 390, 600, 719]) {
+      await hidePage.setViewportSize({ width, height: 844 });
+      await settleLayout(hidePage);
+      const hide = await hidePage.evaluate(() => {
+        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+        const button = rect('.live-head-hide'), title = rect('.live-head-title'), setup = rect('.live-head-filter-toggle');
+        const covered = ['.chain-health', '.live-head-filter-toggle', '.live-head-title', '.header-activity-button'].filter(selector => {
+          const other = rect(selector);
+          return Math.min(button.right, other.right) - Math.max(button.left, other.left) > 1 && Math.min(button.bottom, other.bottom) - Math.max(button.top, other.top) > 1;
+        });
+        return { covered, size: [button.width, button.height], drop: Math.abs((button.top + button.bottom) - (title.top + title.bottom)) / 2, gap: button.left - setup.right };
+      });
+      assert(!hide.covered.length && hide.size.every(side => side >= 44) && hide.drop <= 4 && hide.gap >= 0 && hide.gap <= 24,
+        `breakpoint accessibility: the Live Blocks hide button left its title row at ${width}px ${JSON.stringify(hide)}`);
+    }
+    await hidePage.close();
+
     for (const width of breakpointWidths) {
       await breakpointPage.setViewportSize({ width, height: 900 });
       await settleLayout(breakpointPage);

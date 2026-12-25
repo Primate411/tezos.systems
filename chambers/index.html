@@ -51,10 +51,10 @@
     <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#45E0C8">
     <link rel="manifest" href="/site.webmanifest">
 
-    <link rel="stylesheet" href="/css/styles.min.css?v=737">
-    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=737">
-    <link rel="stylesheet" href="/css/loading.min.css?v=737">
-    <link rel="stylesheet" href="/css/site-map.min.css?v=737">
+    <link rel="stylesheet" href="/css/styles.min.css?v=738">
+    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=738">
+    <link rel="stylesheet" href="/css/loading.min.css?v=738">
+    <link rel="stylesheet" href="/css/site-map.min.css?v=738">
     <link id="hen-shared-css" rel="stylesheet" href="/css/hen-mode.min.css?v=100">
 
     <!-- Modulepreload critical JS for parallel fetch -->
@@ -133,29 +133,20 @@
     </style>
 </head>
 <body>
-    <script src="/js/core/theme-preload.js?v=737"></script>
+    <script src="/js/core/theme-preload.js?v=738"></script>
     <div id="standalone-chamber-shell">
         <a class="skip-link" href="#main-content">Skip to main content</a>
-        <main id="main-content" class="chamber-loading" aria-live="polite">
-            <h1>Explore Tezos</h1>
+        <main id="main-content" class="main-content">
+            <h1 class="standalone-page-title">Explore Tezos</h1>
+            <div class="standalone-opening" aria-live="polite">
             <p id="standalone-chamber-status">Opening Explore Tezos…</p>
             <button type="button" id="standalone-chamber-retry" class="glass-button" hidden>Retry opening the Chamber</button>
-            <noscript><p>JavaScript is required for this interactive Chamber.</p></noscript>
-            <p><a href="/">Return to Tezos Systems</a></p>
-        </main>
-        <footer class="footer site-footer-separate" id="site-footer" role="contentinfo" data-site-footer data-site-context="home" data-home-block="credits">
-        <div class="site-footer-inner" data-site-footer-attribution>
-            <span class="powered-by">Built by <a href="mailto:primate@tez.capital">Primate</a> — baker behind <a href="https://x.com/BakingBenjamins" target="_blank" rel="noopener"><strong>Baking Benjamins</strong></a> and co-founding member of <a href="https://tez.capital" target="_blank" rel="noopener">Tez Capital</a></span>
-            <span class="footer-baker-support">Support this work: delegate or stake to <a href="/#my-baker=bakingbenjamins.tez">BakingBenjamins.tez</a> or <a href="/#my-baker=baking.tez">baking.tez</a></span>
-            <span class="footer-contribute"><a href="/landing.html">Start here</a> · <a href="/funding/">Community Funding</a> · <a href="https://github.com/Primate411/tezos.systems/issues" target="_blank" rel="noopener">Issues</a> · <a href="https://github.com/Primate411/tezos.systems/pulls" target="_blank" rel="noopener">PRs</a> · <a href="https://github.com/Primate411/tezos.systems" target="_blank" rel="noopener">Source</a> · <a href="/LICENSE" rel="license">MPL-2.0</a></span>
-            <span class="footer-source-line">Data from <a href="https://tzkt.io" target="_blank" rel="noopener">TzKT</a> · RPC by <a href="https://eu.rpc.tez.capital" target="_blank" rel="noopener">Tez Capital</a></span>
-            <div class="footer-last-line">
-                <p id="build-version" data-text-pending="true" class="build-version"></p>
             </div>
-        </div>
-    </footer>
-    </div>
-    <section class="stats-section chamber-suite-section" id="chambers-section" data-home-block="explore">
+            <noscript><p>JavaScript is required for this interactive Chamber.</p></noscript>
+            <nav class="standalone-directory-nav" aria-label="Explore controls"><a href="/">Return to Tezos Systems</a><button id="customize-home-btn" class="glass-button customize-home-trigger" aria-label="Customize home layout" title="Choose which home blocks are shown">
+                            <span aria-hidden="true">☷</span> <span class="dropdown-label">Customize home</span><span class="home-layout-count" data-home-layout-count hidden>6 shown</span>
+                        </button></nav>
+            <section class="active stats-section chamber-suite-section" id="chambers-section" data-home-block="explore">
             <div class="section-header feature-section-header">
                 <h2 class="section-title">Explore Tezos</h2>
                 <button class="home-block-hide" type="button" data-home-hide="explore" aria-label="Hide Explore Tezos" title="Hide Explore Tezos">
@@ -305,7 +296,22 @@
                 </section>
             </div>
         </section>
-<div class="modal-overlay home-layout-modal" id="home-layout-modal" aria-hidden="true">
+        </main>
+        <footer class="footer site-footer-separate" id="site-footer" role="contentinfo" data-site-footer data-site-context="home" data-home-block="credits">
+        <div class="site-footer-inner" data-site-footer-attribution>
+            <span class="powered-by">Built by <a href="mailto:primate@tez.capital">Primate</a> — baker behind <a href="https://x.com/BakingBenjamins" target="_blank" rel="noopener"><strong>Baking Benjamins</strong></a> and co-founding member of <a href="https://tez.capital" target="_blank" rel="noopener">Tez Capital</a></span>
+            <span class="footer-baker-support">Support this work: delegate or stake to <a href="/#my-baker=bakingbenjamins.tez">BakingBenjamins.tez</a> or <a href="/#my-baker=baking.tez">baking.tez</a></span>
+            <span class="footer-contribute"><a href="/landing.html">Start here</a> · <a href="/funding/">Community Funding</a> · <a href="https://github.com/Primate411/tezos.systems/issues" target="_blank" rel="noopener">Issues</a> · <a href="https://github.com/Primate411/tezos.systems/pulls" target="_blank" rel="noopener">PRs</a> · <a href="https://github.com/Primate411/tezos.systems" target="_blank" rel="noopener">Source</a> · <a href="/LICENSE" rel="license">MPL-2.0</a></span>
+            <span class="footer-source-line">Data from <a href="https://tzkt.io" target="_blank" rel="noopener">TzKT</a> · RPC by <a href="https://eu.rpc.tez.capital" target="_blank" rel="noopener">Tez Capital</a></span>
+            <div class="footer-last-line">
+                <p id="build-version" data-text-pending="true" class="build-version"></p>
+            </div>
+        </div>
+    </footer>
+
+
+    </div>
+    <div class="modal-overlay home-layout-modal" id="home-layout-modal" aria-hidden="true">
         <div class="modal-content home-layout-sheet" role="dialog" aria-modal="true" aria-labelledby="home-layout-title" aria-describedby="home-layout-description" tabindex="-1">
             <button class="modal-close" id="home-layout-close" type="button" aria-label="Close Customize home">&times;</button>
             <div class="home-layout-heading">
@@ -401,9 +407,6 @@
             </div>
         </div>
     </div>
-<button id="customize-home-btn" class="glass-button customize-home-trigger" aria-label="Customize home layout" title="Choose which home blocks are shown">
-                            <span aria-hidden="true">☷</span> <span class="dropdown-label">Customize home</span><span class="home-layout-count" data-home-layout-count>6 shown</span>
-                        </button>
-    <script type="module" src="/js/core/standalone-chamber.js?v=737" data-dashboard-src="/js/core/app.js?v=737"></script>
+    <script type="module" src="/js/core/standalone-chamber.js?v=738" data-dashboard-src="/js/core/app.js?v=738"></script>
 </body>
 </html>

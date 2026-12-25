@@ -11,7 +11,11 @@ export const CHANGELOG = [
             { type: '🌐', text: 'Network Health has a Decentralization at a glance strip: how many bakers could halt or finalize the chain, the top ten bakers\' share, baking power on the latest Octez, and how many public RPCs and indexers are up. Share all five on one card.' },
             { type: '❄️', text: 'On phones, Winter Valley snow lies flush along the top edge of the ticker, Live Blocks, Explore Tezos, The Handoff and the footer. The loose white band above Live Blocks is gone.' },
             { type: '🔧', text: 'Link previews on X and elsewhere can pick up the corrected Tezos Systems image, which names the live protocol. If the name cannot be confirmed, the preview leaves out the Protocol tile.' },
-            { type: '🔧', text: 'Release Radar lists EVM Node 0.70, published December 23, which operators need before kernels at storage version 72 or higher. It is a node release, not a Tezos X launch.' }
+            { type: '🔧', text: 'Release Radar lists EVM Node 0.70, published December 23, which operators need before kernels at storage version 72 or higher. It is a node release, not a Tezos X launch.' },
+            { type: '🔧', text: 'On phones, the button that hides Live Blocks sits in its title row beside Setup. It had been lying, unseen, over the Chain Health bars, so a tap on them could hide the whole card.' },
+            { type: '🔧', text: 'Precious Metals has monthly prices through November again, after two months stuck on August. If the monthly average ever falls behind, the room leads with the current gold quote.' },
+            { type: '⚡', text: 'Links straight to a Chamber show that room at once, already in its finished shape, instead of an opening message. Explore Tezos no longer jumps while it loads on a phone.' },
+            { type: '🔧', text: 'Closing Ecosystem Activity, Capital, Critical Minerals, Uranium or Precious Metals with Escape puts keyboard focus back on the card you opened it from. A card also keeps its focus while its data loads.' }
         ]
     },
     {

@@ -207,7 +207,7 @@ function renderRoute(route, dashboardShell) {
     CHAMBER_CATEGORY_BY_ROUTE_HASH[route.hash] || 'ecosystem'
   );
   const featureId = standaloneFeatureForRoute(route.slug);
-  if (featureId) html = renderStandaloneChamberShell(html, route, featureId, CHAMBER_FEATURES[featureId].standalone);
+  if (featureId) html = renderStandaloneChamberShell(html, route, featureId, { ...CHAMBER_FEATURES[featureId].standalone, styles: CHAMBER_FEATURES[featureId].styles });
   return html.replace(/[ \t]+$/gm, '');
 }
 

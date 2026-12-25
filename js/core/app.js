@@ -6798,18 +6798,10 @@ function watchDirectoryPreview(entryId, module) {
 export async function openStandaloneDirectory({ isCurrent = () => true } = {}) {
     if (!isCurrent()) return;
     const main = document.getElementById('main-content');
-    const homeLink = main.querySelector('a[href="/"]');
-    const navigation = document.createElement('nav');
-    navigation.setAttribute('aria-label', 'Explore controls');
-    navigation.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap';
-    const customize = document.getElementById('customize-home-btn');
-    customize.querySelector('[data-home-layout-count]')?.setAttribute('hidden', '');
-    navigation.append(homeLink, customize);
+    // The page ships the directory in its finished place; only the opening
+    // message leaves, and it never took any room.
+    main.querySelector('.standalone-opening')?.remove();
     const section = document.getElementById('chambers-section');
-    main.className = 'main-content';
-    main.removeAttribute('aria-live');
-    main.replaceChildren(navigation, section);
-    section.classList.add('active');
     if (!section.dataset.directoryReady) {
         section.dataset.directoryReady = '';
         // The static page ships this block so the directory below never moves.

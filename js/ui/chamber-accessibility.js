@@ -6,6 +6,12 @@ import { activateOverlayDialog, deactivateOverlayDialog } from './overlay-stack.
 import { startChamberReading, stopChamberReading } from './chamber-reading.js';
 
 const launcherOpens = new WeakMap();
+// A card can repaint its preview while its room is open, which replaces the
+// Open button that held focus. Remember the card, never the exact button.
+const roomLaunchCards = new WeakMap();
+let pendingLaunchCardId = '';
+// The Open button a keyboard reader is on, so arriving data can hand it on.
+let focusedOpenButton = null;
 const roomVisibility = new Map();
 const roomControls = new WeakSet();
 
@@ -184,6 +190,11 @@ export function focusChamberTab(tab) {
     }
 }
 
+function launchFromCard(card) {
+    pendingLaunchCardId = card.id;
+    launcherOpens.get(card)?.();
+}
+
 /**
  * Make a Chamber card a labelled article whose quiet surface and explicit
  * native Open action launch the room. Nested controls retain their own action.
@@ -211,7 +222,7 @@ export function wireChamberLauncher(card, {
             if (event.defaultPrevented) return;
             const target = event.target instanceof Element ? event.target : null;
             if (!target || target.closest(CHAMBER_INTERACTIVE_SELECTOR)) return;
-            launcherOpens.get(card)?.();
+            launchFromCard(card);
         });
     }
 
@@ -222,8 +233,20 @@ export function wireChamberLauncher(card, {
         button.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
-            launcherOpens.get(card)?.();
+            launchFromCard(card);
         });
+        button.addEventListener('focus', () => { focusedOpenButton = { button, cardId: card.id }; });
+        // Removing a focused button blurs it first, so the claim outlives the blur
+        // by exactly the script that is rebuilding the card.
+        button.addEventListener('blur', () => queueMicrotask(() => {
+            if (focusedOpenButton?.button === button) focusedOpenButton = null;
+        }));
+    }
+    // Rebuilding a card's front takes its focused button away. Only then, and only
+    // while nothing else has taken the focus, does the new one inherit it.
+    if (focusedOpenButton?.cardId === card.id && !focusedOpenButton.button.isConnected
+        && (!document.activeElement || document.activeElement === document.body)) {
+        button.focus({ preventScroll: true });
     }
     return button;
 }
@@ -251,6 +274,8 @@ export function activateChamberDialog(overlay, {
     if (label) dialog.setAttribute('aria-label', label);
     normalizeChamberShell(overlay, dialog);
     bindRoomControls(dialog);
+    if (pendingLaunchCardId) roomLaunchCards.set(overlay, pendingLaunchCardId);
+    pendingLaunchCardId = '';
     activateOverlayDialog(overlay, {
         close,
         dialogSelector: dialog,
@@ -259,7 +284,7 @@ export function activateChamberDialog(overlay, {
         initialFocusSelector,
         restoreFocusTarget: () => restoreFocusSelector
             ? findChamberLauncher(restoreFocusSelector) || document.querySelector(restoreFocusSelector)
-            : null,
+            : document.getElementById(roomLaunchCards.get(overlay) || '')?.querySelector('.chamber-expand-cue') || null,
         // Most Chambers retain their established per-feature scroll lock.
         // New or migrated rooms can opt into the shared stack's ownership.
         lockScroll

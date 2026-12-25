@@ -783,8 +783,16 @@ export function createLoadingStaticChecks({
     const modules = (await fs.readdir(path.join(ROOT, 'js/features'))).filter(name => /\.m?js$/.test(name)).map(name => `js/features/${name}`);
     const sources = await Promise.all([...modules, 'js/core/app.js'].map(name => fs.readFile(path.join(ROOT, name), 'utf8')));
     const used = sources.join('\n');
+    const firstPaint = await fs.readFile(path.join(ROOT, 'scripts/lib/standalone-first-paint.mjs'), 'utf8');
+    // A direct link paints the room before any script; only these hold their own content.
+    for (const [id, { standalone, styles }] of Object.entries(CHAMBER_FEATURES)) {
+      if (!standalone) continue;
+      const shell = await fs.readFile(path.join(ROOT, standalone.route, 'index.html'), 'utf8');
+      if (!['my', 'ctez', 'chambers'].includes(standalone.route)) assert(shell.includes('data-chamber-first-paint'), `${standalone.route}: its page opens on a message instead of the room`);
+      for (const sheet of Object.keys(styles || {})) assert(shell.includes(`rel="preload" as="style" data-room-style="${sheet}"`), `${id}: its page leaves ${sheet} for the room to fetch, so the first paint moves`);
+    }
     const keys = Object.entries(CHAMBER_PLANS).flatMap(([key, spec]) => {
-      assert(used.includes(`ui/chamber-plans/${key}.mjs`), `${key}: its plan is measured but never painted`);
+      assert(spec.shell ? firstPaint.includes(`plan: '${key}'`) : used.includes(`ui/chamber-plans/${key}.mjs`), `${key}: its plan is measured but never painted`);
       return [key, ...(spec.views || []).map(view => `${key}-${view}`)];
     });
     for (const key of keys) {

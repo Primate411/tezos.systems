@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { governanceStage } from '../../js/core/governance-stage.mjs';
 import { installProposalWindow } from './l1-proposals-smoke.mjs';
+import { assertExploreFirstPaint, assertLauncherFocusReturns, assertRoomFirstPaint, FIRST_PAINT_ROUTES } from './standalone-first-paint-smoke.mjs';
 import { frames, heldPage, rooms, settled } from './text-loading-smoke.mjs';
 
 // A room must open in the shape it will finish in: the title already at its
@@ -252,6 +253,11 @@ export async function smokeChamberGeometry(browser, baseUrl, support) {
       for (let route; (route = queue.shift());) await attempt(async () => assertSteady(await measureChamberGeometry(browser, baseUrl, support, route, width), route, width));
     }));
   }
+  // The page itself, before any script: a phone everywhere, a desktop for each window type.
+  const pages = [...FIRST_PAINT_ROUTES.map(route => [route, 390]), ...['capital', 'ecosystem', 'leaderboard', 'history', 'anthology'].map(route => [route, 1440])];
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let job; (job = pages.shift());) await attempt(() => assertRoomFirstPaint(browser, baseUrl, support, ...job)); }));
+  await Promise.all([390, 1440].map(width => attempt(() => assertExploreFirstPaint(browser, baseUrl, support, width))));
+  await attempt(() => assertLauncherFocusReturns(browser, baseUrl, support, ['ecosystem-entry-card', 'capital-entry-card', 'metals-entry-card']));
   const links = [...LINKED_VIEWS];
   await Promise.all(Array.from({ length: 3 }, async () => { for (let link; (link = links.shift());) await attempt(() => assertLinkedView(browser, baseUrl, support, link)); }));
   await Promise.all([390, 1440].flatMap(width => [0, 1, 2].map(count => attempt(() => assertGovernanceStage(browser, baseUrl, support, count, width)))));

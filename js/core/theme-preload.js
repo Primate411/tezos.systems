@@ -13,7 +13,7 @@
  */
 (function () {
     var DEFAULT = 'valley';
-    var THEME_CSS_VERSION = '737';
+    var THEME_CSS_VERSION = '738';
     var VALID = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
     var THEME_FONTS = {
         aurora: ['Chakra+Petch:wght@400;600;700'],
@@ -41,6 +41,8 @@
     }
     if (!t || VALID.indexOf(t) === -1) t = DEFAULT;
     document.body.setAttribute('data-theme', t);
+    // A link to one view of a room must not first paint the shape of another.
+    if (/[?&]view=/.test(window.location.search)) document.documentElement.setAttribute('data-chamber-view', '');
     var fonts = THEME_FONTS[t] || [];
     if (fonts.length) {
         var fontLink = document.createElement('link');
@@ -131,4 +133,17 @@
     });
     applySeason();
     checkSeason();
+
+    // A Chamber's own page names the sheets its room needs. Adding them here, after
+    // the theme, starts them at once without making the page wait: a stalled sheet
+    // still leaves a room on screen and a way out of it.
+    document.querySelectorAll('link[data-room-style]').forEach(function (preload) {
+        var roomLink = document.createElement('link');
+        roomLink.id = preload.getAttribute('data-room-style');
+        roomLink.rel = 'stylesheet';
+        roomLink.href = preload.getAttribute('href');
+        // The room asks again for a sheet that failed.
+        roomLink.addEventListener('error', function () { roomLink.remove(); });
+        document.head.appendChild(roomLink);
+    });
 })();

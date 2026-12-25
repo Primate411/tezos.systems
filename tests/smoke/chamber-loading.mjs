@@ -175,18 +175,22 @@ export function createChamberLoadingSmokeSuites({
     const failureContext = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce' });
     await installFeatureMocks(failureContext);
     let moduleAttempts = 0;
+    // The page asks for the sheet itself, then the room asks again.
     let styleAttempts = 0;
+    let stylesDown = true;
     await failureContext.route('**/js/features/tezoscrp.js*', route => ++moduleAttempts === 1 ? route.fulfill({ status: 503, body: 'test module unavailable' }) : route.continue());
-    await failureContext.route('**/css/tezoscrp.min.css*', route => ++styleAttempts === 1 ? route.fulfill({ status: 503, body: 'test styles unavailable' }) : route.continue());
+    await failureContext.route('**/css/tezoscrp.min.css*', route => ++styleAttempts && stylesDown ? route.fulfill({ status: 503, body: 'test styles unavailable' }) : route.continue());
     const failurePage = await failureContext.newPage();
     await failurePage.goto(`${baseUrl}/tezoscrp/`);
     await failurePage.locator('#standalone-chamber-retry').waitFor({ state: 'visible' });
     await failurePage.locator('#standalone-chamber-retry').click();
     await failurePage.locator('#standalone-chamber-retry').waitFor({ state: 'visible' });
-    assert(moduleAttempts === 2 && styleAttempts === 1, 'bootstrap retry became visible before its module/style failure settled');
+    assert(moduleAttempts === 2 && styleAttempts >= 1, 'bootstrap retry became visible before its module/style failure settled');
+    const styleAttemptsWhileDown = styleAttempts;
+    stylesDown = false;
     await failurePage.locator('#standalone-chamber-retry').click();
     await failurePage.locator('#tezoscrp-hall-results .tezoscrp-ranking').waitFor();
-    assert(moduleAttempts === 2 && styleAttempts === 2, 'standalone module and stylesheet failures must both retry without reloading');
+    assert(moduleAttempts === 2 && styleAttempts === styleAttemptsWhileDown + 1, 'standalone module and stylesheet failures must both retry without reloading');
     await failureContext.route('**/index.html', async route => {
       const response = await route.fetch();
       const body = (await response.text()).replace(/app\.js\?v=\d+/g, 'app.js?v=999999');
@@ -219,7 +223,7 @@ export function createChamberLoadingSmokeSuites({
     const cancelledPage = await cancelledContext.newPage();
     await cancelledPage.goto(`${baseUrl}/tezoscrp/`, { waitUntil: 'domcontentloaded' });
     await sawStyle;
-    await cancelledPage.getByRole('link', { name: /Return to Tezos Systems$/ }).click();
+    await cancelledPage.locator('[data-chamber-first-paint] .chamber-close').click();
     await cancelledPage.waitForFunction(() => document.documentElement.dataset.dashboardReady === 'true' && location.pathname === '/', null, { timeout: 15000 });
     releaseStyle();
     await cancelledPage.waitForFunction(() => Boolean(document.getElementById('tezoscrp-css')?.sheet));

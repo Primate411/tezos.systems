@@ -11,8 +11,8 @@ import { escapeHtml } from '../core/utils.js';
 
 const WIDTHS = [[600, 390], [1100, 820], [Infinity, 1440]];
 
-function layoutFor(plan) {
-    const wanted = WIDTHS.find(([limit]) => window.innerWidth <= limit)[1];
+function layoutFor(plan, width = window.innerWidth) {
+    const wanted = WIDTHS.find(([limit]) => width <= limit)[1];
     return plan?.at?.[wanted] || plan?.at?.[1440] || null;
 }
 
@@ -51,12 +51,13 @@ function header(head, layout, title) {
  * @param {object} plan generated module from js/ui/chamber-plans/
  * @param {{ label?: string, title?: string }} options `label` is announced;
  *   `title` replaces a measured title that depends on what the source returns.
+ *   `width` picks a layout ahead of time, for the frames built into room pages.
  */
-export function chamberFrame(plan, { label = 'Loading', title = '' } = {}) {
-    const layout = layoutFor(plan);
+export function chamberFrame(plan, { label = 'Loading', title = '', width } = {}) {
+    const layout = layoutFor(plan, width);
     const boxes = layout?.boxes ? layout.boxes.split(';').map(box).join('') : '';
     return `<div class="chamber-frame" data-chamber-frame="${escapeHtml(plan?.key || '')}"${plan?.wayfinder ? ' data-site-wayfinder-native' : ''} aria-busy="true"${layout ? ` style="height:${layout.height}px"` : ''}>
-        <p class="chamber-frame-status" role="status">${escapeHtml(label)}</p>${layout ? header(plan.head, layout, title) : ''}<div aria-hidden="true">${boxes}</div>
+        ${label ? `<p class="chamber-frame-status" role="status">${escapeHtml(label)}</p>` : ''}${layout ? header(plan.head, layout, title) : ''}<div aria-hidden="true">${boxes}</div>
     </div>`;
 }
 

@@ -31,5 +31,13 @@ export const CHAMBER_PLANS = Object.freeze({
     stake: { route: 'stake', region: '#staking-tape', serial: true },
     'ledger-summary': { route: 'ledger-flow', region: '#ledger-flow-summary' },
     'ledger-results': { route: 'ledger-flow', region: '#ledger-flow-results' },
-    anthology: { route: 'anthology', region: '#protocol-history-anthology-board' }
+    anthology: { route: 'anthology', region: '#protocol-history-anthology-board' },
+    // These rooms draw their own header around a measured region. `shell` measures
+    // the whole room for its page's first paint (scripts/lib/standalone-first-paint.mjs).
+    'funding-room': { route: 'funding', region: '#funding-modal .funding-body', shell: true },
+    'whales-room': { route: 'whales', region: '#whale-watch-body', serial: true, shell: true },
+    'stake-room': { route: 'stake', region: '#staking-chamber-modal .staking-chamber-body', serial: true, shell: true },
+    'ledger-room': { route: 'ledger-flow', region: '#ledger-flow-modal .ledger-flow-body', serial: true, shell: true },
+    'anthology-room': { route: 'anthology', region: '#protocol-history-chamber-modal .protocol-history-body', shell: true },
+    'history-room': { route: 'history', region: '#history-modal .cycle-history-content', shell: true }
 });

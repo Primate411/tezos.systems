@@ -367,6 +367,10 @@ export function createMetalsSmokeSuites({
       metalButtons: document.querySelectorAll('[data-metals-metal]').length,
       text: document.querySelector('#metals-view-content')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }));
+    // The fixture's monthly history ends in 2025: a stale month must not lead.
+    const headline = (await page.locator('[data-chamber-verdict="metals"]').innerText()).replace(/\s+/g, ' ');
+    assert(/Gold is quoted at \$[\d,.]+ per troy ounce\. The latest IMF monthly average is \$[\d,.]+ for \w+ 2025\./.test(headline),
+      `metals chamber: an old monthly average led instead of the current quote: ${headline}`);
     assert(keyboardState.selectedView === 'markets' && keyboardState.selectedMetal === 'XAG'
       && keyboardState.focusedMetal === 'XAG' && keyboardState.panelLabelledBy === 'metals-tab-markets'
       && keyboardState.metalGroupRole === 'group' && keyboardState.metalButtons === 4

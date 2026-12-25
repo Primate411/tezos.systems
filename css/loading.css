@@ -56,6 +56,34 @@
 /* The header was already on screen in the frame; it must not fade in twice. */
 [data-chamber-framed] .chamber-anim-fade { animation: none !important; opacity: 1 !important; transform: none !important; }
 
+/* A direct room link paints the room's own window before any script runs
+   (scripts/lib/standalone-first-paint.mjs). The real window takes its place
+   without an entrance, so neither the window nor its header plays twice. */
+.chamber-first-paint, .chamber-first-paint .chamber-content,
+html[data-chamber-boot] .chamber-overlay.active,
+html[data-chamber-boot] .chamber-overlay.active .chamber-content { animation: none !important; }
+html[data-chamber-boot] :is(.chamber-anim-fade, .chamber-overlay .chart-section) { animation: none !important; opacity: 1 !important; transform: none !important; }
+body:has(> #standalone-chamber-shell > .chamber-first-paint) { overflow: hidden; }
+.chamber-first-paint a.chamber-close { text-decoration: none; }
+.chamber-first-paint-820, .chamber-first-paint-1440 { display: none; }
+@media (min-width: 601px) {
+    .chamber-first-paint-390 { display: none; }
+    .chamber-first-paint-820 { display: block; }
+}
+@media (min-width: 1101px) {
+    .chamber-first-paint-820 { display: none; }
+    .chamber-first-paint-1440 { display: block; }
+}
+/* These links open a shape the page cannot know yet, so only the header is held. */
+html:is([data-chamber-view], [data-anthology-protocol]) .chamber-first-paint .chamber-frame > div:last-child { display: none; }
+
+/* Explore Tezos ships finished; its opening message takes room only on failure. */
+.standalone-page-title, .standalone-opening:has(#standalone-chamber-retry[hidden]) {
+    position: absolute; width: 1px; height: 1px; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.standalone-directory-nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+
 /*
  * My Tezos is styled by a lazy bundle, but its complete drawer markup ships in
  * the initial HTML. Keep the closed geometry render-blocking so a cold load

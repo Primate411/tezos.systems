@@ -8,7 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHAMBER_ROUTES, routeUrl } from '../scripts/lib/chamber-routes.mjs';
-import { compositeEvidenceStatus } from '../scripts/refresh-metals-data.mjs';
+import { compositeEvidenceStatus, joinImfHistory, parseImfSeries } from '../scripts/refresh-metals-data.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_PATH = 'data/metals-snapshot.json';
@@ -240,6 +240,31 @@ assert.equal(snapshot.marketHistory.coverage.latestCompletedMonth, latestMonths[
 assert.ok(snapshot.marketHistory.preciousMetalsIndex.rows.length >= 120);
 assert.ok(ascending(snapshot.marketHistory.preciousMetalsIndex.rows, 'month'));
 
+// The IMF data service answers in SDMX. A changed unit or frequency, or a series
+// that stops matching what was already published, must never become a price.
+{
+  const months = Array.from({ length: 130 }, (_, index) => `${1992 + Math.floor(index / 12)}-M${String((index % 12) + 1).padStart(2, '0')}`);
+  const payload = ({ unit = 'USD', frequency = 'M', scale = '0' } = {}) => ({ data: {
+    structures: [{
+      dimensions: { series: [['COUNTRY', 'G001'], ['INDICATOR', 'PGOLD'], ['DATA_TRANSFORMATION', unit], ['FREQUENCY', frequency]].map(([id, value]) => ({ id, values: [{ id: value }] })), observation: [{ values: months.map((value) => ({ value })) }] },
+      attributes: { series: [{ id: 'SCALE', values: [{ id: scale }] }] }
+    }],
+    dataSets: [{ series: { '0:0:0:0': { observations: Object.fromEntries(months.map((_, index) => [index, [index === 3 ? null : String(300 + index), null, 0]])) } } }]
+  } });
+  const { PGOLD } = parseImfSeries(payload(), 'USD');
+  assert.equal(PGOLD.length, 129, 'a missing IMF month stays a gap');
+  assert.deepEqual(PGOLD[0], { month: '1992-01', value: 300 });
+  assert.throws(() => parseImfSeries(payload({ frequency: 'Q' }), 'USD'), /units\/frequency changed/);
+  assert.throws(() => parseImfSeries(payload({ unit: 'INDEX' }), 'USD'), /units\/frequency changed/);
+  assert.throws(() => parseImfSeries(payload({ scale: '3' }), 'USD'), /scale changed/);
+  const retained = [{ month: '1991-12', value: 280 }, ...PGOLD.slice(0, 40)];
+  const joined = joinImfHistory('PGOLD', PGOLD, retained);
+  assert.equal(joined[0].month, '1991-12', 'months before the data service begins are kept');
+  assert.equal(joined.length, PGOLD.length + 1);
+  assert.throws(() => joinImfHistory('PGOLD', PGOLD, retained.map((row) => ({ ...row, value: row.value * 2 }))), /no longer matches/);
+  assert.throws(() => joinImfHistory('PGOLD', PGOLD.slice(0, 60)), /fewer than 10 years/);
+}
+
 for (const ratio of Object.values(snapshot.marketHistory.alignedRatios)) {
   assert.equal(ratio.alignment, 'same completed IMF month only');
   assert.ok(ascending(ratio.rows, 'month'));
@@ -260,8 +285,8 @@ for (const [key, ratio] of Object.entries(entry.marketHistory.alignedRatios)) {
   assert.ok(ratio.rows.length <= 120, `${key} compact ratio is bounded`);
   assert.deepEqual(ratio.rows, snapshot.marketHistory.alignedRatios[key].rows.slice(-120));
 }
-assert.match(snapshot.sources.imfPcps.receipt.workbookSha256, /^[0-9a-f]{64}$/);
-assert.ok(snapshot.sources.imfPcps.receipt.workbookBytes > 100_000);
+assert.match(snapshot.sources.imfPcps.receipt.pricesSha256, /^[0-9a-f]{64}$/);
+assert.ok(snapshot.sources.imfPcps.receipt.pricesBytes > 10_000);
 assert.equal(snapshot.sources.imfPcps.receipt.latestCompletedMonth, latestMonths[0]);
 
 // Metals.io/VNX product status and claim boundaries.
