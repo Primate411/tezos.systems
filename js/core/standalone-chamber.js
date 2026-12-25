@@ -46,12 +46,15 @@ function isRoomRoute() {
 // The page paints this room's window before its code arrives. The real window
 // replaces it in one step, or a failure uncovers the message and Retry behind it.
 function removeFirstPaint() {
-    document.querySelector('[data-chamber-first-paint]')?.remove();
+    document.querySelectorAll('[data-chamber-first-paint]').forEach(node => node.remove());
+    document.documentElement.removeAttribute('data-my-tezos-first-paint');
 }
 
 document.addEventListener('tezos:chamber-dialog-active', event => {
     if (event.detail?.overlay?.id === room.overlayId) removeFirstPaint();
 });
+// The My Tezos drawer is not a dialog overlay: it announces its own opening.
+window.addEventListener('my-tezos-drawer-opened', removeFirstPaint, { once: true });
 
 function openStandaloneChamber() {
     const intent = ++roomOpenIntent;

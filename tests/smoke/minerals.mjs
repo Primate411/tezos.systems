@@ -231,11 +231,9 @@ export function createMineralsSmokeSuites({
         /\b(?:buy|sell|trade|swap|bridge|redeem|execute|connect wallet)\b/i.test(label)
       )));
     }
-    const issuer = snapshotFixture.sources.metalsIoProducts;
-    const expiry = new Date(issuer.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-    const label = Date.parse(issuer.expiresAt) <= Date.now() ? 'expired' : 'expires';
-    assert(viewCoverage.etherlink.reviews.length === 3 && viewCoverage.etherlink.reviews.every(text => text.includes(`${label} ${expiry}`)),
-      `minerals chamber: issuer review clocks missing on product cards ${JSON.stringify(viewCoverage.etherlink.reviews)}`);
+    // Metals.io refuses automated requests, so its claims carry the day they were last read.
+    assert(viewCoverage.etherlink.reviews.length === 3 && viewCoverage.etherlink.reviews.every(text => /last read Aug 1, 2026 · no longer checked/i.test(text)),
+      `minerals chamber: issuer claims do not say when they were last read ${JSON.stringify(viewCoverage.etherlink.reviews)}`);
     assert(viewCoverage.atlas.atlasCards === 60 && /Sixty materials/i.test(viewCoverage.atlas.text)
       && viewCoverage.supply.supplyRows === 60 && viewCoverage.supply.coverageNotes === 5
       && viewCoverage.supply.groupContexts === 3 && /Reliance and production ledger/i.test(viewCoverage.supply.text)

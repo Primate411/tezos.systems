@@ -1747,7 +1747,7 @@ function renderChamber(data, container, { quiet = false } = {}) {
             </div>
             <div class="chamber-title-row">
                 <h2 class="chamber-title" id="etherlink-governance-title">Tezos X Governance</h2>
-                <span class="chamber-badge ${escapeHtml(status.className)}">${escapeHtml(status.label)}</span>
+                <span class="chamber-badge ${escapeHtml(status.className)}" data-widest="Promotion not passing">${escapeHtml(status.label)}</span>
                 <span class="lb-live-pill lb-refresh-pill" id="etherlink-governance-refresh-state">auto-refresh ${Math.round(getChamberRefreshMs() / 1000)}s</span>
             </div>
             <div class="chamber-proposal-info">

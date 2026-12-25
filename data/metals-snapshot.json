@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-25T01:54:24.695Z",
+  "generatedAt": "2026-12-25T04:33:55.918Z",
   "identity": {
     "id": "precious-metals",
     "name": "Precious Metals Chamber",
@@ -161,8 +161,8 @@
         "currency": "USD",
         "unit": "USD per troy ounce",
         "priceUsdPerTroyOunce": 3636.98999,
-        "observedAt": "2026-12-25T01:54:11.000Z",
-        "retrievedAt": "2026-12-25T01:54:24.090Z",
+        "observedAt": "2026-12-25T04:33:41.000Z",
+        "retrievedAt": "2026-12-25T04:33:54.576Z",
         "sourceKey": "goldApiXau",
         "methodology": "A current USD value returned by Gold API's unauthenticated price endpoint; its response does not disclose contributing venues, upstream inputs, or venue weighting.",
         "limitations": [
@@ -228,8 +228,8 @@
         "currency": "USD",
         "unit": "USD per troy ounce",
         "priceUsdPerTroyOunce": 42.622002,
-        "observedAt": "2026-12-25T01:54:10.000Z",
-        "retrievedAt": "2026-12-25T01:54:24.543Z",
+        "observedAt": "2026-12-25T04:33:40.000Z",
+        "retrievedAt": "2026-12-25T04:33:54.564Z",
         "sourceKey": "goldApiXag",
         "methodology": "A current USD value returned by Gold API's unauthenticated price endpoint; its response does not disclose contributing venues, upstream inputs, or venue weighting.",
         "limitations": [
@@ -295,8 +295,8 @@
         "currency": "USD",
         "unit": "USD per troy ounce",
         "priceUsdPerTroyOunce": 1384.650024,
-        "observedAt": "2026-12-25T01:54:14.000Z",
-        "retrievedAt": "2026-12-25T01:54:23.868Z",
+        "observedAt": "2026-12-25T04:33:44.000Z",
+        "retrievedAt": "2026-12-25T04:33:54.801Z",
         "sourceKey": "goldApiXpt",
         "methodology": "A current USD value returned by Gold API's unauthenticated price endpoint; its response does not disclose contributing venues, upstream inputs, or venue weighting.",
         "limitations": [
@@ -362,8 +362,8 @@
         "currency": "USD",
         "unit": "USD per troy ounce",
         "priceUsdPerTroyOunce": 928,
-        "observedAt": "2026-12-25T01:54:13.000Z",
-        "retrievedAt": "2026-12-25T01:54:24.694Z",
+        "observedAt": "2026-12-25T04:33:43.000Z",
+        "retrievedAt": "2026-12-25T04:33:54.452Z",
         "sourceKey": "goldApiXpd",
         "methodology": "A current USD value returned by Gold API's unauthenticated price endpoint; its response does not disclose contributing venues, upstream inputs, or venue weighting.",
         "limitations": [
@@ -17756,6 +17756,7 @@
     "issuer": {
       "productStatus": {
         "status": "live",
+        "asOf": "2026-08-01T00:00:00.000Z",
         "networkIssueDateShownForEtherlink": "2026-03-16",
         "contract": "0x93f5475da60143c50e8be3fed10c143b0cf8b9e9"
       },
@@ -17842,7 +17843,7 @@
             "exclusion": "not a precious metal in the cited federal/USGS taxonomy"
           }
         ],
-        "boundary": "Product status is the reviewed state shown by Metals.io at the review clock; coming soon is not live, and unlisted is not inferred to be planned."
+        "boundary": "Product status is what Metals.io showed when it was last read on August 1, 2026, and is no longer checked; coming soon is not live, and unlisted is not inferred to be planned."
       },
       "terms": {
         "product": "VNX Gold (VNXAU)",
@@ -17874,7 +17875,8 @@
           "normalizedUtc": null,
           "note": "The issuer notice clock is preserved literally as 18:00 CET. No UTC conversion is inferred."
         },
-        "status": "stale"
+        "status": "retired",
+        "lastReadAt": "2026-08-01T00:00:00.000Z"
       },
       "operationalNotice": {
         "appliesTo": "legacy vnx.li exchange platform operations, not a claim that the Metals.io VNXAU product is unlisted",
@@ -17886,7 +17888,6 @@
         "note": "The issuer notice clock is preserved literally as 18:00 CET. No UTC conversion is inferred."
       },
       "reserveAup": {
-        "status": "stale",
         "sourceKey": "vnxReserveAup",
         "reportType": "agreed-upon procedures under ISRS 4400 (Revised)",
         "isAudit": false,
@@ -17914,7 +17915,9 @@
           "url": "https://vnx.li/wp-content/uploads/2026/03/VNX_Examination_on_Management_Assertions_VNXAU_31_12_2025_signiert.pdf",
           "sha256": "1557e3257f63e769e1894be5a89c1ca31d4c058c069f082da5ed2a5098c58ed0",
           "bytes": 551911
-        }
+        },
+        "status": "retired",
+        "lastReadAt": "2026-08-12T07:59:27.253Z"
       }
     },
     "market": {
@@ -17924,12 +17927,12 @@
         "id": "vnx-gold",
         "name": "VNX Gold",
         "symbol": "VNXAU",
-        "priceUsd": 115.61,
-        "change24hPct": 0.7769,
-        "marketCapUsd": 5086767,
+        "priceUsd": 115.95,
+        "change24hPct": 0.735,
+        "marketCapUsd": 5102032,
         "totalSupply": 44000,
         "circulatingSupply": 44000,
-        "observedAt": "2026-12-25T01:53:52.000Z",
+        "observedAt": "2026-12-25T04:32:57.000Z",
         "platforms": {
           "base": "0xac3fe22294beaed9d1fd752323a6d06d12ff3098",
           "ethereum": "0x6d57b2e05f26c26b549231c866bdd39779e4a488",
@@ -19767,8 +19770,8 @@
         },
         {
           "date": "2026-12-25",
-          "timestamp": "2026-12-25T01:53:20.000Z",
-          "priceUsd": 115.608235
+          "timestamp": "2026-12-25T04:32:40.000Z",
+          "priceUsd": 115.954831
         }
       ],
       "venueMappings": [
@@ -19777,9 +19780,9 @@
           "name": "Raydium (CLMM)",
           "base": "9TPL8DROGJ7JTHSQ4MOMAOZ6UHTCVX2SEMQIPOPMNA8R",
           "target": "EPJFWDD5AUFQSSQEM2QN1XZYBAPC8G4WEGGKZWYTDT1V",
-          "lastUsd": 115.59,
-          "volumeUsd": 17873.68,
-          "observedAt": "2026-12-25T01:48:16.000Z",
+          "lastUsd": 115.6,
+          "volumeUsd": 17605.51,
+          "observedAt": "2026-12-25T04:28:36.000Z",
           "trustScore": null,
           "isAnomaly": false,
           "isStale": false
@@ -19789,21 +19792,21 @@
           "name": "XT.COM",
           "base": "VNXAU",
           "target": "USDT",
-          "lastUsd": 116.74,
-          "volumeUsd": 9103.6,
-          "observedAt": "2026-12-24T10:30:09.000Z",
+          "lastUsd": 116.75,
+          "volumeUsd": 9103.93,
+          "observedAt": "2026-12-25T03:35:55.000Z",
           "trustScore": null,
           "isAnomaly": false,
-          "isStale": true
+          "isStale": false
         },
         {
           "identifier": "orca",
           "name": "Orca",
           "base": "9TPL8DROGJ7JTHSQ4MOMAOZ6UHTCVX2SEMQIPOPMNA8R",
           "target": "AYMATZ4TCL9SWNEEV9KVYZ45CHVHDZ6KUGJTJPZLPU9P",
-          "lastUsd": 115.68,
-          "volumeUsd": 3371.3,
-          "observedAt": "2026-12-24T23:22:40.000Z",
+          "lastUsd": 115.65,
+          "volumeUsd": 3065.53,
+          "observedAt": "2026-12-25T04:21:53.000Z",
           "trustScore": null,
           "isAnomaly": false,
           "isStale": false
@@ -19818,7 +19821,7 @@
           "observedAt": "2026-12-24T18:57:23.000Z",
           "trustScore": null,
           "isAnomaly": false,
-          "isStale": false
+          "isStale": true
         }
       ],
       "boundaries": {
@@ -21515,11 +21518,11 @@
         "https://gold-api.com/terms"
       ],
       "status": "ok",
-      "observedAt": "2026-12-25T01:54:11.000Z",
-      "retrievedAt": "2026-12-25T01:54:23.328Z",
-      "checkedAt": "2026-12-25T01:54:23.328Z",
+      "observedAt": "2026-12-25T04:33:41.000Z",
+      "retrievedAt": "2026-12-25T04:33:53.928Z",
+      "checkedAt": "2026-12-25T04:33:53.928Z",
       "reviewedAt": null,
-      "lastGoodAt": "2026-12-25T01:54:23.328Z",
+      "lastGoodAt": "2026-12-25T04:33:53.928Z",
       "error": null,
       "receipt": {
         "responseSymbol": "XAU",
@@ -21537,11 +21540,11 @@
         "https://gold-api.com/terms"
       ],
       "status": "ok",
-      "observedAt": "2026-12-25T01:54:10.000Z",
-      "retrievedAt": "2026-12-25T01:54:23.344Z",
-      "checkedAt": "2026-12-25T01:54:23.344Z",
+      "observedAt": "2026-12-25T04:33:40.000Z",
+      "retrievedAt": "2026-12-25T04:33:53.953Z",
+      "checkedAt": "2026-12-25T04:33:53.953Z",
       "reviewedAt": null,
-      "lastGoodAt": "2026-12-25T01:54:23.344Z",
+      "lastGoodAt": "2026-12-25T04:33:53.953Z",
       "error": null,
       "receipt": {
         "responseSymbol": "XAG",
@@ -21559,11 +21562,11 @@
         "https://gold-api.com/terms"
       ],
       "status": "ok",
-      "observedAt": "2026-12-25T01:54:14.000Z",
-      "retrievedAt": "2026-12-25T01:54:23.345Z",
-      "checkedAt": "2026-12-25T01:54:23.345Z",
+      "observedAt": "2026-12-25T04:33:44.000Z",
+      "retrievedAt": "2026-12-25T04:33:53.953Z",
+      "checkedAt": "2026-12-25T04:33:53.953Z",
       "reviewedAt": null,
-      "lastGoodAt": "2026-12-25T01:54:23.345Z",
+      "lastGoodAt": "2026-12-25T04:33:53.953Z",
       "error": null,
       "receipt": {
         "responseSymbol": "XPT",
@@ -21581,11 +21584,11 @@
         "https://gold-api.com/terms"
       ],
       "status": "ok",
-      "observedAt": "2026-12-25T01:54:13.000Z",
-      "retrievedAt": "2026-12-25T01:54:23.345Z",
-      "checkedAt": "2026-12-25T01:54:23.345Z",
+      "observedAt": "2026-12-25T04:33:43.000Z",
+      "retrievedAt": "2026-12-25T04:33:53.954Z",
+      "checkedAt": "2026-12-25T04:33:53.954Z",
       "reviewedAt": null,
-      "lastGoodAt": "2026-12-25T01:54:23.345Z",
+      "lastGoodAt": "2026-12-25T04:33:53.954Z",
       "error": null,
       "receipt": {
         "responseSymbol": "XPD",
@@ -21606,10 +21609,10 @@
       ],
       "status": "ok",
       "observedAt": "2026-11-30T23:59:59.999Z",
-      "retrievedAt": "2026-12-25T01:54:23.345Z",
-      "checkedAt": "2026-12-25T01:54:23.345Z",
+      "retrievedAt": "2026-12-25T04:33:53.954Z",
+      "checkedAt": "2026-12-25T04:33:53.954Z",
       "reviewedAt": null,
-      "lastGoodAt": "2026-12-25T01:54:23.345Z",
+      "lastGoodAt": "2026-12-25T04:33:53.954Z",
       "error": null,
       "receipt": {
         "pricesSha256": "aab0fb7ba5a0bc4883a2098519e8986d2f352eeee8a05f8e4be0c2777b02a567",
@@ -21628,18 +21631,19 @@
         "https://app.metals.io/en",
         "https://app.metals.io/en/VNXAU"
       ],
-      "status": "stale",
+      "status": "retired",
       "observedAt": "2026-08-01T00:00:00.000Z",
       "retrievedAt": null,
       "checkedAt": "2026-08-01T00:00:00.000Z",
       "reviewedAt": "2026-08-01T00:00:00.000Z",
-      "reviewExpiresAt": "2026-08-31T23:59:59.999Z",
       "lastGoodAt": "2026-08-01T00:00:00.000Z",
-      "error": "Reviewed receipt expired at 2026-08-31T23:59:59.999Z",
+      "retiredAt": "2026-12-25T00:00:00.000Z",
+      "note": "No longer checked: this site refuses automated requests. Shown as last read 2026-08-01.",
+      "error": null,
       "receipt": {
-        "method": "manual-reviewed-official-source-receipt",
+        "method": "retired-dated-receipt",
         "reviewedAt": "2026-08-01T00:00:00.000Z",
-        "reviewExpiresAt": "2026-08-31T23:59:59.999Z"
+        "retiredAt": "2026-12-25T00:00:00.000Z"
       }
     },
     "vnxIssuer": {
@@ -21652,18 +21656,19 @@
         "https://vnx.gitbook.io/vnx-platform/vnx-gold/token-details",
         "https://vnx.li/important-notice-upcoming-suspension-of-exchange-operations-on-the-vnx-platform/"
       ],
-      "status": "stale",
+      "status": "retired",
       "observedAt": "2026-08-01T00:00:00.000Z",
       "retrievedAt": null,
       "checkedAt": "2026-08-01T00:00:00.000Z",
       "reviewedAt": "2026-08-01T00:00:00.000Z",
-      "reviewExpiresAt": "2026-08-31T23:59:59.999Z",
       "lastGoodAt": "2026-08-01T00:00:00.000Z",
-      "error": "Reviewed receipt expired at 2026-08-31T23:59:59.999Z",
+      "retiredAt": "2026-12-25T00:00:00.000Z",
+      "note": "No longer checked: this site refuses automated requests. Shown as last read 2026-08-01.",
+      "error": null,
       "receipt": {
-        "method": "manual-reviewed-official-source-receipt",
+        "method": "retired-dated-receipt",
         "reviewedAt": "2026-08-01T00:00:00.000Z",
-        "reviewExpiresAt": "2026-08-31T23:59:59.999Z"
+        "retiredAt": "2026-12-25T00:00:00.000Z"
       }
     },
     "vnxReserveAup": {
@@ -21673,17 +21678,19 @@
       "endpoints": [
         "https://vnx.li/wp-content/uploads/2026/03/VNX_Examination_on_Management_Assertions_VNXAU_31_12_2025_signiert.pdf"
       ],
-      "status": "stale",
+      "status": "retired",
       "observedAt": "2025-12-31T23:59:59.000Z",
-      "retrievedAt": "2026-08-12T07:59:27.253Z",
-      "checkedAt": "2026-12-25T01:54:23.350Z",
-      "reviewedAt": null,
+      "retrievedAt": null,
+      "checkedAt": "2026-08-12T07:59:27.253Z",
+      "reviewedAt": "2026-08-12T07:59:27.253Z",
       "lastGoodAt": "2026-08-12T07:59:27.253Z",
-      "error": "https://vnx.li/wp-content/uploads/2026/03/VNX_Examination_on_Management_Assertions_VNXAU_31_12_2025_signiert.pdf returned HTTP 403",
+      "retiredAt": "2026-12-25T00:00:00.000Z",
+      "note": "No longer checked: this site refuses automated requests. Shown as last read 2026-08-12.",
+      "error": null,
       "receipt": {
-        "fileSha256": "1557e3257f63e769e1894be5a89c1ca31d4c058c069f082da5ed2a5098c58ed0",
-        "fileBytes": 551911,
-        "statementAsAt": "2025-12-31T23:59:59.000Z"
+        "method": "retired-dated-receipt",
+        "reviewedAt": "2026-08-12T07:59:27.253Z",
+        "retiredAt": "2026-12-25T00:00:00.000Z"
       }
     },
     "coinGeckoVnxau": {
@@ -21696,11 +21703,11 @@
         "https://api.coingecko.com/api/v3/coins/vnx-gold/tickers"
       ],
       "status": "ok",
-      "observedAt": "2026-12-25T01:53:52.000Z",
-      "retrievedAt": "2026-12-25T01:54:23.346Z",
-      "checkedAt": "2026-12-25T01:54:23.346Z",
+      "observedAt": "2026-12-25T04:32:57.000Z",
+      "retrievedAt": "2026-12-25T04:33:53.955Z",
+      "checkedAt": "2026-12-25T04:33:53.955Z",
       "reviewedAt": null,
-      "lastGoodAt": "2026-12-25T01:54:23.346Z",
+      "lastGoodAt": "2026-12-25T04:33:53.955Z",
       "error": null,
       "receipt": {
         "historyObservations": 366,
@@ -21721,7 +21728,7 @@
       "status": "stale",
       "observedAt": "2026-12-23T06:09:15.431Z",
       "retrievedAt": "2026-12-23T06:09:14.608Z",
-      "checkedAt": "2026-12-25T01:54:23.348Z",
+      "checkedAt": "2026-12-25T04:33:53.956Z",
       "reviewedAt": null,
       "lastGoodAt": "2026-12-23T06:09:14.608Z",
       "error": "Blockscout returned HTTP 403: its public API now asks automated clients for a browser check. Set the BLOCKSCOUT_API_KEY Actions secret to a key from https://dev.blockscout.com",
@@ -21742,7 +21749,7 @@
       "status": "stale",
       "observedAt": "2026-12-23T06:09:16.013Z",
       "retrievedAt": "2026-12-23T06:09:14.610Z",
-      "checkedAt": "2026-12-25T01:54:23.349Z",
+      "checkedAt": "2026-12-25T04:33:53.957Z",
       "reviewedAt": null,
       "lastGoodAt": "2026-12-23T06:09:14.610Z",
       "error": "Blockscout returned HTTP 403: its public API now asks automated clients for a browser check. Set the BLOCKSCOUT_API_KEY Actions secret to a key from https://dev.blockscout.com",
@@ -21761,11 +21768,11 @@
         "https://api.tzkt.io/v1/bigmaps?contract=KT1LSH97386CURN9FgRNqdQJoHaHY6e1vxUv&limit=100"
       ],
       "status": "ok",
-      "observedAt": "2026-12-25T01:54:24.058Z",
-      "retrievedAt": "2026-12-25T01:54:23.349Z",
-      "checkedAt": "2026-12-25T01:54:23.349Z",
+      "observedAt": "2026-12-25T04:33:55.050Z",
+      "retrievedAt": "2026-12-25T04:33:53.957Z",
+      "checkedAt": "2026-12-25T04:33:53.957Z",
       "reviewedAt": null,
-      "lastGoodAt": "2026-12-25T01:54:23.349Z",
+      "lastGoodAt": "2026-12-25T04:33:53.957Z",
       "error": null,
       "receipt": {
         "indexedTokenRows": 0,
@@ -21775,5 +21782,5 @@
       }
     }
   },
-  "contentHash": "de1aefb8b2abc409ff1dbea1defad7c261ba377dfd65bc351192f46e64b9922e"
+  "contentHash": "b3984e95305b321cb5f8b51de12ff84e9c4ba27a4da5fa219b8fe174426bbce3"
 }

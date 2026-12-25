@@ -37,7 +37,16 @@ const VNXAU_ETHERLINK = '0x93f5475da60143c50e8be3fed10c143b0cf8b9e9';
 const VNXAU_TEZOS = 'KT1LSH97386CURN9FgRNqdQJoHaHY6e1vxUv';
 const VNXAU_AUP = 'https://vnx.li/wp-content/uploads/2026/03/VNX_Examination_on_Management_Assertions_VNXAU_31_12_2025_signiert.pdf';
 const REVIEWED_AT = '2026-08-01T00:00:00.000Z';
-const CATALOG_REVIEW_EXPIRES_AT = '2026-08-31T23:59:59.999Z';
+// Metals.io and VNX refuse automated requests, and neither offers a public API.
+// Their pages are no longer requested: each receipt keeps the date it was last
+// read and is labelled as no longer checked. Do not route around the refusal.
+const RETIRED_AT = '2026-12-25T00:00:00.000Z';
+const VNXAU_AUP_READ_AT = '2026-08-12T07:59:27.253Z';
+const VNXAU_AUP_FILE = Object.freeze({
+  url: VNXAU_AUP,
+  sha256: '1557e3257f63e769e1894be5a89c1ca31d4c058c069f082da5ed2a5098c58ed0',
+  bytes: 551911
+});
 
 const CANONICAL_METALS = Object.freeze([
   { id: 'gold', name: 'Gold', symbol: 'Au', marketSymbol: 'XAU', atomicNumber: 79 },
@@ -360,7 +369,7 @@ async function buildWithFallback(key, previousData, previousSource, unavailableD
   }
 }
 
-function reviewedSource(key, data, { reviewedAt = REVIEWED_AT, expiresAt = CATALOG_REVIEW_EXPIRES_AT } = {}) {
+function reviewedSource(key, data, { reviewedAt = REVIEWED_AT, expiresAt } = {}) {
   const status = Date.now() <= Date.parse(expiresAt) ? 'ok' : 'stale';
   return {
     data: markStatus(data, status),
@@ -379,6 +388,25 @@ function reviewedSource(key, data, { reviewedAt = REVIEWED_AT, expiresAt = CATAL
         reviewedAt,
         reviewExpiresAt: expiresAt
       }
+    }
+  };
+}
+
+function retiredSource(key, data, { lastReadAt = REVIEWED_AT, observedAt = lastReadAt } = {}) {
+  return {
+    data: { ...markStatus(data, 'retired'), lastReadAt },
+    source: {
+      ...SOURCE_DEFINITIONS[key],
+      status: 'retired',
+      observedAt,
+      retrievedAt: null,
+      checkedAt: lastReadAt,
+      reviewedAt: lastReadAt,
+      lastGoodAt: lastReadAt,
+      retiredAt: RETIRED_AT,
+      note: `No longer checked: this site refuses automated requests. Shown as last read ${lastReadAt.slice(0, 10)}.`,
+      error: null,
+      receipt: { method: 'retired-dated-receipt', reviewedAt: lastReadAt, retiredAt: RETIRED_AT }
     }
   };
 }
@@ -889,39 +917,24 @@ async function buildTzktHistorical() {
   };
 }
 
-async function buildVnxAup() {
-  const bytes = await requestBytes(VNXAU_AUP);
-  assert(bytes.length > 100_000 && bytes.subarray(0, 4).toString('ascii') === '%PDF', 'VNXAU AUP response is not the expected PDF');
-  return {
-    data: {
-      status: 'ok',
-      sourceKey: 'vnxReserveAup',
-      reportType: 'agreed-upon procedures under ISRS 4400 (Revised)',
-      isAudit: false,
-      isReview: false,
-      providesAssuranceOpinion: false,
-      statementAsAt: '2025-12-31T23:59:59.000Z',
-      reportFileMonth: '2026-03',
-      scope: 'Procedures address management assertions and enumerated token/custody records only as at the statement clock.',
-      coveredNetworks: ['ethereum', 'q', 'polygon', 'solana', 'base'],
-      networksNotSpecificallyReconciled: ['etherlink', 'tezos'],
-      etherlinkLaunchDate: '2026-03-16',
-      currentEtherlinkBackingReconciliation: 'not established by this dated report',
-      currentBackingRatio: null,
-      distributionBoundary: 'The report states restricted-use and distribution conditions; this artifact links to and summarizes scope without republishing its tables.',
-      file: {
-        url: VNXAU_AUP,
-        sha256: sha256(bytes),
-        bytes: bytes.length
-      }
-    },
-    observedAt: '2025-12-31T23:59:59.000Z',
-    receipt: {
-      fileSha256: sha256(bytes),
-      fileBytes: bytes.length,
-      statementAsAt: '2025-12-31T23:59:59.000Z'
-    }
-  };
+function buildVnxAupReceipt() {
+  return retiredSource('vnxReserveAup', {
+    sourceKey: 'vnxReserveAup',
+    reportType: 'agreed-upon procedures under ISRS 4400 (Revised)',
+    isAudit: false,
+    isReview: false,
+    providesAssuranceOpinion: false,
+    statementAsAt: '2025-12-31T23:59:59.000Z',
+    reportFileMonth: '2026-03',
+    scope: 'Procedures address management assertions and enumerated token/custody records only as at the statement clock.',
+    coveredNetworks: ['ethereum', 'q', 'polygon', 'solana', 'base'],
+    networksNotSpecificallyReconciled: ['etherlink', 'tezos'],
+    etherlinkLaunchDate: '2026-03-16',
+    currentEtherlinkBackingReconciliation: 'not established by this dated report',
+    currentBackingRatio: null,
+    distributionBoundary: 'The report states restricted-use and distribution conditions; this artifact links to and summarizes scope without republishing its tables.',
+    file: VNXAU_AUP_FILE
+  }, { lastReadAt: VNXAU_AUP_READ_AT, observedAt: '2025-12-31T23:59:59.000Z' });
 }
 
 function buildFederalTaxonomyReceipt() {
@@ -971,9 +984,10 @@ function buildMetalsIoReceipt() {
     { metal: 'iridium', symbol: null, productStatus: 'unlisted', sourceKey: 'metalsIo' },
     { metal: 'osmium', symbol: null, productStatus: 'unlisted', sourceKey: 'metalsIo' }
   ];
-  return reviewedSource('metalsIo', {
+  return retiredSource('metalsIo', {
     vnxau: {
       status: 'live',
+      asOf: REVIEWED_AT,
       networkIssueDateShownForEtherlink: '2026-03-16',
       contract: VNXAU_ETHERLINK
     },
@@ -985,12 +999,12 @@ function buildMetalsIoReceipt() {
       { name: 'Strategic Metals Basket', symbol: 'RARE', productStatus: 'live', exclusion: 'a product basket, not one of the eight elemental precious metals' },
       { name: 'Copper', symbol: 'xCu', productStatus: 'coming-soon', exclusion: 'not a precious metal in the cited federal/USGS taxonomy' }
     ],
-    boundary: 'Product status is the reviewed state shown by Metals.io at the review clock; coming soon is not live, and unlisted is not inferred to be planned.'
+    boundary: 'Product status is what Metals.io showed when it was last read on August 1, 2026, and is no longer checked; coming soon is not live, and unlisted is not inferred to be planned.'
   });
 }
 
 function buildVnxIssuerReceipt() {
-  return reviewedSource('vnxIssuer', {
+  return retiredSource('vnxIssuer', {
     product: 'VNX Gold (VNXAU)',
     denomination: {
       issuerStatement: 'One VNXAU token represents one gram of physical gold.',
@@ -1340,7 +1354,7 @@ function validateSnapshot(snapshot, text) {
   assert(Object.keys(snapshot.sources || {}).join(',') === SOURCE_ORDER.join(','), 'metals source inventory/order mismatch');
   for (const key of SOURCE_ORDER) {
     const source = snapshot.sources[key];
-    assert(['ok', 'stale', 'unavailable'].includes(source?.status), `${key} source status invalid`);
+    assert(['ok', 'stale', 'retired', 'unavailable'].includes(source?.status), `${key} source status invalid`);
     assert(validIso(source?.checkedAt), `${key} checkedAt invalid`);
   }
   assert(forbiddenExecutionKeys(snapshot).length === 0, `executable URL keys found: ${forbiddenExecutionKeys(snapshot).join(', ')}`);
@@ -1401,7 +1415,7 @@ async function refresh() {
     );
     return [metal.marketSymbol, result];
   });
-  const [quoteResults, imf, coinGecko, blockscoutToken, blockscoutContracts, tzktHistorical, reserveAup] = await Promise.all([
+  const [quoteResults, imf, coinGecko, blockscoutToken, blockscoutContracts, tzktHistorical] = await Promise.all([
     Promise.all(quoteTasks),
     buildWithFallback('imfPcps', previous?.marketHistory, previousSources.imfPcps, {
       sourceKey: 'imfPcps', frequency: 'monthly completed-period averages', currency: 'USD', unit: 'USD per troy ounce',
@@ -1429,18 +1443,14 @@ async function refresh() {
       state: 'unavailable', contract: null, indexedTokens: [], bigMaps: [], tokenMetadata: [], coverage: {
         state: 'TzKT state unavailable.', identity: 'Addresses are not people.', networkSeparation: 'Tezos and Etherlink supplies are not added.'
       }
-    }, buildTzktHistorical),
-    buildWithFallback('vnxReserveAup', previous?.vnxau?.issuer?.reserveAup, previousSources.vnxReserveAup, {
-      reportType: 'agreed-upon procedures', isAudit: false, isReview: false, providesAssuranceOpinion: false,
-      statementAsAt: '2025-12-31T23:59:59.000Z', coveredNetworks: [], networksNotSpecificallyReconciled: ['etherlink', 'tezos'],
-      currentBackingRatio: null, file: null
-    }, buildVnxAup)
+    }, buildTzktHistorical)
   ]);
 
   const federal = buildFederalTaxonomyReceipt();
   const usgs = buildUsgsReceipt();
   const metalsIo = buildMetalsIoReceipt();
   const vnxIssuer = buildVnxIssuerReceipt();
+  const reserveAup = buildVnxAupReceipt();
   const quoteMap = Object.fromEntries(quoteResults.map(([symbol, result]) => [symbol, result.data]));
   const quoteSources = Object.fromEntries(quoteResults.map(([symbol, result]) => {
     const key = goldSourceKey(symbol);

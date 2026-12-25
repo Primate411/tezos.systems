@@ -15362,6 +15362,10 @@ body {
     text-transform: uppercase;
 }
 
+/* A chip that changes wording keeps the width of its longest label. */
+.chamber-badge[data-widest] { flex-direction: column; }
+.chamber-badge[data-widest]::after { content: attr(data-widest); height: 0; overflow: hidden; visibility: hidden; }
+
 .chamber-badge.live {
     background: color-mix(in srgb, var(--chamber-live-color) 16%, transparent);
     border: 1px solid color-mix(in srgb, var(--chamber-live-color) 34%, transparent);
@@ -22279,6 +22283,29 @@ body[data-theme="nerv"]::after {
     transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
 }
 .my-tezos-drawer.open { transform: translateX(0); }
+/* A direct link paints this drawer already open (js/core/theme-preload.js). The
+   real opening lands on the same place, so nothing slides or swaps. */
+html[data-my-tezos-first-paint] .my-tezos-drawer { transform: none; transition: none; }
+html[data-my-tezos-first-paint] .drawer-scrim { opacity: 1; transition: none; }
+html[data-my-tezos-first-paint][data-my-tezos-first-paint="account"] #drawer-empty-state,
+html[data-my-tezos-first-paint][data-chamber-view] .drawer-body > * { display: none !important; }
+html[data-my-tezos-first-paint="account"] #drawer-connected { display: grid !important; }
+/* The drawer is inert until its code arrives, so this link stands in its corner. */
+.my-tezos-first-exit { display: none; }
+html[data-my-tezos-first-paint] #my-tezos-drawer .drawer-close { visibility: hidden; }
+html[data-my-tezos-first-paint] .my-tezos-first-exit {
+    position: fixed;
+    top: 18px;
+    right: max(28px, calc((100vw - 1180px) / 2 + 29px));
+    z-index: 5001;
+    display: inline-flex;
+    border-radius: 50%;
+    background: transparent;
+    text-decoration: none;
+}
+@media (max-width: 480px) { html[data-my-tezos-first-paint] .my-tezos-first-exit { top: 9px; right: 16px; } }
+html[data-my-tezos-first-paint="account"] #my-tezos-wallet-scope-bar[hidden] { display: grid !important; }
+html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-rewards, #drawer-brief, #drawer-network) ~ * { visibility: hidden; }
 .drawer-scrim {
     position: fixed;
     inset: 0;
@@ -27114,7 +27141,7 @@ body[data-theme="hen"]::after {
 /* Standalone /my/ is the page itself, not a drawer over a page: centre it as a
    room so a wide screen has no blank left half. */
 @media (min-width: 1100px) {
-    html[data-chamber-route="my"] #my-tezos-drawer.open {
+    html[data-chamber-route="my"] #my-tezos-drawer:is(.open, html[data-my-tezos-first-paint] *) {
         right: max(0px, calc((100vw - 1180px) / 2));
         width: min(1180px, 100vw);
         border-right: 1px solid var(--my-edge);

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "artifact": "minerals-snapshot",
-  "generatedAt": "2026-12-25T01:31:42.162Z",
+  "generatedAt": "2026-12-25T04:34:13.189Z",
   "identity": {
     "title": "Critical Minerals",
     "shortTitle": "Minerals",
@@ -56203,7 +56203,6 @@
   "tokenized": {
     "catalog": {
       "reviewedAt": "2026-08-01T00:00:00.000Z",
-      "expiresAt": "2026-08-31T23:59:59.999Z",
       "products": [
         {
           "symbol": "xCo",
@@ -56256,7 +56255,7 @@
           "room": null
         }
       ],
-      "boundary": "A dated catalog status is not a contract identity, launch guarantee, price, market, custody record, or backing receipt. Coming soon is not live."
+      "boundary": "This is the catalog as last read on August 1, 2026; it is no longer checked. A dated catalog status is not a contract identity, launch guarantee, price, market, custody record, or backing receipt. Coming soon is not live."
     },
     "products": {
       "xCo": {
@@ -58996,7 +58995,7 @@
     "boundary": "Catalog status, issuer statements, chain state, holder-address rows, transfers, and physical evidence are separate receipts. None proves the others."
   },
   "methodology": {
-    "sourceClocks": "USGS annual reporting, USGS revision, World Bank completed month, manual review, issuer statement, and Etherlink observation keep their own clocks.",
+    "sourceClocks": "USGS annual reporting, USGS revision, World Bank completed month, dated issuer statement, and Etherlink observation keep their own clocks.",
     "missingValues": "Unavailable, withheld, not-applicable, source-coded, and absent values remain distinct from reported zero.",
     "comparisons": "Only same-series changes are calculated. Unlike commodity units and product forms are never ranked by raw price.",
     "concentration": "A top-producer share is derived only from a named-country value and compatible World total in the same USGS table and form.",
@@ -59049,17 +59048,19 @@
   "sources": {
     "usgsCriticalList": {
       "label": "Final 2025 U.S. List of Critical Minerals",
-      "url": "https://www.usgs.gov/programs/mineral-resources-program/science/about-2025-list-critical-minerals",
+      "url": "https://www.federalregister.gov/documents/2025/11/07/2025-19813/final-2025-list-of-critical-minerals",
       "credit": "USGS and the Federal Register; a U.S. policy list of 60 supply chains, not a permanent or universal mineral taxonomy.",
       "endpoints": [
-        "https://www.usgs.gov/programs/mineral-resources-program/science/about-2025-list-critical-minerals",
-        "https://www.federalregister.gov/documents/2025/11/07/2025-19813/final-2025-list-of-critical-minerals"
+        "https://www.federalregister.gov/api/v1/documents/2025-19813.json",
+        "https://www.federalregister.gov/documents/full_text/text/2025/11/07/2025-19813.txt",
+        "https://www.federalregister.gov/documents/2025/11/07/2025-19813/final-2025-list-of-critical-minerals",
+        "https://www.usgs.gov/programs/mineral-resources-program/science/about-2025-list-critical-minerals"
       ],
-      "status": "stale",
-      "observedAt": "2026-08-01T00:00:00.000Z",
-      "retrievedAt": null,
-      "reviewedAt": "2026-08-01T00:00:00.000Z",
-      "expiresAt": "2026-08-31T23:59:59.999Z",
+      "status": "ok",
+      "observedAt": "2025-11-07T00:00:00.000Z",
+      "retrievedAt": "2026-12-25T04:33:53.931Z",
+      "reviewedAt": null,
+      "expiresAt": null,
       "error": null,
       "receipt": {
         "listEdition": "Final 2025",
@@ -59128,7 +59129,8 @@
           "Yttrium",
           "Zinc",
           "Zirconium"
-        ]
+        ],
+        "textSha256": "c1f5d54c1e245a53e3312070141f445753aacafdcda356715204a410107cad63"
       }
     },
     "usgsMcs2026": {
@@ -59141,7 +59143,7 @@
       ],
       "status": "ok",
       "observedAt": "2026-05-27T15:15:49.000Z",
-      "retrievedAt": "2026-12-25T01:31:42.161Z",
+      "retrievedAt": "2026-12-25T04:34:13.188Z",
       "reviewedAt": null,
       "expiresAt": null,
       "error": null,
@@ -59168,7 +59170,7 @@
       ],
       "status": "ok",
       "observedAt": "2026-11-30T23:59:59.999Z",
-      "retrievedAt": "2026-12-25T01:31:41.676Z",
+      "retrievedAt": "2026-12-25T04:33:54.733Z",
       "reviewedAt": null,
       "expiresAt": null,
       "error": null,
@@ -59188,15 +59190,16 @@
         "https://metals.io/",
         "https://app.metals.io/en"
       ],
-      "status": "stale",
+      "status": "retired",
       "observedAt": "2026-08-01T00:00:00.000Z",
       "retrievedAt": null,
       "reviewedAt": "2026-08-01T00:00:00.000Z",
-      "expiresAt": "2026-08-31T23:59:59.999Z",
+      "expiresAt": null,
+      "retiredAt": "2026-12-25T00:00:00.000Z",
+      "note": "No longer checked: this site refuses automated requests. Shown as last read 2026-08-01.",
       "error": null,
       "receipt": {
         "reviewedAt": "2026-08-01T00:00:00.000Z",
-        "expiresAt": "2026-08-31T23:59:59.999Z",
         "products": [
           {
             "symbol": "xCo",
@@ -59249,7 +59252,7 @@
             "room": null
           }
         ],
-        "boundary": "A dated catalog status is not a contract identity, launch guarantee, price, market, custody record, or backing receipt. Coming soon is not live."
+        "boundary": "This is the catalog as last read on August 1, 2026; it is no longer checked. A dated catalog status is not a contract identity, launch guarantee, price, market, custody record, or backing receipt. Coming soon is not live."
       }
     },
     "metalsIoProducts": {
@@ -59262,11 +59265,13 @@
         "https://metals.io/assets/strategic-metals-basket/",
         "https://help.metals.io/en/articles/14129067-what-are-the-metals-in-the-strategic-metals-basket"
       ],
-      "status": "stale",
+      "status": "retired",
       "observedAt": "2026-08-01T00:00:00.000Z",
       "retrievedAt": null,
       "reviewedAt": "2026-08-01T00:00:00.000Z",
-      "expiresAt": "2026-08-31T23:59:59.999Z",
+      "expiresAt": null,
+      "retiredAt": "2026-12-25T00:00:00.000Z",
+      "note": "No longer checked: this site refuses automated requests. Shown as last read 2026-08-01.",
       "error": null,
       "receipt": {
         "reviewedAt": "2026-08-01T00:00:00.000Z",
@@ -59300,7 +59305,7 @@
       "retrievedAt": "2026-12-23T06:08:27.794Z",
       "reviewedAt": null,
       "expiresAt": null,
-      "lastAttemptAt": "2026-12-25T01:31:41.403Z",
+      "lastAttemptAt": "2026-12-25T04:33:53.954Z",
       "error": "Blockscout returned HTTP 403: its public API now asks automated clients for a browser check. Set the BLOCKSCOUT_API_KEY Actions secret to a key from https://dev.blockscout.com",
       "receipt": {
         "address": "0x21a92d78F18268AdadA1227E1F1134C6C32DbD67",
@@ -59333,7 +59338,7 @@
       "retrievedAt": "2026-12-23T06:08:27.383Z",
       "reviewedAt": null,
       "expiresAt": null,
-      "lastAttemptAt": "2026-12-25T01:31:41.407Z",
+      "lastAttemptAt": "2026-12-25T04:33:53.956Z",
       "error": "Blockscout returned HTTP 403: its public API now asks automated clients for a browser check. Set the BLOCKSCOUT_API_KEY Actions secret to a key from https://dev.blockscout.com",
       "receipt": {
         "address": "0x8190b536B30F519D10891eCBd96AbC52E2e70638",
@@ -59366,7 +59371,7 @@
       "retrievedAt": "2026-12-23T06:08:27.205Z",
       "reviewedAt": null,
       "expiresAt": null,
-      "lastAttemptAt": "2026-12-25T01:31:41.410Z",
+      "lastAttemptAt": "2026-12-25T04:33:53.957Z",
       "error": "Blockscout returned HTTP 403: its public API now asks automated clients for a browser check. Set the BLOCKSCOUT_API_KEY Actions secret to a key from https://dev.blockscout.com",
       "receipt": {
         "address": "0x6Ce393fF9Ed5465CC4DEf456B8401e03cEF64d5e",
@@ -59384,5 +59389,5 @@
       }
     }
   },
-  "contentHash": "a8ff6c4db2200e42595c2ad036b2ec8c08fc1b339b7558b001cb57c6633668e1"
+  "contentHash": "1b986a7a08e88e24f13765544079c4a914107475f094055c62ed63d88466a14c"
 }

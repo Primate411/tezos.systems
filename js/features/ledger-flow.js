@@ -1037,7 +1037,7 @@ function renderEmptyState(container, valueOverride = '') {
         <div class="chamber-header lb-header ledger-flow-header chamber-anim-fade">
             <div class="chamber-title-row">
                 <h2 class="chamber-title" id="ledger-flow-title">Ledger Flow</h2>
-                <span class="chamber-badge current">Account map</span>
+                <span class="chamber-badge current" data-widest="Account map">Account map</span>
             </div>
             <div class="chamber-proposal-info">Map bounded tez transfers with receipt-backed origination and first-inbound context.</div>
         </div>
@@ -1068,7 +1068,7 @@ function renderPendingAccount(container, target = '') {
         <div class="chamber-header lb-header ledger-flow-header">
             <div class="chamber-title-row">
                 <h2 class="chamber-title" id="ledger-flow-title">Ledger Flow</h2>
-                <span class="chamber-badge current">Reading</span>
+                <span class="chamber-badge current" data-widest="Account map">Reading</span>
             </div>
             <div class="chamber-proposal-info">${target ? `${escapeHtml(target)} · ` : ''}<span data-text-pending="true">${target ? '' : 'tz1000000000000000000000000000000000 · '}${escapeHtml(shortAddress('tz1000000000000000000000000000000000'))}</span></div>
         </div>
@@ -1142,7 +1142,7 @@ function renderLedgerFlow(data, options = {}) {
         <div class="chamber-header lb-header ledger-flow-header chamber-anim-fade">
             <div class="chamber-title-row">
                 <h2 class="chamber-title" id="ledger-flow-title">Ledger Flow</h2>
-                <span class="chamber-badge ${model.coverage?.mode === 'sample' ? 'current' : 'live'}">${model.coverage?.mode === 'sample' ? 'Sample' : 'Exact'}</span>
+                <span class="chamber-badge ${model.coverage?.mode === 'sample' ? 'current' : 'live'}" data-widest="Account map">${model.coverage?.mode === 'sample' ? 'Sample' : 'Exact'}</span>
             </div>
             <div class="chamber-proposal-info${ownerFallback ? ' is-owner-fallback' : ''}">
                 ${escapeHtml(identity)} · ${escapeHtml(windowLabel)}

@@ -22,12 +22,17 @@ const REPORTING_YEAR = 2025;
 const USGS_ITEM = 'https://www.sciencebase.gov/catalog/item/69837e43b66b01367d7ec7c7?format=json';
 const USGS_PUBLICATION = 'https://pubs.usgs.gov/publication/mcs2026';
 const USGS_LIST = 'https://www.usgs.gov/programs/mineral-resources-program/science/about-2025-list-critical-minerals';
+const FEDERAL_LIST_API = 'https://www.federalregister.gov/api/v1/documents/2025-19813.json';
+const FEDERAL_LIST_TEXT = 'https://www.federalregister.gov/documents/full_text/text/2025/11/07/2025-19813.txt';
 const FEDERAL_LIST = 'https://www.federalregister.gov/documents/2025/11/07/2025-19813/final-2025-list-of-critical-minerals';
 const WORLD_BANK_WORKBOOK = 'https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx';
 const WORLD_BANK_PAGE = 'https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/world-bank-commodities-price-data-the-pink-sheet';
 const BLOCKSCOUT = 'https://explorer.etherlink.com';
 const REVIEWED_AT = '2026-08-01T00:00:00.000Z';
-const REVIEW_EXPIRES_AT = '2026-08-31T23:59:59.999Z';
+// Metals.io refuses automated requests and offers no public API, so its pages are
+// no longer requested. Its receipts keep the date they were last read and are
+// labelled as no longer checked. Do not route around the refusal.
+const RETIRED_AT = '2026-12-25T00:00:00.000Z';
 
 // Reviewed 2026-10-25: Blockscout metadata uses XCO/XNI, while the pinned
 // contracts' symbol() and Metals.io product pages still use xCo/xNi. Keep the
@@ -150,9 +155,9 @@ const WORLD_BANK_SERIES = Object.freeze({
 const SOURCE_DEFINITIONS = Object.freeze({
   usgsCriticalList: {
     label: 'Final 2025 U.S. List of Critical Minerals',
-    url: USGS_LIST,
+    url: FEDERAL_LIST,
     credit: 'USGS and the Federal Register; a U.S. policy list of 60 supply chains, not a permanent or universal mineral taxonomy.',
-    endpoints: [USGS_LIST, FEDERAL_LIST]
+    endpoints: [FEDERAL_LIST_API, FEDERAL_LIST_TEXT, FEDERAL_LIST, USGS_LIST]
   },
   usgsMcs2026: {
     label: 'USGS Mineral Commodity Summaries 2026 data release',
@@ -338,16 +343,49 @@ function sourceBase(key) {
   };
 }
 
-function reviewedSource(key, receipt, { reviewedAt = REVIEWED_AT, expiresAt = REVIEW_EXPIRES_AT } = {}) {
+function retiredSource(key, receipt, lastReadAt = REVIEWED_AT) {
   return {
     ...sourceBase(key),
-    status: Date.now() <= Date.parse(expiresAt) ? 'ok' : 'stale',
-    observedAt: reviewedAt,
+    status: 'retired',
+    observedAt: lastReadAt,
     retrievedAt: null,
-    reviewedAt,
-    expiresAt,
+    reviewedAt: lastReadAt,
+    expiresAt: null,
+    retiredAt: RETIRED_AT,
+    note: `No longer checked: this site refuses automated requests. Shown as last read ${lastReadAt.slice(0, 10)}.`,
     error: null,
     receipt
+  };
+}
+
+export function parseFederalMineralList(text) {
+  const match = String(text).replace(/<[^>]*>/g, '').match(/following (\d+) minerals:\s*([\s\S]*?)\.\s*\n/i);
+  assert(match, 'Federal Register text no longer states the critical minerals list');
+  const names = match[2].replace(/\s+/g, ' ').split(',').map((name) => name.replace(/^\s*and\s+/, '').trim().toLowerCase());
+  assert(names.length === Number(match[1]), `Federal Register list states ${match[1]} minerals but names ${names.length}`);
+  return names;
+}
+
+// The final 2025 list, read from the Federal Register's own API on every refresh.
+async function buildFederalList(readJson = requestJson, readBytes = requestBytes) {
+  const [document, text] = await Promise.all([readJson(FEDERAL_LIST_API), readBytes(FEDERAL_LIST_TEXT)]);
+  assert(document?.document_number === '2025-19813' && document?.citation === '90 FR 50494', 'Federal Register document identity changed');
+  assert(!(document.corrections || []).length, 'The Federal Register lists a correction to the critical minerals list; review it');
+  const listed = parseFederalMineralList(text.toString('utf8')).sort();
+  const expected = MINERALS.map((entry) => entry.name.toLowerCase()).sort();
+  assert(JSON.stringify(listed) === JSON.stringify(expected), 'The Federal Register list no longer matches the 60-item atlas');
+  return {
+    data: true,
+    observedAt: `${document.publication_date}T00:00:00.000Z`,
+    receipt: {
+      listEdition: 'Final 2025',
+      federalRegisterCitation: document.citation,
+      federalRegisterDocument: document.document_number,
+      listCount: listed.length,
+      rareEarthCount: 15,
+      reviewedOrder: MINERALS.map((entry) => entry.name),
+      textSha256: sha256(text)
+    }
   };
 }
 
@@ -1079,7 +1117,6 @@ function issuerClaims(symbol) {
 function reviewedCatalog() {
   return {
     reviewedAt: REVIEWED_AT,
-    expiresAt: REVIEW_EXPIRES_AT,
     products: [
       { symbol: 'xCo', name: 'Cobalt', status: 'live', room: 'minerals' },
       { symbol: 'xNi', name: 'Nickel', status: 'live', room: 'minerals' },
@@ -1090,7 +1127,7 @@ function reviewedCatalog() {
       { symbol: 'xPd', name: 'Palladium', status: 'coming-soon', room: null },
       { symbol: 'xCu', name: 'Copper', status: 'coming-soon', room: null }
     ],
-    boundary: 'A dated catalog status is not a contract identity, launch guarantee, price, market, custody record, or backing receipt. Coming soon is not live.'
+    boundary: 'This is the catalog as last read on August 1, 2026; it is no longer checked. A dated catalog status is not a contract identity, launch guarantee, price, market, custody record, or backing receipt. Coming soon is not live.'
   };
 }
 
@@ -1185,7 +1222,8 @@ function sourceStatusProjection(source) {
 async function buildSnapshot(previous) {
   const previousSources = previous?.sources || {};
   const previousProducts = previous?.tokenized?.products || {};
-  const [annualPart, marketsPart, xcoPart, xniPart, rarePart] = await Promise.all([
+  const [listPart, annualPart, marketsPart, xcoPart, xniPart, rarePart] = await Promise.all([
+    attemptSource('usgsCriticalList', buildFederalList, previousSources.usgsCriticalList, previousSources.usgsCriticalList),
     attemptSource('usgsMcs2026', buildUsgsAnnual, previous?.annual, previousSources.usgsMcs2026),
     attemptSource('worldBankPinkSheet', buildWorldBankMarkets, previous?.markets, previousSources.worldBankPinkSheet),
     attemptSource('blockscoutXco', () => buildTokenChain(TOKEN_PRODUCTS.xCo), previousProducts.xCo?.chain, previousSources.blockscoutXco),
@@ -1202,18 +1240,11 @@ async function buildSnapshot(previous) {
     attribution: 'Metals.io statements are issuer/platform claims, not independent assurance.'
   };
   const sources = {
-    usgsCriticalList: reviewedSource('usgsCriticalList', {
-      listEdition: 'Final 2025',
-      federalRegisterCitation: '90 FR 50494',
-      federalRegisterDocument: '2025-19813',
-      listCount: 60,
-      rareEarthCount: 15,
-      reviewedOrder: MINERALS.map((entry) => entry.name)
-    }),
+    usgsCriticalList: listPart.source,
     usgsMcs2026: annualPart.source,
     worldBankPinkSheet: marketsPart.source,
-    metalsIoCatalog: reviewedSource('metalsIoCatalog', catalog),
-    metalsIoProducts: reviewedSource('metalsIoProducts', productsReceipt),
+    metalsIoCatalog: retiredSource('metalsIoCatalog', catalog),
+    metalsIoProducts: retiredSource('metalsIoProducts', productsReceipt),
     blockscoutXco: xcoPart.source,
     blockscoutXni: xniPart.source,
     blockscoutRare: rarePart.source
@@ -1262,7 +1293,7 @@ async function buildSnapshot(previous) {
       boundary: 'Catalog status, issuer statements, chain state, holder-address rows, transfers, and physical evidence are separate receipts. None proves the others.'
     },
     methodology: {
-      sourceClocks: 'USGS annual reporting, USGS revision, World Bank completed month, manual review, issuer statement, and Etherlink observation keep their own clocks.',
+      sourceClocks: 'USGS annual reporting, USGS revision, World Bank completed month, dated issuer statement, and Etherlink observation keep their own clocks.',
       missingValues: 'Unavailable, withheld, not-applicable, source-coded, and absent values remain distinct from reported zero.',
       comparisons: 'Only same-series changes are calculated. Unlike commodity units and product forms are never ranked by raw price.',
       concentration: 'A top-producer share is derived only from a named-country value and compatible World total in the same USGS table and form.',
@@ -1331,7 +1362,7 @@ function buildProjection(snapshot, snapshotText) {
 
 function validateSource(source, key) {
   assert(source && typeof source === 'object', `Missing source ${key}`);
-  assert(['ok', 'stale', 'unavailable'].includes(source.status), `${key} has invalid status`);
+  assert(['ok', 'stale', 'retired', 'unavailable'].includes(source.status), `${key} has invalid status`);
   assert(source.label && source.url && source.credit, `${key} attribution is incomplete`);
   assert(Array.isArray(source.endpoints) && source.endpoints.length > 0, `${key} endpoints are missing`);
   if (source.status === 'ok') assert(source.observedAt, `${key} ok source needs an observation or review clock`);

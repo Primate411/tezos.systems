@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHAMBER_ROUTES, routeUrl } from '../scripts/lib/chamber-routes.mjs';
+import { parseFederalMineralList } from '../scripts/refresh-minerals-data.mjs';
 import {
   MINERALS,
   TOKEN_PRODUCTS,
@@ -522,7 +523,7 @@ assert.deepEqual(Object.keys(snapshot.sources), SOURCE_KEYS);
 assert.deepEqual(Object.keys(entry.sourceStatuses), SOURCE_KEYS);
 for (const key of SOURCE_KEYS) {
   const source = snapshot.sources[key];
-  assert.ok(['ok', 'stale', 'unavailable'].includes(source.status));
+  assert.ok(['ok', 'stale', 'retired', 'unavailable'].includes(source.status));
   assert.ok(source.label && source.url && source.credit);
   assert.ok(Array.isArray(source.endpoints) && source.endpoints.length > 0);
   assert.equal(entry.sourceStatuses[key].status, source.status);
@@ -531,7 +532,16 @@ for (const key of SOURCE_KEYS) {
   assert.equal(entry.sourceStatuses[key].reviewedAt, source.reviewedAt || null);
   assert.equal(entry.sourceStatuses[key].expiresAt, source.expiresAt || null);
 }
-for (const key of ['usgsCriticalList', 'metalsIoCatalog', 'metalsIoProducts']) {
+// The list comes from the Federal Register's own API, never a dated manual review.
+assert.ok(['ok', 'stale'].includes(snapshot.sources.usgsCriticalList.status));
+assert.ok(snapshot.sources.usgsCriticalList.endpoints[0].startsWith('https://www.federalregister.gov/api/v1/'));
+assert.equal(snapshot.sources.usgsCriticalList.receipt.listCount, 60);
+assert.match(snapshot.sources.usgsCriticalList.receipt.textSha256, /^[0-9a-f]{64}$/);
+assert.deepEqual(parseFederalMineralList('the following 3 minerals: aluminum, metallurgical \ncoal, and zinc.\n'), ['aluminum', 'metallurgical coal', 'zinc']);
+assert.throws(() => parseFederalMineralList('following 4 minerals: aluminum, tin, and zinc.\n'), /states 4 minerals but names 3/);
+for (const key of ['metalsIoCatalog', 'metalsIoProducts']) {
+  assert.equal(snapshot.sources[key].status, 'retired', `${key} refuses automated requests`);
+  assert.match(snapshot.sources[key].note, /No longer checked: .*last read 2026-08-01/);
   assert.equal(snapshot.sources[key].retrievedAt, null, `${key} is a dated reviewed receipt, not a live fetch clock`);
   assert.equal(snapshot.sources[key].observedAt, snapshot.sources[key].reviewedAt);
 }

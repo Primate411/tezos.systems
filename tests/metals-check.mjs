@@ -407,7 +407,7 @@ assert.deepEqual(Object.keys(entry.sourceStatuses), SOURCE_KEYS);
 for (const key of SOURCE_KEYS) {
   const source = snapshot.sources[key];
   const projected = entry.sourceStatuses[key];
-  assert.ok(['ok', 'stale', 'unavailable'].includes(source.status), `${key} status`);
+  assert.ok(['ok', 'stale', 'retired', 'unavailable'].includes(source.status), `${key} status`);
   assert.ok(validIso(source.checkedAt), `${key} checkedAt`);
   assert.deepEqual(projected, {
     status: source.status,
@@ -419,6 +419,16 @@ for (const key of SOURCE_KEYS) {
     error: source.error || null
   });
 }
+// Metals.io and VNX refuse automated requests: never asked again, always labelled.
+const metalsGenerator = await readText('scripts/refresh-metals-data.mjs');
+for (const key of ['metalsIo', 'vnxIssuer', 'vnxReserveAup']) {
+  const source = snapshot.sources[key];
+  assert.equal(source.status, 'retired', `${key} is no longer requested`);
+  assert.match(source.note, /No longer checked: .*refuses automated requests.*last read 2026-08-\d\d/, `${key} says so`);
+  assert.equal(source.error, null);
+}
+assert.ok(!/request(?:Json|Bytes)?\((?:VNXAU_AUP|['"`]https:\/\/(?:[\w.]*\.)?(?:vnx\.li|metals\.io))/.test(metalsGenerator), 'refused issuer sites must not be requested');
+assert.equal(snapshot.vnxau.issuer.productStatus.asOf, snapshot.sources.metalsIo.reviewedAt);
 for (const key of ['federalTaxonomy', 'usgsMcs2026', 'metalsIo', 'vnxIssuer']) {
   const source = snapshot.sources[key];
   assert.equal(source.retrievedAt, null, `${key} is a reviewed receipt, not a network retrieval`);

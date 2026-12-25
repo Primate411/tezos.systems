@@ -1158,7 +1158,7 @@ function renderChamber(snapshot) {
                 glyph: 'cap',
                 title: 'Capital Chamber',
                 titleId: 'capital-title',
-                chips: `${renderChamberChip(freshness.stale ? 'Stale proofbook' : 'Proofbook', { tone: freshness.stale ? 'historical' : 'live' })}<span class="capital-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="capital-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
+                chips: `${renderChamberChip(freshness.stale ? 'Stale proofbook' : 'Proofbook', { tone: freshness.stale ? 'historical' : 'live', widest: 'Stale proofbook' })}<span class="capital-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="capital-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
                 meta: escapeHtml(capitalHeaderMeta(snapshot)),
                 className: 'chamber-anim-fade'
             })}

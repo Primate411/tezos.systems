@@ -3458,11 +3458,6 @@ export function initMyTezos() {
     if (reading) reading.innerHTML = renderChamberVerdict({ key: 'my', state: 'guide', sentence: 'This room follows your selected wallet scope; activity does not establish a person’s identity or link an L2 account.', receipts: [['Scope', 'Selected wallets'], ['Linked accounts', 'Explicit only']] });
     const connected = document.getElementById('drawer-connected');
     if (connected) {
-        const signal = document.createElement('div');
-        signal.className = 'portfolio-kicker';
-        signal.id = 'my-tezos-active-signal';
-        signal.setAttribute('aria-label', 'Active L1 wallet');
-        connected.prepend(signal);
         renderActiveAccountSignal();
     }
     organizeDrawerJourneys();

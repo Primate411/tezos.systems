@@ -186,8 +186,8 @@ the highest-risk gotchas.
   - Teztale is by Nomadic Labs; keep visible credit when surfacing its data
 - CoinGecko: XTZ price data
 - Federal Register 90 FR 50494
-  - canonical final 2025 U.S. critical-minerals list of 60 entries; membership
-    is taxonomy, not proof of a price, reserve, chain asset, or investable product
+  - canonical final 2025 U.S. critical-minerals list of 60 entries, read on each
+    refresh from the official Federal Register API; membership is taxonomy, not proof of a price, reserve, chain asset, or investable product
 - U.S. Geological Survey Mineral Commodity Summaries 2026 and data release
   DOI `10.5066/P1WKQ63T`
   - form-specific 2021–2025 supply, import-reliance, annual-price, and world-
@@ -216,6 +216,8 @@ the highest-risk gotchas.
     xCo, xNi, and RARE product statements and issuer-described RARE composition
     are attributed claims, not independent proof of backing, custody, commodity
     entitlement, liquidity, reserves, redemption, or execution
+  - both sites refuse automated requests: never fetch them. Their sources carry
+    status `retired`, keep the last reviewed text and say when it was last read
 - Tezos Domains GraphQL: reverse/domain lookups
 - OBJKT GraphQL: NFT/profile mode
 - Supabase REST: historical snapshots using a public anon key from
@@ -640,7 +642,8 @@ Stamping gotchas:
   Chamber. New rooms use it with `renderChamberVerdict` (figure-first answer,
   boundary as `note`) and the `chamber-tabs`/`chamber-stats`/`chamber-table`
   vocabulary in `css/shell-extras.css`; set `--chamber-room-accent` for the
-  room's identity instead of restyling the parts. Chambers stay dark under the
+  room's identity instead of restyling the parts. A chip whose wording changes
+  passes `widest` (its longest label) so the centred title never moves sideways. Chambers stay dark under the
   light Clean theme; do not add light Clean room surfaces.
 - Dropdowns: the shared `select:not([multiple]):not([size])` rule in
   `css/shell-extras.css` owns the arrow. Chrome pins its native arrow against

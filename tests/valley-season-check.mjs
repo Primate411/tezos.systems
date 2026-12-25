@@ -23,6 +23,7 @@ function boot({ now, theme = 'valley', search = '', session = new Map() }) {
     const meta = { content: '#171A12', getAttribute: () => meta.content, setAttribute: (_name, value) => { meta.content = value; } };
     const document = {
         visibilityState: 'visible',
+        documentElement: { getAttribute: () => null, setAttribute: () => {} },
         body: { getAttribute: name => attributes.get(name) ?? null, setAttribute: (name, value) => attributes.set(name, value) },
         head: { appendChild: element => elements.set(element.id, element) },
         createElement: () => ({}),

@@ -95,7 +95,7 @@ export function renderStandaloneChamberShell(html, route, featureId = route.slug
         <a class="skip-link" href="#main-content">Skip to main content</a>
         ${main}
         ${footer}
-        ${firstPaint}
+        ${firstPaint}${room.route === 'my' ? '<a class="drawer-close my-tezos-first-exit" data-chamber-first-paint href="/" aria-label="Return to Tezos Systems">✕</a>' : ''}
         ${firstPaint ? '<noscript><style>[data-chamber-first-paint] { display: none !important; }</style></noscript>' : ''}
     </div>
     ${fragments.join('\n')}

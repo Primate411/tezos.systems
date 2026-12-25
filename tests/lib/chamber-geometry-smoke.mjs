@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { governanceStage } from '../../js/core/governance-stage.mjs';
 import { installProposalWindow } from './l1-proposals-smoke.mjs';
-import { assertExploreFirstPaint, assertLauncherFocusReturns, assertRoomFirstPaint, FIRST_PAINT_ROUTES } from './standalone-first-paint-smoke.mjs';
+import { assertExploreFirstPaint, assertLauncherFocusReturns, assertMyTezosFirstPaint, assertRoomFirstPaint, FIRST_PAINT_ROUTES } from './standalone-first-paint-smoke.mjs';
 import { frames, heldPage, rooms, settled } from './text-loading-smoke.mjs';
 
 // A room must open in the shape it will finish in: the title already at its
@@ -24,6 +24,7 @@ const readRoom = (page, room) => page.evaluate(({ overlayId, dialogSelector }) =
     height: Math.max(...[dialog, ...dialog.querySelectorAll('*')].filter(node => node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY)).map(node => node.scrollHeight), dialog.scrollHeight),
     dialog: [base.left, base.top, base.width].map(Math.round),
     top: head ? Math.round(head.top - base.top) : null,
+    left: head ? Math.round(head.left - base.left) : null,
     trail: [...overlay.querySelectorAll('.lb-system-strip')].filter(node => node.getClientRects().length).slice(0, 1).map(node => {
       const crumbs = [...node.children].filter(crumb => crumb.getClientRects().length);
       return { crumbs: crumbs.length, height: node.offsetHeight };
@@ -76,6 +77,8 @@ function assertSteady({ before, after }, route, width) {
   assert.deepEqual(before.words.filter(word => !after.words.includes(word)), [], `${label}: the placeholder header quoted words the finished room replaced`);
   assert.equal(before.titleText, after.titleText, `${label}: the title changed when data arrived`);
   assert.ok(Math.abs(after.top - before.top) <= 2, `${label}: the title moved ${after.top - before.top}px when data arrived`);
+  // Chips share the title's centred row on a desktop, so their width must not change.
+  if (width > 759 && route !== 'chamber') assert.ok(Math.abs(after.left - before.left) <= 8, `${label}: the title moved ${after.left - before.left}px sideways when data arrived`);
   const screen = Math.min(after.height, 1000);
   assert.ok(before.height >= screen * .95, `${label}: the loading room fills ${before.height}px of a ${screen}px first screen`);
   for (const [stage, state] of [['loading', before], ['finished', after]]) assert.ok(state.overflow <= 0, `${label}: ${stage} room is ${state.overflow}px too wide`);
@@ -257,6 +260,7 @@ export async function smokeChamberGeometry(browser, baseUrl, support) {
   const pages = [...FIRST_PAINT_ROUTES.map(route => [route, 390]), ...['capital', 'ecosystem', 'leaderboard', 'history', 'anthology'].map(route => [route, 1440])];
   await Promise.all(Array.from({ length: 4 }, async () => { for (let job; (job = pages.shift());) await attempt(() => assertRoomFirstPaint(browser, baseUrl, support, ...job)); }));
   await Promise.all([390, 1440].map(width => attempt(() => assertExploreFirstPaint(browser, baseUrl, support, width))));
+  await Promise.all([390, 1440].flatMap(width => ['', 'tz1gUNyn3hmnEWqkusWPzxRaon1cs7ndWh7h'].map(address => attempt(() => assertMyTezosFirstPaint(browser, baseUrl, support, width, address)))));
   await attempt(() => assertLauncherFocusReturns(browser, baseUrl, support, ['ecosystem-entry-card', 'capital-entry-card', 'metals-entry-card']));
   const links = [...LINKED_VIEWS];
   await Promise.all(Array.from({ length: 3 }, async () => { for (let link; (link = links.shift());) await attempt(() => assertLinkedView(browser, baseUrl, support, link)); }));

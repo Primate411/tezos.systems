@@ -81,6 +81,36 @@ export async function assertExploreFirstPaint(browser, baseUrl, support, width) 
   } finally { release(); held.release(); await held.context.close(); }
 }
 
+/** My Tezos paints its own drawer at once, on the half this browser will use. */
+export async function assertMyTezosFirstPaint(browser, baseUrl, support, width, address) {
+  const held = await heldPage(browser, baseUrl, support.installFeatureMocks, { width, theme: 'valley', address });
+  const { page } = held, label = `My Tezos page ${width}px ${address ? 'with a saved account' : 'for a new reader'}`;
+  const release = await holdScript(page, '**/js/core/standalone-chamber.js*');
+  const parts = ['#my-tezos-drawer', '.drawer-header', '#my-tezos-tabs', '.drawer-body', ...(address
+    ? ['#my-tezos-wallet-scope-bar', '.my-tezos-balance-hero', '#my-tezos-overview-transactions'] : ['.my-tezos-start-watch', '.my-tezos-start-wallet'])];
+  const read = () => page.evaluate(parts => {
+    const box = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round); };
+    return { ...Object.fromEntries(parts.map(selector => [selector, box(selector)])), exit: box([...document.querySelectorAll('.my-tezos-first-exit, #drawer-close')].filter(node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible').map(node => node.id ? '#drawer-close' : '.my-tezos-first-exit')[0]) };
+  }, parts);
+  try {
+    await page.goto(`${baseUrl}/my/`, { waitUntil: 'commit' });
+    await page.waitForFunction(() => document.getElementById('my-tezos-css')?.sheet && document.body.dataset.theme && document.getElementById('drawer-close'));
+    await page.evaluate(() => document.fonts.ready);
+    await frames(page);
+    assert.ok(await page.evaluate(() => [120, innerHeight / 2].every(y => document.elementFromPoint(innerWidth / 2, y)?.closest('#my-tezos-drawer, .drawer-scrim') || document.querySelector('#my-tezos-drawer').getBoundingClientRect().left < innerWidth / 2)), `${label}: the opening message shows instead of the drawer`);
+    const before = await read();
+    if (address) assert.ok(await page.locator('#drawer-connected [data-text-pending]').count() >= 9, `${label}: the account opens without placeholders`);
+    release();
+    await page.locator('#my-tezos-drawer.open').waitFor();
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-my-tezos-first-paint'));
+    await frames(page);
+    const after = await read();
+    const moved = Object.keys(before).filter(key => before[key].some((value, index) => Math.abs(value - after[key][index]) > 1)).map(key => `${key} ${before[key]} > ${after[key]}`);
+    assert.deepEqual(moved, [], `${label}: moved as the drawer opened`);
+    assert.equal(await page.locator('.my-tezos-first-exit').count(), 0, `${label}: the early exit link stayed`);
+  } finally { release(); held.release(); await held.context.close(); }
+}
+
 /** Cards that repaint while their room is open still get the focus back. */
 export async function assertLauncherFocusReturns(browser, baseUrl, support, ids) {
   const held = await heldPage(browser, baseUrl, support.installFeatureMocks, { width: 1440, theme: 'valley', reducedMotion: true });

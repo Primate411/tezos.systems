@@ -74,7 +74,13 @@ function capture({ selector, cutoff, fold, facts }) {
         head = {
             // Real text wraps in this box, so its width cannot be rounded like a bar's.
             box: [Math.round((r.left - left) / width * 1e5) / 100, Math.round(r.top - top), Math.ceil(r.width / width * 1e5) / 100, Math.round(r.height)],
-            chips: row ? [...row.children].filter(node => node !== title && visible(node)).map(node => { const b = node.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; }) : [],
+            chips: row ? [...row.children].filter(node => node !== title && visible(node)).map(node => {
+                const b = node.getBoundingClientRect(), stamp = node.querySelector('[data-chamber-stamp]');
+                const words = node.dataset.widest || (stamp ? text(node).replace(text(stamp), '{age}') : text(node));
+                const size = [Math.round(b.width), Math.round(b.height)];
+                // Its longest wording, digits held as zeros; every badge takes the neutral tone.
+                return !words || node.matches('button, :has(button)') ? size : [...size, words.replace(/\d/g, '0'), `${[...node.classList].filter(name => /^(?:chamber-badge|lb-live-pill|lb-refresh-pill)$|-freshness$/.test(name)).join(' ')}${node.matches('.chamber-badge') ? ' current' : ''}`];
+            }) : [],
             // Room styles reach their header through its wrapper, so the frame keeps it.
             head: { ...(wrappers.length ? { wrappers } : {}), className: [...el.classList].filter(name => name !== 'chamber-anim-fade').join(' '), tag: title?.tagName.toLowerCase() || 'h2',
                 strip: [...el.querySelectorAll('.lb-system-strip > *')].map(held), title: title ? held(title) : '', titleId: title?.id || '', glyph: title?.dataset.glyph || '',

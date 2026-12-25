@@ -1161,7 +1161,7 @@ function renderMaxisHero() {
     const state = freshness(data);
     return `
         <section class="maxis-protocol-hero maxis-context-hero maxis-maxis-hero chamber-anim-fade">
-            ${renderChamberHeader({ room: 'maxis', strip: ['Tezos.Systems', 'Tezos Maxis', 'Objective identities · honest clocks'], glyph: 'maxi', title: 'Who is a Maxi?', titleId: 'maxis-title', chips: renderChamberChip(state.stale ? 'Previous snapshot' : 'Ongoing records', { tone: state.stale ? 'historical' : 'live' }), meta: `${escapeHtml(state.label)} · ${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}`, className: 'maxis-house-header' })}
+            ${renderChamberHeader({ room: 'maxis', strip: ['Tezos.Systems', 'Tezos Maxis', 'Objective identities · honest clocks'], glyph: 'maxi', title: 'Who is a Maxi?', titleId: 'maxis-title', chips: renderChamberChip(state.stale ? 'Previous snapshot' : 'Ongoing records', { tone: state.stale ? 'historical' : 'live', widest: 'Previous snapshot' }), meta: `${escapeHtml(state.label)} · ${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}`, className: 'maxis-house-header' })}
         </section>
     `;
 }

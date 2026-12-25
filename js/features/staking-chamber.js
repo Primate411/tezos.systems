@@ -793,7 +793,7 @@ function stakingHeader({ chip, tone, meta }) {
         title: 'Staking Chamber',
         titleId: 'staking-chamber-title',
         titleTag: 'h1',
-        chips: renderChamberChip(chip, { tone }),
+        chips: renderChamberChip(chip, { tone, widest: 'Tape unavailable' }),
         summary: 'Who staked or unstaked more than 10,000 ꜩ',
         meta,
         className: 'chamber-anim-fade'

@@ -1066,7 +1066,9 @@ inline modal styles in `js/core/app.js`.
   a chain cannot prove that chain's present backing. The Chamber contains no
   buy, sell, swap, bridge, or redeem action. Its compact launcher reads an
   integrity-checked projection while the complete source ledger loads only
-  after the room opens and retains per-source last-good state.
+  after the room opens and retains per-source last-good state. Metals.io and VNX
+  refuse automated requests, so their pages show the date they were last read and
+  say they are no longer checked.
 - Ecosystem Activity with direct `#ecosystem` and `/ecosystem/` access. Its
   primary measure is every transaction-active source-native wallet-layer
   address in the last completed Monday-to-Monday UTC week, with the in-progress
@@ -1784,13 +1786,13 @@ The governance SEO page also funnels high-intent searches into `/chamber/`,
 | Etherlink Blockscout `https://explorer.etherlink.com/api` plus `/api/v2` and stats service | Ecosystem Activity's official weekly Active Accounts series and successful inbound transaction histories for reviewed app contracts; My Tezos account-linked L2 counters, assets, and receipts; Tezos X chamber transaction, address, gas, and block stats; Capital's current counters, daily activity, transaction fees, average user fees, and gas-price history; Uranium's xU3O8 supply; Metals' VNXAU contract state; and Critical Minerals' bounded xCo, xNi, and RARE token metadata, counters, holder-address, latest-transfer, and verified-proxy receipts, all kept separate from custody or backing evidence |
 | Kraken public API and official listing notice | XU3O8/USD pair identity, status, ticker, OHLC, book levels, and bounded public trade receipts; a market venue, not backing or redemption proof |
 | Uranium.io issuer documentation, oracle, and proof-of-reserves page | Issuer-confirmed xU3O8 contract and terms, indicative USD/lb uranium reference, and the dated Cameco contract-balance statement |
-| Federal Register 90 FR 50494 | Canonical final 2025 U.S. critical-minerals list of 60 entries; list membership is taxonomy, not evidence of a current price, reserve, or investable product |
+| Federal Register 90 FR 50494 | Read on every refresh from the Federal Register's official API. Canonical final 2025 U.S. critical-minerals list of 60 entries; list membership is taxonomy, not evidence of a current price, reserve, or investable product |
 | USGS Mineral Commodity Summaries 2026 and data release DOI `10.5066/P1WKQ63T` | Form-specific 2021–2025 U.S. and world production, import-reliance, annual-price, and related supply receipts with raw qualifiers, codes, group context, units, and unavailable fields preserved |
 | World Bank Commodity Price Data (Pink Sheet) | Monthly history for the exact ten matching critical-mineral products only; product forms and units remain source-native, and thermal coal is never substituted for metallurgical coal |
 | IMF Primary Commodity Price System | Completed-month gold, silver, platinum, and palladium USD-per-troy-ounce averages plus the precious-metals index; these are comparable monthly observations, not live or executable quotes |
 | Gold API public price endpoints | Generator-only indicative-current gold, silver, platinum, and palladium observations with independent clocks; undisclosed upstream inputs mean these are not benchmarks, official fixings, dealer quotes, or executable prices |
 | U.S. Geological Survey precious-metals publications | The complete eight-metal taxonomy plus source-bounded annual specialist-PGM context; grouped observations remain grouped and unavailable osmium pricing remains unavailable |
-| VNX and Metals.io documentation | VNXAU token identity, issuer terms, operational notices, and dated agreed-upon-procedures receipts, plus attributed xCo, xNi, and RARE product statements and issuer-described RARE basket composition; issuer material is not an independent audit or proof of backing, custody, commodity entitlement, liquidity, reserves, redemption, or execution |
+| VNX and Metals.io documentation | VNXAU token identity, issuer terms, operational notices, and dated agreed-upon-procedures receipts, plus attributed xCo, xNi, and RARE product statements and issuer-described RARE basket composition; issuer material is not an independent audit or proof of backing, custody, commodity entitlement, liquidity, reserves, redemption, or execution. Both sites refuse automated requests, so they are no longer fetched: the reviewed text stays, marked `retired` and dated to its last reading |
 | GitLab public API | Capital's 28-day canonical Octez `master`-branch commit activity |
 | `data/capital-entry-summary.json` | Compact, integrity-checked launcher projection generated from the reviewed Capital snapshot; full room data waits for an explicit Chamber open |
 | `data/capital-snapshot.json` | Same-origin generated Capital dataset with stable content hash and per-source URLs, endpoint receipts, status, timestamps, coverage, truncation, and unavailable-methodology records |

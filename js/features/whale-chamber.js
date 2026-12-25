@@ -466,13 +466,13 @@ function headerMarkup() {
     const active = VIEWS.find(({ id }) => id === currentView) || VIEWS[0];
     const transfer = lastArtifact?.transfers24h;
     const chip = artifactError
-        ? renderChamberChip(lastArtifact ? 'Last-good archive' : 'Archive unavailable', { tone: 'historical' })
-        : lastArtifact ? renderChamberChip('Archive ready', { tone: 'live' }) : renderChamberChip('Loading archive');
+        ? renderChamberChip(lastArtifact ? 'Last-good archive' : 'Archive unavailable', { tone: 'historical', widest: 'Last-good archive' })
+        : lastArtifact ? renderChamberChip('Archive ready', { tone: 'live', widest: 'Last-good archive' }) : renderChamberChip('Loading archive', { widest: 'Last-good archive' });
     const live = getWhaleSnapshot();
     const isLive = currentView === 'live';
     const liveChip = liveError || live.error
-        ? renderChamberChip(live.updatedAt ? 'Last-good tape' : 'Tape unavailable', { tone: 'historical' })
-        : live.updatedAt ? renderChamberChip('Live sample', { tone: 'live' }) : renderChamberChip('Checking feeds');
+        ? renderChamberChip(live.updatedAt ? 'Last-good tape' : 'Tape unavailable', { tone: 'historical', widest: 'Tape unavailable' })
+        : live.updatedAt ? renderChamberChip('Live sample', { tone: 'live', widest: 'Tape unavailable' }) : renderChamberChip('Checking feeds', { widest: 'Tape unavailable' });
     return `
         <div class="whale-watch-header">
             ${renderChamberHeader({

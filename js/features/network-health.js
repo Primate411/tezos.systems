@@ -6231,7 +6231,7 @@ function renderNetworkHealthChamber(data, container) {
             </div>
             <div class="chamber-title-row">
                 <h2 class="chamber-title">Network Health Chamber</h2>
-                <span class="chamber-badge ${status.className}" id="health-header-badge">${escapeHtml(status.label)}</span>
+                <span class="chamber-badge ${status.className}" id="health-header-badge" data-widest="Healthy">${escapeHtml(status.label)}</span>
                 <span class="lb-live-pill lb-refresh-pill" id="health-refresh-state">auto-refresh ${Math.round(CHAMBER_REFRESH_INTERVAL / 1000)}s</span>
             </div>
             <div class="chamber-proposal-info">

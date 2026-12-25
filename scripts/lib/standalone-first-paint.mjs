@@ -51,7 +51,8 @@ await Promise.all(Object.entries(FIRST_PAINT_ROOMS).map(async ([route, [, , , op
 const PHONE_SUMMARY = 30;
 
 /** Stylesheets a room needs before its first paint is final. */
-export const firstPaintStyles = route => FIRST_PAINT_ROOMS[route]?.[3]?.styles || {};
+// My Tezos has no frame here: its page already holds the real drawer.
+export const firstPaintStyles = route => (route === 'my' ? { 'my-tezos-css': 'my-tezos' } : FIRST_PAINT_ROOMS[route]?.[3]?.styles || {});
 
 function trimmed(plan, headerOnly) {
   const at = Object.fromEntries(Object.entries(plan.at).map(([width, layout]) => [width, {

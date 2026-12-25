@@ -5,6 +5,14 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-25',
+        entries: [
+            { type: '⚡', text: 'Links to My Tezos show the room at once, already in its finished shape, with your saved account or the start screen, instead of an opening message.' },
+            { type: '🔧', text: 'Chamber titles stay put on a desktop when their data arrives. Status labels keep the width of their longest wording.' },
+            { type: '🔧', text: 'Precious Metals and Critical Minerals no longer list Metals.io and VNX pages as failing. Those sites refuse automated requests, so their claims now show the date they were last read. The U.S. critical minerals list comes from the Federal Register\'s official service.' }
+        ]
+    },
+    {
         date: '2026-12-24',
         entries: [
             { type: '📈', text: 'The Baker Report Card and its shared image now show an attestation trend: the rate for each of the last eight completed cycles, the overall rate and the lowest cycle. A cycle without data stays a gap.' },

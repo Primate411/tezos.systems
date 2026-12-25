@@ -1492,7 +1492,7 @@ function renderChamber(snapshot) {
                 glyph: 'u3o8',
                 title: 'Uranium Chamber',
                 titleId: 'uranium-title',
-                chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : 'xU3O8', { tone: freshness.stale ? 'historical' : 'live' })}<span class="uranium-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="uranium-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
+                chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : 'xU3O8', { tone: freshness.stale ? 'historical' : 'live', widest: 'Last-good receipt' })}<span class="uranium-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="uranium-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
                 summary: 'The token, the physical claim, the market, and the boundaries between them',
                 meta: escapeHtml(`xU3O8 ${formatUsd(coinModel(snapshot).price)} · Etherlink token · dated physical evidence`),
                 className: 'chamber-anim-fade'

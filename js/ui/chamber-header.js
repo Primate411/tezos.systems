@@ -8,10 +8,14 @@ import { escapeHtml } from '../core/utils.js';
 
 const CHIP_TONES = new Set(['live', 'current', 'historical']);
 
-/** A status chip in the title row; tone follows the existing badge palette. */
-export function renderChamberChip(label, { tone = 'current', id = '', className = '' } = {}) {
+/**
+ * A status chip in the title row; tone follows the existing badge palette.
+ * `widest` names the longest label this chip switches to: the chip always holds
+ * that width, so the centred title beside it never moves when the state changes.
+ */
+export function renderChamberChip(label, { tone = 'current', id = '', className = '', widest = '' } = {}) {
     const toneClass = CHIP_TONES.has(tone) ? tone : 'current';
-    return `<span class="chamber-badge ${toneClass}${className ? ` ${escapeHtml(className)}` : ''}"${id ? ` id="${escapeHtml(id)}"` : ''}>${escapeHtml(label)}</span>`;
+    return `<span class="chamber-badge ${toneClass}${className ? ` ${escapeHtml(className)}` : ''}"${id ? ` id="${escapeHtml(id)}"` : ''}${widest ? ` data-widest="${escapeHtml(widest)}"` : ''}>${escapeHtml(label)}</span>`;
 }
 
 export function renderChamberHeader({

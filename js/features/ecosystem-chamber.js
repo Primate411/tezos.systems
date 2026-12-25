@@ -701,7 +701,7 @@ function renderChamber(snapshot) {
                 glyph: 'eco',
                 title: 'Ecosystem Activity',
                 titleId: 'ecosystem-title',
-                chips: `${renderChamberChip(freshness.stale ? 'Stale snapshot' : 'Weekly ledger', { tone: freshness.stale ? 'historical' : 'live' })}<span class="ecosystem-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="ecosystem-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
+                chips: `${renderChamberChip(freshness.stale ? 'Stale snapshot' : 'Weekly ledger', { tone: freshness.stale ? 'historical' : 'live', widest: 'Stale snapshot' })}<span class="ecosystem-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="ecosystem-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
                 summary: ecosystemHeaderMeta(snapshot),
                 summaryClass: 'ecosystem-intro',
                 className: 'chamber-anim-fade'

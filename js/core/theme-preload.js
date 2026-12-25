@@ -13,7 +13,7 @@
  */
 (function () {
     var DEFAULT = 'valley';
-    var THEME_CSS_VERSION = '738';
+    var THEME_CSS_VERSION = '739';
     var VALID = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
     var THEME_FONTS = {
         aurora: ['Chakra+Petch:wght@400;600;700'],
@@ -42,7 +42,14 @@
     if (!t || VALID.indexOf(t) === -1) t = DEFAULT;
     document.body.setAttribute('data-theme', t);
     // A link to one view of a room must not first paint the shape of another.
-    if (/[?&]view=/.test(window.location.search)) document.documentElement.setAttribute('data-chamber-view', '');
+    if (/[?&](?:view|account-route)=/.test(window.location.search)) document.documentElement.setAttribute('data-chamber-view', '');
+    // My Tezos ships its whole drawer in its own page, so its first paint is that
+    // drawer, already open on the half this browser will use.
+    if (document.documentElement.getAttribute('data-chamber-boot') === 'my') {
+        var account = null;
+        try { account = localStorage.getItem('tezos-systems-my-baker-address'); } catch (e) {}
+        document.documentElement.setAttribute('data-my-tezos-first-paint', account ? 'account' : 'start');
+    }
     var fonts = THEME_FONTS[t] || [];
     if (fonts.length) {
         var fontLink = document.createElement('link');

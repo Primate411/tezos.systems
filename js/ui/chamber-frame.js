@@ -30,14 +30,20 @@ function box(token) {
 const words = value => typeof value === 'object'
     ? `<span data-text-pending="true" aria-hidden="true">${'0'.repeat(value.pending)}</span>` : escapeHtml(value);
 
+// A ticking age holds a fixed measure (js/ui/chamber-reading.js), so its place does too.
+const AGE = '<span class="chamber-reading-clock"> <time>0h ago</time></span>';
+
 function header(head, layout, title) {
     if (!head || !layout.head) return '';
     const tag = head.tag === 'h1' ? 'h1' : 'h2';
     const [brand = 'Tezos.Systems', ...trail] = head.strip || [];
     const strip = head.strip?.length
         ? `<div class="lb-system-strip"><span class="lb-system-brand">${escapeHtml(brand)}</span>${trail.map(item => `<span>${words(item)}</span>`).join('')}</div>` : '';
-    const chips = (layout.chips || []).map(([width, height]) =>
-        `<span class="chamber-frame-chip" data-text-pending="true" aria-hidden="true" style="width:${width}px;height:${height}px"></span>`).join('');
+    // A chip that knows its words takes their width in the reader's own font, so
+    // the title centred beside it is already where the finished chip leaves it.
+    const chips = (layout.chips || []).map(([width, height, text, className]) => text
+        ? `<span class="${escapeHtml(className)}" data-text-pending="true" aria-hidden="true"><span>${escapeHtml(text).replace('{age}', AGE)}</span></span>`
+        : `<span class="chamber-frame-chip" data-text-pending="true" aria-hidden="true" style="width:${width}px;height:${height}px"></span>`).join('');
     // Room styles reach a header through its ancestors; they add no box here.
     const wrappers = head.wrappers || [];
     const open = wrappers.map(([id, className]) => `<div${id ? ` id="${escapeHtml(id)}"` : ''} class="${escapeHtml(className)}" style="display:contents">`).join('');

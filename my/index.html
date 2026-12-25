@@ -51,10 +51,10 @@
     <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#45E0C8">
     <link rel="manifest" href="/site.webmanifest">
 
-    <link rel="stylesheet" href="/css/styles.min.css?v=738">
-    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=738">
-    <link rel="stylesheet" href="/css/loading.min.css?v=738">
-    <link rel="stylesheet" href="/css/site-map.min.css?v=738">
+    <link rel="stylesheet" href="/css/styles.min.css?v=739">
+    <link id="shell-extras-css" rel="stylesheet" href="/css/shell-extras.min.css?v=739">
+    <link rel="stylesheet" href="/css/loading.min.css?v=739">
+    <link rel="stylesheet" href="/css/site-map.min.css?v=739">
     <link id="hen-shared-css" rel="stylesheet" href="/css/hen-mode.min.css?v=100">
 
     <!-- Modulepreload critical JS for parallel fetch -->
@@ -119,7 +119,8 @@
     <script src="/js/core/goatcounter-init.js" defer></script>
     <script data-goatcounter="https://tezsys.goatcounter.com/count"
             src="//gc.zgo.at/count.js" async></script>
-<style>
+<link rel="preload" as="style" data-room-style="my-tezos-css" href="/css/my-tezos.min.css?v=739">
+    <style>
     #standalone-chamber-shell [hidden] { display: none !important; }
     #standalone-chamber-retry, [data-dashboard-transition] button {
         display: inline-flex; width: auto; height: auto; min-height: 44px;
@@ -133,7 +134,7 @@
     </style>
 </head>
 <body>
-    <script src="/js/core/theme-preload.js?v=738"></script>
+    <script src="/js/core/theme-preload.js?v=739"></script>
     <div id="standalone-chamber-shell">
         <a class="skip-link" href="#main-content">Skip to main content</a>
         <main id="main-content" class="chamber-loading" aria-live="polite">
@@ -154,7 +155,7 @@
             </div>
         </div>
     </footer>
-
+        <a class="drawer-close my-tezos-first-exit" data-chamber-first-paint href="/" aria-label="Return to Tezos Systems">✕</a>
 
     </div>
     <div id="my-tezos-drawer-scrim" class="drawer-scrim" aria-hidden="true"></div>
@@ -175,7 +176,7 @@
       <section id="my-tezos-wallet-scope-bar" class="my-tezos-wallet-scope-bar" aria-label="Wallet scope" hidden>
         <label class="my-tezos-scope-control" for="my-tezos-wallet-scope">
           <span>Wallet scope</span>
-          <select id="my-tezos-wallet-scope" class="my-tezos-scope-select" aria-label="Wallet scope across every My Tezos tab"></select>
+          <select id="my-tezos-wallet-scope" class="my-tezos-scope-select" aria-label="Wallet scope across every My Tezos tab"><option value="all">All included wallets</option></select>
         </label>
         <button id="my-tezos-manage-addresses" class="my-tezos-manage-addresses" type="button">Manage addresses <span aria-hidden="true">↗</span></button>
       </section>
@@ -272,15 +273,16 @@
 
         <!-- Connected state (shown when address is set) -->
         <div id="drawer-connected" class="drawer-connected" style="display:none">
+          <div class="portfolio-kicker" id="my-tezos-active-signal" aria-label="Active L1 wallet">&nbsp;</div>
           <section class="my-tezos-balance-hero" aria-label="Overview balances">
             <div class="portfolio-heading-row"><div><span class="portfolio-kicker">Tezos L1 · selected wallets</span><h3>At a glance</h3></div><span class="my-tezos-local-label">Public data</span></div>
             <div class="my-tezos-scope-totals" aria-label="Current wallet scope totals">
               <article data-my-tezos-scope-total="wallets"><span>Wallets</span><strong>—</strong></article>
-              <article data-my-tezos-scope-total="total"><span>Total XTZ</span><strong>—</strong></article>
-              <article data-my-tezos-scope-total="spendable"><span>Spendable</span><strong>—</strong></article>
-              <article data-my-tezos-scope-total="staked"><span>Staked</span><strong>—</strong></article>
+              <article data-my-tezos-scope-total="total"><span>Total XTZ</span><strong data-text-pending="true" aria-busy="true">Updating…</strong></article>
+              <article data-my-tezos-scope-total="spendable"><span>Spendable</span><strong data-text-pending="true" aria-busy="true">—</strong></article>
+              <article data-my-tezos-scope-total="staked"><span>Staked</span><strong data-text-pending="true" aria-busy="true">—</strong></article>
             </div>
-            <small id="my-tezos-scope-freshness" aria-live="polite">Downloading current public balances to this browser…</small>
+            <small id="my-tezos-scope-freshness" aria-live="polite">Reading current public balances…</small>
           </section>
           <div id="my-tezos-overview-scope-boundary" class="my-tezos-scope-boundary" role="note" hidden>
             <strong>Combined balances &amp; recent activity</strong>
@@ -334,8 +336,8 @@
               </div>
               <button id="my-tezos-overview-transactions-link" class="glass-button portfolio-refresh" type="button">View all transactions <span aria-hidden="true">→</span></button>
             </div>
-            <div id="my-tezos-overview-activity-list" class="portfolio-activity-list" aria-live="polite"></div>
-            <p id="my-tezos-overview-activity-empty" class="portfolio-history-empty">Loading recent applied receipts…</p>
+            <div id="my-tezos-overview-activity-list" class="portfolio-activity-list" aria-live="polite"><div class="text-loading-rows" role="status" aria-label="Reading account activity"><div aria-hidden="true"><span data-text-pending="true">Pending receipt</span><span data-text-pending="true">Pending detail</span></div><div aria-hidden="true"><span data-text-pending="true">Pending receipt</span><span data-text-pending="true">Pending detail</span></div><div aria-hidden="true"><span data-text-pending="true">Pending receipt</span><span data-text-pending="true">Pending detail</span></div></div></div>
+            <p id="my-tezos-overview-activity-empty" class="portfolio-history-empty" hidden>Loading recent applied receipts…</p>
             <p id="my-tezos-overview-activity-status" class="portfolio-activity-status" aria-live="polite">Transactions refresh while Overview is visible.</p>
           </section>
 
@@ -631,6 +633,6 @@
 <div data-standalone-control hidden><button id="my-tezos-btn" class="glass-button header-nav-btn header-primary-action" aria-label="My Tezos — personalize your dashboard" title="My Tezos">
                     <span class="my-tezos-icon">👤</span> <span class="nav-label">My Tezos</span>
                 </button></div>
-    <script type="module" src="/js/core/standalone-chamber.js?v=738" data-dashboard-src="/js/core/app.js?v=738"></script>
+    <script type="module" src="/js/core/standalone-chamber.js?v=739" data-dashboard-src="/js/core/app.js?v=739"></script>
 </body>
 </html>
