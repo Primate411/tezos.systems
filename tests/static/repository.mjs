@@ -387,6 +387,21 @@ export function createRepositoryStaticChecks({
     pass('MPL-2.0 text, package metadata, attribution, and repository docs agree');
   }
 
+  // A map that names moved files sends the next author off to build a duplicate.
+  async function checkReuseMap() {
+    const agentMap = await readText('AGENTS.md');
+    const claude = await readText('CLAUDE.md');
+    const section = agentMap.match(/^## Reuse First\n([\s\S]*?)(?=^## )/m)?.[1];
+    if (!section) return fail('AGENTS.md is missing its Reuse First section');
+    const paths = [...new Set([...section.matchAll(/`((?:js|css|scripts|tests)\/[\w./-]+\.\w+)`/g)].map(match => match[1]))];
+    const missing = [];
+    for (const file of paths) if (!(await pathExists(file))) missing.push(file);
+    if (paths.length < 25) fail(`Reuse First map lists only ${paths.length} files`);
+    if (missing.length) fail(`Reuse First map names missing files: ${missing.join(', ')}`);
+    if (!/^@AGENTS\.md$/m.test(claude) || !claude.includes('Reuse first')) fail('CLAUDE.md must state the reuse rule and load AGENTS.md');
+    if (!missing.length) pass(`Reuse First map checked: ${paths.length} shared files`);
+  }
+
   async function checkReadmeContracts() {
     const readme = await readText('README.md');
     const themeSource = await readText('js/ui/theme.js');
@@ -455,5 +470,5 @@ export function createRepositoryStaticChecks({
     pass(`README contracts checked against package/config/theme reality (${themes.length} themes)`);
   }
 
-  return { checkPublicAssets, checkJsonFiles, checkLocalReferences, checkPortableTooling, checkRepositoryLicense, checkReadmeContracts };
+  return { checkPublicAssets, checkJsonFiles, checkLocalReferences, checkPortableTooling, checkRepositoryLicense, checkReuseMap, checkReadmeContracts };
 }

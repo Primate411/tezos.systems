@@ -158,6 +158,11 @@ minification, Playwright, governance refresh scripts, and shared git hooks.
 
 ## Project Structure
 
+Before adding a component, helper, style or data fetch, look for an existing one
+and extend it. `AGENTS.md` maps the shared building blocks under "Reuse First",
+`CLAUDE.md` loads the same rules for Claude Code, and the static gate checks that
+every mapped file still exists.
+
 ```text
 tezos.systems/
 ├── index.html                         # Main SPA shell, CSP, schema, dashboard DOM

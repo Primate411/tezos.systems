@@ -96,6 +96,58 @@ the highest-risk gotchas.
 - `README.md` contains some stale guidance. Verify against code before relying
   on README claims.
 
+## Reuse First
+
+Before you build any feature, component, helper, style or data fetch, search the
+repo for one that already does the job, then use it or extend it. Write new code
+only when nothing fits, and say in the commit message what you looked at and why
+it did not fit. Search by behavior as well as by name (`grep -rn` across `js/`,
+`css/`, `scripts/` and `tests/`): the same job often has a different name.
+
+Near-identical code is not proof of waste. Some copies exist because one theme,
+page or source behaves differently. Before merging two, read `git log -L` or
+`git blame` and every caller, compare their output on missing, zero, negative and
+malformed input, and keep them apart when the difference is deliberate. Leave a
+one-line comment saying why.
+
+Shared building blocks, by job. Paths are checked by `checkReuseMap` in
+`tests/static/repository.mjs`; update this map when you move or add one.
+
+- **Read public APIs:** `js/core/api.js` (`fetchWithRetry` shares in-flight reads,
+  retries and deadlines), `js/core/tezos-rpc.mjs` (RPC failover),
+  `js/core/tzkt-throttle.js` (installed on `fetch`; paces every TzKT read),
+  `js/core/request-policy.mjs`, and `js/core/my-tezos-request-broker.mjs` for
+  account-sized work. Endpoints live in `js/core/config.js`.
+- **Read our own data files:** `js/core/data-assets.js` (one promise per file),
+  `js/core/generated-snapshot.js` (compressed snapshots),
+  `js/core/chamber-snapshot-cache.js` (last good copy per room), and
+  `js/core/pulse-history.mjs` (Supabase history).
+- **Names and addresses:** `js/core/tezos-domains.js` (`.tez` lookups both ways),
+  `js/core/wallet.js`, `js/core/my-tezos-entries.mjs` (saved accounts).
+- **Format and escape:** `js/core/utils.js`. Use `escapeHtml` on anything remote.
+- **Live updates:** `js/core/quiet-refresh.js` and `js/core/chamber-polling.js`.
+  See the Quiet Live Refresh Contract below.
+- **Cards and rooms:** `js/ui/chamber-header.js`, `js/ui/chamber-reading.js`
+  (clocks, verdicts, guides), `js/ui/chamber-frame.js` (measured placeholders),
+  `js/ui/text-loading.js` (pending text), `js/ui/chamber-accessibility.js`,
+  `js/ui/overlay-stack.js` (dialogs, focus, scroll lock),
+  `js/ui/chamber-styles.js` (load a room stylesheet), and
+  `js/ui/animations.js` (stat cards). Shared classes are in
+  `css/shell-extras.css`.
+- **Charts and motion:** `js/ui/chart-loader.js` (Chart.js on demand),
+  `js/effects/data-magic.js` (live-number motion), `js/ui/gauge.js`.
+- **Share cards:** `js/ui/share.js` is the light entry; it loads
+  `js/ui/share-renderer.js` only when someone shares. Never import the renderer
+  directly or start a second capture path.
+- **Theme tokens:** `css/styles.css` and `css/themes/*.css` own the variables;
+  scripts read those variables, or key a canvas palette by `getPaletteTheme()`
+  from `js/ui/theme.js`. Never hard-code a theme's color in a feature.
+- **Links and pages:** `js/core/site-map.js` and `js/core/chamber-features.mjs`.
+- **Tests:** `tests/smoke.mjs` with the helpers in `tests/lib/` (hermetic
+  fixtures, `smoke-animation-ready.mjs`, `smoke-click-ready.mjs`,
+  `text-contrast.mjs`, `browser-source-vm.mjs`), and `tests/static/` for
+  contracts. Scripts open a browser through `scripts/lib/playwright-browser.cjs`.
+
 ## Core Files
 
 - `index.html`: main SPA shell, CSP, SEO/schema, dashboard DOM, modals, drawers,

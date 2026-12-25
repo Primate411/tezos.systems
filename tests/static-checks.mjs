@@ -350,6 +350,7 @@ async function main() {
   }
 
   await checkPublicAssets();
+  await checkReuseMap();
   await checkHomeLayoutContracts();
   checkLiveHeadPureContracts();
   await checkJsonFiles();
@@ -458,7 +459,7 @@ const { checkMyTezosPortfolioContracts } = createMyTezosStaticChecks({
   vm
 });
 
-const { checkPublicAssets, checkJsonFiles, checkLocalReferences, checkPortableTooling, checkRepositoryLicense, checkReadmeContracts } = createRepositoryStaticChecks({
+const { checkPublicAssets, checkJsonFiles, checkLocalReferences, checkPortableTooling, checkRepositoryLicense, checkReuseMap, checkReadmeContracts } = createRepositoryStaticChecks({
   CHAMBER_ROUTES,
   collectCssRefs,
   collectHtmlRefs,
