@@ -310,6 +310,10 @@ Licensing boundaries:
   standalone routes initialize their own room before handing off to the dashboard.
 - Cached stats/protocols are loaded first, then background refresh updates live
   UI.
+- My Tezos and its baker tools start with the dashboard only for a visitor with
+  a saved address or a My Tezos link. For everyone else `startMyTezos()` in
+  `app.js` loads them on hover, focus, opening, or the first My Tezos event, so
+  every new entry into the room must go through `prepareMyTezos()`.
 - Main refresh path updates hero stats, optional full stats, comparisons, cycle
   pulse, daily briefing, rewards tracker, price intelligence, baker features,
   leaderboard, and My Tezos state.

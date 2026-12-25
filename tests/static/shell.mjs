@@ -43,7 +43,6 @@ export function createShellStaticChecks({
     const siteMapCssLinkMatch = index.match(/css\/site-map\.min\.css\?v=(\d+)/);
     const appPreloadMatch = index.match(/js\/core\/app\.js\?v=(\d+)/);
     const appScriptMatch = index.match(/<script[^>]+src=["']js\/core\/app\.js\?v=(\d+)["']/);
-    const myTezosPreloadMatch = index.match(/<link rel="modulepreload" href="js\/features\/my-tezos\.js\?v=(\d+)">/);
     const themePreloadScriptMatch = index.match(/js\/core\/theme-preload\.js\?v=(\d+)/);
     const cacheMatch = sw.match(/CACHE_NAME\s*=\s*['"]tezos-systems-v(\d+)['"]/);
     const shellExtrasCssMatch = index.match(/css\/shell-extras\.min\.css\?v=(\d+)/);
@@ -67,7 +66,8 @@ export function createShellStaticChecks({
     if (!siteMapCssLinkMatch) fail('index.html must serve css/site-map.min.css with a ?v= cache stamp');
     if (!appPreloadMatch) fail('index.html modulepreload for js/core/app.js must carry a ?v= cache stamp');
     if (!appScriptMatch) fail('index.html app module script must carry a ?v= cache stamp');
-    if (!myTezosPreloadMatch) fail('My Tezos preload must match its versioned Chamber import');
+    if (!themePreload.includes("'/js/features/my-tezos.js?v=' + THEME_CSS_VERSION")) fail('My Tezos preload must match its versioned Chamber import');
+    if (/modulepreload[^>]+my-tezos/.test(index)) fail('Home must not download My Tezos for a visitor without a saved address');
     if (!themePreloadScriptMatch) fail('index.html theme-preload.js script must carry a ?v= cache stamp');
     if (!cacheMatch) fail('sw.js CACHE_NAME must be tezos-systems-vNN');
     if (!shellExtrasCssMatch) fail('index.html must serve the render-blocking minified shell-extras bundle with a ?v= cache stamp');
@@ -85,7 +85,6 @@ export function createShellStaticChecks({
       siteMapCssLinkMatch?.[1],
       appPreloadMatch?.[1],
       appScriptMatch?.[1],
-      myTezosPreloadMatch?.[1],
       themePreloadScriptMatch?.[1],
       cacheMatch?.[1],
       shellExtrasCssMatch?.[1],

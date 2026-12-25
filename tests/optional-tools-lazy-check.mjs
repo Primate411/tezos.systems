@@ -20,7 +20,8 @@ assert(!/let _liveAPY/.test(renderer), 'lazy captures must use the same live APY
 for (const name of ['appendCardSeal', 'setLiveAPY', 'trackedTezosUrl', 'loadHtml2Canvas', 'showShareModal', 'captureBrandedChamberShare', 'captureNetworkMomentShare', 'captureProtocol', 'captureTimeline', 'initShare', 'initProtocolShare', 'ensureCardShareButton']) assert(share.includes(name), name);
 for (const name of ['captureProtocol', 'captureProtocolHistory', 'captureHistoricalData']) assert(share.includes('window.' + name + ' ='), `early global ${name}`);
 for (const id of ['calculator', 'comparison', 'state-of-tezos', 'native-explorer']) assert(app.includes(`'${id}'`));
-assert.match(app, /filter\(id => !OPTIONAL_APP_FEATURES.has\(id\)\)/);
+assert.match(app, /filter\(id => !OPTIONAL_APP_FEATURES\.has\(id\) && !deferred\.includes\(id\)\)/);
+assert.match(app, /const deferred = needsMyTezosAtStart\(\) \? \[\] : MY_TEZOS_FEATURES;/, 'My Tezos starts with Home only for a returning visitor');
 assert.match(app, /button\._prepareDeferredFeature = prepare/);
 assert.match(app, /await toggle\?\._prepareDeferredFeature\?\.\(\)/);
 assert.match(app, /await dashboardInitialization/);

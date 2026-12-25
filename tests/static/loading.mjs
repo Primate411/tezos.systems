@@ -465,7 +465,7 @@ export function createLoadingStaticChecks({
       assert.doesNotMatch(source, /drawer\.classList\.add\('open'\)/, `${feature} must use the shared styled drawer opener`);
       assert.match(source, /tezosSystemsOpenMyTezos/, `${feature} routes drawer activation through the shared opener`);
     }
-    assert.match(app, /await ensureMyTezosCss\(\)/, 'Drawer opening waits for its stylesheet');
+    assert.match(app, /await Promise\.all\(\[ensureMyTezosCss\(\), prepareMyTezos\(\)\]\)/, 'Drawer opening waits for its stylesheet and its feature');
     for (const file of ['my-tezos.js', 'my-tezos-portfolio.js', 'upgrade-effect.js']) {
       assert.match(await readText(`js/features/${file}`), /await ensureChartLibraries\(\)/, `${file} awaits the shared chart loader`);
     }

@@ -13,7 +13,7 @@
  */
 (function () {
     var DEFAULT = 'valley';
-    var THEME_CSS_VERSION = '742';
+    var THEME_CSS_VERSION = '743';
     var VALID = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
     var THEME_FONTS = {
         aurora: ['Chakra+Petch:wght@400;600;700'],
@@ -43,12 +43,18 @@
     document.body.setAttribute('data-theme', t);
     // A link to one view of a room must not first paint the shape of another.
     if (/[?&](?:view|account-route)=/.test(window.location.search)) document.documentElement.setAttribute('data-chamber-view', '');
+    var bootRoom = document.documentElement.getAttribute('data-chamber-boot');
+    var account = null;
+    try { account = localStorage.getItem('tezos-systems-my-baker-address'); } catch (e) {}
     // My Tezos ships its whole drawer in its own page, so its first paint is that
     // drawer, already open on the half this browser will use.
-    if (document.documentElement.getAttribute('data-chamber-boot') === 'my') {
-        var account = null;
-        try { account = localStorage.getItem('tezos-systems-my-baker-address'); } catch (e) {}
-        document.documentElement.setAttribute('data-my-tezos-first-paint', account ? 'account' : 'start');
+    if (bootRoom === 'my') document.documentElement.setAttribute('data-my-tezos-first-paint', account ? 'account' : 'start');
+    // On Home only a returning My Tezos visitor needs its module at startup.
+    if (!bootRoom && account) {
+        var preload = document.createElement('link');
+        preload.rel = 'modulepreload';
+        preload.href = '/js/features/my-tezos.js?v=' + THEME_CSS_VERSION;
+        document.head.appendChild(preload);
     }
     var fonts = THEME_FONTS[t] || [];
     if (fonts.length) {

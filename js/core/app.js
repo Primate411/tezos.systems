@@ -186,6 +186,54 @@ const OPTIONAL_APP_FEATURES = new Set([
     'moments'
 ]);
 const initializedOptionalFeatures = new Set();
+
+// My Tezos is a third of the dashboard's code and shows nothing until a visitor
+// saves an account or opens it. Anyone with saved My Tezos data gets it at
+// startup; everyone else gets it on intent, an account link or a saved account.
+const MY_TEZOS_FEATURES = ['my-tezos', 'my-baker'];
+let myTezosReady = false;
+let myTezosPreparation = null;
+
+function hasSavedMyTezosAccount() {
+    try {
+        return Boolean(localStorage.getItem('tezos-systems-my-baker-address')) || readSavedMyTezosEntries().length > 0;
+    } catch {
+        return false;
+    }
+}
+
+function needsMyTezosAtStart() {
+    return appFeaturePromises.has('my-tezos') || hasSavedMyTezosAccount();
+}
+
+function startMyTezos() {
+    initMyTezos();
+    initMyBaker();
+    myTezosReady = true;
+}
+
+/** Load and start My Tezos once. A failed load can be asked for again. */
+function prepareMyTezos() {
+    if (myTezosReady) return Promise.resolve();
+    myTezosPreparation ||= Promise.all(MY_TEZOS_FEATURES.map(ensureAppFeature))
+        .then(() => { if (!myTezosReady) startMyTezos(); })
+        .finally(() => { myTezosPreparation = null; });
+    return myTezosPreparation;
+}
+
+function wireDeferredMyTezos() {
+    const wake = (event) => {
+        if (myTezosReady) return;
+        prepareMyTezos()
+            .then(() => window.dispatchEvent(new CustomEvent(event.type, { detail: event.detail })))
+            .catch(error => console.warn('My Tezos unavailable:', error));
+    };
+    ['my-tezos-view-request', 'my-tezos-show-onboarding'].forEach(type => window.addEventListener(type, wake));
+    // Both start from saved accounts, so starting late reads the same state.
+    ['my-baker-updated', 'my-tezos-portfolio-changed'].forEach(type => window.addEventListener(type, () => {
+        if (!myTezosReady && hasSavedMyTezosAccount()) prepareMyTezos().catch(error => console.warn('My Tezos unavailable:', error));
+    }));
+}
 let latestToolStats = {};
 
 function importAppFeatureModule(id, path) {
@@ -523,14 +571,18 @@ async function init({ applyInitialRoute = true, initialChamber = '' } = {}) {
 
 
     // Initialize My Tezos personal homepage strip
-    safe('myTezos', initMyTezos);
+    const startsWithMyTezos = MY_TEZOS_FEATURES.every(id => appFeatureModules.has(id));
+    safe('myTezos', startsWithMyTezos ? initMyTezos : wireDeferredMyTezos);
     safe('myTezosButton', initMyTezosButton);
 
     // Initialize visit streak
     safe('streak', initStreak);
 
     // Initialize My Baker
-    safe('myBaker', initMyBaker);
+    if (startsWithMyTezos) {
+        safe('myBaker', initMyBaker);
+        myTezosReady = true;
+    }
 
     // Only load legacy Baker Report Card observer when legacy #my-baker-section is used without the drawer.
     safe('bakerReportCard', () => {
@@ -848,9 +900,9 @@ async function refreshInBackground({ includeHeavy = true, forceNetworkHealth = t
 
         
         if (includeHeavy) {
-            refreshMyBaker({ quiet: true });
+            refreshMyBaker?.({ quiet: true });
             callLoadedChamberFeature('leaderboard', 'refreshLeaderboard', { quiet: true });
-            refreshMyTezos();
+            refreshMyTezos?.();
             if (forceNetworkHealth) refreshNetworkHealth({ force: true });
             state.lastHeavyRefreshAt = Date.now();
         }
@@ -897,9 +949,9 @@ async function refresh() {
 
         if (isPriceIntelligenceSelected()) await loadSelectedPriceIntelligence();
         // resetCountdown();
-        refreshMyBaker();
+        refreshMyBaker?.();
         callLoadedChamberFeature('leaderboard', 'refreshLeaderboard');
-        refreshMyTezos();
+        refreshMyTezos?.();
         refreshNetworkHealth({ force: true });
 
         reportDataQuality(newStats);
@@ -1490,9 +1542,9 @@ function initMyTezosButton() {
     });
     updateWalletDrawerState();
 
-    const prewarmDrawerStyles = () => ensureMyTezosCss().catch(() => {});
-    btn.addEventListener('pointerenter', prewarmDrawerStyles);
-    btn.addEventListener('focus', prewarmDrawerStyles);
+    const prewarmDrawer = () => Promise.all([ensureMyTezosCss(), prepareMyTezos()]).catch(() => {});
+    btn.addEventListener('pointerenter', prewarmDrawer);
+    btn.addEventListener('focus', prewarmDrawer);
 
     async function setDrawerOpen(open, { restoreFocus = true, connected = null } = {}) {
         if (!drawer || !scrim) return;
@@ -1503,17 +1555,17 @@ function initMyTezosButton() {
         if (!open && !requestChamberClose(drawer)) return;
         if (open) {
             const route = location.href;
-            if (!document.getElementById('my-tezos-css')?.sheet) {
+            if (!myTezosReady || !document.getElementById('my-tezos-css')?.sheet) {
                 drawerOpenPending = true;
                 btn.setAttribute('aria-busy', 'true');
                 try {
-                    await ensureMyTezosCss();
+                    await Promise.all([ensureMyTezosCss(), prepareMyTezos()]);
                 } catch (error) {
                     if (intent === drawerOpenIntent && location.href === route) {
                         btn.title = 'My Tezos unavailable — activate again to retry';
                         const label = btn.querySelector('.nav-label');
                         if (label) label.textContent = 'Retry My Tezos';
-                        console.warn('My Tezos styles unavailable:', error);
+                        console.warn('My Tezos unavailable:', error);
                     }
                     return;
                 } finally {
@@ -6733,8 +6785,7 @@ export async function openStandaloneMyTezos({ isCurrent = () => true } = {}) {
     ]);
     if (!isCurrent()) return;
     initMyTezosButton();
-    initMyTezos();
-    initMyBaker();
+    startMyTezos();
     const accountRoute = parseMyTezosPathRoute(location.pathname);
     if (accountRoute) {
         await openMyTezosTarget(accountRoute.target, accountRoute.view);
@@ -6886,7 +6937,9 @@ export function seedChamberFeature(entryId, module) {
 }
 
 export function prepareDashboardDependencies() {
-    return Promise.all(Object.keys(APP_FEATURE_LOADERS).filter(id => !OPTIONAL_APP_FEATURES.has(id)).map(ensureAppFeature));
+    const deferred = needsMyTezosAtStart() ? [] : MY_TEZOS_FEATURES;
+    return Promise.all(Object.keys(APP_FEATURE_LOADERS)
+        .filter(id => !OPTIONAL_APP_FEATURES.has(id) && !deferred.includes(id)).map(ensureAppFeature));
 }
 
 // The standalone pilot installs the body before starting this same module.
@@ -7428,6 +7481,15 @@ async function openMyTezosTarget(rawTarget, view = 'overview') {
         ? parseMyTezosPathRoute(location.pathname)?.target === accountRoute.target && location.hash === requestedHash
         : location.href === requestedRoute);
     const label = String(rawTarget || '').trim();
+    try {
+        await prepareMyTezos();
+    } catch (error) {
+        // Opening the drawer reports the failure and offers the retry.
+        console.warn('My Tezos unavailable:', error);
+        if (isCurrent()) setMyTezosDrawerOpenState?.(true);
+        return;
+    }
+    if (!isCurrent()) return;
     if (!label) {
         setMyTezosDrawerOpen(localStorage.getItem('tezos-systems-my-baker-address'));
         return;

@@ -61,6 +61,9 @@ export function createMyTezosAccountSmokeSuites({
         await page.locator('#my-tezos-drawer').waitFor({ state: 'attached', timeout: 15000 });
         await page.waitForFunction(() => document.querySelector('#my-tezos-btn')?.dataset.drawerWired === '1');
         assert(await page.locator('#my-tezos-css').count() === 0, 'Drawer CSS stays absent until intent');
+        await page.waitForFunction(() => document.documentElement.dataset.dashboardReady === 'true');
+        const early = await page.evaluate(() => performance.getEntriesByType('resource').filter(({ name }) => /\/js\/features\/my-(?:tezos|baker)[^/]*\.m?js/.test(name)).map(({ name }) => name));
+        assert(early.length === 0, `Home downloaded My Tezos without a saved address: ${early}`);
         await page.locator('#my-tezos-btn').hover();
         await Promise.race([
           cssRequested,

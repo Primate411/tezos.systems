@@ -36,6 +36,14 @@ const WALLET_CLEAR_TIMEOUT_MS = 1000;
 const WALLET_SDK_TIMEOUT_MS = 15000;
 const WALLET_ACCOUNT_TIMEOUT_MS = 5000;
 
+/**
+ * Validate a Tezos address
+ */
+export function isValidAddress(addr) {
+    if (!addr || addr.length !== 36) return false;
+    return /^(tz[1-4]|KT1)[a-zA-Z0-9]{33}$/.test(addr);
+}
+
 export function isTezosAccountAddress(address) {
     return /^(tz[1-4])[a-zA-Z0-9]{33}$/.test(String(address || '').trim());
 }

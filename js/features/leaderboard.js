@@ -14,6 +14,7 @@ import { versionedAsset } from '../core/asset-version.js';
 import { escapeHtml, formatFreshnessStamp, formatMutez } from '../core/utils.js';
 import { buildBakerCapacitySnapshot } from '../core/baker-capacity.mjs';
 import {
+    isValidAddress,
     connectOctezWallet,
     formatWalletPromptTarget,
     getWalletAccount,
@@ -22,7 +23,6 @@ import {
     requestConnectedWalletStake,
     shortAddress
 } from '../core/wallet.js';
-import { isValidAddress } from './my-baker.js';
 import { pulseFresh } from '../effects/data-magic.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';

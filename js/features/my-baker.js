@@ -10,6 +10,7 @@ import { fetchBakerLiquidityBakingVote } from '../core/liquidity-baking-vote.js'
 import { classifyOctezVersion, fetchOctezVersions, normalizeBakerSoftware } from '../core/octez-versions.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import {
+    isValidAddress,
     MAX_SAVED_MY_TEZOS_ADDRESSES,
     MY_TEZOS_ADDRESS_KEY,
     readSavedMyTezosEntries,
@@ -25,14 +26,6 @@ const INTERACTIVE_TZKT_INIT = { cache: 'no-store', memoryCache: false, __tezosSy
 let _bakerRenderSeq = 0;
 let _delegationLimit = DEFAULT_DELEGATION_LIMIT;
 let _delegationLimitPromise = null;
-
-/**
- * Validate a Tezos address
- */
-export function isValidAddress(addr) {
-    if (!addr || addr.length !== 36) return false;
-    return /^(tz[1-4]|KT1)[a-zA-Z0-9]{33}$/.test(addr);
-}
 
 /**
  * Format mutez to XTZ with commas
