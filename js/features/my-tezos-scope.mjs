@@ -12,7 +12,8 @@ import {
     MY_TEZOS_ADDRESS_KEY,
     readSavedMyTezosEntries,
     rememberMyTezosAddress,
-    shortAddress
+    shortAddress,
+    includedMyTezosEntries
 } from '../core/wallet.js';
 
 export const MY_TEZOS_SCOPE_ALL = 'all';
@@ -22,12 +23,8 @@ let initialized = false;
 let latestPortfolioDetail = null;
 let portfolioReadState = 'loading';
 
-function includedEntries(entries = readSavedMyTezosEntries()) {
-    return entries.filter((entry) => entry.included !== false);
-}
-
 export function readMyTezosScope(entries = readSavedMyTezosEntries()) {
-    const included = includedEntries(entries);
+    const included = includedMyTezosEntries(entries);
     let stored = MY_TEZOS_SCOPE_ALL;
     try {
         stored = sessionStorage.getItem(SCOPE_SESSION_KEY) || MY_TEZOS_SCOPE_ALL;
@@ -38,7 +35,7 @@ export function readMyTezosScope(entries = readSavedMyTezosEntries()) {
 }
 
 export function readScopedMyTezosEntries(entries = readSavedMyTezosEntries()) {
-    const included = includedEntries(entries);
+    const included = includedMyTezosEntries(entries);
     const scope = readMyTezosScope(entries);
     return scope === MY_TEZOS_SCOPE_ALL
         ? included
@@ -46,7 +43,7 @@ export function readScopedMyTezosEntries(entries = readSavedMyTezosEntries()) {
 }
 
 export function myTezosScopeLabel(scope = readMyTezosScope(), entries = readSavedMyTezosEntries()) {
-    const included = includedEntries(entries);
+    const included = includedMyTezosEntries(entries);
     if (scope === MY_TEZOS_SCOPE_ALL) return `All included wallets (${included.length})`;
     const entry = included.find((candidate) => candidate.address === scope);
     return entry?.label || (entry ? shortAddress(entry.address) : 'All included wallets');
@@ -116,7 +113,7 @@ function renderScopeFreshness(detail = latestPortfolioDetail) {
 
 function renderAccountOnlyBoundaries(scope, entries) {
     const allWallets = scope === MY_TEZOS_SCOPE_ALL;
-    const combinedWallets = allWallets && includedEntries(entries).length > 1;
+    const combinedWallets = allWallets && includedMyTezosEntries(entries).length > 1;
     const activeAddress = localStorage.getItem(MY_TEZOS_ADDRESS_KEY) || '';
     const activeEntry = entries.find((entry) => entry.address === activeAddress);
     const activeLabel = activeEntry?.label || (activeAddress ? shortAddress(activeAddress) : 'the active wallet');
@@ -127,7 +124,7 @@ function renderAccountOnlyBoundaries(scope, entries) {
         overviewCopy.textContent = `Rewards and identity follow ${activeLabel}. Choose one wallet above to focus every panel.`;
     }
     const signalBoundary = document.getElementById('my-tezos-baker-signal-scope');
-    if (signalBoundary) signalBoundary.hidden = !allWallets || includedEntries(entries).length < 2;
+    if (signalBoundary) signalBoundary.hidden = !allWallets || includedMyTezosEntries(entries).length < 2;
     const signalCopy = document.getElementById('my-tezos-baker-signal-scope-copy');
     if (signalCopy) signalCopy.textContent = `Showing the baker for ${activeLabel}. Choose a wallet above to inspect its baker.`;
     const storyBoundary = document.getElementById('my-tezos-story-scope-boundary');
@@ -136,7 +133,7 @@ function renderAccountOnlyBoundaries(scope, entries) {
     if (storyContent) storyContent.hidden = combinedWallets;
     const storyAction = document.getElementById('my-tezos-story-active-wallet');
     if (storyAction) {
-        storyAction.hidden = !includedEntries(entries).some((entry) => entry.address === activeAddress);
+        storyAction.hidden = !includedMyTezosEntries(entries).some((entry) => entry.address === activeAddress);
         storyAction.textContent = `Read ${activeLabel}’s story`;
     }
 }
@@ -146,7 +143,7 @@ export function renderMyTezosScope() {
     const select = document.getElementById('my-tezos-wallet-scope');
     if (!bar || !select) return;
     const entries = readSavedMyTezosEntries();
-    const included = includedEntries(entries);
+    const included = includedMyTezosEntries(entries);
     const scope = readMyTezosScope(entries);
     if (scope === MY_TEZOS_SCOPE_ALL) {
         try { sessionStorage.setItem(SCOPE_SESSION_KEY, MY_TEZOS_SCOPE_ALL); } catch {}
@@ -178,7 +175,7 @@ export function renderMyTezosScope() {
 
 export function setMyTezosScope(nextScope, { source = 'scope' } = {}) {
     const entries = readSavedMyTezosEntries();
-    const included = includedEntries(entries);
+    const included = includedMyTezosEntries(entries);
     const scope = nextScope === MY_TEZOS_SCOPE_ALL || included.some((entry) => entry.address === nextScope)
         ? nextScope
         : MY_TEZOS_SCOPE_ALL;

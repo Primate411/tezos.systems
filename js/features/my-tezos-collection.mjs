@@ -18,7 +18,7 @@ import {
 } from '../core/objkt-client.mjs';
 import { quietlyMutate, quietlySyncHtml } from '../core/quiet-refresh.js';
 import { escapeHtml, formatFreshnessStamp } from '../core/utils.js';
-import { readSavedMyTezosEntries, shortAddress } from '../core/wallet.js';
+import { includedMyTezosEntries, readSavedMyTezosEntries, shortAddress } from '../core/wallet.js';
 import { collectionSummary } from './my-tezos-collection-model.mjs';
 import { readScopedMyTezosEntries } from './my-tezos-scope.mjs';
 
@@ -38,10 +38,6 @@ let renderedAssetSignature = '';
 let collectionReadState = 'loading';
 const confirmedCollectionScopes = new Set();
 const collectionScopeKey = () => selectedEntries().map(entry => entry.address).sort().join('|');
-
-function includedEntries() {
-    return readSavedMyTezosEntries().filter((entry) => entry.included !== false);
-}
 
 function selectedEntries() {
     return readScopedMyTezosEntries();
@@ -192,7 +188,7 @@ function renderCollection() {
         renderedAssetSignature = '';
         empty.textContent = collectionReadState === 'error' && selectedEntries().length
             ? 'Collection unavailable. Objkt could not be read; holdings are unknown. We’ll retry while this tab is open.'
-            : includedEntries().length
+            : includedMyTezosEntries().length
             ? collectionMode === 'created'
                 ? 'No created assets are available in the loaded Objkt coverage.'
                 : 'No collected assets are available in the loaded Objkt coverage.'

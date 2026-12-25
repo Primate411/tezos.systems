@@ -265,6 +265,10 @@ export async function smokeShareLibrary(browser, baseUrl, {
     }, null, { timeout: 30000, polling: 250 });
     const ids = await page.evaluate(() => [...document.querySelectorAll('.chamber-entry-card[id]')]
       .filter((card) => card.querySelector(':scope > .card-share-btn')).map((card) => card.id));
+    // The image keeps the Tezos X transactions only when they fit, so two are left
+    // for it: their names have a color of their own that must stay readable.
+    await page.locator('#tezlink-entry-tape .tezlink-tape-method:not(:has(span))').first().waitFor({ state: 'attached', timeout: 20000 });
+    await page.evaluate(() => document.querySelectorAll('#tezlink-entry-tape .tezlink-tape-row').forEach((row, index) => { if (index > 1) row.remove(); }));
     // One card is shared while its facts are still on their way.
     await page.evaluate(() => {
       const wait = (selector, filler) => {

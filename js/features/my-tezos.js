@@ -3484,6 +3484,23 @@ export function initMyTezos() {
     window.addEventListener('my-tezos-network-context-rendered', renderWhileAwayNetworkCard);
     window.addEventListener('my-tezos-linked-l2-changed', () => renderMyTezosJourneys());
     window.addEventListener('my-tezos-journeys-request', () => renderMyTezosJourneys());
+    const tax = document.getElementById('my-tezos-tax');
+    const taxBody = tax?.querySelector('.my-tezos-tax-body');
+    let taxAttempt = 0; // A browser remembers a failed module, so a retry needs a new address.
+    tax?.addEventListener('toggle', () => {
+        if (!tax.open) return;
+        import(taxAttempt ? `./tax-rewards.js?retry=${taxAttempt}` : './tax-rewards.js').then((module) => module.openTaxRewards(taxBody)).catch((error) => {
+            taxAttempt += 1;
+            console.warn('Rewards for taxes unavailable:', error);
+            taxBody.textContent = 'This tool did not load. Close it and open it again to retry.';
+        });
+    });
+    window.addEventListener('my-tezos-tax-request', () => {
+        setMyTezosView('transactions', { routeMode: 'push' });
+        tax.open = true;
+        tax.querySelector('summary').focus({ preventScroll: true });
+        tax.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
     document.getElementById('my-tezos-story-transactions')?.addEventListener('click', () => {
         prepareMyTezosChangesView();
         setMyTezosView('transactions', { routeMode: 'push' });

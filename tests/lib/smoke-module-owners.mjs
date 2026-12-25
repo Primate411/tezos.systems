@@ -9,6 +9,7 @@ export const SMOKE_MODULE_RULES = [
   { suites: /^(?:my-tezos-baker-activity|my-tezos-live-signal|my-tezos-baker-capacity|my-tezos-staker-rewards|my-tezos-delegator-rewards|my-tezos-historical-rewards|my-tezos-block-monitor)$/, files: ['tests/smoke/my-tezos-baking.mjs'] },
   { suites: /^(?:my-tezos-drawer-live-refresh|my-tezos-balance-history|my-tezos-memory|my-tezos-collection|my-tezos-tezosx|my-tezos-view-live-refresh)$/, files: ['tests/smoke/my-tezos-views.mjs'] },
   { suites: /^(?:my-tezos-ledger-flow-handoff|my-tezos-circular-return|my-tezos-subdomain-input|my-tezos-proposal-attribution|my-tezos-pretty-route|my-tezos-deep-link-hash|my-tezos-deep-link-path)$/, files: ['tests/smoke/my-tezos-navigation.mjs'] },
+  { suites: /^(?:my-tezos-tax)$/, files: ['tests/smoke/my-tezos-tax.mjs', 'js/features/tax-rewards.js', 'js/features/tax-rewards-model.mjs'] },
   { suites: /^(?:network-health)$/, files: ['tests/smoke/network-health.mjs'] },
   { suites: /^(?:maxis-domain-passport|maxis|tezoscrp)$/, files: ['tests/smoke/maxis.mjs'] },
   { suites: /^(?:chamber-categories|lazy-chamber-loading|launcher-projections|standalone-chamber-boot)$/, files: ['tests/smoke/chamber-loading.mjs'] },

@@ -44,6 +44,11 @@ export function isValidAddress(addr) {
     return /^(tz[1-4]|KT1)[a-zA-Z0-9]{33}$/.test(addr);
 }
 
+/** Saved wallets that count towards My Tezos totals. */
+export function includedMyTezosEntries(entries = readSavedMyTezosEntries()) {
+    return entries.filter((entry) => entry.included !== false);
+}
+
 export function isTezosAccountAddress(address) {
     return /^(tz[1-4])[a-zA-Z0-9]{33}$/.test(String(address || '').trim());
 }

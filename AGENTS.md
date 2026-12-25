@@ -124,7 +124,8 @@ Shared building blocks, by job. Paths are checked by `checkReuseMap` in
   `js/core/pulse-history.mjs` (Supabase history).
 - **Names and addresses:** `js/core/tezos-domains.js` (`.tez` lookups both ways),
   `js/core/wallet.js`, `js/core/my-tezos-entries.mjs` (saved accounts).
-- **Format and escape:** `js/core/utils.js`. Use `escapeHtml` on anything remote.
+- **Format and escape:** `js/core/utils.js`. Use `escapeHtml` on anything remote,
+  and `csvText` with `downloadFile` for every export.
 - **Live updates:** `js/core/quiet-refresh.js` and `js/core/chamber-polling.js`.
   See the Quiet Live Refresh Contract below.
 - **Cards and rooms:** `js/ui/chamber-header.js`, `js/ui/chamber-reading.js`
@@ -573,6 +574,10 @@ Stamping gotchas:
   never by the protocol's estimate, keeps missing cycles as gaps, and rounds down. `leaderboard.js` also owns the
   `/leaderboard/` Baker Directory Chamber: Discover uses disclosed strict
   filters and lexicographic factual ordering, never a blended quality score.
+- Rewards for taxes: `js/features/tax-rewards.js` with its pure arithmetic in
+  `tax-rewards-model.mjs`, opened from My Tezos Transactions. Suggest payout
+  senders but never tick one, keep the reasons visible instead of a score, leave
+  a missing price blank, and never export a partial or failed read.
 - Market tools: `price.js`, `price-intelligence.js`, `calculator.js`,
   `comparison.js`
 - Critical Minerals Chamber: `js/features/minerals-chamber.js`; `/minerals/`

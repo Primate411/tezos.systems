@@ -561,3 +561,26 @@ export function dispatchHotSignal(detail) {
     if (typeof window === 'undefined' || typeof window.CustomEvent !== 'function') return;
     window.dispatchEvent(new CustomEvent('hot-signal', { detail }));
 }
+
+/** One quoted CSV cell. Text a spreadsheet would run as a formula stays text. */
+export function csvCell(value) {
+    const text = value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
+    const safe = /^[=+@\t\r]|^-(?![\d.])/.test(text) ? `'${text}` : text;
+    return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function csvText(rows) {
+    return `${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
+}
+
+/** Save text the page already holds as a file on this device. */
+export function downloadFile(name, text, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}

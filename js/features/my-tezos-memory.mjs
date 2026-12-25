@@ -14,7 +14,7 @@ import {
 import { myTezosAccountKey } from '../core/my-tezos-models.mjs';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { escapeHtml, formatFreshnessStamp } from '../core/utils.js';
-import { readSavedMyTezosEntries } from '../core/wallet.js';
+import { includedMyTezosEntries, readSavedMyTezosEntries } from '../core/wallet.js';
 import {
     activityDisplay,
     aggregateMyTezosActivities
@@ -48,13 +48,9 @@ let currentHistory = null;
 let activityFilter = 'transfers';
 let activityReadState = 'loading';
 const confirmedActivityScopes = new Set();
-const activityScopeKey = () => includedEntries().map(entry => entry.address).sort().join('|');
+const activityScopeKey = () => includedMyTezosEntries().map(entry => entry.address).sort().join('|');
 let unseenOnly = false;
 let loadEarlierQueued = false;
-
-function includedEntries() {
-    return readSavedMyTezosEntries().filter((entry) => entry.included !== false);
-}
 
 function memorySurfaceVisible() {
     return document.visibilityState === 'visible'
@@ -197,7 +193,7 @@ function renderActivityList(target, empty, activities, emptyMessage) {
     if (!target || !empty) return;
     empty.hidden = activities.length > 0;
     if (!activities.length) {
-        const pending = activityReadState === 'loading' && !confirmedActivityScopes.has(activityScopeKey()) && includedEntries().length > 0;
+        const pending = activityReadState === 'loading' && !confirmedActivityScopes.has(activityScopeKey()) && includedMyTezosEntries().length > 0;
         quietlySyncHtml(target, pending ? loadingRows('Reading account activity') : '');
         empty.hidden = pending;
         empty.textContent = activityReadState === 'error' ? 'Account activity unavailable. Retry to read receipts.' : emptyMessage;
@@ -367,7 +363,7 @@ async function syncMemory({ loadEarlier = false, force = false, activityOnly = f
     const upgrading = requestedMode === 'full' && syncMode === 'activity';
     if (syncInFlight && !force && !upgrading) return syncInFlight;
     if (syncInFlight && (force || upgrading)) syncController?.abort();
-    const entries = includedEntries();
+    const entries = includedMyTezosEntries();
     const generation = ++activeGeneration;
     if (!entries.length) {
         const cached = await readCachedMemory([]);
@@ -472,7 +468,7 @@ function scheduleSync({ force = false, activityOnly = false } = {}) {
 }
 
 export async function activateMyTezosMemory({ force = false, activityOnly = false } = {}) {
-    const entries = includedEntries();
+    const entries = includedMyTezosEntries();
     activityReadState = 'loading';
     try {
         await initMyTezosDb();

@@ -51,7 +51,7 @@ function fmtXtz(mutez) {
   return fmt(mutez / 1_000_000, 4);
 }
 
-async function fetchJson(url) {
+export async function fetchJson(url) {
   initMyTezosRequestBrokerVisibility();
   return myTezosRequestBroker.request(url, {
     provider: 'tzkt',
@@ -66,7 +66,7 @@ function sumFields(row, fields) {
   return fields.reduce((total, field) => total + (Number(row?.[field]) || 0), 0);
 }
 
-function sumBakerEarned(row) {
+export function sumBakerEarned(row) {
   return sumFields(row, [
     'blockRewardsDelegated',
     'blockRewardsStakedOwn',
@@ -683,6 +683,7 @@ function buildContainer(report, stats, xtzPrice) {
           ${firstCycle ? `&nbsp;·&nbsp; ${trackedRewards.length} cycles tracked` : ''}
         </div>
         <div class="rt-card-actions">
+          <button class="rt-icon-btn" id="rt-tax-btn" title="Rewards for taxes (CSV)" aria-label="Rewards for taxes, as a CSV">🧾</button>
           <button class="rt-icon-btn" id="rt-share-btn" title="Export as PNG">📸</button>
         </div>
       </div>
@@ -840,6 +841,9 @@ export async function initRewardsTracker(stats, xtzPrice, options = {}) {
   const lifetimeCard = document.getElementById('rt-lifetime-card');
   const shareButton = document.getElementById('rt-share-btn');
   if (shareButton) shareButton.onclick = () => shareLifetimeCard(lifetimeCard).catch((error) => console.error('Rewards export failed:', error));
+
+  const taxButton = document.getElementById('rt-tax-btn');
+  if (taxButton) taxButton.onclick = () => window.dispatchEvent(new Event('my-tezos-tax-request'));
 
   startCountdown(stats);
 

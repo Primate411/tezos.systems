@@ -33,6 +33,7 @@ export const STATIC_CHECKS = Object.freeze([
   { "script": "tests/coingecko-ticker-page-check.mjs", "args": [] },
   { "script": "tests/market-history-check.mjs", "args": [] },
   { "script": "tests/price-cycle-check.mjs", "args": [] },
+  { "script": "tests/tax-rewards-check.mjs", "args": [] },
   { "script": "tests/price-replay-model-check.mjs", "args": [] },
   { "script": "tests/milestone-cycle-receipt-check.mjs", "args": [] },
   { "script": "tests/optional-tools-lazy-check.mjs", "args": [] },

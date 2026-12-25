@@ -15,7 +15,7 @@ import {
 import { LINKED_ETHERLINK_ACCOUNTS_KEY } from '../core/etherlink-client.mjs';
 import { ensureChartLibraries } from '../ui/chart-loader.js';
 import { normalizeLinkedL2Accounts } from '../core/my-tezos-models.mjs';
-import { escapeHtml, formatFreshnessStamp } from '../core/utils.js';
+import { downloadFile, escapeHtml, formatFreshnessStamp } from '../core/utils.js';
 import { quietlyMutate, quietlySyncHtml } from '../core/quiet-refresh.js';
 import {
     MAX_SAVED_MY_TEZOS_ADDRESSES,
@@ -841,15 +841,8 @@ async function exportPortfolio() {
             memoryLastSeen: Number(localStorage.getItem('tezos-systems-my-tezos-memory-last-seen-v1')) || null
         }
     };
-    const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `tezos-systems-portfolio-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
+    downloadFile(`tezos-systems-portfolio-${new Date().toISOString().slice(0, 10)}.json`,
+        `${JSON.stringify(payload, null, 2)}\n`, 'application/json');
     setManagementStatus(`Exported ${entries.length} L1 address${entries.length === 1 ? '' : 'es'}, ${linkedL2Accounts.length} device-local L2 link${linkedL2Accounts.length === 1 ? '' : 's'}, and ${observedSnapshots.length} observed snapshot${observedSnapshots.length === 1 ? '' : 's'}.`, 'success');
 }
 

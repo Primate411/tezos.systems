@@ -3617,6 +3617,7 @@ body::before {
     color: #50e888;
     font-weight: 800;
 }
+[data-theme="clean"] .tezlink-tape-method { color: var(--chamber-good-color); }
 
 .tezlink-tape-age,
 .tezlink-tape-empty {
@@ -23751,6 +23752,76 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 .my-tezos-feature-shell .my-tezos-pill[hidden],
 .portfolio-activity-panel .my-tezos-pill[hidden] { display: none; }
 .transactions-mode-pills { justify-content: flex-start; }
+.my-tezos-tax {
+    border: 1px solid var(--surface-control-border, rgba(255,255,255,0.12));
+    border-radius: 12px;
+    background: rgba(69,224,200,0.05);
+}
+.my-tezos-tax > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.7rem;
+    padding: 0.75rem 0.9rem;
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+.my-tezos-tax > summary::before { content: '+'; color: var(--accent-cyan, #45e0c8); font-weight: 800; }
+.my-tezos-tax[open] > summary::before { content: '−'; }
+.my-tezos-tax > summary span { color: var(--text-secondary); }
+.my-tezos-tax summary:focus-visible { outline: 2px solid var(--accent-cyan, #45e0c8); outline-offset: 2px; border-radius: 12px; }
+.my-tezos-tax-body { padding: 0 0.9rem; font-size: 0.8rem; line-height: 1.45; }
+.my-tezos-tax[open] .my-tezos-tax-body { padding-bottom: 0.9rem; }
+.my-tezos-tax-body p { margin: 0; }
+.my-tezos-tax-form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.7rem; }
+.my-tezos-tax-form label { display: grid; flex: 1 1 9.5rem; gap: 0.25rem; min-width: 0; }
+.my-tezos-tax-form label[hidden] { display: none; }
+.my-tezos-tax-form label > span { color: var(--text-secondary); font-size: 0.72rem; font-weight: 700; }
+.my-tezos-tax-form :is(select, input) {
+    width: 100%;
+    min-height: 44px;
+    padding-left: 0.7rem;
+    border: 1px solid var(--surface-control-border, rgba(255,255,255,0.16));
+    border-radius: 8px;
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+    font: inherit;
+}
+.my-tezos-tax-status:not(:empty) { padding-top: 0.7rem; color: var(--text-secondary); }
+.my-tezos-tax-status[data-tone="error"] { color: var(--chamber-risk-color); }
+.my-tezos-tax-result:not(:empty) { display: grid; gap: 0.9rem; padding-top: 0.9rem; }
+.my-tezos-tax-part { min-width: 0; margin: 0; padding: 0.8rem 0 0; border: 0; border-top: 1px solid var(--surface-control-border, rgba(255,255,255,0.12)); }
+.my-tezos-tax-part :is(h4, legend) { float: left; width: 100%; margin: 0 0 0.25rem; padding: 0; color: var(--text-primary); font-size: 0.85rem; font-weight: 800; }
+.my-tezos-tax-part > p { clear: both; color: var(--text-secondary); }
+.my-tezos-tax-part details { padding-top: 0.6rem; }
+.my-tezos-tax-part summary { cursor: pointer; color: var(--accent-cyan, #45e0c8); }
+.my-tezos-tax-senders { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.my-tezos-tax-senders:not(:empty) { padding-top: 0.6rem; }
+.my-tezos-tax-senders li {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--surface-control-border, rgba(255,255,255,0.1));
+    border-radius: 9px;
+}
+.my-tezos-tax-senders li:has(input:checked) { border-color: var(--accent-cyan, #45e0c8); background: rgba(69,224,200,0.08); }
+.my-tezos-tax-senders label { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 0.6rem; min-width: 0; cursor: pointer; }
+.my-tezos-tax-senders input { width: 18px; height: 18px; margin: 0.1rem 0 0; accent-color: var(--accent-cyan, #45e0c8); }
+.my-tezos-tax-sender-name { overflow-wrap: anywhere; color: var(--text-primary); font-weight: 700; }
+.my-tezos-tax-sender-facts { grid-column: 2; color: var(--text-secondary); font-size: 0.74rem; }
+.my-tezos-tax-likely { margin-left: 0.3rem; color: var(--chamber-good-color); font-size: 0.7rem; font-weight: 800; }
+.my-tezos-tax-senders a { flex: 0 0 auto; color: var(--text-secondary); font-size: 0.72rem; }
+.my-tezos-tax-export { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.7rem; }
+.my-tezos-tax-export p { flex: 1 1 16rem; color: var(--text-primary); font-weight: 700; }
+.my-tezos-tax-export button:disabled { cursor: not-allowed; }
+.my-tezos-tax-note { color: var(--text-secondary); font-size: 0.74rem; }
+@media (max-width: 600px) {
+    .my-tezos-tax-senders li { flex-wrap: wrap; gap: 0.35rem; }
+    .my-tezos-tax-senders label { flex-basis: 100%; }
+    .my-tezos-tax-senders a { margin-left: calc(18px + 0.6rem); }
+    .my-tezos-tax-export .portfolio-refresh { width: 100%; }
+}
 .my-tezos-feature-shell .portfolio-heading-row > .glass-button,
 .my-tezos-feature-panel .portfolio-section-heading > .glass-button,
 .my-tezos-feature-footer > .glass-button {

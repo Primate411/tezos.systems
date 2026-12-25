@@ -16,7 +16,9 @@ export const CHANGELOG = [
             { type: '🔧', text: 'Tezos X Governance offers Retry only when a track could not be read. Notes on the comparison pages are easier to read, and Home downloads a few bytes instead of 47 KB to show the latest version.' },
             { type: '🎨', text: 'Small print is easier to read: nothing written on the site is set below 10px, where some labels were as small as 6px. Ledger Flow shows its four totals in full instead of cutting them short.' },
             { type: '⚡', text: 'The site downloads less: unused styles and duplicate code are gone, and Tezos Domains names for whale wallets now arrive in one request instead of one per address.' },
-            { type: '⚡', text: 'Home loads My Tezos only for visitors who have saved an address, or when they reach for it. First visits download about a fifth less code.' }
+            { type: '⚡', text: 'Home loads My Tezos only for visitors who have saved an address, or when they reach for it. First visits download about a fifth less code.' },
+            { type: '🎨', text: 'In the Clean theme, transaction names on the Tezos X card are dark green instead of pale green on white.' },
+            { type: '✨', text: 'Rewards for taxes: My Tezos Transactions can save a year of staking rewards and baker payouts as a CSV, each with the price at the time in the currency you choose. It suggests which senders are your baker\'s payout wallets, and you confirm them.' }
         ]
     },
     {

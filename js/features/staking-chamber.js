@@ -18,7 +18,7 @@ import { siteMapRoute } from '../core/site-map.js';
 import { siteMapJourneyLinks } from '../core/site-journey.js';
 import { STAKING_GUIDE_COPY } from '../core/staking-guide-content.mjs';
 import { loadStats, loadStatsTimestamp } from '../core/storage.js';
-import { escapeHtml, formatFreshnessStamp, matchesTextQuery, pluralize, setDataFreshnessState } from '../core/utils.js';
+import { csvText, downloadFile, escapeHtml, formatFreshnessStamp, matchesTextQuery, pluralize, setDataFreshnessState } from '../core/utils.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 import { openCardHistoryModal } from '../ui/history-intent.js';
@@ -901,11 +901,6 @@ function filteredArchiveRows() {
     return filtered;
 }
 
-function csvCell(value) {
-    const text = String(value ?? '');
-    return `"${text.replace(/"/g, '""')}"`;
-}
-
 function exportArchiveCsv() {
     const rows = filteredArchiveRows();
     const header = [
@@ -933,16 +928,9 @@ function exportArchiveCsv() {
         row.baker?.alias,
         row.hash,
         `https://tzkt.io/${row.hash}`
-    ].map(csvCell).join(','));
-    const blob = new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `tezos-staking-moves-over-10k-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    ]);
+    downloadFile(`tezos-staking-moves-over-10k-${new Date().toISOString().slice(0, 10)}.csv`,
+        csvText([header, ...lines]), 'text/csv;charset=utf-8');
 }
 
 function accountActionLinks(account, className = '') {
