@@ -170,7 +170,8 @@ export function rankPayoutSenders(transfers, { bakers = [], address = '' } = {})
             knownPayer,
             steadyRhythm,
             steadyAmounts,
-            likely: Boolean(knownPayer) || (steadyRhythm && steadyAmounts)
+            // A contract that pays steadily is usually a shop or an app, not a baker.
+            likely: Boolean(knownPayer) || (steadyRhythm && steadyAmounts && !sender.address.startsWith('KT1'))
         };
     }).sort((left, right) => Number(right.likely) - Number(left.likely)
         || Number(Boolean(right.knownPayer)) - Number(Boolean(left.knownPayer))

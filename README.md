@@ -105,7 +105,7 @@ minification, Playwright, governance refresh scripts, and shared git hooks.
 - Rewards for taxes, in My Tezos Transactions, writes a CSV for one wallet and
   period: protocol rewards per finished cycle, plus delegation payouts from the
   senders the visitor ticks. It ranks likely payout wallets by name, rhythm and
-  steady amounts but never ticks one. Prices are TzKT's at the block that paid.
+  steady amounts but never ticks one, and suggests a contract only by name. Prices are TzKT's at the block that paid.
   A failed or too long read exports nothing rather than part of the record.
 - My Tezos loads with the dashboard only for a visitor with a saved address or a
   My Tezos link; otherwise its code arrives on hover, focus or opening.

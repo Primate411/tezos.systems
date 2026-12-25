@@ -18,7 +18,8 @@ export const CHANGELOG = [
             { type: '⚡', text: 'The site downloads less: unused styles and duplicate code are gone, and Tezos Domains names for whale wallets now arrive in one request instead of one per address.' },
             { type: '⚡', text: 'Home loads My Tezos only for visitors who have saved an address, or when they reach for it. First visits download about a fifth less code.' },
             { type: '🎨', text: 'In the Clean theme, transaction names on the Tezos X card are dark green instead of pale green on white.' },
-            { type: '✨', text: 'Rewards for taxes: My Tezos Transactions can save a year of staking rewards and baker payouts as a CSV, each with the price at the time in the currency you choose. It suggests which senders are your baker\'s payout wallets, and you confirm them.' }
+            { type: '✨', text: 'Rewards for taxes: My Tezos Transactions can save a year of staking rewards and baker payouts as a CSV, each with the price at the time in the currency you choose. It suggests which senders are your baker\'s payout wallets, and you confirm them.' },
+            { type: '🔧', text: 'Rewards for taxes suggests a smart contract as a payout wallet only when its name says so. Steady sales through an app no longer look like baker payouts.' }
         ]
     },
     {

@@ -42,10 +42,12 @@ const transfers = [
   ...Array.from({ length: 30 }, (_, day) => pay('tz1Daily', day, 250_000 + (day % 5) * 9_000)),
   ...Array.from({ length: 6 }, (_, week) => pay('tz1Weekly', week * 7 + (week % 2), 2_000_000 + week * 40_000)),
   ...[0, 1, 1, 9, 30, 31].map((day, index) => pay('KT1Market', day, [500_000, 90_000_000, 1_000, 7_000_000, 300, 42_000_000][index], 'objkt.com Marketplace')),
+  ...Array.from({ length: 20 }, (_, day) => pay('KT1SteadySales', day * 2, 6_790_000)),
   pay('tz1Named', 3, 5, 'Bake Nug ᵖᵃʸᵒᵘᵗˢ'), pay('tz1Baker', 4, 5), pay('tz1Friend', 5, 1_000_000), pay('tz1Me', 6, 1_000_000)
 ];
 const ranked = rankPayoutSenders(transfers, { bakers: [baker], address: 'tz1Me' });
 assert.deepEqual(ranked.filter((sender) => sender.likely).map((sender) => sender.address), ['tz1Baker', 'tz1Named', 'tz1Daily', 'tz1Weekly']);
+assert(ranked.some((sender) => sender.address === 'KT1SteadySales'), 'a steady contract is listed, not suggested');
 assert(!ranked.some((sender) => sender.address === 'tz1Me'), 'moving XTZ to yourself is never a payout');
 assert.equal(ranked.find((sender) => sender.address === 'tz1Daily').everyDays, 1);
 assert(rankPayoutSenders([pay('tz1Shop', 1, 5, 'QA Baker Payout Wallet')], { bakers: [baker] })[0].likely);
