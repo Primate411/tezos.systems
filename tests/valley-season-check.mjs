@@ -28,6 +28,7 @@ function boot({ now, theme = 'valley', search = '', session = new Map() }) {
         createElement: () => ({}),
         getElementById: id => elements.get(id) || null,
         querySelector: () => meta,
+        querySelectorAll: () => [],
         addEventListener: on
     };
     const window = {
