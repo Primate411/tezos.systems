@@ -567,6 +567,9 @@ inline modal styles in `js/core/app.js`.
   Explicit Home deep links and the `/` search shortcut reveal and save their
   target, while the guided tour temporarily reveals all six without changing
   the saved layout.
+- Text is never set below 10px. `tests/readable-text-check.mjs` guards declared
+  sizes and the `chamber-geometry` suite checks rendered ones; labels inside SVG
+  charts scale with their drawing and are not covered.
 - Live Pulse sits directly above Live Head as a right-to-left signal
   ticker with word-aware, content-sized labels and narrow feathered edges aligned
   to the Home content column. Hover, tap, or keyboard focus on either repeated run

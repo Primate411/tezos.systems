@@ -368,7 +368,7 @@ function buildSnapshotDOM(data) {
         `;
         const lbl = document.createElement('div');
         lbl.style.cssText = `
-            font-size: 9px;
+            font-size: 10px;
             color: ${accent || GREEN};
             letter-spacing: 3px;
             text-transform: uppercase;
@@ -455,7 +455,7 @@ function buildSnapshotDOM(data) {
     // Milestone note
     const milestoneNote = document.createElement('div');
     milestoneNote.style.cssText = `
-        font-size: 9px;
+        font-size: 10px;
         color: ${DIM};
         letter-spacing: 2px;
         margin-top: 3px;

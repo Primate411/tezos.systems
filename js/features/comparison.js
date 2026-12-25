@@ -790,9 +790,9 @@ async function shareAllComparisons() {
                         return `<div style="flex:1; text-align:center; padding:8px 4px; border-radius:8px;
                             background:${c.isTezos ? `rgba(${brandRgb},0.06)` : 'rgba(255,255,255,0.02)'};
                             border:1px solid ${c.isTezos ? `rgba(${brandRgb},0.15)` : 'rgba(255,255,255,0.04)'};">
-                            <div style="font-size:8px; font-weight:600; text-transform:uppercase; color:${nameColor}; margin-bottom:4px;">${escapeHtml(c.name)}</div>
+                            <div style="font-size:10px; font-weight:600; text-transform:uppercase; color:${nameColor}; margin-bottom:4px;">${escapeHtml(c.name)}</div>
                             <div style="font-size:13px; font-weight:700; color:${valColor};">${escapeHtml(c.value)}</div>
-                            ${c.badge ? `<div style="font-size:7px; color:${winColor}; margin-top:3px;">${escapeHtml(c.badge)}</div>` : ''}
+                            ${c.badge ? `<div style="font-size:10px; color:${winColor}; margin-top:3px;">${escapeHtml(c.badge)}</div>` : ''}
                         </div>`;
                     }).join('')}
                 </div>
@@ -897,7 +897,7 @@ async function captureComparisonImage(cardEl, label) {
                     <div style="font-size:18px; font-weight:700; color:${valColor};
                         ${c.isWinner ? `text-shadow:0 0 12px rgba(0,255,136,0.4);` : ''}">${escapeHtml(c.value)}</div>
                     ${c.note ? `<div style="font-size:10px; color:rgba(255,255,255,0.3); margin-top:4px;">${escapeHtml(c.note)}</div>` : ''}
-                    ${c.badge ? `<div style="font-size:9px; font-weight:700; text-transform:uppercase;
+                    ${c.badge ? `<div style="font-size:10px; font-weight:700; text-transform:uppercase;
                         letter-spacing:0.5px; color:${winColor}; background:rgba(0,255,136,0.1);
                         padding:2px 8px; border-radius:4px; margin-top:8px; display:inline-block;">${escapeHtml(c.badge)}</div>` : ''}
                 </div>`;

@@ -205,7 +205,7 @@ export function createLoadingStaticChecks({
     ]) {
       if (!chamberStyles.includes(snippet)) fail(`shared Chamber stylesheet loader is missing contract: ${snippet}`);
     }
-    for (const reservation of ['236px', '248px', '320px', '538px', '428px', '318px', '344px']) {
+    for (const reservation of ['236px', '248px', '320px', '538px', '440px', '318px', '350px']) {
       if (!shellExtras.includes(`--chamber-entry-reserved-height: ${reservation}`)) {
         fail(`render-blocking Chamber shell is missing semantic reservation ${reservation}`);
       }

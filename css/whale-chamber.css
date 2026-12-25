@@ -56,6 +56,8 @@
 
 .whale-watch-entry-chip,
 .whale-watch-chip {
+    flex: none;
+    white-space: nowrap;
     display: inline-flex;
     width: max-content;
     padding: 4px 8px;
@@ -63,7 +65,7 @@
     border-radius: 999px;
     color: var(--whale-cyan);
     background: color-mix(in srgb, var(--whale-cyan) 8%, transparent);
-    font: 700 9px/1.1 var(--font-data, "JetBrains Mono"), monospace;
+    font: 700 10px/1.1 var(--font-data, "JetBrains Mono"), monospace;
     letter-spacing: .08em;
     text-transform: uppercase;
 }
@@ -141,7 +143,7 @@
 
 .whale-watch-entry-metrics span {
     color: var(--whale-muted);
-    font-size: 9px;
+    font-size: 10px;
     letter-spacing: .05em;
     text-transform: uppercase;
 }
@@ -164,7 +166,7 @@
     border-radius: 5px;
     color: #a9c4d5;
     background: color-mix(in srgb, var(--whale-cyan) 6.5%, transparent);
-    font: 600 9px/1.2 var(--font-data, "JetBrains Mono"), monospace;
+    font: 600 10px/1.2 var(--font-data, "JetBrains Mono"), monospace;
 }
 
 /* Clean prints dark ink on a white card; the room behind it stays dark. */
@@ -225,7 +227,7 @@
 .whale-watch-eyebrow {
     margin: 0 0 4px;
     color: var(--whale-cyan);
-    font: 700 9px/1.3 var(--font-data, "JetBrains Mono", monospace);
+    font: 700 10px/1.3 var(--font-data, "JetBrains Mono", monospace);
     letter-spacing: .1em;
     text-transform: uppercase;
 }
@@ -302,7 +304,7 @@
     border-top: 1px solid color-mix(in srgb, var(--whale-cyan) 8%, transparent);
     color: #7f9cad;
     background: rgba(1, 10, 18, .42);
-    font: 600 9px/1.3 var(--font-data, "JetBrains Mono"), monospace;
+    font: 600 10px/1.3 var(--font-data, "JetBrains Mono"), monospace;
 }
 
 .whale-watch-source-strip strong { color: #b7d8e6; }
@@ -375,7 +377,7 @@
 .whale-watch-metrics span,
 .whale-watch-dormant-summary span {
     color: #7695a9;
-    font: 700 9px/1.2 var(--font-data, "JetBrains Mono"), monospace;
+    font: 700 10px/1.2 var(--font-data, "JetBrains Mono"), monospace;
     letter-spacing: .07em;
     text-transform: uppercase;
 }
@@ -418,7 +420,7 @@
     display: block;
     margin-bottom: 3px;
     color: #6f8fa4;
-    font: 700 9px/1.2 var(--font-data, "JetBrains Mono"), monospace;
+    font: 700 10px/1.2 var(--font-data, "JetBrains Mono"), monospace;
     letter-spacing: .07em;
     text-transform: uppercase;
 }
@@ -445,10 +447,10 @@
 .whale-watch-largest span,
 .whale-watch-largest small,
 .whale-watch-largest strong { display: block; min-width: 0; }
-.whale-watch-largest small { margin-bottom: 5px; color: #7191a6; font: 600 9px/1.3 var(--font-data, "JetBrains Mono"), monospace; }
+.whale-watch-largest small { margin-bottom: 5px; color: #7191a6; font: 600 10px/1.3 var(--font-data, "JetBrains Mono"), monospace; }
 .whale-watch-largest strong { overflow: hidden; color: #eaffff; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .whale-watch-largest span:first-child strong { color: var(--whale-cyan); font: 750 18px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
-.whale-watch-largest .whale-watch-receipt-cue { color: var(--whale-cyan); font: 700 9px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
+.whale-watch-largest .whale-watch-receipt-cue { color: var(--whale-cyan); font: 700 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
 .whale-watch-largest:hover { border-color: color-mix(in srgb, var(--whale-cyan) 32%, transparent); }
 
 .whale-watch-endpoint-sample {
@@ -465,7 +467,7 @@
 
 .whale-watch-endpoint-sample span,
 .whale-watch-endpoint-sample strong { display: block; }
-.whale-watch-endpoint-sample span { color: #718fa1; font: 600 9px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
+.whale-watch-endpoint-sample span { color: #718fa1; font: 600 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
 .whale-watch-endpoint-sample strong { margin-top: 5px; color: #ddf7ff; font: 700 12px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
 .whale-watch-panel > p { margin: 12px 0 0; color: #809dad; font-size: 11px; line-height: 1.55; }
 
@@ -479,7 +481,7 @@
     width: max-content;
     max-width: 100%;
     color: var(--whale-cyan);
-    font: 700 9px/1.3 var(--font-data, "JetBrains Mono"), monospace;
+    font: 700 10px/1.3 var(--font-data, "JetBrains Mono"), monospace;
     cursor: pointer;
 }
 
@@ -505,8 +507,8 @@
 
 .whale-watch-label-receipts a:hover { border-color: color-mix(in srgb, var(--whale-cyan) 30%, transparent); }
 .whale-watch-label-receipts a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.whale-watch-label-receipts code { color: #7191a6; font-size: 9px; }
-.whale-watch-label-receipts small { grid-column: 1 / -1; color: #607f92; font: 600 8px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
+.whale-watch-label-receipts code { color: #7191a6; font-size: 10px; }
+.whale-watch-label-receipts small { grid-column: 1 / -1; color: #607f92; font: 600 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
 
 .whale-watch-thresholds { margin-bottom: 12px; }
 .whale-watch-table-wrap { overflow-x: auto; }
@@ -514,7 +516,7 @@
 .whale-watch-table th,
 .whale-watch-table td { padding: 10px 12px; border-top: 1px solid color-mix(in srgb, var(--whale-cyan) 10%, transparent); text-align: right; white-space: nowrap; }
 .whale-watch-table th:first-child { text-align: left; }
-.whale-watch-table thead th { border: 0; color: #6f8da0; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; }
+.whale-watch-table thead th { border: 0; color: #6f8da0; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
 .whale-watch-table tbody th { color: var(--whale-cyan); }
 
 .whale-watch-method {
@@ -544,7 +546,7 @@
 }
 
 .whale-watch-filters label { display: grid; gap: 5px; min-width: 0; }
-.whale-watch-filters label > span { color: #718fa2; font: 700 9px/1.2 var(--font-data, "JetBrains Mono"), monospace; letter-spacing: .06em; text-transform: uppercase; }
+.whale-watch-filters label > span { color: #718fa2; font: 700 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; letter-spacing: .06em; text-transform: uppercase; }
 .whale-watch-filters select,
 .whale-watch-filters input {
     width: 100%;
@@ -566,7 +568,7 @@
     gap: 12px;
     margin: 0 2px 9px;
     color: #6f8c9e;
-    font: 600 9px/1.3 var(--font-data, "JetBrains Mono"), monospace;
+    font: 600 10px/1.3 var(--font-data, "JetBrains Mono"), monospace;
     letter-spacing: .035em;
     text-transform: uppercase;
 }
@@ -592,12 +594,12 @@
 .whale-watch-tape-kind span { grid-row: 1 / span 2; font-size: 19px; }
 .whale-watch-tape-kind strong { color: #bdd7e3; font-size: 11px; }
 .whale-watch-tape-kind small,
-.whale-watch-tape-amount small { color: #6c8899; font: 600 9px/1.3 var(--font-data, "JetBrains Mono"), monospace; }
+.whale-watch-tape-amount small { color: #6c8899; font: 600 10px/1.3 var(--font-data, "JetBrains Mono"), monospace; }
 .whale-watch-tape-amount strong { display: block; color: #eaffff; font: 750 14px/1.3 var(--font-data, "JetBrains Mono"), monospace; }
 .whale-watch-tape-flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; min-width: 0; }
 .whale-watch-tape-flow span { overflow: hidden; color: #a7c2d0; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .whale-watch-tape-flow b { color: var(--whale-cyan); }
-.whale-watch-tape-row > a { color: var(--whale-cyan); font: 700 9px/1.2 var(--font-data, "JetBrains Mono"), monospace; text-decoration: none; white-space: nowrap; }
+.whale-watch-tape-row > a { color: var(--whale-cyan); font: 700 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; text-decoration: none; white-space: nowrap; }
 
 .whale-watch-story {
     padding: 15px;
@@ -607,17 +609,17 @@
 }
 .whale-watch-story-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 13px; align-items: center; }
 .whale-watch-story-rank { color: color-mix(in srgb, var(--whale-cyan) 45%, transparent); font: 750 21px/1 var(--font-data, "JetBrains Mono"), monospace; }
-.whale-watch-story-head span:not(.whale-watch-story-rank) { color: #6e8b9d; font: 600 9px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
+.whale-watch-story-head span:not(.whale-watch-story-rank) { color: #6e8b9d; font: 600 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
 .whale-watch-story-head h4 { margin: 3px 0 0; color: #dff5fc; font-size: 14px; }
 .whale-watch-story-head > strong { color: var(--whale-cyan); font: 750 15px/1.2 var(--font-data, "JetBrains Mono"), monospace; text-align: right; }
-.whale-watch-story-head > strong small { display: block; margin-top: 3px; color: #678799; font-size: 8px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.whale-watch-story-head > strong small { display: block; margin-top: 3px; color: #678799; font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .whale-watch-story ol { display: grid; gap: 4px; margin: 12px 0 0; padding: 0; list-style: none; }
 .whale-watch-story li { display: grid; grid-template-columns: minmax(110px, 1fr) auto minmax(110px, 1fr) minmax(100px, auto) minmax(90px, auto); gap: 8px; align-items: center; padding: 7px 9px; border-radius: 7px; color: #9db8c6; background: color-mix(in srgb, var(--whale-cyan) 4%, transparent); font-size: 10px; }
 .whale-watch-story li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .whale-watch-story li b { color: var(--whale-cyan); }
 .whale-watch-story li strong { color: #d8eff7; font-family: var(--font-data, "JetBrains Mono"), monospace; text-align: right; }
 .whale-watch-story li small { color: #6c8797; font-family: var(--font-data, "JetBrains Mono"), monospace; text-align: right; }
-.whale-watch-story-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; color: #6e8a9a; font-size: 9px; }
+.whale-watch-story-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; color: #6e8a9a; font-size: 10px; }
 .whale-watch-story-foot a { color: var(--whale-cyan); font-family: var(--font-data, "JetBrains Mono"), monospace; text-decoration: none; white-space: nowrap; }
 
 .whale-watch-dormant-summary {
@@ -646,10 +648,10 @@
 .whale-watch-dormant-row small,
 .whale-watch-dormant-row strong,
 .whale-watch-dormant-row em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.whale-watch-dormant-row small { margin-bottom: 4px; color: #6e8b9d; font: 600 8px/1.2 var(--font-data, "JetBrains Mono"), monospace; letter-spacing: .04em; text-transform: uppercase; }
+.whale-watch-dormant-row small { margin-bottom: 4px; color: #6e8b9d; font: 600 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; letter-spacing: .04em; text-transform: uppercase; }
 .whale-watch-dormant-row strong { color: #d8eef7; font: 700 11px/1.25 var(--font-data, "JetBrains Mono"), monospace; }
-.whale-watch-dormant-row em { margin-top: 3px; color: #688696; font: normal 8px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
-.whale-watch-dormant-row > b { color: var(--whale-cyan); font: 700 9px/1.2 var(--font-data, "JetBrains Mono"), monospace; white-space: nowrap; }
+.whale-watch-dormant-row em { margin-top: 3px; color: #688696; font: normal 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; }
+.whale-watch-dormant-row > b { color: var(--whale-cyan); font: 700 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; white-space: nowrap; }
 
 .whale-watch-notification {
     display: flex;
@@ -680,14 +682,14 @@
     background: linear-gradient(90deg, rgba(255, 143, 159, .075), rgba(5, 20, 31, .72));
 }
 .whale-watch-awakening-pulse { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--whale-coral); box-shadow: 0 0 9px rgba(255, 143, 159, .6); }
-.whale-watch-awakening small { color: #9a7f8c; font: 600 8px/1.2 var(--font-data, "JetBrains Mono"), monospace; letter-spacing: .04em; text-transform: uppercase; }
+.whale-watch-awakening small { color: #9a7f8c; font: 600 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; letter-spacing: .04em; text-transform: uppercase; }
 .whale-watch-awakening h4 { margin: 7px 0 3px; color: #ffe8ec; font-size: 16px; }
 .whale-watch-awakening p { margin: 0; color: #9eb2bc; font-size: 10px; }
 .whale-watch-awakening dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0; }
 .whale-watch-awakening dl div { min-width: 0; padding: 8px; border-radius: 7px; background: rgba(255, 255, 255, .025); }
-.whale-watch-awakening dt { color: #718b9a; font: 600 8px/1.2 var(--font-data, "JetBrains Mono"), monospace; text-transform: uppercase; }
+.whale-watch-awakening dt { color: #718b9a; font: 600 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; text-transform: uppercase; }
 .whale-watch-awakening dd { overflow: hidden; margin: 5px 0 0; color: #c7dce5; font: 700 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; text-overflow: ellipsis; white-space: nowrap; }
-.whale-watch-awakening > a { color: var(--whale-coral); font: 700 9px/1.2 var(--font-data, "JetBrains Mono"), monospace; text-decoration: none; white-space: nowrap; }
+.whale-watch-awakening > a { color: var(--whale-coral); font: 700 10px/1.2 var(--font-data, "JetBrains Mono"), monospace; text-decoration: none; white-space: nowrap; }
 
 .whale-watch-empty,
 .whale-watch-unavailable > div {
@@ -718,7 +720,7 @@
     border-top: 1px solid color-mix(in srgb, var(--whale-cyan) 10%, transparent);
     color: #617f91;
     background: rgba(2, 12, 20, .55);
-    font: 600 8px/1.35 var(--font-data, "JetBrains Mono"), monospace;
+    font: 600 10px/1.35 var(--font-data, "JetBrains Mono"), monospace;
     letter-spacing: .035em;
     text-transform: uppercase;
 }
@@ -786,9 +788,9 @@
     .whale-watch-content > .chamber-close { top: 11px; right: 11px; }
     .whale-watch-refresh { display: none; }
     .whale-watch-tabs { margin-right: -50px; }
-    .whale-watch-tabs button { padding: 9px 10px 11px; font-size: 9px; }
+    .whale-watch-tabs button { padding: 9px 10px 11px; font-size: 10px; }
     .whale-watch-header > .chamber-reading-verdict { margin-inline: 14px; }
-    .whale-watch-source-strip { padding: 6px 14px; font-size: 8px; }
+    .whale-watch-source-strip { padding: 6px 14px; font-size: 10px; }
     .whale-watch-source-strip a { margin-left: 0; }
     .whale-watch-main { width: calc(100% - 24px); padding: 17px 0 28px; }
     .whale-watch-view-heading { grid-template-columns: 1fr; gap: 8px; }

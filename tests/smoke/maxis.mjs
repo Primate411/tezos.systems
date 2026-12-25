@@ -823,8 +823,13 @@ export function createMaxisSmokeSuites({
     await page.waitForFunction(() => !document.querySelector('#maxis-modal')?.classList.contains('active'));
     const entryState = await page.evaluate(() => {
       const rect = document.querySelector('#maxis-entry-card')?.getBoundingClientRect();
-      return { height: rect?.height || 0, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, bodyOverflow: document.body.style.overflow };
+      // Added tracking cuts the governance crowns in Valley's wider face, which
+      // hermetic runs do not download, so check the tracking as well.
+      const cutNames = [...document.querySelectorAll('#maxis-entry-card .maxis-entry-identity-name')]
+        .filter(name => name.scrollWidth > name.clientWidth + 1 || parseFloat(getComputedStyle(name).letterSpacing) > 0).map(name => name.textContent);
+      return { height: rect?.height || 0, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, bodyOverflow: document.body.style.overflow, cutNames };
     });
+    assert(entryState.cutNames.length === 0, `tezos maxis launcher: phone crown names are cut short ${JSON.stringify(entryState.cutNames)}`);
     assert(entryState.height > 0 && entryState.height <= 640 && entryState.overflow <= 1 && entryState.bodyOverflow !== 'hidden', `tezos maxis chamber: compact mobile entry/scroll restore failed ${JSON.stringify(entryState)}`);
 
     const maxisOpenButton = page.locator('#maxis-entry-card .chamber-expand-cue');

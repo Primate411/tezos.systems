@@ -234,7 +234,7 @@ export async function loadGovernanceData() {
             inject('voting-time-left', 'See Chamber');
             inject('voting-time-detail', 'Current period has no closing timestamp yet');
         }
-        inject('governance-freshness', `Source: TzKT + Octez RPC · checked ${checkedAtLabel()}`);
+        inject('governance-freshness', `TzKT + Octez RPC · checked ${checkedAtLabel()}`);
 
         // Protocol count
         const activeProtocols = protocols.filter(p => p.firstLevel > 0);
@@ -257,7 +257,7 @@ export async function loadGovernanceData() {
         inject('voting-period-detail', 'Live governance status is retrying');
         inject('voting-time-left', 'Still syncing');
         inject('voting-time-detail', 'Open the Chamber for live status while this clock retries');
-        inject('governance-freshness', 'Source: TzKT + Octez RPC · live data retrying in browser.');
+        inject('governance-freshness', 'TzKT + Octez RPC · retrying now');
     }
 }
 

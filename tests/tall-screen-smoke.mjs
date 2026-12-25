@@ -181,7 +181,8 @@ export async function smokeTallScreen(browser, baseUrl, { installFeatureMocks, a
             const labelRect = label.getBoundingClientRect();
             return {
               height: rect.height, transform: fillStyle.transform,
-              error: Math.abs(parseFloat(fillStyle.width) - el.clientWidth * Number(fillStyle.getPropertyValue('--live-head-margin'))),
+              // clientWidth rounds; a rail sized by its label can be a fraction wide.
+              error: Math.abs(parseFloat(fillStyle.width) - (rect.width - el.clientLeft * 2) * Number(fillStyle.getPropertyValue('--live-head-margin'))),
               labelHeight: labelRect.height,
               contained: labelRect.left >= rect.left && labelRect.right <= rect.right
                 && labelRect.top >= rect.top && labelRect.bottom <= rect.bottom

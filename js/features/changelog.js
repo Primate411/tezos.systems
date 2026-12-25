@@ -13,7 +13,8 @@ export const CHANGELOG = [
             { type: '🌐', text: 'Every Chamber and protocol page now carries its own written summary, which search engines and browsers without JavaScript can read. The Protocol Anthology lists all its protocols the same way.' },
             { type: '🎨', text: 'Each protocol page and each widget has its own link preview image, and preview images are described in words.' },
             { type: '⚡', text: 'The Staking room gives its 24-hour answer from the first reply instead of waiting for the complete tape. The Bakers and Governance guides hold their places while figures load.' },
-            { type: '🔧', text: 'Tezos X Governance offers Retry only when a track could not be read. Notes on the comparison pages are easier to read, and Home downloads a few bytes instead of 47 KB to show the latest version.' }
+            { type: '🔧', text: 'Tezos X Governance offers Retry only when a track could not be read. Notes on the comparison pages are easier to read, and Home downloads a few bytes instead of 47 KB to show the latest version.' },
+            { type: '🎨', text: 'Small print is easier to read: nothing written on the site is set below 10px, where some labels were as small as 6px. Ledger Flow shows its four totals in full instead of cutting them short.' }
         ]
     },
     {

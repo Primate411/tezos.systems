@@ -2087,7 +2087,7 @@ async function shareTezosStory(data) {
             const border = isJoined ? `2px solid ${brand}` : `1px solid rgba(${brandRgb}, ${isWitnessed ? 0.3 : 0.1})`;
             const shadow = isJoined ? `0 0 12px rgba(${brandRgb}, 0.5)` : 'none';
             return `<div style="width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
-                font-size:8px;font-weight:900;font-family:'Orbitron',sans-serif;
+                font-size:10px;font-weight:900;font-family:'Orbitron',sans-serif;
                 background:${bg};color:${color};border:${border};box-shadow:${shadow};opacity:${opacity};
                 flex-shrink:0;">${p.name[0]}</div>`;
         }).join('');

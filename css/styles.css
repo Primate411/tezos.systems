@@ -46,6 +46,11 @@ textarea {
     font: inherit;
 }
 
+/* Nothing on the site reads below 10px, nested small print included. */
+:where(small) {
+    font-size: max(0.8333em, 10px);
+}
+
 /* ==========================================
    CSS Variables
    ========================================== */
@@ -938,7 +943,7 @@ body::before {
 }
 
 .top-continuity-label {
-    font-size: 0.8em;
+    font-size: max(0.8em, 10px);
 }
 
 .top-continuity-runtime {
@@ -1130,7 +1135,7 @@ body::before {
         display: none;
     }
     .price-cta {
-        font-size: 0.6rem;
+        font-size: 0.625rem;
         padding: 2px 6px;
         flex-shrink: 0;
     }
@@ -1468,7 +1473,7 @@ body::before {
 .block-ticker-label {
     flex: 0 0 auto;
     color: var(--text-muted);
-    font-size: 0.56rem;
+    font-size: 0.625rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -1520,7 +1525,7 @@ body::before {
 
 .block-ticker-value small {
     color: var(--text-tertiary);
-    font-size: 0.7em;
+    font-size: max(0.7em, 10px);
 }
 
 .block-ticker-health.peak .block-ticker-value,
@@ -1613,7 +1618,7 @@ body::before {
     }
 
     .block-ticker-label {
-        font-size: 0.5rem;
+        font-size: 0.625rem;
     }
 
     .block-ticker-value {
@@ -1948,7 +1953,7 @@ body::before {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     font-weight: 700;
     color: var(--text-secondary);
     cursor: pointer;
@@ -2267,7 +2272,7 @@ body::before {
     justify-self: end;
     min-width: 58px;
     color: var(--text-tertiary);
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     letter-spacing: 0.05em;
     border: 1px solid var(--glass-border);
     border-radius: 999px;
@@ -2288,7 +2293,7 @@ body::before {
     background: rgba(72, 113, 255, 0.14);
     color: #b9dcff;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.52rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0;
     line-height: 1;
@@ -2320,7 +2325,7 @@ body::before {
     width: 34px;
     min-height: 34px;
     border-radius: 999px;
-    font-size: 0.56rem;
+    font-size: 0.625rem;
     text-decoration: none;
 }
 
@@ -2401,7 +2406,7 @@ body::before {
 .ctez-launcher span {
     display: block;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.52rem;
+    font-size: 0.625rem;
     font-weight: 900;
     letter-spacing: 0;
     line-height: 1;
@@ -2434,7 +2439,7 @@ body::before {
     }
 
     .ctez-launcher span {
-        font-size: 0.5rem;
+        font-size: 0.625rem;
     }
 }
 
@@ -3300,7 +3305,7 @@ body::before {
     border-radius: 6px;
     color: #10b981;
     background: rgba(16, 185, 129, 0.08);
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     font-weight: 700;
     line-height: 1;
     letter-spacing: 0.08em;
@@ -3390,7 +3395,7 @@ body::before {
     overflow: hidden;
     color: var(--text-tertiary);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.5rem;
+    font-size: 0.625rem;
     line-height: 1;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -3425,7 +3430,7 @@ body::before {
 .network-health-period-label {
     margin-bottom: 0.18rem;
     color: var(--text-tertiary);
-    font-size: 0.5rem;
+    font-size: 0.625rem;
     font-weight: 700;
     letter-spacing: 0.08em;
 }
@@ -3530,7 +3535,7 @@ body::before {
 .health-live-tape-title {
     margin-bottom: 0.4rem;
     color: #50e888;
-    font-size: 0.54rem;
+    font-size: 0.625rem;
     font-weight: 900;
     letter-spacing: 0.12em;
     line-height: 1;
@@ -3550,7 +3555,7 @@ body::before {
     min-width: 0;
     color: var(--text-secondary);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     line-height: 1.1;
 }
 
@@ -3638,7 +3643,7 @@ body::before {
     }
 
     .health-entry-card.chamber-entry-wide .network-health-block-level {
-        font-size: 0.46rem;
+        font-size: 0.625rem;
     }
 
     .health-entry-card.chamber-entry-wide .network-health-periods {
@@ -3654,11 +3659,11 @@ body::before {
 
     .health-entry-card.chamber-entry-wide .network-health-period-label {
         margin-bottom: 0.12rem;
-        font-size: 0.46rem;
+        font-size: 0.625rem;
     }
 
     .health-entry-card.chamber-entry-wide .network-health-period-value {
-        font-size: 0.6rem;
+        font-size: 0.625rem;
     }
 
 }
@@ -3708,7 +3713,7 @@ body::before {
     margin-top: -2px;
     color: var(--text-tertiary);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.52rem;
+    font-size: 0.625rem;
     font-weight: 900;
     letter-spacing: 0.12em;
     line-height: 1;
@@ -3741,7 +3746,7 @@ body::before {
 .tezlink-entry-metric > span {
     margin-bottom: 0.18rem;
     color: var(--text-tertiary);
-    font-size: 0.48rem;
+    font-size: 0.625rem;
     font-weight: 900;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -3770,7 +3775,7 @@ body::before {
     gap: 0.36rem;
     color: var(--text-secondary);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.56rem;
+    font-size: 0.625rem;
     line-height: 1.1;
 }
 
@@ -3852,7 +3857,7 @@ body::before {
 .tezlink-protocol-name small {
     margin-top: 0.15rem;
     color: var(--text-tertiary);
-    font-size: 0.62rem;
+    font-size: 0.625rem;
 }
 
 .tezlink-tx-row {
@@ -4035,7 +4040,7 @@ body::before {
 .etherlink-gov-tab strong {
     white-space: normal;
     color: var(--text-tertiary);
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     font-weight: 750;
     letter-spacing: 0;
 }
@@ -4411,7 +4416,7 @@ body::before {
 .health-continuity-grid span {
     margin-bottom: 5px;
     color: var(--text-tertiary, #666);
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     font-weight: 850;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -4930,7 +4935,7 @@ body::before {
 .health-cycle-cell span {
     color: var(--text-tertiary, #555);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     font-weight: 750;
 }
 
@@ -4999,7 +5004,7 @@ body::before {
 
 .health-power small {
     color: var(--text-tertiary, #555);
-    font-size: 0.78em;
+    font-size: max(0.78em, 10px);
     font-weight: 700;
 }
 
@@ -5076,7 +5081,7 @@ body::before {
     position: absolute;
     top: 2px;
     left: 0;
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     color: var(--text-secondary);
     font-weight: 400;
     letter-spacing: 0.03em;
@@ -5442,7 +5447,7 @@ body::before {
 
 .footer-link small {
     color: var(--text-tertiary);
-    font-size: 0.78em;
+    font-size: max(0.78em, 10px);
     font-weight: 400;
 }
 
@@ -6157,7 +6162,7 @@ body.high-combo .stat-card {
 
 .history-digest-metric span {
     color: var(--text-muted);
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     letter-spacing: 0.04em;
     text-transform: uppercase;
 }
@@ -8470,7 +8475,7 @@ body.high-combo .stat-card {
 }
 
 .infographic-tag {
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     padding: 1px 6px;
     border-radius: 3px;
     background: rgba(0, 212, 255, 0.1);
@@ -8594,7 +8599,7 @@ body.release-update-safe-area-raised :is(a[href], button, input, select, textare
     padding: 6px 11px;
     background: var(--release-strong);
     color: #FFFFFF;
-    font-size: 0.61rem;
+    font-size: 0.625rem;
     font-weight: 900;
     letter-spacing: 0.085em;
     line-height: 1.2;
@@ -8620,7 +8625,7 @@ body.release-update-safe-area-raised :is(a[href], button, input, select, textare
     flex: 0 0 auto;
     max-width: 45%;
     opacity: 0.82;
-    font-size: 0.56rem;
+    font-size: 0.625rem;
     letter-spacing: 0.06em;
 }
 
@@ -8808,7 +8813,7 @@ body.release-update-safe-area-raised :is(a[href], button, input, select, textare
 
     .release-update-transmission-header {
         padding: 6px 9px;
-        font-size: 0.55rem;
+        font-size: 0.625rem;
     }
 
     .release-update-transmission-meta {
@@ -8835,7 +8840,7 @@ body.release-update-safe-area-raised :is(a[href], button, input, select, textare
     }
 
     .release-update-detail {
-        font-size: 0.61rem;
+        font-size: 0.625rem;
     }
 
     .release-update-actions {
@@ -8865,8 +8870,9 @@ body.release-update-safe-area-raised :is(a[href], button, input, select, textare
     .release-update-controls .release-update-action {
         width: auto;
         padding: 9px 8px;
-        font-size: 0.58rem;
-        letter-spacing: 0.01em;
+        font-size: 0.625rem;
+        line-height: 1.1;
+        letter-spacing: 0;
         gap: 5px;
     }
 }
@@ -9967,7 +9973,7 @@ body.release-update-safe-area-raised :is(a[href], button, input, select, textare
 }
 
 .comparison-win-badge {
-    font-size: 0.55rem;
+    font-size: 0.625rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -10025,7 +10031,7 @@ body.release-update-safe-area-raised :is(a[href], button, input, select, textare
     }
     .comparison-col { padding: 8px 4px; }
     .comparison-chain-value { font-size: 0.85rem; }
-    .comparison-chain-name { font-size: 0.58rem; }
+    .comparison-chain-name { font-size: 0.625rem; }
 }
 
 @media (max-width: 640px) {
@@ -10053,7 +10059,7 @@ body.release-update-safe-area-raised :is(a[href], button, input, select, textare
 
 @media (max-width: 480px) {
     .comparison-chain-value { font-size: 0.8rem; }
-    .comparison-chain-name { font-size: 0.55rem; }
+    .comparison-chain-name { font-size: 0.625rem; }
     .comparison-col { padding: 6px 3px; }
 }
 
@@ -12181,7 +12187,7 @@ body[data-theme="valley"]::after {
 }
 
 .theme-group-label {
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     font-weight: 600;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -12191,7 +12197,7 @@ body[data-theme="valley"]::after {
 }
 
 .theme-tagline-hint {
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     color: var(--text-muted);
     margin-left: auto;
     white-space: nowrap;
@@ -12412,7 +12418,7 @@ body[data-theme="valley"]::after {
 }
 
 .theme-tagline {
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     color: var(--text-secondary);
     opacity: 0.6;
     white-space: nowrap;
@@ -14156,7 +14162,7 @@ body {
     bottom: -16px;
     left: 50%;
     transform: translateX(-50%);
-    font-size: 0.5rem;
+    font-size: 0.625rem;
     color: var(--text-muted);
     white-space: nowrap;
     pointer-events: none;
@@ -14169,7 +14175,7 @@ body {
    ========================================== */
 .feature-kicker {
     color: var(--text-tertiary);
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -14533,7 +14539,7 @@ body {
 .overnight-sections section > small {
     color: var(--text-tertiary, #777);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -14748,7 +14754,7 @@ body {
 
 /* Dropdown section labels */
 .dropdown-section-label {
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     font-weight: 600;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -14874,7 +14880,7 @@ body {
 .cycle-chip-sep {
     color: var(--text-secondary);
     opacity: 0.3;
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     line-height: 1;
 }
 .cycle-chip-dot {
@@ -14992,7 +14998,7 @@ body {
         width: auto;
         height: auto;
         padding: 3px 8px;
-        font-size: 0.62rem;
+        font-size: 0.625rem;
         white-space: nowrap;
     }
     .price-bar-content .price-cta::before { content: none !important; }
@@ -15569,7 +15575,7 @@ body {
     display: block;
     margin-bottom: 6px;
     font-family: 'Orbitron', sans-serif;
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     font-weight: 700;
     color: var(--text-primary);
     letter-spacing: 0.06em;
@@ -15627,7 +15633,7 @@ body {
 
 .chamber-stage .stage-label {
     font-family: 'Orbitron', sans-serif;
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     font-weight: 600;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -15644,7 +15650,7 @@ body {
 .chamber-stage .stage-dates,
 .chamber-stage .stage-duration {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.59rem;
+    font-size: 0.625rem;
     line-height: 1.25;
     color: var(--text-tertiary, #555);
 }
@@ -16011,7 +16017,7 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.45rem;
+    font-size: 0.625rem;
     font-weight: 600;
     color: rgba(255,255,255,0.7);
     cursor: pointer;
@@ -16266,7 +16272,7 @@ body {
         gap: 8px;
     }
     .chamber-badge {
-        font-size: 0.6rem;
+        font-size: 0.625rem;
         min-height: 28px;
         padding: 6px 11px;
     }
@@ -16504,7 +16510,7 @@ body {
         grid-column: 2;
         grid-row: 2;
         justify-self: start;
-        font-size: 0.62rem;
+        font-size: 0.625rem;
     }
 
     .chamber-stage .stage-duration {
@@ -16512,7 +16518,7 @@ body {
         grid-row: 2;
         justify-self: end;
         text-align: right;
-        font-size: 0.58rem;
+        font-size: 0.625rem;
         white-space: nowrap;
     }
 
@@ -16691,7 +16697,7 @@ body {
 /* Heatmap cell labels always visible on large cells */
 .heatmap-cell .heatmap-label {
     opacity: 0.7;
-    font-size: 0.5rem;
+    font-size: 0.625rem;
     transition: opacity 0.2s;
 }
 .heatmap-cell:hover .heatmap-label {
@@ -16768,7 +16774,7 @@ body {
 
 .proj-label {
     font-family: 'Orbitron', sans-serif;
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     letter-spacing: 1px;
     text-transform: uppercase;
     opacity: 0.8;
@@ -17446,7 +17452,7 @@ body {
 
 #chambers-grid .chamber-entry-card > .card-copy-link {
     top: calc(0.85rem + 34px);
-    font-size: 9.6px;
+    font-size: 10px;
 }
 
 #chambers-grid .chamber-entry-card > .card-info-btn {
@@ -17511,7 +17517,7 @@ body {
     overflow: hidden;
     color: var(--text-tertiary, #555);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.56rem;
+    font-size: 0.625rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     line-height: 1;
@@ -17603,7 +17609,7 @@ body {
     opacity: 0.72;
     cursor: pointer;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.55rem;
+    font-size: 0.625rem;
     font-weight: 850;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -17701,7 +17707,7 @@ body {
 .chamber-entry-metric > span {
     margin-bottom: 0.2rem;
     color: var(--text-tertiary);
-    font-size: 0.5rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -17924,7 +17930,7 @@ body {
         grid-column: 1;
         grid-row: 2;
         overflow: visible;
-        font-size: 0.62rem;
+        font-size: 0.625rem;
         text-overflow: clip;
         white-space: normal;
     }
@@ -18163,7 +18169,7 @@ body {
     display: block;
     margin-bottom: 5px;
     color: var(--text-tertiary, #555);
-    font-size: 0.61rem;
+    font-size: 0.625rem;
     font-weight: 850;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -18558,7 +18564,7 @@ body {
 
 .lb-entry-card .chamber-entry-status {
     margin-top: 0;
-    font-size: 0.54rem;
+    font-size: 0.625rem;
     line-height: 1.15;
     letter-spacing: 0.08em;
 }
@@ -18622,7 +18628,7 @@ body {
     min-width: 38px;
     height: 14px;
     padding: 0 4px;
-    font-size: 0.48rem;
+    font-size: 0.625rem;
 }
 
 .lb-content {
@@ -19869,7 +19875,7 @@ body {
 .ctez-plan-row span {
     color: var(--text-tertiary);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.9px;
     line-height: 1.35;
@@ -20269,7 +20275,7 @@ body {
 .lb-lore-marker small {
     margin-top: 2px;
     color: var(--text-tertiary, #555);
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     font-weight: 700;
     letter-spacing: 0.7px;
 }
@@ -20316,7 +20322,7 @@ body {
     color: #50e888;
     background: rgba(80, 232, 136, 0.07);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.62rem;
+    font-size: 0.625rem;
 }
 
 .lb-lore-details {
@@ -20738,7 +20744,7 @@ body {
     left: 50%;
     transform: translateX(-50%);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     color: var(--text-tertiary, #555);
     white-space: nowrap;
     text-transform: uppercase;
@@ -20802,7 +20808,7 @@ body {
     background: rgba(80, 232, 136, 0.12);
     color: #50e888;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     letter-spacing: 0.8px;
 }
 
@@ -20989,7 +20995,7 @@ body {
     border-radius: 3px;
     color: var(--text-tertiary, #555);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     line-height: 1.4;
     text-decoration: none;
     text-transform: uppercase;
@@ -21160,7 +21166,7 @@ body {
     margin-bottom: 4px;
     color: var(--text-tertiary, #555);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.55rem;
+    font-size: 0.625rem;
     font-weight: 850;
     letter-spacing: 0.08em;
     line-height: 1.2;
@@ -21169,7 +21175,7 @@ body {
 
 .tz4-entry-preview-title strong {
     color: #4dd4ff;
-    font-size: 0.62rem;
+    font-size: 0.625rem;
 }
 
 .tz4-entry-preview-section.pending .tz4-entry-preview-title strong {
@@ -21186,7 +21192,7 @@ body {
     border-top: 1px solid rgba(255, 255, 255, 0.045);
     color: var(--text-tertiary, #555);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     line-height: 1.25;
 }
 
@@ -21210,7 +21216,7 @@ body {
 .tz4-entry-preview-empty,
 .tz4-entry-preview-more {
     color: var(--text-tertiary, #555);
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     line-height: 1.35;
 }
 
@@ -21343,7 +21349,7 @@ body {
     min-width: 0;
     color: var(--text-tertiary, #555);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     font-weight: 800;
 }
 
@@ -21633,13 +21639,13 @@ body {
 
     .tz4-entry-card.chamber-entry-wide .tz4-entry-preview-title {
         margin-bottom: 2px;
-        font-size: 0.5rem;
+        font-size: 0.625rem;
     }
 
     .tz4-entry-card.chamber-entry-wide .tz4-entry-preview-row {
         min-height: 16px;
         padding: 1px 0;
-        font-size: 0.54rem;
+        font-size: 0.625rem;
         line-height: 1.15;
     }
 }
@@ -21777,7 +21783,7 @@ body {
     }
 
     .lb-system-strip {
-        font-size: 0.58rem;
+        font-size: 0.625rem;
         line-height: 1.55;
     }
 
@@ -21834,7 +21840,7 @@ body {
 
     .tz4-entry-card.chamber-entry-wide .tz4-entry-preview-title {
         margin-bottom: 1px;
-        font-size: 0.48rem;
+        font-size: 0.625rem;
     }
 
     .tz4-entry-preview-row {
@@ -21842,7 +21848,7 @@ body {
         gap: 6px;
         min-height: 20px;
         padding: 1px 0;
-        font-size: 0.56rem;
+        font-size: 0.625rem;
         line-height: 1.12;
     }
 
@@ -22400,7 +22406,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 }
 .my-tezos-scope-control > span {
     color: var(--text-secondary);
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -22430,7 +22436,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 }
 .my-tezos-scope-totals span {
     color: var(--text-secondary);
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -22630,7 +22636,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 }
 .drawer-account-journey-kicker {
     color: var(--journey-accent);
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     font-weight: 900;
     letter-spacing: 0.09em;
     text-transform: uppercase;
@@ -22746,7 +22752,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 }
 .my-tezos-builder-disclosure {
     color: #f3c969;
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     font-weight: 850;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -23111,7 +23117,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     border-radius: 50%;
     color: var(--accent-cyan, #45e0c8);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     font-weight: 900;
 }
 .my-tezos-feature-map article > div {
@@ -23397,7 +23403,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     color: var(--text-tertiary);
     background: rgba(255,255,255,0.03);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     font-weight: 900;
 }
 .tezos-story-era-dot.witnessed {
@@ -23532,7 +23538,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 .network-context-milestone-line small {
     color: var(--accent-cyan, #45e0c8);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.54rem;
+    font-size: 0.625rem;
     font-weight: 850;
     text-transform: uppercase;
 }
@@ -23548,7 +23554,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     font-size: 0.68rem;
 }
 .network-context-milestone-line em {
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     font-style: normal;
 }
 .network-context-milestone-line:hover,
@@ -23636,7 +23642,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     border-radius: 999px;
     background: rgba(0,0,0,0.13);
     color: var(--text-secondary);
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     font-weight: 750;
 }
 .network-focus-chip:hover,
@@ -23694,7 +23700,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 .network-personal-fact-copy small {
     overflow: hidden;
     color: var(--text-tertiary, var(--text-secondary));
-    font-size: 0.54rem;
+    font-size: 0.625rem;
     font-weight: 850;
     letter-spacing: 0.055em;
     line-height: 1.2;
@@ -23711,7 +23717,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 }
 .network-personal-fact-copy > span {
     color: var(--text-secondary);
-    font-size: 0.59rem;
+    font-size: 0.625rem;
     line-height: 1.24;
 }
 .network-personal-fact-arrow {
@@ -23719,7 +23725,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     right: 0.46rem;
     top: 0.44rem;
     color: var(--text-tertiary, var(--text-secondary));
-    font-size: 0.6rem;
+    font-size: 0.625rem;
 }
 .network-personal-fact-culture { border-color: rgba(244,154,209,0.19); }
 .network-personal-fact-governance { border-color: rgba(155,140,255,0.24); }
@@ -23792,7 +23798,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 .network-away-sections section > small {
     color: var(--text-tertiary, var(--text-secondary));
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.55rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.065em;
     line-height: 1.2;
@@ -23939,7 +23945,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     padding-top: 0.2rem;
     border-top: 1px solid rgba(255,255,255,0.065);
     color: var(--accent-cyan, #45e0c8);
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     font-weight: 650;
     line-height: 1.22;
 }
@@ -24633,7 +24639,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     border: 0;
     background: var(--bg-primary, #0a0e1a);
     color: var(--text-tertiary, var(--text-secondary));
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -24683,7 +24689,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     text-overflow: ellipsis;
     color: var(--text-tertiary, var(--text-secondary));
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     white-space: nowrap;
 }
 .portfolio-wallet-label-input {
@@ -24922,7 +24928,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     border-radius: 999px;
     background: rgba(255,255,255,0.055);
     color: var(--text-secondary);
-    font-size: 0.62rem;
+    font-size: 0.625rem;
 }
 .portfolio-memory-empty {
     display: grid;
@@ -24949,7 +24955,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 .tezosx-summary-grid span,
 .tezosx-assets-grid span {
     color: var(--text-secondary);
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -25248,7 +25254,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     border: 1px solid rgba(69,224,200,0.28);
     border-radius: 999px;
     color: var(--accent-cyan, #45e0c8);
-    font-size: 0.58rem;
+    font-size: 0.625rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -25409,16 +25415,16 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
 .tezosx-account-identity code {
     overflow: hidden;
     color: var(--text-secondary);
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .tezosx-account-links {
     color: var(--text-tertiary, var(--text-secondary));
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     line-height: 1.35;
 }
-.tezosx-account-identity details { color: var(--text-secondary); font-size: 0.62rem; }
+.tezosx-account-identity details { color: var(--text-secondary); font-size: 0.625rem; }
 .tezosx-account-identity summary { width: fit-content; cursor: pointer; }
 .tezosx-l1-associations { display: grid; gap: 0.3rem; padding-top: 0.4rem; }
 .tezosx-l1-associations label { display: flex; align-items: center; gap: 0.4rem; }
@@ -25516,7 +25522,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     .portfolio-wallet-row > [data-label]::before {
         content: attr(data-label);
         color: var(--text-tertiary, var(--text-secondary));
-        font-size: 0.58rem;
+        font-size: 0.625rem;
         font-weight: 800;
         letter-spacing: 0.04em;
         text-align: left;
@@ -25561,7 +25567,7 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
         padding-block: 0.35rem;
     }
     .my-tezos-scope-control { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.65rem; }
-    .my-tezos-scope-control > span { font-size: 0.62rem; }
+    .my-tezos-scope-control > span { font-size: 0.625rem; }
     .my-tezos-scope-totals {
         grid-column: auto;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -25569,9 +25575,9 @@ html[data-my-tezos-first-paint="account"] #drawer-connected > :is(#drawer-reward
     .my-tezos-scope-totals [data-my-tezos-scope-total="wallets"] { display: none; }
     .my-tezos-scope-totals article { display: grid; justify-content: stretch; gap: 0.15rem; padding: 0.3rem; }
     .my-tezos-scope-totals strong { font-size: 0.66rem; }
-    .my-tezos-scope-totals span { font-size: 0.58rem; }
+    .my-tezos-scope-totals span { font-size: 0.625rem; }
     #my-tezos-scope-freshness { grid-column: auto; }
-    #my-tezos-scope-freshness { font-size: 0.62rem; }
+    #my-tezos-scope-freshness { font-size: 0.625rem; }
     .drawer-operator-header {
         flex-direction: column;
     }
@@ -26413,10 +26419,10 @@ body[data-theme="hen"]::after {
         padding-inline: 0;
     }
     [data-theme="hen"] .chamber-entry-metric {
-        font-size: 0.62rem;
+        font-size: 0.625rem;
     }
     [data-theme="hen"] .chamber-entry-freshness {
-        font-size: 0.54rem;
+        font-size: 0.625rem;
     }
 
     /* C5: tighten density so the terminal reads packed, not airy */
@@ -26585,7 +26591,7 @@ body[data-theme="hen"]::after {
 .drawer-eyebrow {
     display: block;
     color: var(--text-secondary);
-    font: 500 0.6rem/1.5 'JetBrains Mono', monospace;
+    font: 500 0.625rem/1.5 'JetBrains Mono', monospace;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
@@ -26843,14 +26849,14 @@ body[data-theme="hen"]::after {
 #my-tezos-drawer .drawer-schedule-right:first-child .drawer-operator-label { color: var(--chamber-watch-color, #f5d65b); }
 #my-tezos-drawer .drawer-schedule-right:first-child .drawer-operator-value { color: var(--text-primary); }
 #my-tezos-drawer .drawer-schedule-right .drawer-operator-value { font-size: 1.45rem; text-shadow: none; }
-#my-tezos-drawer .drawer-schedule-right .drawer-operator-label { min-height: 2.4em; font-size: 0.61rem; }
+#my-tezos-drawer .drawer-schedule-right .drawer-operator-label { min-height: 2.4em; font-size: 0.625rem; }
 #my-tezos-drawer .drawer-schedule-right .drawer-operator-detail { font-size: 0.7rem; opacity: 1; }
 .drawer-schedule-right .drawer-operator-detail :is(a, span) { display: block; }
 .drawer-baker-schedule a { color: var(--accent-cyan); text-underline-offset: 3px; }
 .drawer-schedule-time { color: var(--text-secondary); font: 400 0.66rem/1.5 var(--font-ui); }
 .drawer-operator-header > label { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font: 400 0.7rem/1.4 var(--font-ui); }
 .drawer-maintenance { min-width: 0; display: grid; align-content: start; gap: 6px; padding: 12px; border: 1px solid var(--my-edge); border-radius: 7px; background: var(--my-surface); }
-#my-tezos-drawer .drawer-maintenance h4 { margin: 0; min-height: 2.4em; font: 700 0.61rem/1.4 var(--font-ui); color: var(--text-secondary); letter-spacing: .08em; text-transform: uppercase; }
+#my-tezos-drawer .drawer-maintenance h4 { margin: 0; min-height: 2.4em; font: 700 0.625rem/1.4 var(--font-ui); color: var(--text-secondary); letter-spacing: .08em; text-transform: uppercase; }
 .drawer-maintenance-buffer { color: var(--text-secondary); font: 400 0.65rem/1.5 var(--font-ui); }
 #baker-maintenance-duration { min-height: 44px; max-width: 100%; padding-block: 7px; padding-left: 10px; border: 1px solid var(--my-edge); border-radius: 7px; background-color: var(--my-surface); color: var(--text-primary); font: inherit; }
 #baker-maintenance-duration:focus-visible, .drawer-baker-schedule summary:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
@@ -26911,7 +26917,7 @@ body[data-theme="hen"]::after {
 @media (max-width: 480px) {
     #my-tezos-drawer .drawer-header { min-height: 58px; padding: 5px 16px; }
     #my-tezos-drawer .drawer-title { font-size: 1.25rem; }
-    .drawer-eyebrow { font-size: 0.5rem; }
+    .drawer-eyebrow { font-size: 0.625rem; }
     #my-tezos-drawer .my-tezos-tabs { padding: 0 8px; gap: 0; }
     #my-tezos-drawer .my-tezos-tab { padding: 0 1px; font-size: 0.7rem; }
     #my-tezos-drawer .my-tezos-wallet-scope-bar { padding: 6px 16px; gap: 8px; }
@@ -27103,12 +27109,12 @@ body[data-theme="hen"]::after {
 .drawer-incident-row:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 1px; }
 .drawer-incident-row:hover { background: var(--my-surface); }
 #my-tezos-drawer .drawer-incidents-empty { margin: 0; grid-row: span 3; align-self: center; color: var(--text-secondary); font: 400 .73rem/1.5 var(--font-ui); }
-.drawer-incidents-coverage { padding-top: 5px; color: var(--text-secondary); font: 400 .62rem/1.5 var(--font-ui); }
+.drawer-incidents-coverage { padding-top: 5px; color: var(--text-secondary); font: 400 0.625rem/1.5 var(--font-ui); }
 .drawer-incidents-coverage > span { display: block; min-height: 1.5em; }
 .drawer-attestation-allowance { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; margin-top: auto; font: 400 .67rem/1.5 var(--font-ui); color: var(--text-secondary); }
 .drawer-attestation-allowance strong { color: var(--text-primary); }
 .drawer-attestation-allowance[data-state="watch"] strong { color: var(--chamber-watch-color, #f5d65b); }
-.drawer-attestation-allowance small { grid-column: 1 / -1; font-size: .62rem; }
+.drawer-attestation-allowance small { grid-column: 1 / -1; font-size: 0.625rem; }
 .drawer-attestation-allowance a { color: var(--text-secondary); text-underline-offset: 3px; }
 @media (max-width: 760px) {
     #my-tezos-drawer #drawer-baker-brief > .brief-section-baker { min-height: 366px; padding: 14px; }

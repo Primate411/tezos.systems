@@ -1162,6 +1162,10 @@ content and completed loading state. Missing data, stuck skeletons and unexpecte
 empty/error states are failures to investigate, not acceptable visual results.
 Keep deliberate unavailable/empty-source tests separate from successful-data tests.
 
+Text minimum: nothing is set below 10px (`tests/readable-text-check.mjs`, and
+the rendered size in `chamber-geometry`). Give an `em` size a floor with
+`max(…em, 10px)`. SVG labels scale with their drawing and are not covered.
+
 ## Browser QA Checklist
 
 Use a real browser for visual verification. The app is heavily theme-dependent

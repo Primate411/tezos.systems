@@ -6954,7 +6954,7 @@ function initCollapsibleSections() {
             chevron = document.createElement('span');
             chevron.className = 'section-chevron';
             chevron.textContent = '▾';
-            chevron.style.cssText = 'margin-left: 8px; font-size: 0.7em; opacity: 0.5; transition: transform 0.3s ease, opacity 0.3s ease; display: inline-block;';
+            chevron.style.cssText = 'margin-left: 8px; font-size: max(0.7em, 10px); opacity: 0.5; transition: transform 0.3s ease, opacity 0.3s ease; display: inline-block;';
             title.appendChild(chevron);
             title.setAttribute('role', 'button');
             title.setAttribute('tabindex', '0');

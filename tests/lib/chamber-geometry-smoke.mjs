@@ -32,6 +32,9 @@ const readRoom = (page, room) => page.evaluate(({ overlayId, dialogSelector }) =
     // Words already readable in the header, leaving out held bars.
     words: [...overlay.querySelectorAll('.lb-system-strip > *, .proposal-name')].filter(node => node.getClientRects().length && !node.matches('[data-text-pending]') && !node.querySelector('[data-text-pending]')).map(node => node.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean),
     titleText: title?.textContent.trim() || '',
+    // Rendered size, so an inherited or computed one counts too. Scaled drawings do not.
+    small: [...new Set([...dialog.querySelectorAll('*')].filter(node => !node.closest('svg') && [...node.childNodes].some(child => child.nodeType === 3 && child.data.trim()) && node.getClientRects().length && parseFloat(getComputedStyle(node).fontSize) < 9.99).map(node => `${node.className || node.tagName} "${node.textContent.trim().slice(0, 24)}"`))].slice(0, 6),
+    cut: [...dialog.querySelectorAll('.ledger-flow-stats :is(span, strong), .minerals-symbol span')].filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent.trim()),
     overflow: document.documentElement.scrollWidth - innerWidth
   };
 }, room);
@@ -81,6 +84,8 @@ function assertSteady({ before, after }, route, width) {
   if (width > 759 && route !== 'chamber') assert.ok(Math.abs(after.left - before.left) <= 8, `${label}: the title moved ${after.left - before.left}px sideways when data arrived`);
   const screen = Math.min(after.height, 1000);
   assert.ok(before.height >= screen * .95, `${label}: the loading room fills ${before.height}px of a ${screen}px first screen`);
+  assert.deepEqual([...before.small, ...after.small], [], `${label}: text below 10px`);
+  assert.deepEqual(after.cut, [], `${label}: figures or names are cut short`);
   for (const [stage, state] of [['loading', before], ['finished', after]]) assert.ok(state.overflow <= 0, `${label}: ${stage} room is ${state.overflow}px too wide`);
 }
 
@@ -123,6 +128,9 @@ async function assertSteadyGuide(browser, baseUrl, support, guide, width) {
     const moved = Object.keys(before).filter(key => !after[key] || before[key].some((value, index) => Math.abs(value - after[key][index]) > 2)).map(key => `${key} ${before[key]} > ${after[key]}`);
     assert.deepEqual(moved, [], `${label}: moved when its data arrived`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label}: too wide`);
+    // The source line changes its words with the clock: in any font it stays one line.
+    const lines = await page.evaluate(() => [...document.querySelectorAll('.landing-source-note')].flatMap(note => [0, 1, 2, 4].map(spacing => { note.style.letterSpacing = `${spacing}px`; return note.offsetHeight; })));
+    assert.ok(new Set(lines).size <= 1, `${label}: the source line wraps in a wider font (${lines}px)`);
   } finally { held.release(); await held.context.close(); }
 }
 

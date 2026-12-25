@@ -365,7 +365,7 @@ assert(
     // The authoritative phone block is the one that sizes the two control cards.
     const phone = heroCss
         .match(/@media \(max-width: 719px\) \{[\s\S]*?\n\}\n/g)
-        ?.find(block => block.includes('clamp(110px, 29vw, 140px)')) || '';
+        ?.find(block => block.includes('clamp(118px, 30vw, 140px)')) || '';
     assert(phone, 'the phone controls block must still exist');
     const rail = phone.match(/\.chain-throughput \{[\s\S]*?\n    \}/)?.[0] || '';
     assert(rail, 'the rail must be placed in the phone controls block, not left to auto-flow');
