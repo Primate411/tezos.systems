@@ -678,10 +678,3 @@ export async function openNativeExplorer(type, rawValue, {
         renderError(normalizedType, value, error, { focusAfterRetry });
     }
 }
-
-export function initNativeExplorer() {
-    window.TezosNativeExplorer = {
-        open: openNativeExplorer,
-        close: closeNativeExplorer
-    };
-}

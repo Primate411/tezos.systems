@@ -49,7 +49,7 @@ function createDetector() {
         ${functionSource('chamberStatus')}
         ${functionSource('healthVerdict')}
         ({ confirm: confirmLiveHeadObservation, update: updateLiveHeadStallAlert, verdict: healthVerdict })
-    `, { Date: Clock, document: { getElementById: node }, formatCount: String, formatSeconds: String, openNetworkHealthChamber() {} });
+    `, { Date: Clock, document: { getElementById: node }, groupDigits: String, formatSeconds: String, openNetworkHealthChamber() {} });
     return {
         ...detector, node,
         advance(milliseconds) { now += milliseconds; },

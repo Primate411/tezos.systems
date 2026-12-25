@@ -5,7 +5,6 @@
  * import validation, and adapter normalization can share one contract.
  */
 
-export const MY_TEZOS_L1_NETWORK = 'tezos-l1';
 export const MY_TEZOS_L2_NETWORK = 'etherlink-mainnet';
 export const ETHERLINK_CHAIN_ID = 42793;
 export const MAX_LINKED_ETHERLINK_ACCOUNTS = 10;

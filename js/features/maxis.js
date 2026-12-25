@@ -1,9 +1,9 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/maxis.mjs';
-import { loadingText, loadingRows, pendingText } from '../ui/text-loading.js';
+import { loadingText, pendingText } from '../ui/text-loading.js';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
-import { requestChamberClose } from '../ui/chamber-accessibility.js';
+import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Tezos Maxis Chamber
  * Ongoing Maxis identities, protocol seasons, address passports, and immutable champions.
@@ -126,8 +126,7 @@ let lastManifest = null;
 let summaryCache = new Map();
 const shardCache = new Map();
 const shardRequestCache = new Map();
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 let initComplete = false;
 let requestSerial = 0;
 let summaryRequestSerial = 0;
@@ -1914,8 +1913,8 @@ async function loadPassportShard(address, { seasonId, summary, manifest } = cham
         const sourceUrl = new URL(url, window.location.origin);
         if (sourceUrl.origin !== window.location.origin) throw new Error('Passport shard must use a first-party source.');
         const { value: payload, text: raw } = seasonPhase(seasonById(seasonId, { manifest, summary })) === 'finalized'
-            ? await fetchGeneratedSnapshot(sourceUrl.pathname, { cache: 'default' })
-            : await fetchGeneratedSnapshot(sourceUrl.pathname);
+            ? await fetchGeneratedSnapshot(sourceUrl.pathname, { stored: true, cache: 'default' })
+            : await fetchGeneratedSnapshot(sourceUrl.pathname, { stored: true });
         await verifyPassportShardText(raw, expectedHash, shard);
         if (expectedHash && config.contentRoot) {
             const rootInput = Object.entries(config.shardHashes)
@@ -3842,10 +3841,7 @@ export async function openMaxisChamber({ isCurrent = () => true } = {}) {
         });
     }
     if (overlay.classList.contains('active')) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
+    pageScroll.lock();
     overlay.classList.add('active');
     activateChamberDialog(overlay, {
         close: closeMaxisDialogLayer,
@@ -3876,8 +3872,7 @@ export function closeMaxisChamber() {
         deactivateChamberDialog(overlay);
     }
     chamberState.selectorOpen = false;
-    document.body.style.overflow = savedBodyOverflow || '';
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
+    pageScroll.unlock();
 }
 
 async function assertEntrySummaryProjection(document) {

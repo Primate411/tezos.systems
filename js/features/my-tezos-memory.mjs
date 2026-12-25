@@ -528,17 +528,3 @@ export function initMyTezosMemory() {
         if (mode) scheduleSync({ activityOnly: mode === 'activity' });
     });
 }
-
-export function destroyMyTezosMemoryForTests() {
-    activeGeneration += 1;
-    syncController?.abort();
-    syncController = null;
-    syncInFlight = null;
-    syncMode = null;
-    successfulVisibleRender = false;
-    currentActivities = [];
-    currentHistory = null;
-    activityFilter = 'transfers';
-    unseenOnly = false;
-    initialized = false;
-}

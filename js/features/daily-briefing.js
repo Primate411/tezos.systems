@@ -10,7 +10,7 @@ import { loadDataAsset } from '../core/data-assets.js';
 import { getTezosUptimeAnniversary } from '../core/anniversary.js';
 import { proposalInfo } from '../core/proposal-race.mjs';
 import { CANONICAL_UPGRADE_COUNT } from '../core/protocol-count.js';
-import { escapeHtml } from '../core/utils.js';
+import { dispatchHotSignal, escapeHtml, numeric } from '../core/utils.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { findSiteMapEntry } from '../core/site-map.js';
 import { countExplicitLinkedEtherlinkAccounts } from '../core/site-journey.js';
@@ -338,12 +338,6 @@ function activityNarrative(deltaPct) {
   };
 }
 
-function finiteNumber(value) {
-  if (value == null || value === '') return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-
 function parsedTimestamp(value, fallback = null) {
   const timestamp = typeof value === 'number' ? value : Date.parse(value || '');
   return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : fallback;
@@ -443,7 +437,7 @@ function compactStatsSnapshot(stats = {}) {
   ];
   const snapshot = {};
   fields.forEach((field) => {
-    const value = finiteNumber(stats?.[field]);
+    const value = numeric(stats?.[field]);
     if (value != null) snapshot[field] = value;
   });
   if (typeof stats?.lbSubsidyDisabled === 'boolean') {
@@ -453,10 +447,10 @@ function compactStatsSnapshot(stats = {}) {
 }
 
 function hasDailySnapshotCore(stats = {}) {
-  return finiteNumber(stats.tz4Bakers) != null
-    && finiteNumber(stats.totalBakers) != null
-    && finiteNumber(stats.totalBurned) != null
-    && finiteNumber(stats.smartContracts) != null;
+  return numeric(stats.tz4Bakers) != null
+    && numeric(stats.totalBakers) != null
+    && numeric(stats.totalBurned) != null
+    && numeric(stats.smartContracts) != null;
 }
 
 function readDailySnapshot() {
@@ -510,8 +504,8 @@ function snapshotSinceLabel(snapshot) {
 }
 
 function snapshotDelta(stats, previous, field) {
-  const current = finiteNumber(stats?.[field]);
-  const prior = finiteNumber(previous?.[field]);
+  const current = numeric(stats?.[field]);
+  const prior = numeric(previous?.[field]);
   if (current == null || prior == null) return null;
   return current - prior;
 }
@@ -521,7 +515,7 @@ function formatCount(value) {
 }
 
 function formatTez(value, precision = 0) {
-  const number = finiteNumber(value);
+  const number = numeric(value);
   if (number == null) return '0';
   return number.toLocaleString('en-US', {
     maximumFractionDigits: precision,
@@ -532,7 +526,7 @@ function formatTez(value, precision = 0) {
 const MILESTONE_TRACKS = [
   {
     id: 'blocks',
-    value: stats => finiteNumber(stats?.blockLevel),
+    value: stats => numeric(stats?.blockLevel),
     thresholds: milestoneBaseThresholds('blocks'),
     noun: 'blocks',
     targetSuffix: 'blocks',
@@ -547,7 +541,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'funded-wallets',
-    value: stats => finiteNumber(stats?.fundedAccounts),
+    value: stats => numeric(stats?.fundedAccounts),
     thresholds: milestoneBaseThresholds('funded-wallets'),
     noun: 'funded wallets',
     targetSuffix: 'funded wallets',
@@ -561,7 +555,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'transactions',
-    value: stats => finiteNumber(stats?.totalTransactions),
+    value: stats => numeric(stats?.totalTransactions),
     thresholds: milestoneBaseThresholds('transactions'),
     noun: 'transactions',
     targetSuffix: 'transactions',
@@ -575,7 +569,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'smart-contracts',
-    value: stats => finiteNumber(stats?.smartContracts),
+    value: stats => numeric(stats?.smartContracts),
     thresholds: milestoneBaseThresholds('smart-contracts'),
     noun: 'smart contracts',
     targetSuffix: 'smart contracts',
@@ -589,7 +583,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'tokens',
-    value: stats => finiteNumber(stats?.tokens),
+    value: stats => numeric(stats?.tokens),
     thresholds: milestoneBaseThresholds('tokens'),
     noun: 'tokens',
     targetSuffix: 'tokens indexed',
@@ -603,7 +597,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'bakers',
-    value: stats => finiteNumber(stats?.totalBakers),
+    value: stats => numeric(stats?.totalBakers),
     thresholds: milestoneBaseThresholds('bakers'),
     noun: 'active bakers',
     targetSuffix: 'active bakers',
@@ -617,7 +611,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'tz4-adoption',
-    value: stats => finiteNumber(stats?.tz4Percentage),
+    value: stats => numeric(stats?.tz4Percentage),
     thresholds: milestoneBaseThresholds('tz4-adoption'),
     noun: 'tz4 adoption',
     targetSuffix: 'tz4 adoption',
@@ -634,7 +628,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'staking',
-    value: stats => finiteNumber(stats?.stakingRatio),
+    value: stats => numeric(stats?.stakingRatio),
     thresholds: milestoneBaseThresholds('staking'),
     noun: 'staked',
     targetSuffix: 'staked',
@@ -651,7 +645,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'burned',
-    value: stats => finiteNumber(stats?.totalBurned),
+    value: stats => numeric(stats?.totalBurned),
     thresholds: milestoneBaseThresholds('burned'),
     noun: 'XTZ burned',
     targetSuffix: 'XTZ burned',
@@ -665,7 +659,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'cycle',
-    value: stats => finiteNumber(stats?.cycle),
+    value: stats => numeric(stats?.cycle),
     thresholds: milestoneBaseThresholds('cycle'),
     noun: 'cycles',
     targetSuffix: 'cycles',
@@ -693,7 +687,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'protocol-upgrades',
-    value: stats => finiteNumber(stats?.upgradeCount) ?? finiteNumber(stats?.protocolCount) ?? CANONICAL_UPGRADE_COUNT,
+    value: stats => numeric(stats?.upgradeCount) ?? numeric(stats?.protocolCount) ?? CANONICAL_UPGRADE_COUNT,
     thresholds: milestoneBaseThresholds('protocol-upgrades'),
     noun: 'self-amendments',
     targetSuffix: 'self-amendments',
@@ -707,7 +701,7 @@ const MILESTONE_TRACKS = [
   },
   {
     id: 'rollups',
-    value: stats => finiteNumber(stats?.rollups),
+    value: stats => numeric(stats?.rollups),
     thresholds: milestoneBaseThresholds('rollups'),
     noun: 'smart rollups',
     targetSuffix: 'smart rollups',
@@ -728,7 +722,7 @@ function milestoneThresholds(track) {
 
 function milestoneCatalogRate(track, currentValue, now = Date.now()) {
   const anchor = generatedMilestoneAnchor(generatedMilestoneCatalog, track.id);
-  const current = finiteNumber(currentValue);
+  const current = numeric(currentValue);
   if (!anchor || current == null || current <= anchor.current) return null;
   const elapsedMs = now - anchor.observedAt;
   if (elapsedMs < MILESTONE_RATE_MIN_SAMPLE_MS || elapsedMs > MILESTONE_RATE_MAX_SAMPLE_MS) return null;
@@ -822,14 +816,14 @@ function milestoneDailyRate(track, currentValue, momentStore, snapshot, now = Da
   const catalogRate = milestoneCatalogRate(track, currentValue, now);
   if (catalogRate != null) return catalogRate;
 
-  const trustedRate = finiteNumber(track?.trustedDailyRate);
+  const trustedRate = numeric(track?.trustedDailyRate);
   if (trustedRate != null && trustedRate > 0) return trustedRate;
 
-  const current = finiteNumber(currentValue);
+  const current = numeric(currentValue);
   if (current == null) return null;
 
   const snapshotField = track?.snapshotField;
-  const snapshotValue = snapshotField ? finiteNumber(snapshot?.stats?.[snapshotField]) : null;
+  const snapshotValue = snapshotField ? numeric(snapshot?.stats?.[snapshotField]) : null;
   const snapshotAgeDays = snapshot?.day ? dayDiff(snapshot.day) : null;
   if (snapshotValue != null && snapshotAgeDays != null && snapshotAgeDays >= 1 && snapshotAgeDays <= MILESTONE_NEAR_MAX_DAYS) {
     const snapshotRate = (current - snapshotValue) / snapshotAgeDays;
@@ -837,8 +831,8 @@ function milestoneDailyRate(track, currentValue, momentStore, snapshot, now = Da
   }
 
   const storedTrack = momentStore?.tracks?.[track.id];
-  const previous = finiteNumber(storedTrack?.lastValue);
-  const previousAt = finiteNumber(storedTrack?.lastObservedAt);
+  const previous = numeric(storedTrack?.lastValue);
+  const previousAt = numeric(storedTrack?.lastObservedAt);
   const elapsedMs = previousAt == null ? null : now - previousAt;
   if (previous != null && elapsedMs != null && elapsedMs >= MILESTONE_RATE_MIN_SAMPLE_MS && elapsedMs <= MILESTONE_RATE_MAX_SAMPLE_MS) {
     const observedRate = ((current - previous) / elapsedMs) * DAY_MS;
@@ -913,8 +907,8 @@ async function resolveExactBlockMilestoneMoment(stats = {}) {
 async function resolveExactCycleMilestoneMoment(stats = {}) {
   const track = MILESTONE_TRACKS.find(entry => entry.id === 'cycle');
   const current = track?.value(stats);
-  const cycleStartBlock = finiteNumber(stats?.cycleStartBlock);
-  const blocksPerCycle = finiteNumber(stats?.blocksPerCycle);
+  const cycleStartBlock = numeric(stats?.cycleStartBlock);
+  const blocksPerCycle = numeric(stats?.blocksPerCycle);
   if (!track || !hasMilestoneNumber(current) || !hasMilestoneNumber(cycleStartBlock) || !hasMilestoneNumber(blocksPerCycle)) return null;
   const target = [...milestoneThresholds(track)].reverse().find(value => value <= current);
   if (!target || Number(current) - target > track.afterWindow) return null;
@@ -955,7 +949,7 @@ function writeMilestoneMomentLog(log) {
 }
 
 function signalIsExpired(signal, now = Date.now()) {
-  const expiresAt = finiteNumber(signal?.expiresAt);
+  const expiresAt = numeric(signal?.expiresAt);
   return expiresAt != null && expiresAt <= now;
 }
 
@@ -972,7 +966,7 @@ function milestoneText(track, state) {
   const gap = milestoneGapLabel(track, state.gap);
 
   if (state.status === 'near') {
-    const etaDays = finiteNumber(state.etaDays);
+    const etaDays = numeric(state.etaDays);
     const eta = etaDays == null ? '' : ` — about ${Math.max(1, Math.ceil(etaDays))} day${Math.ceil(etaDays) === 1 ? '' : 's'} at the recent pace`;
     return `${gap} to go${eta}.`;
   }
@@ -1017,8 +1011,8 @@ function buildMilestoneSignals(stats = {}) {
     const thresholds = milestoneThresholds(track);
     const dailyRate = milestoneDailyRate(track, current, momentStore, snapshotReference, now);
     const priorTrack = momentStore.tracks?.[track.id];
-    const priorValue = finiteNumber(priorTrack?.lastValue);
-    const priorObservedAt = finiteNumber(priorTrack?.lastObservedAt);
+    const priorValue = numeric(priorTrack?.lastValue);
+    const priorObservedAt = numeric(priorTrack?.lastObservedAt);
     const lifecycle = advanceMilestoneTrack(momentStore, {
       trackId: track.id,
       currentValue: current,
@@ -1045,7 +1039,7 @@ function buildMilestoneSignals(stats = {}) {
       ttlMs: MILESTONE_MOMENT_TTL_MS,
       anchorValue: priorValue,
       anchorObservedAt: priorObservedAt
-    }).filter(moment => Math.max(0, Number(current) - moment.target) <= (finiteNumber(track.afterWindow) ?? Number.POSITIVE_INFINITY));
+    }).filter(moment => Math.max(0, Number(current) - moment.target) <= (numeric(track.afterWindow) ?? Number.POSITIVE_INFINITY));
     const requiresExactBoundary = ['blocks', 'cycle'].includes(track.id);
     const exactTarget = requiresExactBoundary
       ? [...thresholds].reverse().find(value => value <= current)
@@ -1201,7 +1195,7 @@ function compactMilestoneStats(stats = {}) {
     'protocolCount'
   ];
   return fields.reduce((snapshot, field) => {
-    const value = finiteNumber(stats?.[field]);
+    const value = numeric(stats?.[field]);
     if (value != null) snapshot[field] = value;
     return snapshot;
   }, {});
@@ -1218,7 +1212,7 @@ function categoryMeta(category) {
 function normalizeSpectacle(value, signal = {}) {
   const requested = safeCssToken(value || '');
   if (SPECTACLE_LEVELS.includes(requested)) return requested;
-  const score = finiteNumber(signal.score) || 0;
+  const score = numeric(signal.score) || 0;
   const tone = safeCssToken(signal.tone || '');
   if (signal.category === 'anniversary' || (tone === 'milestone' && signal.milestoneStatus === 'crossed')) return 'historic';
   if (tone === 'milestone' || score >= 115) return signal.kind === 'event' ? 'peacock' : 'headliner';
@@ -1272,7 +1266,7 @@ function normalizeContext(value) {
 }
 
 function signedDelta(value, unit = '', precision = 1) {
-  const number = finiteNumber(value);
+  const number = numeric(value);
   if (number == null) return null;
   const abs = Math.abs(number);
   const formatted = unit === 'count'
@@ -1348,7 +1342,7 @@ function makeSignal(category, score, text, options = {}) {
   const meta = categoryMeta(category);
   const kind = normalizeSignalKind(options.kind || (options.breaking ? 'event' : 'state'));
   const tone = options.tone || meta.tone;
-  const createdAt = finiteNumber(options.createdAt) || Date.now();
+  const createdAt = numeric(options.createdAt) || Date.now();
   const milestoneStatus = options.milestoneStatus === 'crossed'
     ? 'crossed'
     : options.milestoneStatus === 'near'
@@ -1374,11 +1368,11 @@ function makeSignal(category, score, text, options = {}) {
     context: normalizeContext(options.context),
     breaking: options.breaking === true || kind === 'event',
     createdAt,
-    observedAt: finiteNumber(options.observedAt) || createdAt,
-    startedAt: finiteNumber(options.startedAt),
-    expiresAt: finiteNumber(options.expiresAt),
+    observedAt: numeric(options.observedAt) || createdAt,
+    startedAt: numeric(options.startedAt),
+    expiresAt: numeric(options.expiresAt),
     share: options.share || null,
-    valueXtz: finiteNumber(options.valueXtz),
+    valueXtz: numeric(options.valueXtz),
     affectedBakers: Array.isArray(options.affectedBakers)
       ? [...new Set(options.affectedBakers.map(value => String(value || '').trim()).filter(Boolean))]
       : [],
@@ -1520,13 +1514,13 @@ function appendHotHistory(sentences) {
 
 async function resolvePriceContext(stats, xtzPrice) {
   const nextStats = { ...(stats || {}) };
-  let price = finiteNumber(xtzPrice) || 0;
+  let price = numeric(xtzPrice) || 0;
 
   try {
     const data = await withTimeout(fetchXTZPrice(), PRICE_FETCH_TIMEOUT_MS);
     if (data) {
-      const livePrice = finiteNumber(data.usd);
-      const liveChange = finiteNumber(data.usd_24h_change);
+      const livePrice = numeric(data.usd);
+      const liveChange = numeric(data.usd_24h_change);
       if (livePrice && livePrice > 0) price = livePrice;
       if (liveChange != null) nextStats.priceChange24h = liveChange;
     }
@@ -1535,7 +1529,7 @@ async function resolvePriceContext(stats, xtzPrice) {
   return {
     stats: nextStats,
     xtzPrice: price,
-    priceChange24h: finiteNumber(nextStats.priceChange24h),
+    priceChange24h: numeric(nextStats.priceChange24h),
   };
 }
 
@@ -1567,11 +1561,6 @@ function refreshNftPulse() {
     if (!nftPulseRefreshPending) dispatchNftHotSignals(pulse);
   }).finally(() => { nftPulseRefreshInFlight = null; });
   return nftPulseRefreshInFlight;
-}
-
-function dispatchHotSignal(detail) {
-  if (typeof window === 'undefined' || typeof window.CustomEvent !== 'function') return;
-  window.dispatchEvent(new CustomEvent('hot-signal', { detail }));
 }
 
 function dispatchNftHotSignals(pulse) {
@@ -1617,8 +1606,8 @@ function dispatchNftHotSignals(pulse) {
 
 function freshHistoryRowsForDailyCurio(now = Date.now()) {
   const receipt = lastPulseHistoryReceipt;
-  const latestAt = finiteNumber(receipt?.latestAt);
-  const freshnessLimitMs = finiteNumber(receipt?.freshnessLimitMs);
+  const latestAt = numeric(receipt?.latestAt);
+  const freshnessLimitMs = numeric(receipt?.freshnessLimitMs);
   const fresh = receipt?.status !== 'unavailable'
     && latestAt != null
     && freshnessLimitMs != null
@@ -1647,10 +1636,10 @@ async function prepareDailyCurio() {
       dayKey: today,
       protocols,
       historyRows: freshHistoryRowsForDailyCurio(now),
-      totalBakers: finiteNumber(lastStats?.totalBakers),
+      totalBakers: numeric(lastStats?.totalBakers),
       uptime: getTezosUptimeAnniversary(now),
-      upgradeCount: finiteNumber(lastStats?.upgradeCount)
-        ?? finiteNumber(lastStats?.protocolCount)
+      upgradeCount: numeric(lastStats?.upgradeCount)
+        ?? numeric(lastStats?.protocolCount)
         ?? CANONICAL_UPGRADE_COUNT
     });
     const endOfDay = Date.parse(`${today}T23:59:59.999Z`);
@@ -1734,7 +1723,7 @@ function buildSentences(stats, xtzPrice, baseline, whales, bakerStats, profile =
   // PRICE
   if (xtzPrice) {
     const prevPrice = baseline?.xtzPrice || xtzPrice;
-    const livePct24h = finiteNumber(stats.priceChange24h);
+    const livePct24h = numeric(stats.priceChange24h);
     const pct24h    = livePct24h ?? signedPct(xtzPrice, prevPrice);
     const absPct24h = Math.abs(pct24h);
     const dir       = pct24h >= 0 ? 'up' : 'down';
@@ -1898,7 +1887,7 @@ async function generate(stats, xtzPrice) {
       const ageMs = Date.now() - cached.generatedAt;
       const ageHrs = ageMs / 3600000;
       const priceDrift = cached.priceAt && currentPrice ? Math.abs(currentPrice - cached.priceAt) / cached.priceAt : 0;
-      const cachedChange24h = finiteNumber(cached.priceChange24h);
+      const cachedChange24h = numeric(cached.priceChange24h);
       const changeDrift = currentChange24h != null && cachedChange24h != null
         ? Math.abs(currentChange24h - cachedChange24h)
         : 0;
@@ -1992,8 +1981,8 @@ function normalizeSignal(signal, index = 0) {
     : signal?.milestoneStatus === 'near'
       ? 'near'
       : null;
-  const score = finiteNumber(signal?.score) ?? (20 - index);
-  const createdAt = finiteNumber(signal?.createdAt) || Date.now();
+  const score = numeric(signal?.score) ?? (20 - index);
+  const createdAt = numeric(signal?.createdAt) || Date.now();
   return {
     id: safeCssToken(signal?.id || category),
     category,
@@ -2014,11 +2003,11 @@ function normalizeSignal(signal, index = 0) {
     context: normalizeContext(signal?.context),
     breaking: signal?.breaking === true || kind === 'event',
     createdAt,
-    observedAt: finiteNumber(signal?.observedAt) || createdAt,
-    startedAt: finiteNumber(signal?.startedAt),
-    expiresAt: finiteNumber(signal?.expiresAt),
+    observedAt: numeric(signal?.observedAt) || createdAt,
+    startedAt: numeric(signal?.startedAt),
+    expiresAt: numeric(signal?.expiresAt),
     share: signal?.share || null,
-    valueXtz: finiteNumber(signal?.valueXtz),
+    valueXtz: numeric(signal?.valueXtz),
     affectedBakers: Array.isArray(signal?.affectedBakers)
       ? [...new Set(signal.affectedBakers.map(value => String(value || '').trim()).filter(Boolean))]
       : [],
@@ -2030,7 +2019,7 @@ function normalizeSignal(signal, index = 0) {
 }
 
 function compactMoney(value) {
-  const number = finiteNumber(value);
+  const number = numeric(value);
   if (number == null) return '';
   return number.toLocaleString('en-US', {
     style: 'currency',
@@ -2054,13 +2043,13 @@ function coreSignalHistoryContext(signal) {
   if (lastPulseHistoryReceipt?.status !== 'available' || !lastPulseHistoryReceipt?.fresh) return '';
   const rows = lastPulseHistoryReceipt.rows || [];
   const mappings = {
-    'live-volume': ['tx_volume_24h', finiteNumber(lastStats?.transactionVolume24h), 'flow', { relativeThreshold: 12 }],
-    'live-contracts': ['contract_calls_24h', finiteNumber(lastStats?.contractCalls24h), 'flow', { relativeThreshold: 12 }],
-    'live-accounts': ['new_accounts_24h', finiteNumber(lastStats?.newAccounts24h), 'flow', { relativeThreshold: 15 }],
-    'daily-tz4-switches': ['tz4_power_pct', finiteNumber(lastStats?.tz4Percentage), 'ratio', { pointThreshold: 0.5 }],
-    'daily-staking-apy-shift': ['staking_apy_stake', finiteNumber(lastStats?.stakeAPY), 'ratio', { pointThreshold: 0.2 }],
-    'daily-lb-ema-drift': ['lb_ema_pct', finiteNumber(lastStats?.lbEmaPct), 'ratio', { pointThreshold: 1 }],
-    'daily-lb-subsidy-flip': ['lb_ema_pct', finiteNumber(lastStats?.lbEmaPct), 'ratio', { pointThreshold: 1 }]
+    'live-volume': ['tx_volume_24h', numeric(lastStats?.transactionVolume24h), 'flow', { relativeThreshold: 12 }],
+    'live-contracts': ['contract_calls_24h', numeric(lastStats?.contractCalls24h), 'flow', { relativeThreshold: 12 }],
+    'live-accounts': ['new_accounts_24h', numeric(lastStats?.newAccounts24h), 'flow', { relativeThreshold: 15 }],
+    'daily-tz4-switches': ['tz4_power_pct', numeric(lastStats?.tz4Percentage), 'ratio', { pointThreshold: 0.5 }],
+    'daily-staking-apy-shift': ['staking_apy_stake', numeric(lastStats?.stakeAPY), 'ratio', { pointThreshold: 0.2 }],
+    'daily-lb-ema-drift': ['lb_ema_pct', numeric(lastStats?.lbEmaPct), 'ratio', { pointThreshold: 1 }],
+    'daily-lb-subsidy-flip': ['lb_ema_pct', numeric(lastStats?.lbEmaPct), 'ratio', { pointThreshold: 1 }]
   };
   const mapping = mappings[signal.id];
   if (!mapping || mapping[1] == null) return '';
@@ -2077,7 +2066,7 @@ function enrichSignalWithPulseContext(input) {
 
   if (signal.id.startsWith('daily-')) {
     const snapshot = dailySnapshotReference();
-    startedAt ||= finiteNumber(snapshot?.capturedAt);
+    startedAt ||= numeric(snapshot?.capturedAt);
     observedAt = parsedTimestamp(lastStats?._quality?.observedAt, observedAt);
   }
 
@@ -2132,7 +2121,7 @@ function governancePeriodSignal(stats = {}) {
   const historyDaysLeft = Math.max(0, Math.ceil((Date.parse(latest?.period_end || '') - Date.now()) / DAY_MS));
   const daysLeft = Number.isFinite(historyDaysLeft)
     ? historyDaysLeft
-    : finiteNumber(stats.participationDaysLeft);
+    : numeric(stats.participationDaysLeft);
   const timing = Number.isFinite(daysLeft) ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} left` : 'Current governance period';
   let text = '';
   let detail = timing;
@@ -2143,8 +2132,8 @@ function governancePeriodSignal(stats = {}) {
       : 'Protocol proposal submissions are open.';
     detail = `${timing} · no ballot yet`;
   } else if (kind === 'exploration' || kind === 'promotion') {
-    const participation = finiteNumber(latest?.participation_pct) ?? finiteNumber(stats.participation);
-    const voters = finiteNumber(latest?.voters_voted);
+    const participation = numeric(latest?.participation_pct) ?? numeric(stats.participation);
+    const voters = numeric(latest?.voters_voted);
     text = proposal
       ? `"${proposal}" is in the ${period} ballot.`
       : `The ${period} ballot is open.`;
@@ -2185,8 +2174,8 @@ function addDomainHistorySignals(signals, stats = {}) {
 
   const healthSource = lastPulseDomainReceipt?.sources?.networkHealth;
   const health = latestReceiptRow(healthSource);
-  const maxRound = finiteNumber(health?.max_round);
-  const missedBlocks = finiteNumber(health?.missed_blocks);
+  const maxRound = numeric(health?.max_round);
+  const missedBlocks = numeric(health?.missed_blocks);
   if (health && ((maxRound != null && maxRound >= 1) || (missedBlocks != null && missedBlocks >= 3))) {
     const exceptions = [
       maxRound != null && maxRound >= 1 ? `round ${Math.round(maxRound)}` : '',
@@ -2206,7 +2195,7 @@ function addDomainHistorySignals(signals, stats = {}) {
   const tezosxSource = lastPulseDomainReceipt?.sources?.tezosx;
   const tezosx = latestReceiptRow(tezosxSource);
   if (tezosx) {
-    const transactions = finiteNumber(tezosx.transactions_24h);
+    const transactions = numeric(tezosx.transactions_24h);
     const context = transactions == null ? '' : pulseHistoryContext(
       tezosxSource.rows,
       'transactions_24h',
@@ -2244,8 +2233,8 @@ function addDailyDeltaSignals(signals, stats = {}) {
   const contractDelta = snapshotDelta(stats, previous, 'smartContracts');
   const stakeApyDelta = snapshotDelta(stats, previous, 'stakeAPY');
   const lbEmaDelta = snapshotDelta(stats, previous, 'lbEmaPct');
-  const lbEma = finiteNumber(stats?.lbEmaPct);
-  const tz4Pct = finiteNumber(stats?.tz4Percentage);
+  const lbEma = numeric(stats?.lbEmaPct);
+  const tz4Pct = numeric(stats?.tz4Percentage);
 
   if (tz4Delta != null && tz4Delta >= 1) {
     signals.push(makeSignal('tz4', 108, `${formatCount(tz4Delta)} baker${Math.round(tz4Delta) === 1 ? '' : 's'} switched to tz4 consensus keys ${since} - adoption at ${tz4Pct == null ? '--' : tz4Pct.toFixed(1)}%.`, {
@@ -2324,7 +2313,7 @@ function addDailyDeltaSignals(signals, stats = {}) {
     }));
   }
 
-  const stakeApy = finiteNumber(stats?.stakeAPY);
+  const stakeApy = numeric(stats?.stakeAPY);
   if (stakeApy != null && stakeApyDelta != null && Math.abs(stakeApyDelta) >= 0.1) {
     signals.push(makeSignal('staking', 80, `Staking APY moved to ${stakeApy.toFixed(2)}% (${stakeApyDelta >= 0 ? '+' : ''}${stakeApyDelta.toFixed(2)}pp ${since}).`, {
       id: 'daily-staking-apy-shift',
@@ -2358,9 +2347,9 @@ function addDailyDeltaSignals(signals, stats = {}) {
     }));
   }
 
-  const cycleProgress = finiteNumber(stats?.cycleProgress);
+  const cycleProgress = numeric(stats?.cycleProgress);
   if (cycleProgress != null && cycleProgress >= 95) {
-    const cycle = finiteNumber(stats?.cycle);
+    const cycle = numeric(stats?.cycle);
     const runway = String(stats?.cycleTimeRemaining || '').trim() || 'rewards settle at the boundary';
     signals.push(makeSignal('cycle', 96, `Cycle ${cycle ? formatCount(cycle) : 'current'} wraps soon - ${runway}.`, {
       id: `cycle-boundary-${cycle || 'current'}`,
@@ -2375,9 +2364,9 @@ function addDailyDeltaSignals(signals, stats = {}) {
 
 function buildLiveHotSignals(stats = lastStats || {}) {
   const milestoneStats = { ...lastMilestoneStats, ...(stats || {}) };
-  const priceChange = finiteNumber(stats?.priceChange24h);
-  const newAccounts = finiteNumber(stats?.newAccounts24h);
-  const fundedAccounts = finiteNumber(stats?.fundedAccounts);
+  const priceChange = numeric(stats?.priceChange24h);
+  const newAccounts = numeric(stats?.newAccounts24h);
+  const fundedAccounts = numeric(stats?.fundedAccounts);
   const signals = [];
   const uptimeAnniversary = getTezosUptimeAnniversary();
 
@@ -2465,7 +2454,7 @@ function liveCandidateFingerprint(stats = {}) {
   ];
   return JSON.stringify({
     history: pulseHistoryRevision,
-    price: finiteNumber(lastXtzPrice),
+    price: numeric(lastXtzPrice),
     snapshot: dailySnapshotReference()?.capturedAt || 0,
     values: Object.fromEntries(fields.map(field => [field, stats?.[field] ?? null]))
   });
@@ -2521,7 +2510,7 @@ function scheduleHotSignalExpiryRefresh(signals = hotTodaySignals) {
   if (!hotTodaySurfaceVisible()) return;
   const now = Date.now();
   const nextExpiry = Math.min(...(signals || [])
-    .map(signal => finiteNumber(signal?.expiresAt))
+    .map(signal => numeric(signal?.expiresAt))
     .filter(expiresAt => expiresAt != null && expiresAt > now));
   if (!Number.isFinite(nextExpiry)) return;
   hotTodayExpiryTimer = window.setTimeout(() => {
@@ -2533,12 +2522,12 @@ function scheduleHotSignalExpiryRefresh(signals = hotTodaySignals) {
 function receiveHotSignal(event) {
   const detail = event?.detail;
   if (!detail || typeof detail !== 'object') return;
-  const ttlMs = finiteNumber(detail.ttlMs);
-  const createdAt = finiteNumber(detail.createdAt) || Date.now();
+  const ttlMs = numeric(detail.ttlMs);
+  const createdAt = numeric(detail.createdAt) || Date.now();
   const signal = normalizeSignal({
     ...detail,
     createdAt,
-    expiresAt: ttlMs && ttlMs > 0 ? createdAt + ttlMs : finiteNumber(detail.expiresAt),
+    expiresAt: ttlMs && ttlMs > 0 ? createdAt + ttlMs : numeric(detail.expiresAt),
     kind: detail.kind || (detail.breaking ? 'event' : 'state'),
     breaking: detail.breaking === true,
     live: detail.live !== false
@@ -2583,10 +2572,10 @@ function wireHotSignalListeners() {
 wireHotSignalListeners();
 
 function effectiveHotScore(signal, now = Date.now()) {
-  const score = finiteNumber(signal?.score) || 0;
+  const score = numeric(signal?.score) || 0;
   if (signal?.tone === 'milestone' && signal?.milestoneStatus === 'crossed') return score;
   if (signal?.kind !== 'event') return score;
-  const ageHours = Math.max(0, (now - (finiteNumber(signal.createdAt) || now)) / HOUR_MS);
+  const ageHours = Math.max(0, (now - (numeric(signal.createdAt) || now)) / HOUR_MS);
   return score - (ageHours * HOT_SIGNAL_EVENT_DECAY_PER_HOUR);
 }
 
@@ -2604,7 +2593,7 @@ function mergeHotSignals(liveSignals, poolSignals, briefingSignals) {
       const scoreDiff = effectiveHotScore(b, now) - effectiveHotScore(a, now);
       if (Math.abs(scoreDiff) > 0.001) return scoreDiff;
       if (a.kind !== b.kind) return a.kind === 'event' ? -1 : 1;
-      return (finiteNumber(b.createdAt) || 0) - (finiteNumber(a.createdAt) || 0);
+      return (numeric(b.createdAt) || 0) - (numeric(a.createdAt) || 0);
     });
   for (const signal of sorted) {
     const category = signal.category || 'network';
@@ -2633,7 +2622,7 @@ function mergeHotSignals(liveSignals, poolSignals, briefingSignals) {
 function hotSignalPersonalRibbon(signal, data, portfolio) {
   if (!data?.fullAddress) return '';
   const category = signal?.category;
-  if (['staking', 'cycle'].includes(category) && (finiteNumber(data.staked) || 0) > 0) {
+  if (['staking', 'cycle'].includes(category) && (numeric(data.staked) || 0) > 0) {
     return 'Your stake';
   }
   if (category === 'baker' && (data.isBaker === true || data.bakerAddr)) {
@@ -2647,10 +2636,10 @@ function hotSignalPersonalRibbon(signal, data, portfolio) {
   ) {
     return 'Your baker';
   }
-  if (category === 'price' && (finiteNumber(portfolio?.total) || 0) > 0) {
+  if (category === 'price' && (numeric(portfolio?.total) || 0) > 0) {
     return 'Your position';
   }
-  if (category === 'nft' && (finiteNumber(data.story?.nftAssetsCollected) || 0) > 0) {
+  if (category === 'nft' && (numeric(data.story?.nftAssetsCollected) || 0) > 0) {
     return 'Your collection';
   }
   if (category === 'domains' && data.story?.domainAlias) {
@@ -2672,7 +2661,7 @@ function compareHotSignalSelection(left, right, data, portfolio, now = Date.now(
   const scoreDiff = (rightBase + rightBonus) - (leftBase + leftBonus);
   if (Math.abs(scoreDiff) > 0.001) return scoreDiff;
   if (left?.kind !== right?.kind) return left?.kind === 'event' ? -1 : 1;
-  return (finiteNumber(right?.createdAt) || 0) - (finiteNumber(left?.createdAt) || 0);
+  return (numeric(right?.createdAt) || 0) - (numeric(left?.createdAt) || 0);
 }
 
 function selectHotSignalSet(signals = []) {
@@ -2730,9 +2719,9 @@ function refreshHotTodayLiveMetrics() {
   island.querySelectorAll('[data-hot-age]').forEach((element) => {
     const signal = {
       kind: element.dataset.hotKind,
-      createdAt: finiteNumber(element.dataset.hotCreatedAt),
-      observedAt: finiteNumber(element.dataset.hotObservedAt),
-      startedAt: finiteNumber(element.dataset.hotStartedAt)
+      createdAt: numeric(element.dataset.hotCreatedAt),
+      observedAt: numeric(element.dataset.hotObservedAt),
+      startedAt: numeric(element.dataset.hotStartedAt)
     };
     const label = signalAgeLabel(signal, now);
     if (element.textContent !== label) element.textContent = label;
@@ -2756,7 +2745,7 @@ function getBriefingLead(profile, signals) {
 }
 
 function compactPersonalNumber(value, maximumFractionDigits = 1) {
-  const number = finiteNumber(value);
+  const number = numeric(value);
   if (number == null) return '—';
   return number.toLocaleString('en-US', {
     notation: Math.abs(number) >= 10_000 ? 'compact' : 'standard',
@@ -2769,7 +2758,7 @@ function personalTez(value, maximumFractionDigits = 1) {
 }
 
 function personalUsd(value) {
-  const number = finiteNumber(value);
+  const number = numeric(value);
   if (number == null) return '';
   return number.toLocaleString('en-US', {
     style: 'currency',
@@ -2788,7 +2777,7 @@ function personalAccountLabel(data, profile) {
 function personalPortfolioSnapshot(data) {
   const portfolioTotals = lastPortfolioContext?.totals;
   const hasPortfolioTotals = portfolioTotals
-    && ['total', 'spendable', 'staked', 'unstaking'].every(key => finiteNumber(portfolioTotals[key]) != null);
+    && ['total', 'spendable', 'staked', 'unstaking'].every(key => numeric(portfolioTotals[key]) != null);
   if (hasPortfolioTotals) {
     return {
       total: Number(portfolioTotals.total) / 1e6,
@@ -2799,8 +2788,8 @@ function personalPortfolioSnapshot(data) {
       source: 'portfolio'
     };
   }
-  const total = Math.max(0, finiteNumber(data?.totalXTZ) || 0);
-  const staked = Math.max(0, finiteNumber(data?.staked) || 0);
+  const total = Math.max(0, numeric(data?.totalXTZ) || 0);
+  const staked = Math.max(0, numeric(data?.staked) || 0);
   return {
     total,
     spendable: Math.max(0, total - staked),
@@ -2886,7 +2875,7 @@ function personalFactRoute(view) {
 
 function buildPersonalFacts(data, profile, portfolio) {
   const story = data?.story || {};
-  const price = finiteNumber(data?.xtzPrice) ?? finiteNumber(lastXtzPrice);
+  const price = numeric(data?.xtzPrice) ?? numeric(lastXtzPrice);
   const stakedPct = portfolio.total > 0 ? (portfolio.staked / portfolio.total) * 100 : 0;
   const facts = [{
     key: 'portfolio',
@@ -2925,7 +2914,7 @@ function buildPersonalFacts(data, profile, portfolio) {
     });
   }
 
-  if (data?.activeRewardEstimate && finiteNumber(data?.estAnnual) != null) {
+  if (data?.activeRewardEstimate && numeric(data?.estAnnual) != null) {
     facts.push({
       key: 'rewards',
       icon: '＋',
@@ -3099,7 +3088,7 @@ function renderSignalCard(signal, index, data, portfolio, relevanceContext) {
 
 function milestoneArrivalIdentity(signal) {
   if (signal?.tone !== 'milestone' || signal?.milestoneStatus !== 'crossed') return '';
-  return `${signal.id}|${finiteNumber(signal.createdAt) || ''}|${finiteNumber(signal.expiresAt) || ''}`;
+  return `${signal.id}|${numeric(signal.createdAt) || ''}|${numeric(signal.expiresAt) || ''}`;
 }
 
 const MILESTONE_PROMO_LINES = {
@@ -3170,7 +3159,7 @@ async function shareHotTodayMilestone(signal, button) {
       title: crossed ? `${signal.title} confirmed` : `${signal.title} in sight`,
       tweet: tweetOptions[0].text,
       tweetOptions,
-      timestamp: finiteNumber(signal.createdAt) || Date.now()
+      timestamp: numeric(signal.createdAt) || Date.now()
     });
   } catch (error) {
     console.error('Failed to share hot milestone', error);
@@ -3182,7 +3171,7 @@ async function shareHotTodayMilestone(signal, button) {
 }
 
 function relativeSignalAge(timestamp, now = Date.now()) {
-  const age = Math.max(0, now - (finiteNumber(timestamp) || now));
+  const age = Math.max(0, now - (numeric(timestamp) || now));
   if (age < 60_000) return 'Just now';
   if (age < HOUR_MS) return `${Math.max(1, Math.floor(age / 60_000))}m ago`;
   if (age < DAY_MS) return `${Math.max(1, Math.floor(age / HOUR_MS))}h ago`;
@@ -3190,14 +3179,14 @@ function relativeSignalAge(timestamp, now = Date.now()) {
 }
 
 function signalAgeLabel(signal, now = Date.now()) {
-  const startedAt = finiteNumber(signal?.startedAt);
+  const startedAt = numeric(signal?.startedAt);
   if (startedAt) {
     const weekday = new Date(startedAt).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
     return `Since ${weekday}`;
   }
   const timestamp = signal?.kind === 'event'
-    ? finiteNumber(signal?.createdAt)
-    : finiteNumber(signal?.observedAt) || finiteNumber(signal?.createdAt);
+    ? numeric(signal?.createdAt)
+    : numeric(signal?.observedAt) || numeric(signal?.createdAt);
   const relative = relativeSignalAge(timestamp, now);
   if (signal?.kind === 'event') return relative;
   return relative === 'Just now' ? 'Live' : `Updated ${relative}`;
@@ -3208,7 +3197,7 @@ function hotTodayClockLabel(now = Date.now()) {
     return relativeSignalAge(lastHotTodayGoodAt, now);
   }
   const observed = hotTodaySignals
-    .map(signal => finiteNumber(signal.observedAt) || finiteNumber(signal.createdAt))
+    .map(signal => numeric(signal.observedAt) || numeric(signal.createdAt))
     .filter(Boolean);
   const latest = observed.length ? Math.max(...observed) : null;
   return latest
@@ -3702,8 +3691,8 @@ function settleMilestoneCardArrivals(island) {
 }
 
 function pulseHasConfirmedStats(stats = {}) {
-  return finiteNumber(stats.cycle) != null
-    && finiteNumber(stats.blockLevel) != null
+  return numeric(stats.cycle) != null
+    && numeric(stats.blockLevel) != null
     && stats?._quality?.status !== 'unavailable';
 }
 
@@ -3823,7 +3812,7 @@ function renderToHotIsland(cycle, sentences, stats = lastStats || {}) {
   lastHotTodayDataState = 'ready';
   lastHotTodayGoodAt = Math.max(
     Date.now(),
-    ...signals.map(signal => finiteNumber(signal.observedAt) || 0)
+    ...signals.map(signal => numeric(signal.observedAt) || 0)
   );
   if (hotTodayInitialTimer) {
     window.clearTimeout(hotTodayInitialTimer);
@@ -3951,20 +3940,20 @@ function selectDrawerNetworkSignals(sentences, profile, data, portfolio, relevan
     .filter(signal => signal.text && !signal.hotOnly)
     .map(signal => ({
       ...signal,
-      score: (finiteNumber(signal.score) || 0) + scoreBoostFor(signal.category, profile)
+      score: (numeric(signal.score) || 0) + scoreBoostFor(signal.category, profile)
     }));
   const briefingSignals = (Array.isArray(sentences) ? sentences : [])
     .map(normalizeSignal)
     .filter(signal => signal.text && !signal.hotOnly)
     .map(signal => ({
       ...signal,
-      score: (finiteNumber(signal.score) || 0) + scoreBoostFor(signal.category, profile)
+      score: (numeric(signal.score) || 0) + scoreBoostFor(signal.category, profile)
     }));
   const poolSignals = hotPoolSignals()
     .filter(signal => signal.text && !signal.hotOnly)
     .map(signal => ({
       ...signal,
-      score: (finiteNumber(signal.score) || 0) + scoreBoostFor(signal.category, profile)
+      score: (numeric(signal.score) || 0) + scoreBoostFor(signal.category, profile)
     }));
   const merged = mergeHotSignals(liveSignals, poolSignals, briefingSignals);
   const personal = merged.filter(signal => personalSignalRelevance(signal, data, portfolio, relevanceContext));
@@ -4165,7 +4154,7 @@ export function getDailyDeltaSignalSummaries(limit = 3) {
   const snapshot = dailySnapshotReference();
   const since = snapshotSinceLabel(snapshot);
   const dayStart = snapshot?.day ? Date.parse(`${snapshot.day}T00:00:00Z`) : null;
-  const referenceAt = finiteNumber(snapshot?.capturedAt)
+  const referenceAt = numeric(snapshot?.capturedAt)
     || (Number.isFinite(dayStart) ? dayStart : null);
   return getLiveCandidateSignals(lastStats || {})
     .filter(signal => signal.id.startsWith('daily-') && signal.text)

@@ -622,7 +622,7 @@ assert(refreshBlock.includes("document.visibilityState !== 'visible'"), 'Uranium
 assert(refreshBlock.includes('return lastSnapshot'), 'Uranium refresh must retain last-good data');
 assert(refreshBlock.includes("if (!lastSnapshot && body"), 'Uranium refresh may replace the body with an error only before first good data');
 assert(!refreshBlock.includes('innerHTML'), 'Uranium timed refresh path must not perform whole-surface innerHTML replacement');
-assert(feature.includes('Last good ${ageLabel(lastSnapshot.generatedAt)} · refresh failed'),
+assert(feature.includes('Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed'),
   'Uranium must expose retained last-good freshness after failure');
 assert(feature.includes("document.addEventListener('visibilitychange'"), 'Uranium must perform one visibility catch-up');
 assert(feature.includes("const receiptStatus = live?.ticker ? live.status : sourceStatus(snapshot, 'krakenMarket')"),

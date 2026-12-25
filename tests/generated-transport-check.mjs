@@ -11,7 +11,7 @@ import { transportSources, generateChamberTransports } from '../scripts/generate
 const ROOT = path.resolve(import.meta.dirname, '..');
 const digest = text => createHash('sha256').update(text).digest('hex');
 const read = relative => fs.readFile(path.join(ROOT, relative), 'utf8');
-const sources = await transportSources();
+const sources = transportSources();
 let originalBytes = 0, transportBytes = 0, originalGzip = 0, transportGzip = 0;
 for (const source of sources) {
     const stored = await read(source);
@@ -88,13 +88,20 @@ assert.deepEqual(requests.map(row => row.url), ['/data/transports/v1/data/fixtur
 for (const status of [404, 410]) {
     assert.equal((await run([{ status }, { status: 200, text: source }], { cache: 'default' })).text, source);
     assert.deepEqual(requests.map(row => row.url), ['/data/transports/v1/data/fixture.json', '/data/fixture.json']);
-    assert(requests.every(row => row.options.cache === 'default'), 'Passport transport and fallback retain normal HTTP caching');
+    assert(requests.every(row => row.options.cache === 'default'), 'transport and fallback keep the requested HTTP caching');
 }
 for (const failure of [{ status: 503 }, new Error('network unavailable'), { status: 200, text: JSON.stringify({ ...valid, transport: 'bad' }) }]) {
     await assert.rejects(() => run([failure]));
     assert.equal(requests.length, 1, 'failure and corruption must not silently bypass the transport receipt');
 }
 assert.equal((await run([{ status: 200, text: JSON.stringify(valid) }])).text, source, 'explicit retry recovers after a failed request');
+
+requests.length = 0; responses = [{ status: 200, text: JSON.stringify(valid) }];
+assert.equal((await context.load('/data/fixture.json', { stored: true, cache: 'default' })).text, source);
+assert.deepEqual(requests.map(row => [row.url, row.options.cache]), [['/data/fixture.json', 'default']], 'a source stored in transport form is read directly');
+requests.length = 0; responses = [{ status: 404 }];
+await assert.rejects(() => context.load('/data/fixture.json', { stored: true }), /HTTP 404/);
+assert.equal(requests.length, 1, 'a missing stored source is not requested twice');
 
 const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'chamber-transport-check-'));
 try {

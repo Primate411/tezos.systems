@@ -1,7 +1,7 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/pulse.mjs';
 import { renderChamberVerdict, syncChamberVerdict, settleChamberArrival } from '../ui/chamber-reading.js';
-import { requestChamberClose } from '../ui/chamber-accessibility.js';
+import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Network Pulse Chamber
  * A categorized chamber surface for live stats, historical deltas, and the
@@ -21,7 +21,7 @@ import { startChamberPolling } from '../core/chamber-polling.js';
 import { quietlyMutate, quietlySyncHtml } from '../core/quiet-refresh.js';
 import { getPulseDomainReceipt, getPulseHistoryRows } from '../core/pulse-history.mjs';
 import { loadStats, loadStatsTimestamp, saveStats } from '../core/storage.js';
-import { escapeHtml, formatFreshnessStamp, formatLarge, formatPercentage, formatSupply, formatUtcDateTime, pluralize } from '../core/utils.js';
+import { escapeHtml, formatFreshnessStamp, formatLarge, formatPercentage, formatSupply, formatUtcDateTime, numeric, pluralize } from '../core/utils.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 import { openCardHistoryModal } from '../ui/history-intent.js';
@@ -71,8 +71,7 @@ let lastEntryHistoryRows = [];
 // Until history answers once, a missing launcher value is still on its way.
 let entryHistorySettled = false;
 let lastDomainRows = { ...EMPTY_DOMAIN_ROWS };
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 let pulseObserver = null;
 let entryEventsReady = false;
 let entryPriceObserver = null;
@@ -122,7 +121,7 @@ const GROUPS = [
         label: 'Market',
         detail: 'Off-chain tape: price, cap, and volume snapshots on the half hour.',
         metrics: [
-            { label: 'XTZ Price', key: 'xtzPrice', source: 'market', column: 'price_usd', format: formatUsdPrice, detail: formatPriceDetail, route: '#price', history: 'price_usd', historyCard: 'xtz-price', deltaDecimals: 1, deltaSuffix: '%', deltaFromRow: (row) => numericValue(row?.change_24h_pct) },
+            { label: 'XTZ Price', key: 'xtzPrice', source: 'market', column: 'price_usd', format: formatUsdPrice, detail: formatPriceDetail, route: '#price', history: 'price_usd', historyCard: 'xtz-price', deltaDecimals: 1, deltaSuffix: '%', deltaFromRow: (row) => numeric(row?.change_24h_pct) },
             { label: 'Market Cap', key: 'marketCap', source: 'market', column: 'market_cap_usd', format: formatUsdCompact, detail: 'CoinGecko, USD.', route: '#price', history: 'market_cap_usd', historyCard: 'market-cap', deltaDecimals: 2, deltaPrefix: '$' },
             { label: '24h Volume', key: 'volume24h', source: 'market', column: 'volume_24h_usd', format: formatUsdCompact, detail: 'Spot volume across venues.', route: '#price', history: 'volume_24h_usd', historyCard: 'volume-24h', deltaDecimals: 2, deltaPrefix: '$' },
             { label: 'Sats per Tez', key: 'priceSats', source: 'market', column: 'price_sats', format: formatSats, detail: 'XTZ/BTC cross.', route: '#price', history: 'price_sats', historyCard: 'price-sats', deltaDecimals: 0 }
@@ -224,41 +223,41 @@ const ROOM_FALLBACKS = {
 const ROOM_VALUE_MAX = 52;
 
 function formatCount(value) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '--';
     return number.toLocaleString('en-US');
 }
 
 function formatFinite(value, decimals = 1) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '--';
     return number.toFixed(decimals);
 }
 
 function formatPct(value) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '--';
     return `${number.toFixed(1)}%`;
 }
 
 function formatNullablePct(value) {
-    return numericValue(value) !== null ? formatPercentage(value) : 'Unavailable';
+    return numeric(value) !== null ? formatPercentage(value) : 'Unavailable';
 }
 
 function formatSafePercentage(value) {
-    return numericValue(value) === null ? '--' : formatPercentage(value);
+    return numeric(value) === null ? '--' : formatPercentage(value);
 }
 
 function formatSafeLarge(value) {
-    return numericValue(value) === null ? '--' : formatLarge(value);
+    return numeric(value) === null ? '--' : formatLarge(value);
 }
 
 function formatSafeSupply(value) {
-    return numericValue(value) === null ? '--' : formatSupply(value);
+    return numeric(value) === null ? '--' : formatSupply(value);
 }
 
 function formatTz4(value) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '-- / 50%';
     return `${number.toFixed(1)} / 50%`;
 }
@@ -269,8 +268,8 @@ function formatText(value) {
 }
 
 function formatTz4Detail(stats) {
-    const tz4 = numericValue(stats.tz4Bakers);
-    const total = numericValue(stats.totalBakers);
+    const tz4 = numeric(stats.tz4Bakers);
+    const total = numeric(stats.totalBakers);
     if (tz4 !== null && total !== null && total > 0) {
         return `${formatCount(tz4)} of ${formatCount(total)} bakers on BLS keys.`;
     }
@@ -293,7 +292,7 @@ function formatIssuanceDetail(stats) {
         : stats.lbSubsidyDisabled
             ? 'LB disabled'
             : `LB ${formatPct(stats.lbIssuanceRate)}`;
-    const ema = numericValue(stats.lbEmaPct) !== null ? `EMA ${formatPct(stats.lbEmaPct)}` : 'EMA unavailable';
+    const ema = numeric(stats.lbEmaPct) !== null ? `EMA ${formatPct(stats.lbEmaPct)}` : 'EMA unavailable';
     return `${protocol} protocol issuance, ${lb}, ${ema}.`;
 }
 
@@ -305,36 +304,36 @@ function formatRewardDetail(stats) {
 
 function formatParticipationDetail(stats) {
     const period = cleanText(stats.govPeriodKind || stats.votingPeriod || 'period');
-    const days = numericValue(stats.participationDaysLeft);
+    const days = numeric(stats.participationDaysLeft);
     const dayValue = days !== null ? days.toFixed(days < 1 ? 1 : 0) : '';
     const daysLine = days !== null ? `${dayValue} ${pluralize(Number(dayValue), 'day')} left in ${period}` : `${period} timing unavailable`;
     if (period.toLowerCase().includes('proposal')) {
         return `No ballot running — quorum and Yay thresholds begin in Exploration; ${daysLine}.`;
     }
-    const quorum = numericValue(stats.participationQuorum) !== null ? `quorum ${formatPct(stats.participationQuorum)}` : 'quorum unavailable';
-    const yay = numericValue(stats.participationYayPct) !== null ? `Yay ${formatPct(stats.participationYayPct)}` : 'Yay unavailable';
+    const quorum = numeric(stats.participationQuorum) !== null ? `quorum ${formatPct(stats.participationQuorum)}` : 'quorum unavailable';
+    const yay = numeric(stats.participationYayPct) !== null ? `Yay ${formatPct(stats.participationYayPct)}` : 'Yay unavailable';
     return `${quorum}, ${yay}; ${daysLine}.`;
 }
 
 function deriveFinalitySeconds(row) {
-    const avgBlockSeconds = numericValue(row?.avg_block_seconds);
+    const avgBlockSeconds = numeric(row?.avg_block_seconds);
     return avgBlockSeconds === null ? null : avgBlockSeconds * 2;
 }
 
 function formatSeconds(value) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '--';
     return `${number.toFixed(number < 10 ? 1 : 0)}s`;
 }
 
 function formatUsdPrice(value) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '--';
     return `$${number.toFixed(number < 1 ? 3 : 2)}`;
 }
 
 function formatUsdCompact(value) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '--';
     if (Math.abs(number) >= 1e9) return `$${(number / 1e9).toFixed(2)}B`;
     if (Math.abs(number) >= 1e6) return `$${(number / 1e6).toFixed(2)}M`;
@@ -343,25 +342,25 @@ function formatUsdCompact(value) {
 }
 
 function formatSats(value) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '--';
     return `${Math.round(number).toLocaleString('en-US')} sats`;
 }
 
 function formatGwei(value) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '--';
     return `${number.toFixed(number < 10 ? 2 : 1)} gwei`;
 }
 
 function formatMissedAttestations(value) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '--';
     return number === 0 ? 'None' : formatCount(number);
 }
 
 function formatGiantAwakeningValue(value) {
-    const count = numericValue(value);
+    const count = numeric(value);
     if (count === null) return 'Unavailable';
     return count > 0 ? formatCount(count) : 'Quiet';
 }
@@ -373,7 +372,7 @@ function latestRow(rows = []) {
 function latestMetricValue(rows = [], column) {
     if (!Array.isArray(rows) || !column) return null;
     for (let index = rows.length - 1; index >= 0; index -= 1) {
-        const value = numericValue(rows[index]?.[column]);
+        const value = numeric(rows[index]?.[column]);
         if (value !== null) return value;
     }
     return null;
@@ -437,23 +436,23 @@ function formatHealthScoreDetail(_stats, context) {
 
 function formatBlockTimeDetail(_stats, context) {
     const row = latestRow(context.domainRows.networkHealth);
-    const max = numericValue(row?.max_block_seconds);
-    const onTarget = numericValue(row?.on_target_blocks);
-    const sample = numericValue(row?.sample_blocks);
+    const max = numeric(row?.max_block_seconds);
+    const onTarget = numeric(row?.on_target_blocks);
+    const sample = numeric(row?.sample_blocks);
     const target = onTarget !== null && sample !== null ? `${formatCount(onTarget)} of ${formatCount(sample)} on target` : 'target sample warming';
     return `${max !== null ? `max ${formatSeconds(max)}` : 'max warming'}, ${target}.`;
 }
 
 function formatRoundZeroDetail(_stats, context) {
     const row = latestRow(context.domainRows.networkHealth);
-    const maxRound = numericValue(row?.max_round);
+    const maxRound = numeric(row?.max_round);
     return `Max round ${maxRound !== null ? formatCount(maxRound) : '--'} in the sample.`;
 }
 
 function formatMissedAttestationsDetail(_stats, context) {
     const row = latestRow(context.domainRows.networkHealth);
-    const slots = numericValue(row?.missed_attestation_slots);
-    const rights = numericValue(row?.missed_attestation_rights);
+    const slots = numeric(row?.missed_attestation_slots);
+    const rights = numeric(row?.missed_attestation_rights);
     if (slots === 0) return 'None in the sample window.';
     return `${slots !== null ? formatCount(slots) : '--'} slots across ${rights !== null ? formatCount(rights) : '--'} rights in the sample window.`;
 }
@@ -469,14 +468,14 @@ function formatTz4PowerDetail(stats, context) {
 }
 
 function formatTotalStakedDetail(stats) {
-    const delegated = numericValue(stats.totalDelegated);
+    const delegated = numeric(stats.totalDelegated);
     return delegated !== null
         ? `${formatSupply(delegated)} delegated, outside the staked total.`
         : 'Delegated total unavailable.';
 }
 
 function formatLbEmaDetail(stats) {
-    const ema = numericValue(stats.lbEmaPct);
+    const ema = numeric(stats.lbEmaPct);
     const distance = ema !== null ? Math.max(0, 66.67 - ema) : null;
     const state = stats.lbSubsidyDisabled == null
         ? 'Subsidy state unavailable'
@@ -488,13 +487,13 @@ function formatLbEmaDetail(stats) {
 
 function formatPriceDetail(_stats, context) {
     const row = latestRow(context.domainRows.market);
-    const eur = numericValue(row?.price_eur);
-    const sats = numericValue(row?.price_sats);
+    const eur = numeric(row?.price_eur);
+    const sats = numeric(row?.price_sats);
     return `${eur !== null ? `€${eur.toFixed(eur < 1 ? 3 : 2)}` : 'EUR --'} - ${sats !== null ? formatSats(sats) : 'sats --'}.`;
 }
 
 function formatBallotSplitValue(value) {
-    const yay = numericValue(value);
+    const yay = numeric(value);
     return yay !== null ? `${yay.toFixed(1)}% yay` : 'Unavailable';
 }
 
@@ -509,19 +508,19 @@ function isGovernanceBallotQuiet(_stats, context) {
 
 function formatBallotSplitDetail(_stats, context) {
     const row = latestRow(context.domainRows.governance);
-    const yay = numericValue(row?.yay_power);
-    const nay = numericValue(row?.nay_power);
-    const pass = numericValue(row?.pass_power);
+    const yay = numeric(row?.yay_power);
+    const nay = numeric(row?.nay_power);
+    const pass = numeric(row?.pass_power);
     if (isGovernanceBallotQuiet(_stats, context)) return 'No ballot running this period.';
-    if (numericValue(row?.supermajority_pct) === null) return 'No confirmed Yay/Nay split in this reading.';
+    if (numeric(row?.supermajority_pct) === null) return 'No confirmed Yay/Nay split in this reading.';
     return `yay ${formatMxtz(yay)} / nay ${formatMxtz(nay)} / pass ${formatMxtz(pass)}.`;
 }
 
 function formatVotersValue(value, _stats, context) {
     if (isGovernanceBallotQuiet(_stats, context)) return 'Quiet';
     const row = latestRow(context.domainRows.governance);
-    const voted = numericValue(value);
-    const total = numericValue(row?.voters_total);
+    const voted = numeric(value);
+    const total = numeric(row?.voters_total);
     if (voted === null || total === null || total <= 0 || voted < 0 || voted > total) return 'Unavailable';
     return `${formatCount(voted)} / ${formatCount(total)}`;
 }
@@ -529,7 +528,7 @@ function formatVotersValue(value, _stats, context) {
 function formatVotersDetail(_stats, context) {
     if (isGovernanceBallotQuiet(_stats, context)) return 'No ballot running this period.';
     const row = latestRow(context.domainRows.governance);
-    if (numericValue(row?.voters_voted) === null || !(numericValue(row?.voters_total) > 0)) return 'Voter totals unavailable.';
+    if (numeric(row?.voters_voted) === null || !(numeric(row?.voters_total) > 0)) return 'Voter totals unavailable.';
     return 'Bakers voting out of all eligible bakers.';
 }
 
@@ -550,27 +549,27 @@ function formatPeriodEndDetail(_stats, context) {
 
 function formatEtherlinkTvlDetail(_stats, context) {
     const row = latestRow(context.domainRows.tezosx);
-    const share = numericValue(row?.tvl_share_pct);
-    const top = numericValue(row?.top_protocol_tvl_usd);
+    const share = numeric(row?.tvl_share_pct);
+    const top = numeric(row?.top_protocol_tvl_usd);
     return `${share !== null ? `${share.toFixed(1)}%` : '--'} of combined L1+L2 TVL; top protocol ${top !== null ? formatUsdCompact(top) : '--'}.`;
 }
 
 function formatL2TransactionsDetail(_stats, context) {
     const row = latestRow(context.domainRows.tezosx);
-    const total = numericValue(row?.total_transactions);
+    const total = numeric(row?.total_transactions);
     return `${total !== null ? formatLarge(total) : '--'} total since genesis.`;
 }
 
 function formatL2GasDetail(_stats, context) {
     const row = latestRow(context.domainRows.tezosx);
-    const ms = numericValue(row?.average_block_time_ms);
+    const ms = numeric(row?.average_block_time_ms);
     return `${ms !== null ? `~${formatCount(ms)}ms` : '~--ms'} blocks.`;
 }
 
 function formatL2ActiveAddressesDetail(_stats, context) {
     const row = latestRow(context.domainRows.tezosx);
-    const active = numericValue(row?.active_addresses);
-    const total = numericValue(row?.total_addresses);
+    const active = numeric(row?.active_addresses);
+    const total = numeric(row?.total_addresses);
     if (active === null) {
         return `Active-address history unavailable; ${total !== null ? formatLarge(total) : '--'} total addresses.`;
     }
@@ -578,7 +577,7 @@ function formatL2ActiveAddressesDetail(_stats, context) {
 }
 
 function formatMxtz(value) {
-    const number = numericValue(value);
+    const number = numeric(value);
     if (number === null) return '--Mꜩ';
     return `${(number / 1e6).toFixed(number >= 10_000_000 ? 1 : 2)}Mꜩ`;
 }
@@ -705,9 +704,9 @@ async function getDomainHistoryRows() {
 }
 
 function summaryLine(stats = {}) {
-    const bakers = numericValue(stats.totalBakers);
-    const staked = numericValue(stats.stakingRatio);
-    const tx = numericValue(stats.transactionVolume24h);
+    const bakers = numeric(stats.totalBakers);
+    const staked = numeric(stats.stakingRatio);
+    const tx = numeric(stats.transactionVolume24h);
     if (bakers !== null && staked !== null) {
         return `${formatCount(bakers)} bakers - ${formatPct(staked)} staked`;
     }
@@ -741,20 +740,20 @@ function entryPriceValue() {
     const domPrice = textFrom('#price-bar .price-value');
     if (!isPlaceholderPriceText(domPrice)) return domPrice;
     const marketPrice = latestMarketRow()?.price_usd;
-    return marketPrice === null || marketPrice === undefined ? null : numericValue(marketPrice);
+    return marketPrice === null || marketPrice === undefined ? null : numeric(marketPrice);
 }
 
 function formatEntryPrice(value) {
     if (typeof value === 'string' && value.trim()) return value;
     if (value === null || value === undefined) return '--';
-    return numericValue(value) === null ? '--' : formatUsdPrice(value);
+    return numeric(value) === null ? '--' : formatUsdPrice(value);
 }
 
 function entryPriceChangeDelta() {
     const text = textFrom('#price-bar [data-price-change="24h"] .price-change-value');
     const domDelta = parsePercentText(text);
     if (domDelta !== null) return domDelta;
-    return numericValue(latestMarketRow()?.change_24h_pct);
+    return numeric(latestMarketRow()?.change_24h_pct);
 }
 
 function entryMetricValue(metric, stats = {}) {
@@ -812,7 +811,7 @@ function entrySparkRows(rows = []) {
 function entryMetricChange(metric, stats = {}, rows = lastEntryHistoryRows) {
     if (typeof metric.deltaFromDom === 'function') return metric.deltaFromDom();
     if (!metric.history) return null;
-    const live = numericValue(entryMetricValue(metric, stats));
+    const live = numeric(entryMetricValue(metric, stats));
     if (live === null) return null;
     const points = historyPoints(metric, rows);
     const baseline = baselinePoint(points);
@@ -887,7 +886,7 @@ function priceCellNeedsDomUpdate() {
     return isPlaceholderPriceText(textFrom('#price-bar .price-value')) && (
         marketPrice === null ||
         marketPrice === undefined ||
-        numericValue(marketPrice) === null
+        numeric(marketPrice) === null
     );
 }
 
@@ -1005,12 +1004,6 @@ function metricPresentation(metric, stats = {}, rows = lastHistoryRows, domainRo
     return { value, detail: detail || '', freshness: metricFreshness(metric, context) };
 }
 
-function numericValue(value) {
-    if (value === null || value === undefined || value === '') return null;
-    const number = Number(value);
-    return Number.isFinite(number) ? number : null;
-}
-
 function historyPoints(metric, rows = lastHistoryRows) {
     if (!metric.history || !Array.isArray(rows)) return [];
     return rows
@@ -1018,7 +1011,7 @@ function historyPoints(metric, rows = lastHistoryRows) {
             const raw = Object.prototype.hasOwnProperty.call(row || {}, metric.history)
                 ? row?.[metric.history]
                 : rowValue(metric, row);
-            const value = numericValue(raw);
+            const value = numeric(raw);
             const timestamp = Date.parse(row?.timestamp || '');
             return value === null || !Number.isFinite(timestamp) ? null : { value, timestamp };
         })
@@ -1063,7 +1056,7 @@ function renderDeltaChip(metric, stats, rows = lastHistoryRows, domainRows = las
     if (typeof metric.deltaFromRow === 'function') {
         delta = metric.deltaFromRow(latestRow(rowsForMetric(metric, context)), stats, context);
     } else {
-        const live = numericValue(currentMetricValue(metric, stats, context));
+        const live = numeric(currentMetricValue(metric, stats, context));
         if (!metric.history || live === null) return '';
         const points = historyPoints(metric, rowsForMetric(metric, context));
         const baseline = baselinePoint(points);
@@ -1073,7 +1066,7 @@ function renderDeltaChip(metric, stats, rows = lastHistoryRows, domainRows = las
         }
         delta = live - baseline.value;
     }
-    delta = numericValue(delta);
+    delta = numeric(delta);
     if (delta === null) return '';
     const direction = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
     return `<span class="network-pulse-delta ${direction}" data-pulse-delta>${escapeHtml(formatDeltaValue(delta, metric))} / 24h</span>`;
@@ -1251,7 +1244,7 @@ function hasSeedStats(stats) {
 }
 
 function pulseAnswer(stats = {}) {
-    const movement = ENTRY_METRICS.filter((metric) => metric.history && numericValue(stats?.[metric.key]) !== null)
+    const movement = ENTRY_METRICS.filter((metric) => metric.history && numeric(stats?.[metric.key]) !== null)
         .map((metric) => ({ metric, delta: entryMetricChange(metric, stats, lastHistoryRows) }))
         .filter(({ delta }) => Number.isFinite(delta) && Math.abs(delta) >= 0.05);
     const biggest = (rates) => movement.filter(({ metric }) => (metric.format === formatPct) === rates)
@@ -1373,22 +1366,6 @@ function renderNetworkPulseError(container) {
     `;
     container.dataset.networkPulseRendered = '0';
     container.querySelector('#network-pulse-retry')?.addEventListener('click', () => refreshNetworkPulseChamber({ force: true }));
-}
-
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow;
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
 }
 
 function isInChamberAnchor(href) {
@@ -1626,7 +1603,7 @@ export async function openNetworkPulseChamber({ isCurrent = () => true } = {}) {
         label: 'Network Pulse Chamber',
         restoreFocusSelector: '#network-pulse-entry-card'
     });
-    lockPageScroll();
+    pageScroll.lock();
     const content = overlay.querySelector('.network-pulse-content');
     if (content) content.scrollTop = 0;
     stopPulsePolling?.();
@@ -1647,7 +1624,7 @@ export function closeNetworkPulseChamber() {
     stopScrollSpy();
     overlay?.classList.remove('active');
     deactivateChamberDialog(overlay);
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 export function initNetworkPulseChamber() {

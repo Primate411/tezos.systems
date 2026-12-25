@@ -232,10 +232,3 @@ export async function getPulseDomainReceipt({ force = false } = {}) {
         });
     return domainPromise;
 }
-
-export async function getPulseDomainRows(options) {
-    const receipt = await getPulseDomainReceipt(options);
-    return Object.fromEntries(DOMAIN_KEYS.map(key => [key, receipt?.sources?.[key]?.rows || []]));
-}
-
-export const PULSE_HISTORY_CACHE_TTL_MS = CACHE_TTL_MS;

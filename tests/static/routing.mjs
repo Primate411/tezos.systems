@@ -705,7 +705,6 @@ export function createRoutingStaticChecks({
       // Versioned browser encodings derive exact bytes from the public sources;
       // the expanded source schemas remain the supported public data interface.
       /^data\/transports\/v1\/data\/(?:capital-snapshot|minerals-snapshot|ecosystem-stats)\.json$/,
-      /^data\/transports\/v1\/data\/maxis\/seasons\/[^/]+\/passports\/[0-9a-f]{2}\.json$/,
       /^data\/maxis-contracts\.json$/,
       /^data\/maxis\/seasons\/[^/]+\/transaction-state(?:\.building)?\.json$/,
       /^data\/tezoscrp-identity-aliases\.json$/,

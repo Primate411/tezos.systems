@@ -139,9 +139,3 @@ export function initMyTezosTabs() {
     }
     setMyTezosView(initial, { syncRoute: false });
 }
-
-export function resetMyTezosTabsForTests() {
-    initialized = false;
-    activators.clear();
-    viewScrollPositions.clear();
-}

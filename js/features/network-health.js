@@ -1,7 +1,7 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/health.mjs';
 import { setTextPending } from '../ui/text-loading.js';
-import { requestChamberClose, bindChamberVisibility } from '../ui/chamber-accessibility.js';
+import { bindChamberVisibility, createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Network Health
  * Tracks recent Tezos attestation power against the 7,000-power block committee.
@@ -13,7 +13,7 @@ import { readDashboardContinuity, subscribeDashboardContinuity } from '../core/c
 import { fetchPublicEndpoints, renderDecentralizationStrip, wireDecentralizationShare } from './decentralization-strip.js';
 import { classifyOctezVersion, fetchOctezVersions, octezVersionsFallback } from '../core/octez-versions.js';
 import { versionedAsset } from '../core/asset-version.js';
-import { escapeHtml, formatFreshnessStamp, refreshDataFreshnessStates, setDataFreshnessState } from '../core/utils.js';
+import { dispatchHotSignal, escapeHtml, formatFreshnessStamp, groupDigits, refreshDataFreshnessStates, setDataFreshnessState } from '../core/utils.js';
 import { fetchCycleInfo, fetchHeroStats, fetchProtocolConstants, fetchWithRetry } from '../core/api.js';
 import { readSavedMyTezosEntries } from '../core/wallet.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
@@ -132,8 +132,7 @@ let chamberRefreshInFlight = false;
 let chamberHeadData = null;
 let chamberReadDelayed = false;
 let lastContestedRoundSignalAt = 0;
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 let activityTapeCache = [];
 let activityTapeCacheAt = 0;
 let activityTapeInFlight = null;
@@ -224,10 +223,6 @@ function ensureNetworkHealthCss() {
         ensureChamberStylesheet('hero-search-css', versionedAsset('/css/hero-search.min.css')),
         ensureChamberStylesheet('network-health-css', NETWORK_HEALTH_CSS_URL)
     ]);
-}
-
-function formatCount(value) {
-    return Number(value || 0).toLocaleString('en-US');
 }
 
 function formatPct(value) {
@@ -457,8 +452,8 @@ function updateLiveHeadStallAlert(data, { error = false } = {}) {
         if (duration && duration.textContent !== durationText) duration.textContent = durationText;
         if (detail) {
             const detailText = state === 'stalled'
-                ? `Last confirmed block #${formatCount(liveHeadStallLatchedLevel)}${sourceConfirmed ? '' : ' · source recheck delayed'}`
-                : `No new block for ${formatLiveHeadStallDuration(ageMs)} · last confirmed #${formatCount(level)}`;
+                ? `Last confirmed block #${groupDigits(liveHeadStallLatchedLevel)}${sourceConfirmed ? '' : ' · source recheck delayed'}`
+                : `No new block for ${formatLiveHeadStallDuration(ageMs)} · last confirmed #${groupDigits(level)}`;
             if (detail.textContent !== detailText) detail.textContent = detailText;
         }
     }
@@ -466,9 +461,9 @@ function updateLiveHeadStallAlert(data, { error = false } = {}) {
     const announcer = document.getElementById('chain-stall-announcer');
     if (announcer && previousState !== state) {
         if (state === 'stalled') {
-            announcer.textContent = `Critical: Tezos chain stalled. No new block for ${formatLiveHeadStallDuration(ageMs)}. Last confirmed block ${formatCount(level)}.`;
+            announcer.textContent = `Critical: Tezos chain stalled. No new block for ${formatLiveHeadStallDuration(ageMs)}. Last confirmed block ${groupDigits(level)}.`;
         } else if (state === 'live' && (previousState === 'stalled' || liveHeadResumePendingLevel > 0)) {
-            announcer.textContent = `Tezos block production resumed at block ${formatCount(liveHeadResumePendingLevel || level)}.`;
+            announcer.textContent = `Tezos block production resumed at block ${groupDigits(liveHeadResumePendingLevel || level)}.`;
             liveHeadResumePendingLevel = 0;
         }
     }
@@ -543,7 +538,7 @@ function latestBlockStatus(block) {
     const marginRatio = safetyMargin >= 0
         ? Math.min(1, safetyMargin / marginCapacity)
         : Math.min(1, Math.abs(safetyMargin) / quorumPower);
-    const marginCopy = formatCount(Math.abs(safetyMargin));
+    const marginCopy = groupDigits(Math.abs(safetyMargin));
     if (safetyMargin < 0) {
         return {
             label: `Risk: ${marginCopy} attestation power below quorum`,
@@ -686,7 +681,7 @@ function updateChainHealthStrip(data, { error = false, supplemental = false, sup
         const retainedData = data?.blocks?.length ? data : heartbeatData;
         if (retainedCount === visibleBlockLimit || !retainedData?.blocks?.length) {
             updateChainHealthReadout(button, {
-                sentence: `Live source delayed. Showing the last received ${retainedCount}-block history, ending at block ${formatCount(viewport.dataset.headLevel)}.`
+                sentence: `Live source delayed. Showing the last received ${retainedCount}-block history, ending at block ${groupDigits(viewport.dataset.headLevel)}.`
             }, { stale: true });
             return;
         }
@@ -708,7 +703,7 @@ function updateChainHealthStrip(data, { error = false, supplemental = false, sup
     });
     const readout = chainHealthReadout(blocks.map(chainHealthState));
     updateChainHealthReadout(button, {
-        ...readout, sentence: `${error ? 'Live source delayed. Retained history. ' : ''}${readout.sentence} Newest block ${formatCount(latest.level)}.`
+        ...readout, sentence: `${error ? 'Live source delayed. Retained history. ' : ''}${readout.sentence} Newest block ${groupDigits(latest.level)}.`
     }, { stale: error });
     viewport.style.setProperty('--chain-health-count', visibleBlockLimit);
     const missedStates = blocks.map((block) => liveHeadMissedState(block, null, { force: true }));
@@ -734,9 +729,9 @@ function updateChainHealthStrip(data, { error = false, supplemental = false, sup
         const status = latestBlockStatus(block);
         const receipt = status.className === 'unknown'
             ? 'Attestation unknown'
-            : `${formatCount(block.power)} / ${formatCount(block.committee)} attested (${block.score.toFixed(2)}%). ${status.label}. Round ${block.blockRound}`;
+            : `${groupDigits(block.power)} / ${groupDigits(block.committee)} attested (${block.score.toFixed(2)}%). ${status.label}. Round ${block.blockRound}`;
         const misses = chainHealthMissedCopy(block, missedStates[index]);
-        return `<span class="chain-health-bar ${chainHealthState(block)}${index === blocks.length - 1 ? ' is-head' : ''}" data-attestation-tone="${chainHealthState(block)}" data-chain-health-level="${block.level}" data-quiet-key="chain-health-${block.level}" style="--chain-health-position:${index}" data-chain-health-receipt="Block ${formatCount(block.level)}: ${escapeHtml(receipt)} ${escapeHtml(misses)}"></span>`;
+        return `<span class="chain-health-bar ${chainHealthState(block)}${index === blocks.length - 1 ? ' is-head' : ''}" data-attestation-tone="${chainHealthState(block)}" data-chain-health-level="${block.level}" data-quiet-key="chain-health-${block.level}" style="--chain-health-position:${index}" data-chain-health-receipt="Block ${groupDigits(block.level)}: ${escapeHtml(receipt)} ${escapeHtml(misses)}"></span>`;
     }).join(''));
     viewport.dataset.headLevel = String(latest.level);
     viewport.dataset.receiptSignature = signature;
@@ -813,7 +808,7 @@ function revealLiveHeadFacts(panel, { suppressMotion = false } = {}) {
 function usageSlotContent(slot, usage) {
     if (slot === 'tx') {
         return {
-            html: Number.isFinite(usage?.txCount) ? formatCount(usage.txCount) : '--',
+            html: Number.isFinite(usage?.txCount) ? groupDigits(usage.txCount) : '--',
             title: 'Applied transactions across Tezos L1 in the trailing hour'
         };
     }
@@ -827,7 +822,7 @@ function usageSlotContent(slot, usage) {
     }
     if (slot === 'nft') {
         return {
-            html: Number.isFinite(usage?.nftCount) ? formatCount(usage.nftCount) : '--',
+            html: Number.isFinite(usage?.nftCount) ? groupDigits(usage.nftCount) : '--',
             title: 'NFT transfers (tokens with artwork metadata) in the trailing hour'
         };
     }
@@ -839,7 +834,7 @@ function usageSlotContent(slot, usage) {
     const target = whale.target || 'unknown';
     return {
         html: `${formatTezAmount(whale.amount)}<small>ꜩ</small> → ${escapeHtml(target)}`,
-        title: `Latest ≥1,000 XTZ transfer: ${formatCount(Math.round(whale.amount))} XTZ from ${whale.sender || 'unknown'} to ${target} (${whale.method || 'transfer'}), ${formatAge(whale.timestamp)}`
+        title: `Latest ≥1,000 XTZ transfer: ${groupDigits(Math.round(whale.amount))} XTZ from ${whale.sender || 'unknown'} to ${target} (${whale.method || 'transfer'}), ${formatAge(whale.timestamp)}`
     };
 }
 
@@ -888,7 +883,7 @@ function updateHeaderActivity(usage) {
     button.setAttribute('aria-busy', pending ? 'true' : 'false');
 
     const summary = hasUsage
-        ? `Last hour: ${formatCount(usage.txCount)} transactions${Number.isFinite(usage.movedXtz) ? `, ${formatTezAmount(usage.movedXtz)}${usage.movedClipped ? '+' : ''} XTZ moved` : ''}${Number.isFinite(usage.nftCount) ? `, ${formatCount(usage.nftCount)} NFT transfers` : ''}.`
+        ? `Last hour: ${groupDigits(usage.txCount)} transactions${Number.isFinite(usage.movedXtz) ? `, ${formatTezAmount(usage.movedXtz)}${usage.movedClipped ? '+' : ''} XTZ moved` : ''}${Number.isFinite(usage.nftCount) ? `, ${groupDigits(usage.nftCount)} NFT transfers` : ''}.`
         : pending ? 'Trailing hour Tezos L1 activity is syncing.' : 'Trailing hour activity is unavailable.';
     button.title = `${summary} Open Network Health Chamber.`;
     button.setAttribute('aria-label', `Open Network Health Chamber. ${summary}`);
@@ -1472,8 +1467,8 @@ function renderLiveHeadMissPills(block, missedState) {
     if (missedState.state === 'clear') {
         const text = Number(block?.missedPower) > 0 ? 'Misses not indexed' : 'No attestation misses';
         const title = Number(block?.missedPower) > 0
-            ? `Block ${formatCount(block.level)} has reduced attested power, but TzKT returned no missed-attester identities for this level.`
-            : `TzKT returned no missed attestation rights for block ${formatCount(block.level)}.`;
+            ? `Block ${groupDigits(block.level)} has reduced attested power, but TzKT returned no missed-attester identities for this level.`
+            : `TzKT returned no missed attestation rights for block ${groupDigits(block.level)}.`;
         return `<span class="live-head-miss-pill is-clear" title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
     }
 
@@ -1481,8 +1476,8 @@ function renderLiveHeadMissPills(block, missedState) {
         const fullIdentity = attester.address && attester.address !== 'unknown'
             ? `${attester.name} · ${attester.address}`
             : attester.name;
-        const title = `${fullIdentity} missed ${formatCount(attester.slots)} attestation power at block ${formatCount(block.level)}.`;
-        return `<span class="live-head-miss-pill" data-missed-baker-address="${escapeHtml(attester.address)}" title="${escapeHtml(title)}">${escapeHtml(attester.name)} · −${formatCount(attester.slots)}</span>`;
+        const title = `${fullIdentity} missed ${groupDigits(attester.slots)} attestation power at block ${groupDigits(block.level)}.`;
+        return `<span class="live-head-miss-pill" data-missed-baker-address="${escapeHtml(attester.address)}" title="${escapeHtml(title)}">${escapeHtml(attester.name)} · −${groupDigits(attester.slots)}</span>`;
     });
     pills.push('<span class="live-head-miss-pill is-more" data-live-head-miss-overflow hidden></span>');
     return pills.join('');
@@ -1509,8 +1504,8 @@ function renderBakingMissPills(block, misses) {
         const copy = bakingMissCopy(miss);
         const compact = miss.baker ? `R${miss.round} · ${bakerName(miss.baker)}` : copy;
         const title = miss.baker
-            ? `${copy} · ${miss.baker.address}. TzKT missed baking right for block ${formatCount(block.level)}.`
-            : `The R${miss.round} missed baking-right identity for block ${formatCount(block.level)} is ${miss.state}.`;
+            ? `${copy} · ${miss.baker.address}. TzKT missed baking right for block ${groupDigits(block.level)}.`
+            : `The R${miss.round} missed baking-right identity for block ${groupDigits(block.level)} is ${miss.state}.`;
         return `<span class="live-head-story-chip is-round-miss" data-live-head-kind="missed-baking" data-live-head-mandatory="true" data-missed-round="${miss.round}" data-round-miss-state="${miss.state}" data-round-miss-full="${escapeHtml(copy)}" data-round-miss-compact="${escapeHtml(compact)}" data-live-head-compact="${escapeHtml(copy)}" aria-label="${escapeHtml(copy)}" title="${escapeHtml(title)}">${escapeHtml(copy)}</span>`;
     }).join('');
 }
@@ -1764,7 +1759,7 @@ function fitLiveHeadPills(root = document) {
                 pill.hidden = true;
                 hiddenMisses.unshift(pill);
                 if (overflowPill) {
-                    overflowPill.textContent = `+${formatCount(hiddenMisses.length)} baker${hiddenMisses.length === 1 ? '' : 's'}`;
+                    overflowPill.textContent = `+${groupDigits(hiddenMisses.length)} baker${hiddenMisses.length === 1 ? '' : 's'}`;
                     overflowPill.title = hiddenMisses.map((item) => item.title).filter(Boolean).join(' ');
                 }
             }
@@ -1773,11 +1768,11 @@ function fitLiveHeadPills(root = document) {
                 const pill = missedPills[--visibleMissCount];
                 pill.hidden = true;
                 hiddenMisses.unshift(pill);
-                overflowPill.textContent = `+${formatCount(hiddenMisses.length)} baker${hiddenMisses.length === 1 ? '' : 's'}`;
+                overflowPill.textContent = `+${groupDigits(hiddenMisses.length)} baker${hiddenMisses.length === 1 ? '' : 's'}`;
                 overflowPill.title = hiddenMisses.map((item) => item.title).filter(Boolean).join(' ');
             }
             if (overflowPill && !overflowPill.hidden && hiddenMisses.length && liveHeadPillOverflows(container)) {
-                overflowPill.textContent = `+${formatCount(hiddenMisses.length)}`;
+                overflowPill.textContent = `+${groupDigits(hiddenMisses.length)}`;
             }
         }
 
@@ -1878,7 +1873,7 @@ function renderLiveHeadInspectorFact({ label, value, href, className = '', attes
 
 function chainHealthMissedCopy(block, missed) {
     if (missed.state === 'resolved') {
-        return `Missed attesters: ${missed.attesters.map((item) => `${item.name} (−${formatCount(item.slots)} power)`).join(', ')}.${missed.sampleClipped ? ' The source sample is incomplete.' : ''}`;
+        return `Missed attesters: ${missed.attesters.map((item) => `${item.name} (−${groupDigits(item.slots)} power)`).join(', ')}.${missed.sampleClipped ? ' The source sample is incomplete.' : ''}`;
     }
     if (missed.sampleClipped) return 'The source sample is incomplete; baker details for this block are unavailable.';
     if (missed.state === 'clear') return Number(block?.missedPower) > 0
@@ -1890,12 +1885,12 @@ function chainHealthMissedCopy(block, missed) {
 function renderChainHealthInspector(block, missed) {
     const blockUrl = liveHeadBlockUrl(block.level);
     const rows = missed.state === 'resolved'
-        ? missed.attesters.map((attester) => `<a class="chain-health-mini-baker" href="https://tzkt.io/${encodeURIComponent(attester.address)}" target="_blank" rel="noopener" aria-label="${escapeHtml(attester.name)} missed ${formatCount(attester.slots)} attestation power at block ${formatCount(block.level)}">
-            <span>${escapeHtml(attester.name)}</span><strong>−${formatCount(attester.slots)}</strong>
+        ? missed.attesters.map((attester) => `<a class="chain-health-mini-baker" href="https://tzkt.io/${encodeURIComponent(attester.address)}" target="_blank" rel="noopener" aria-label="${escapeHtml(attester.name)} missed ${groupDigits(attester.slots)} attestation power at block ${groupDigits(block.level)}">
+            <span>${escapeHtml(attester.name)}</span><strong>−${groupDigits(attester.slots)}</strong>
           </a>`).join('')
         : `<p class="chain-health-mini-note">${escapeHtml(chainHealthMissedCopy(block, missed))}</p>`;
     return `<div class="chain-health-mini-heading" data-quiet-key="chain-block-summary">
-            <a href="${escapeHtml(blockUrl)}" target="_blank" rel="noopener">#${formatCount(block.level)} ↗</a><span>Missed power</span>
+            <a href="${escapeHtml(blockUrl)}" target="_blank" rel="noopener">#${groupDigits(block.level)} ↗</a><span>Missed power</span>
         </div>
         <div class="chain-health-mini-bakers" data-quiet-key="chain-block-misses">${rows}</div>
         ${missed.state === 'resolved' && missed.sampleClipped ? '<p class="chain-health-mini-note">Partial source sample.</p>' : ''}`;
@@ -1913,22 +1908,22 @@ function renderLiveHeadInspector(block, activity, missedSnapshot = null, bakingS
         && block.proposer.address !== block?.producer?.address;
     const safetyLabel = Number(status.safetyMargin) >= 0 ? 'Quorum safety' : 'Quorum deficit';
     const safetyValue = Number.isFinite(status.safetyMargin)
-        ? `${status.safetyMargin >= 0 ? '+' : '−'}${formatCount(Math.abs(status.safetyMargin))} power`
+        ? `${status.safetyMargin >= 0 ? '+' : '−'}${groupDigits(Math.abs(status.safetyMargin))} power`
         : 'Unavailable';
     const gasValue = gas.state === 'resolved'
-        ? `${gas.exactPct.toFixed(1)}% · ${formatCount(Math.round(gas.gasUsed))}/${formatCount(gas.gasLimit)}`
+        ? `${gas.exactPct.toFixed(1)}% · ${groupDigits(Math.round(gas.gasUsed))}/${groupDigits(gas.gasLimit)}`
         : gas.state === 'quiet' ? 'Quiet · no reviewed activity' : 'Unavailable';
     const facts = [
-        { label: 'Block round', value: `R${formatCount(block?.blockRound)}`, href: blockUrl },
-        { label: 'Payload round', value: `R${formatCount(block?.payloadRound)}`, href: blockUrl },
+        { label: 'Block round', value: `R${groupDigits(block?.blockRound)}`, href: blockUrl },
+        { label: 'Payload round', value: `R${groupDigits(block?.payloadRound)}`, href: blockUrl },
         { label: 'Cadence', value: formatSeconds(block?.intervalSeconds), href: blockUrl },
-        { label: 'Attested', value: powerKnown ? `${formatCount(block.power)}/${formatCount(block.committee)}` : 'Unavailable', href: blockUrl, className: status.className, attestation: true },
+        { label: 'Attested', value: powerKnown ? `${groupDigits(block.power)}/${groupDigits(block.committee)}` : 'Unavailable', href: blockUrl, className: status.className, attestation: true },
         { label: safetyLabel, value: safetyValue, href: blockUrl, className: status.className, attestation: true },
-        { label: 'Missed power', value: Number.isFinite(block?.missedPower) ? `−${formatCount(block.missedPower)}` : 'Unavailable', href: blockUrl },
+        { label: 'Missed power', value: Number.isFinite(block?.missedPower) ? `−${groupDigits(block.missedPower)}` : 'Unavailable', href: blockUrl },
         { label: 'Block activity', value: gasValue, href: operationsUrl, className: gas.className ? `gas-${gas.className}` : gas.state },
-        { label: 'Transactions', value: Number.isFinite(activity?.txCount) ? formatCount(activity.txCount) : 'Unavailable', href: operationsUrl },
-        { label: 'Contract calls', value: Number.isFinite(activity?.contractCalls) ? formatCount(activity.contractCalls) : 'Unavailable', href: operationsUrl },
-        { label: 'Staking ops', value: Number.isFinite(activity?.stakingCount) ? formatCount(activity.stakingCount) : 'Unavailable', href: operationsUrl },
+        { label: 'Transactions', value: Number.isFinite(activity?.txCount) ? groupDigits(activity.txCount) : 'Unavailable', href: operationsUrl },
+        { label: 'Contract calls', value: Number.isFinite(activity?.contractCalls) ? groupDigits(activity.contractCalls) : 'Unavailable', href: operationsUrl },
+        { label: 'Staking ops', value: Number.isFinite(activity?.stakingCount) ? groupDigits(activity.stakingCount) : 'Unavailable', href: operationsUrl },
         { label: 'Fees', value: Number.isFinite(block?.feesMutez) ? formatLiveHeadTez(block.feesMutez) : 'Unavailable', href: blockUrl },
         { label: 'Rewards + bonus', value: Number.isFinite(block?.mintedMutez) ? formatLiveHeadTez(block.mintedMutez) : 'Unavailable', href: blockUrl }
     ];
@@ -1964,7 +1959,7 @@ function renderLiveHeadInspector(block, activity, missedSnapshot = null, bakingS
     if (missedState.state === 'resolved') {
         missedHtml = missedState.attesters.map((attester) => `
             <div class="live-head-inspector-miss">
-                <span class="live-head-inspector-miss-power">−${formatCount(attester.slots)}</span>
+                <span class="live-head-inspector-miss-power">−${groupDigits(attester.slots)}</span>
                 ${liveHeadBakerLinks({ address: attester.address, alias: attester.name }, { label: attester.name })}
             </div>`).join('');
     } else {
@@ -1977,7 +1972,7 @@ function renderLiveHeadInspector(block, activity, missedSnapshot = null, bakingS
     return `
         <div class="live-head-inspector-summary">
             <span class="live-head-inspector-kicker">Complete block receipt</span>
-            <a class="live-head-inspector-level" href="${escapeHtml(blockUrl)}" target="_blank" rel="noopener">Block #${formatCount(level)} <span aria-hidden="true">↗</span></a>
+            <a class="live-head-inspector-level" href="${escapeHtml(blockUrl)}" target="_blank" rel="noopener">Block #${groupDigits(level)} <span aria-hidden="true">↗</span></a>
             <a class="live-head-inspector-time" href="${escapeHtml(blockUrl)}" target="_blank" rel="noopener">${escapeHtml(formatLiveHeadTimestamp(block?.timestamp))} · ${escapeHtml(formatAge(block?.timestamp))}</a>
         </div>
         <div class="live-head-inspector-identity">
@@ -2163,7 +2158,7 @@ function showLiveHeadInspector(row, { fetchMissing = true } = {}) {
     const html = isChainHealth ? renderChainHealthInspector(block, missedSnapshot) : renderLiveHeadInspector(block, activity, missedSnapshot, bakingSnapshot);
     if (isChainHealth && !inspector.hidden && liveHeadInspectorAnchor?.matches('[data-chain-health-level]')) quietlySyncHtml(inspector, html);
     else inspector.innerHTML = html;
-    inspector.setAttribute('aria-label', isChainHealth ? `Missed attestations for block ${formatCount(level)}` : 'Complete block receipt');
+    inspector.setAttribute('aria-label', isChainHealth ? `Missed attestations for block ${groupDigits(level)}` : 'Complete block receipt');
     inspector.hidden = false;
     inspector.setAttribute('aria-hidden', 'false');
     inspector.dataset.open = 'true';
@@ -2311,11 +2306,11 @@ function buildLiveHeadDetails(block, activity) {
         titleParts.push(story.clipped
             ? 'This receipt sample reached an upstream row limit; + marks a minimum observed count.'
             : story.complete
-                ? `Complete applied-operation receipts classified for block ${formatCount(activity.level)}; application identities use reviewed Tezos Systems catalogs.`
-                : `Available applied-operation receipts classified for block ${formatCount(activity.level)}; one or more supplemental lanes remain unavailable.`);
+                ? `Complete applied-operation receipts classified for block ${groupDigits(activity.level)}; application identities use reviewed Tezos Systems catalogs.`
+                : `Available applied-operation receipts classified for block ${groupDigits(activity.level)}; one or more supplemental lanes remain unavailable.`);
     }
     if (missedState.state === 'resolved') {
-        titleParts.push(`Missed attesters: ${missedState.attesters.map((item) => `${item.name} (−${formatCount(item.slots)})`).join(', ')}.`);
+        titleParts.push(`Missed attesters: ${missedState.attesters.map((item) => `${item.name} (−${groupDigits(item.slots)})`).join(', ')}.`);
     }
     const missPills = renderLiveHeadMissPills(block, missedState);
     const storyPills = story
@@ -2351,7 +2346,7 @@ function liveHeadGasState(activity) {
     const exactPct = (gasUsed / gasLimit) * 100;
     const pct = Math.max(0, Math.min(100, exactPct));
     const className = pct >= 85 ? 'hot' : pct >= 60 ? 'busy' : pct >= 25 ? 'active' : 'open';
-    const displayPct = pct > 0 && pct < 1 ? '&lt;1' : formatCount(Math.round(pct));
+    const displayPct = pct > 0 && pct < 1 ? '&lt;1' : groupDigits(Math.round(pct));
     return {
         state: 'resolved',
         className,
@@ -2375,7 +2370,7 @@ function renderLiveHeadActivityStatus(activity) {
     if (gas.state === 'unavailable') {
         return '<span class="live-head-gas is-unavailable" title="The exact manager-operation gas receipt or current block gas limit is temporarily unavailable"><span>Gas --</span></span>';
     }
-    const title = `${formatCount(Math.round(gas.gasUsed))} of ${formatCount(gas.gasLimit)} gas used (${gas.exactPct.toFixed(1)}% full). Includes outer and internal manager-operation receipts.`;
+    const title = `${groupDigits(Math.round(gas.gasUsed))} of ${groupDigits(gas.gasLimit)} gas used (${gas.exactPct.toFixed(1)}% full). Includes outer and internal manager-operation receipts.`;
     return `<span class="live-head-gas is-${gas.className}" style="--live-head-gas:${gas.pct.toFixed(2)}" title="${escapeHtml(title)}"><span>Gas ${gas.displayPct}%</span></span>`;
 }
 
@@ -2392,9 +2387,9 @@ function renderLiveHeadRow(block, activity, { isNew = false, savedAddresses = nu
     const powerKnown = Number.isFinite(block?.power) && Number.isFinite(block?.committee);
     const missingPower = powerKnown && block.committee > 0 ? Math.max(0, block.committee - block.power) : null;
     const score = Number.isFinite(block?.score) ? Math.max(0, Math.min(100, block.score)) : null;
-    const attested = powerKnown ? `${formatCount(block.power)} of ${formatCount(block.committee)}` : 'attestation unavailable';
+    const attested = powerKnown ? `${groupDigits(block.power)} of ${groupDigits(block.committee)}` : 'attestation unavailable';
     const trackTitle = powerKnown
-        ? `${status.label}. The first ${formatCount(status.quorumPower)} power is required; this rail shows only the safety margin beyond it. The number shows missing attestation power: ${missingPower ? `−${formatCount(missingPower)}` : '0 (full attestation)'}.`
+        ? `${status.label}. The first ${groupDigits(status.quorumPower)} power is required; this rail shows only the safety margin beyond it. The number shows missing attestation power: ${missingPower ? `−${groupDigits(missingPower)}` : '0 (full attestation)'}.`
         : status.label;
     const details = buildLiveHeadDetails(block, activity);
     const gas = liveHeadGasState(activity);
@@ -2405,12 +2400,12 @@ function renderLiveHeadRow(block, activity, { isNew = false, savedAddresses = nu
             ? ' No classified chain activity was present in the complete receipt.'
             : '';
     const missedSummary = details.missedState.state === 'resolved'
-        ? ` Missed attesters: ${details.missedState.attesters.map((item) => `${item.name}, ${formatCount(item.slots)} power`).join('; ')}.`
+        ? ` Missed attesters: ${details.missedState.attesters.map((item) => `${item.name}, ${groupDigits(item.slots)} power`).join('; ')}.`
         : '';
-    const title = `Inspect block ${formatCount(block.level)} from ${name}. ${status.label}: ${attested}.${gasSummary}${missedSummary}`;
+    const title = `Inspect block ${groupDigits(block.level)} from ${name}. ${status.label}: ${attested}.${gasSummary}${missedSummary}`;
     const safetyMargin = Number.isFinite(status.safetyMargin) ? status.safetyMargin : null;
     const missingSign = missingPower > 0 ? '−' : '';
-    const missingFull = missingPower === null ? '--' : `${missingSign}${formatCount(missingPower)}`;
+    const missingFull = missingPower === null ? '--' : `${missingSign}${groupDigits(missingPower)}`;
     const missingCompact = missingPower === null
         ? '--'
         : missingPower >= 1000
@@ -2428,12 +2423,12 @@ function renderLiveHeadRow(block, activity, { isNew = false, savedAddresses = nu
     return `
         <div class="live-head-row${isNew ? ' lb-row-new' : ''}${personalClass}" data-live-head-level="${block.level}" data-health-level="${Number(block.level) || 0}" data-producer-address="${escapeHtml(producer.address || '')}" data-my-tezos-block-state="${personal.state}" data-attested-power="${Number.isFinite(block?.power) ? Number(block.power) : ''}" data-safety-margin="${safetyMargin === null ? '' : safetyMargin}" data-story-quiet="${activity?.story?.quiet === true ? 'true' : 'false'}" data-gas-state="${escapeHtml(gas.state)}" data-gas-percent="${gas.state === 'resolved' ? gas.exactPct.toFixed(2) : ''}" data-consensus-state="${escapeHtml(status.className)}" data-live-head-missed-snapshot="${escapeHtml(missedSnapshot)}" data-quiet-key="live-head-block-${block.level}" data-bar-signature="${barSignature}" data-bar-available="${safetyMargin === null ? 'false' : 'true'}"${personalHidden}>
             <span class="live-head-row-main">
-                <strong class="live-head-level">#${formatCount(block.level)}</strong>
+                <strong class="live-head-level">#${groupDigits(block.level)}</strong>
                 ${renderRoundBadge(block)}
                 <span class="live-head-delta health-interval ${timingClass(block.intervalSeconds)}">${formatSeconds(block.intervalSeconds)}</span>
                 <span class="live-head-attested">
                     <span class="live-head-power health-power ${status.className}" data-attestation-tone="${chainHealthState(block)}">
-                        <span class="live-head-power-full">${powerKnown ? `${formatCount(block.power)}<small>/${formatCount(block.committee)}</small>` : '--'}</span>
+                        <span class="live-head-power-full">${powerKnown ? `${groupDigits(block.power)}<small>/${groupDigits(block.committee)}</small>` : '--'}</span>
                         <span class="live-head-power-compact">${score === null ? '--' : `${formatPct(score)}%`}</span>
                     </span>
                     <span class="live-head-power-track ${status.className}" data-attestation-tone="${chainHealthState(block)}" title="${escapeHtml(trackTitle)}" aria-label="${escapeHtml(trackTitle)}"><span class="live-head-power-fill" style="--live-head-margin:${status.marginRatio.toFixed(4)}"></span><span class="live-head-margin"><span class="live-head-margin-full">${missingFull}</span><span class="live-head-margin-compact">${missingCompact}</span></span></span>
@@ -2624,12 +2619,12 @@ function throughputReceipt(summary) {
             : 'Measuring applied transactions and block gas across the newest blocks.';
     }
     const blockWord = summary.blocks === 1 ? 'block' : 'blocks';
-    const counted = `${summary.atFloor ? 'At least ' : ''}${formatCount(summary.transactions)} applied transaction${summary.transactions === 1 ? '' : 's'}`;
-    const measured = `${counted} across ${formatCount(summary.blocks)} ${blockWord} in ${formatSeconds(summary.seconds)}: ${formatThroughputRate(summary.tps)} per second.`;
-    const fullness = `Those blocks used ${formatPct(summary.fullness * 100)}% of the ${formatCount(summary.gasLimit)} gas the protocol allows them.`;
+    const counted = `${summary.atFloor ? 'At least ' : ''}${groupDigits(summary.transactions)} applied transaction${summary.transactions === 1 ? '' : 's'}`;
+    const measured = `${counted} across ${groupDigits(summary.blocks)} ${blockWord} in ${formatSeconds(summary.seconds)}: ${formatThroughputRate(summary.tps)} per second.`;
+    const fullness = `Those blocks used ${formatPct(summary.fullness * 100)}% of the ${groupDigits(summary.gasLimit)} gas the protocol allows them.`;
     const calls = summary.room.calls === null
         ? 'Contract-call room is unavailable until a complete window contains applied external contract calls.'
-        : `Estimated room for ${formatThroughputRate(summary.room.calls)} more contract calls per second, at the average cost of ${formatCount(summary.room.sampledCalls)} recent external calls including their internal execution.`;
+        : `Estimated room for ${formatThroughputRate(summary.room.calls)} more contract calls per second, at the average cost of ${groupDigits(summary.room.sampledCalls)} recent external calls including their internal execution.`;
     const transfers = summary.room.transfers === null
         ? 'The batched-transfer estimate is unavailable for this receipt or protocol.'
         : `Alternatively, about ${formatThroughputRate(summary.room.transfers)} more simple XTZ transfers per second, using the reviewed Ushuaia simulation of up to 250 one-XTZ transfers per batch to existing accounts. Individual transfers are counted, not batches.`;
@@ -2731,7 +2726,7 @@ function updateThroughputRail(data, { error = false } = {}) {
     if (transfers) quietlySyncHtml(transfers, escapeHtml(roomRate(resolved ? summary.room.transfers : null)));
     const detailText = document.querySelector('#chain-throughput-detail p');
     const method = resolved
-        ? `${formatCount(summary.blocks)} blocks over ${formatSeconds(summary.seconds)}; ${formatPct(summary.fullness * 100)}% consumed gas. Calls use recent external-call costs, including internal execution. XTZ uses up to 250 transfers to existing accounts per batch. The USDt example uses tested lists of 1, 10, 100 or 250 transfers to new token holders; other FA2 contracts differ. All estimates share the same spare gas and byte allowance. They assume tightly sized gas limits; submitted reservations can already fill a block. These are execution estimates, not guaranteed inclusion.`
+        ? `${groupDigits(summary.blocks)} blocks over ${formatSeconds(summary.seconds)}; ${formatPct(summary.fullness * 100)}% consumed gas. Calls use recent external-call costs, including internal execution. XTZ uses up to 250 transfers to existing accounts per batch. The USDt example uses tested lists of 1, 10, 100 or 250 transfers to new token holders; other FA2 contracts differ. All estimates share the same spare gas and byte allowance. They assume tightly sized gas limits; submitted reservations can already fill a block. These are execution estimates, not guaranteed inclusion.`
         : receipt;
     if (detailText) quietlySyncHtml(detailText, escapeHtml(method));
     for (const [selector, rate] of [
@@ -2740,11 +2735,6 @@ function updateThroughputRail(data, { error = false } = {}) {
         const cell = document.querySelector(`[data-throughput-detail-${selector}]`);
         if (cell) quietlySyncHtml(cell, escapeHtml(resolved && Number.isFinite(rate) ? `+${formatThroughputRate(rate)}` : '—'));
     }
-}
-
-function dispatchHotSignal(detail) {
-    if (typeof window === 'undefined' || typeof window.CustomEvent !== 'function') return;
-    window.dispatchEvent(new CustomEvent('hot-signal', { detail }));
 }
 
 function contestedRoundLastSignalAt() {
@@ -2769,8 +2759,8 @@ function dispatchContestedRoundHotSignal(block) {
         spectacle: 'headliner',
         score: 98,
         title: 'Contested round',
-        detail: `R${formatCount(round)}`,
-        text: `Block ${Number.isFinite(level) ? formatCount(level) : 'head'} needed round ${formatCount(round)} - consensus recovered in seconds.`,
+        detail: `R${groupDigits(round)}`,
+        text: `Block ${Number.isFinite(level) ? groupDigits(level) : 'head'} needed round ${groupDigits(round)} - consensus recovered in seconds.`,
         route: '#health',
         createdAt: block?.timestamp ? new Date(block.timestamp).getTime() : now,
         ttlMs: CONTESTED_ROUND_HOT_SIGNAL_TTL
@@ -3447,9 +3437,9 @@ function updateBlockTicker(data, { error = false, supplemental = false, suppress
         nextRight?.timestamp || ''
     ].join(':');
     const nextTitle = nextRight
-        ? ` Next round-zero proposer for block ${formatCount(nextRight.level)}: ${bakerName(nextRight.baker)}, ${formatHeartbeatDue(nextRight.timestamp)}.`
+        ? ` Next round-zero proposer for block ${groupDigits(nextRight.level)}: ${bakerName(nextRight.baker)}, ${formatHeartbeatDue(nextRight.timestamp)}.`
         : ' Next round-zero proposer is syncing.';
-    const receiptTitle = `Recent Tezos blocks, newest first. Head ${formatCount(latest.level)} landed from ${producerName}. ${status.label}: ${formatCount(latest.power)} / ${formatCount(latest.committee)} attested, round ${formatCount(latest.blockRound)}.${nextTitle}`;
+    const receiptTitle = `Recent Tezos blocks, newest first. Head ${groupDigits(latest.level)} landed from ${producerName}. ${status.label}: ${groupDigits(latest.power)} / ${groupDigits(latest.committee)} attested, round ${groupDigits(latest.blockRound)}.${nextTitle}`;
     const title = error ? `Live source delayed; showing the last good receipt. ${receiptTitle}` : receiptTitle;
 
     panel.dataset.blockHealth = status.className;
@@ -3494,7 +3484,7 @@ function updateBlockTicker(data, { error = false, supplemental = false, suppress
         panel.dataset.liveHeadTransitionCount = String(Number(panel.dataset.liveHeadTransitionCount || 0) + 1);
         const announcer = document.getElementById('chain-heartbeat-announcer');
         if (announcer) {
-            announcer.textContent = `Block ${formatCount(latest.level)} landed from ${producerName}, round ${formatCount(latest.blockRound)}, ${formatCount(latest.power)} of ${formatCount(latest.committee)} attested.`;
+            announcer.textContent = `Block ${groupDigits(latest.level)} landed from ${producerName}, round ${groupDigits(latest.blockRound)}, ${groupDigits(latest.power)} of ${groupDigits(latest.committee)} attested.`;
         }
     } else if (!previousSignature) {
         panel.dataset.liveHeadTransitionCount = '0';
@@ -3559,17 +3549,17 @@ function summarizeMyTezosBaker(data) {
     let label = 'Clear in sample';
     let className = 'healthy';
     let copy = latestBlock
-        ? `Produced block ${formatCount(latestBlock.level)} ${formatAge(latestBlock.timestamp)} with no missed rights in this sample.`
+        ? `Produced block ${groupDigits(latestBlock.level)} ${formatAge(latestBlock.timestamp)} with no missed rights in this sample.`
         : 'No missed rights in this sample; not among the most recent block producers.';
 
     if (missedBlocks.length) {
         label = 'Missed block';
         className = 'degraded';
-        copy = `${formatCount(missedBlocks.length)} missed baking right in the recent lookback.`;
+        copy = `${groupDigits(missedBlocks.length)} missed baking right in the recent lookback.`;
     } else if (missedSlots) {
         label = 'Missed attestations';
         className = 'watch';
-        copy = `${formatCount(missedSlots)} attestation power missed in the current block sample.`;
+        copy = `${groupDigits(missedSlots)} attestation power missed in the current block sample.`;
     }
 
     return {
@@ -4723,7 +4713,7 @@ function healthVerdict(data) {
     const avgSeconds = Number(data.timing?.avgSeconds || 0);
     const maxRound = Number(data.timing?.maxRound || 0);
     const missedBlocks = data.missedBlocks?.length || 0;
-    const head = data.blocks?.[0]?.level ? `head ${formatCount(data.blocks[0].level)}` : 'live head pending';
+    const head = data.blocks?.[0]?.level ? `head ${groupDigits(data.blocks[0].level)}` : 'live head pending';
     const powerText = score ? `${score.toFixed(score >= 99.5 ? 2 : 1)}% attestation power` : 'attestation power warming up';
 
     if (status.label === 'Source delayed' || status.label === 'Stalled' || status.label === 'Delayed') {
@@ -4901,7 +4891,7 @@ function renderPeriod(period) {
 function renderCycleTimingBackRow(cycleTiming) {
     const latest = cycleTiming?.latest;
     if (!latest) return '';
-    const title = `Cycle ${formatCount(latest.cycle)} ran ${formatDuration(latest.seconds)}, ${formatSignedDuration(latest.driftSeconds)} vs protocol target`;
+    const title = `Cycle ${groupDigits(latest.cycle)} ran ${formatDuration(latest.seconds)}, ${formatSignedDuration(latest.driftSeconds)} vs protocol target`;
     return `
         <div class="network-health-back-row network-health-cycle-row">
             <span>Last cycle</span>
@@ -4911,10 +4901,10 @@ function renderCycleTimingBackRow(cycleTiming) {
 }
 
 function renderCycleTimingCell(interval) {
-    const title = `Cycle ${formatCount(interval.cycle)}: ${formatDuration(interval.seconds)}, ${formatSignedDuration(interval.driftSeconds)} vs target`;
+    const title = `Cycle ${groupDigits(interval.cycle)}: ${formatDuration(interval.seconds)}, ${formatSignedDuration(interval.driftSeconds)} vs target`;
     return `
         <span class="health-cycle-cell ${interval.className}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">
-            <span>C${formatCount(interval.cycle)}</span>
+            <span>C${groupDigits(interval.cycle)}</span>
             <strong>${formatDuration(interval.seconds)}</strong>
         </span>
     `;
@@ -4946,7 +4936,7 @@ function renderCurrentCycleProgress(currentCycle) {
     return `
         <div class="health-cycle-current" id="health-cycle-current">
             <div class="health-cycle-progress-head">
-                <span>Current cycle <strong id="health-cycle-number">C${formatCount(cycle)}</strong></span>
+                <span>Current cycle <strong id="health-cycle-number">C${groupDigits(cycle)}</strong></span>
                 <strong id="health-cycle-progress">${displayProgress}</strong>
             </div>
             <div
@@ -4956,10 +4946,10 @@ function renderCurrentCycleProgress(currentCycle) {
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow="${boundedProgress.toFixed(2)}"
-                aria-valuetext="${displayProgress} through cycle ${formatCount(cycle)}"
+                aria-valuetext="${displayProgress} through cycle ${groupDigits(cycle)}"
             ><span style="width:${boundedProgress.toFixed(2)}%"></span></div>
             <div class="health-cycle-progress-meta">
-                <span>${Number.isFinite(headLevel) ? `Head ${formatCount(headLevel)}` : 'Live head'}</span>
+                <span>${Number.isFinite(headLevel) ? `Head ${groupDigits(headLevel)}` : 'Live head'}</span>
                 <span>${escapeHtml(remaining)}</span>
             </div>
         </div>
@@ -4983,13 +4973,13 @@ function renderCycleTimingPanel(data) {
                     <span id="health-cycle-status">Last cycle · ${escapeHtml(latest.label)} · ${formatSignedPct(latest.driftPct)} vs target</span>
                 </div>
                 <div class="lb-metric-grid health-metric-grid">
-                    <div><span>Last cycle</span><strong id="health-cycle-last">C${formatCount(latest.cycle)}</strong></div>
+                    <div><span>Last cycle</span><strong id="health-cycle-last">C${groupDigits(latest.cycle)}</strong></div>
                     <div><span>Target</span><strong id="health-cycle-target">${formatDuration(timing.targetSeconds)}</strong></div>
                     <div><span>Recent avg</span><strong id="health-cycle-average">${average} · ${averageDrift}</strong></div>
                 </div>
                 <div class="health-cycle-strip" id="health-cycle-strip" aria-label="Recent completed cycle durations">${cells}</div>
                 <div class="health-timing-note" id="health-cycle-note">
-                    Worst recent drift ${worst ? `${formatSignedPct(worst.driftPct)} on C${formatCount(worst.cycle)}` : '--'}; cycle-start deltas catch network-wide slowdowns without scanning every block.
+                    Worst recent drift ${worst ? `${formatSignedPct(worst.driftPct)} on C${groupDigits(worst.cycle)}` : '--'}; cycle-start deltas catch network-wide slowdowns without scanning every block.
                 </div>
             `;
         })()
@@ -5159,13 +5149,13 @@ function renderHealthScorePanel(data) {
         <section class="lb-panel health-panel health-score-panel chamber-anim-fade">
             <div class="lb-panel-title">Consensus Power</div>
             <div class="health-hero-number ${cls}" id="health-hero-score">${formatPct(data.summary.score)}%</div>
-            <div class="health-hero-copy" id="health-hero-copy">Last ${formatCount(data.summary.count)} blocks recorded ${formatCompactPower(data.summary.totalPower)} / ${formatCompactPower(data.summary.totalCommittee)} attestation power.</div>
+            <div class="health-hero-copy" id="health-hero-copy">Last ${groupDigits(data.summary.count)} blocks recorded ${formatCompactPower(data.summary.totalPower)} / ${formatCompactPower(data.summary.totalCommittee)} attestation power.</div>
             <div class="health-score-meter" aria-label="Recent attestation power">
                 <div class="health-score-fill ${cls}" id="health-score-fill" style="width:${width.toFixed(2)}%"></div>
             </div>
             <div class="lb-metric-grid health-metric-grid">
                 <div><span>Missed power</span><strong id="health-summary-missed">${formatCompactPower(data.summary.missingPower)}</strong></div>
-                <div><span>Block range</span><strong id="health-summary-range">${formatCount(data.oldestLevel)} → ${formatCount(data.headLevel)}</strong></div>
+                <div><span>Block range</span><strong id="health-summary-range">${groupDigits(data.oldestLevel)} → ${groupDigits(data.headLevel)}</strong></div>
                 <div><span>Updated</span><strong id="health-summary-updated"${healthAgeAttr(headTimestamp)}>${formatAge(headTimestamp)}</strong></div>
             </div>
         </section>
@@ -5210,7 +5200,7 @@ function renderContinuityProofPanel(data = {}) {
     const snapshot = readDashboardContinuity();
     const stats = data.continuity || {};
     const runtimeHtml = healthChainAge();
-    const bakersText = snapshot?.bakers || (Number.isFinite(stats.totalBakers) ? formatCount(stats.totalBakers) : '—');
+    const bakersText = snapshot?.bakers || (Number.isFinite(stats.totalBakers) ? groupDigits(stats.totalBakers) : '—');
     const observedFinality = snapshot?.finality || '';
     const finalityText = observedFinality && !/^(?:—|--|-)$/.test(observedFinality) ? observedFinality : (data.timing?.avgSeconds > 0 ? `~${Math.round(data.timing.avgSeconds * 2)}s` : '~12s');
     const stakedText = snapshot?.staked || (Number.isFinite(stats.stakingRatio) ? `${stats.stakingRatio.toFixed(1)}%` : '—');
@@ -5247,7 +5237,7 @@ function renderTimingPanel(data) {
     const cells = data.blocks.slice(0, -1).map((block) => {
         const cls = timingClass(block.intervalSeconds);
         return `
-            <span class="health-timing-cell ${cls}" title="Block ${formatCount(block.level)} interval ${formatSeconds(block.intervalSeconds)}">
+            <span class="health-timing-cell ${cls}" title="Block ${groupDigits(block.level)} interval ${formatSeconds(block.intervalSeconds)}">
                 ${formatSeconds(block.intervalSeconds)}
             </span>
         `;
@@ -5262,7 +5252,7 @@ function renderTimingPanel(data) {
                 <div><span>Round 0</span><strong id="health-round-zero">${formatPct(data.timing.roundZeroPct)}%</strong></div>
             </div>
             <div class="health-timing-strip" id="health-timing-strip" aria-label="Recent block intervals">${cells}</div>
-            <div class="health-timing-note" id="health-timing-note">Max round ${formatCount(data.timing.maxRound)} across the live sample.</div>
+            <div class="health-timing-note" id="health-timing-note">Max round ${groupDigits(data.timing.maxRound)} across the live sample.</div>
         </section>
     `;
 }
@@ -5273,9 +5263,9 @@ function renderTeztaleReportRows(lens) {
     }
     return lens.reportRows.map((row) => `
         <div class="health-consensus-event ${row.round > 0 || row.missingBlocks ? 'watch' : 'healthy'}">
-            <span>#${formatCount(row.level)} · R${formatCount(row.round)}</span>
+            <span>#${groupDigits(row.level)} · R${groupDigits(row.round)}</span>
             <strong>${formatMilliseconds(row.quorumMs)} quorum</strong>
-            <em>${row.missingBlocks ? `${formatCount(row.missingBlocks)} missing block report` : `${formatCount(row.sourceCount)} src · validation ${formatMilliseconds(row.validationDelayMs)}`}</em>
+            <em>${row.missingBlocks ? `${groupDigits(row.missingBlocks)} missing block report` : `${groupDigits(row.sourceCount)} src · validation ${formatMilliseconds(row.validationDelayMs)}`}</em>
         </div>
     `).join('');
 }
@@ -5303,7 +5293,7 @@ function renderTeztaleReceptionHistogram(lens) {
             ? `${formatTeztaleHistogramTick(bin.startMs)}+`
             : `${formatTeztaleHistogramTick(bin.startMs)}–${formatTeztaleHistogramTick(bin.endMs)}`;
         return `
-            <div class="health-consensus-histogram-bin" role="listitem" aria-label="${escapeHtml(range)}: ${formatCount(bin.preattestationPower)} pre-attestation power, ${formatCount(bin.attestationPower)} attestation power">
+            <div class="health-consensus-histogram-bin" role="listitem" aria-label="${escapeHtml(range)}: ${groupDigits(bin.preattestationPower)} pre-attestation power, ${groupDigits(bin.attestationPower)} attestation power">
                 <div class="health-consensus-histogram-pair" aria-hidden="true">
                     <span class="pre" style="height:${preHeight.toFixed(2)}%"></span>
                     <span class="att" style="height:${attHeight.toFixed(2)}%"></span>
@@ -5313,7 +5303,7 @@ function renderTeztaleReceptionHistogram(lens) {
         `;
     }).join('');
     return `
-        <div class="health-consensus-histogram" role="list" aria-label="Earliest Teztale observer reception distribution in ${formatCount(histogram.binMs)} millisecond buckets" style="--health-consensus-bin-count:${histogram.bins.length}">
+        <div class="health-consensus-histogram" role="list" aria-label="Earliest Teztale observer reception distribution in ${groupDigits(histogram.binMs)} millisecond buckets" style="--health-consensus-bin-count:${histogram.bins.length}">
             ${bins}
         </div>
     `;
@@ -5336,14 +5326,14 @@ function renderTeztaleConsensusPanel(data) {
     }
 
     const latest = lens.latest;
-    const levelLabel = `#${formatCount(latest.level)} · R${formatCount(latest.round)}`;
+    const levelLabel = `#${groupDigits(latest.level)} · R${groupDigits(latest.round)}`;
     const headStatus = lens.pendingHeadLevel
-        ? ` · head #${formatCount(lens.pendingHeadLevel)} collecting`
+        ? ` · head #${groupDigits(lens.pendingHeadLevel)} collecting`
         : '';
     const coverageReport = [
-        `${formatCount(lens.windowCount)} complete rounds`,
-        `${formatCount(lens.sampleLevelCount)} sampled levels`,
-        `${formatCount(latest.totalPower)} power`
+        `${groupDigits(lens.windowCount)} complete rounds`,
+        `${groupDigits(lens.sampleLevelCount)} sampled levels`,
+        `${groupDigits(latest.totalPower)} power`
     ].join(' / ');
     const rowsLabel = lens.reportMode === 'alerts' ? 'Rounds to inspect' : 'Recent complete rounds';
 
@@ -5358,7 +5348,7 @@ function renderTeztaleConsensusPanel(data) {
                 <div class="health-consensus-latest" aria-label="Latest complete Teztale round">
                     <div><span>Pre-quorum</span><strong id="health-teztale-prequorum">${formatMilliseconds(latest.preQuorumMs)}</strong></div>
                     <div><span>Validation</span><strong id="health-teztale-validation">${formatMilliseconds(latest.validationDelayMs)}</strong></div>
-                    <div><span>Observers</span><strong id="health-teztale-source-count">${formatCount(latest.sourceCount)}</strong></div>
+                    <div><span>Observers</span><strong id="health-teztale-source-count">${groupDigits(latest.sourceCount)}</strong></div>
                 </div>
             </div>
 
@@ -5366,7 +5356,7 @@ function renderTeztaleConsensusPanel(data) {
                 <div class="health-consensus-section-head">
                     <div>
                         <strong id="health-teztale-propagation-title">Attestation reception / propagation</strong>
-                        <span>Earliest Teztale observer reception · endorsing-power weighted · ${formatCount(lens.receptionHistogram?.binMs || TEZTALE_RECEPTION_BIN_MS)}ms buckets</span>
+                        <span>Earliest Teztale observer reception · endorsing-power weighted · ${groupDigits(lens.receptionHistogram?.binMs || TEZTALE_RECEPTION_BIN_MS)}ms buckets</span>
                     </div>
                     <div class="health-consensus-legend" aria-label="Reception distribution legend">
                         <span class="pre">Pre-attestations</span>
@@ -5445,7 +5435,7 @@ function nakamotoSourceSignature(sources) {
 
 function renderNakamotoMetric(metric) {
     const population = Number.isFinite(Number(metric?.population)) && Number(metric.population) > 0
-        ? `${formatCount(metric.population)} ${metric.populationLabel || 'participants'}`
+        ? `${groupDigits(metric.population)} ${metric.populationLabel || 'participants'}`
         : '';
     return `
         <div class="health-nc-source-metric">
@@ -5510,7 +5500,7 @@ function renderNakamotoLiveMeta(live) {
         ? live.error ? 'cached after RPC error' : 'cached current-cycle snapshot'
         : 'live current-cycle snapshot';
     return `
-        <span>${formatCount(live.poweredDelegates)} powered delegate addresses · ${escapeHtml(status)} · ${escapeHtml(formatNakamotoObservedAt(live.observedAt))}</span>
+        <span>${groupDigits(live.poweredDelegates)} powered delegate addresses · ${escapeHtml(status)} · ${escapeHtml(formatNakamotoObservedAt(live.observedAt))}</span>
         <a href="${escapeHtml(safeHttpsUrl(live.sourceUrl))}" target="_blank" rel="noopener">Octez RPC response ↗</a>
     `;
 }
@@ -5551,7 +5541,7 @@ function renderNakamotoPrintDocument(nakamoto = {}) {
         `;
     }).join('');
     const liveStatus = live.available
-        ? `${live.stale ? (live.error ? 'Cached after RPC error' : 'Cached current-cycle snapshot') : 'Live current-cycle snapshot'} · ${formatCount(live.poweredDelegates)} powered delegate addresses · ${formatNakamotoObservedAt(live.observedAt)}`
+        ? `${live.stale ? (live.error ? 'Cached after RPC error' : 'Cached current-cycle snapshot') : 'Live current-cycle snapshot'} · ${groupDigits(live.poweredDelegates)} powered delegate addresses · ${formatNakamotoObservedAt(live.observedAt)}`
         : 'Current-cycle RPC calculation unavailable';
     return `<!doctype html>
 <html lang="en">
@@ -5567,8 +5557,8 @@ function renderNakamotoPrintDocument(nakamoto = {}) {
 <main>
     <header class="brand"><div><div class="eyebrow">Tezos Systems · Network Health</div><h1>Nakamoto Coefficients</h1></div><a href="https://tezos.systems/health/">tezos.systems/health/</a></header>
     <section class="live-grid" aria-label="Live current-cycle Nakamoto coefficients">
-        <div class="live-card"><span>Halt / fault boundary</span><strong>${escapeHtml(oneThird?.count ?? '--')}</strong><em>&gt;33 1/3% of current-cycle power</em><small>${oneThird ? `${formatPct(oneThird.cumulativeShare)}% crossed by ${formatCount(oneThird.count)} addresses` : 'Live calculation unavailable'}</small></div>
-        <div class="live-card quorum"><span>Unilateral quorum control</span><strong>${escapeHtml(twoThirds?.count ?? '--')}</strong><em>&gt;66 2/3% of current-cycle power</em><small>${twoThirds ? `${formatPct(twoThirds.cumulativeShare)}% crossed by ${formatCount(twoThirds.count)} addresses` : 'Live calculation unavailable'}</small></div>
+        <div class="live-card"><span>Halt / fault boundary</span><strong>${escapeHtml(oneThird?.count ?? '--')}</strong><em>&gt;33 1/3% of current-cycle power</em><small>${oneThird ? `${formatPct(oneThird.cumulativeShare)}% crossed by ${groupDigits(oneThird.count)} addresses` : 'Live calculation unavailable'}</small></div>
+        <div class="live-card quorum"><span>Unilateral quorum control</span><strong>${escapeHtml(twoThirds?.count ?? '--')}</strong><em>&gt;66 2/3% of current-cycle power</em><small>${twoThirds ? `${formatPct(twoThirds.cumulativeShare)}% crossed by ${groupDigits(twoThirds.count)} addresses` : 'Live calculation unavailable'}</small></div>
     </section>
     <p class="meta">${escapeHtml(liveStatus)}</p>
     <p class="warning"><strong>Address-level result.</strong> This live calculation counts powered delegate addresses, not verified independent organizations. External values below retain their own threshold, resource, window, and entity basis and are not normalized.</p>
@@ -5647,12 +5637,12 @@ async function shareNakamotoCoefficient(nakamoto = {}, button = null) {
                         <div style="padding:22px;border:1px solid rgba(245,214,91,.28);border-left:5px solid #f5d65b;border-radius:12px;background:rgba(245,214,91,.055);">
                             <div style="color:#f5d65b;font-size:12px;font-weight:900;text-transform:uppercase;">Halt / fault · &gt;33 1/3%</div>
                             <div style="margin:10px 0 8px;color:#f5d65b;font-size:68px;font-weight:900;line-height:1;">${escapeHtml(oneThird?.count ?? '--')}</div>
-                            <div style="color:rgba(220,235,249,.58);font-size:13px;">${oneThird ? `${formatPct(oneThird.cumulativeShare)}% by ${formatCount(oneThird.count)} addresses` : 'Live calculation unavailable'}</div>
+                            <div style="color:rgba(220,235,249,.58);font-size:13px;">${oneThird ? `${formatPct(oneThird.cumulativeShare)}% by ${groupDigits(oneThird.count)} addresses` : 'Live calculation unavailable'}</div>
                         </div>
                         <div style="padding:22px;border:1px solid rgba(77,212,255,.28);border-left:5px solid #4dd4ff;border-radius:12px;background:rgba(77,212,255,.055);">
                             <div style="color:#4dd4ff;font-size:12px;font-weight:900;text-transform:uppercase;">Quorum control · &gt;66 2/3%</div>
                             <div style="margin:10px 0 8px;color:#4dd4ff;font-size:68px;font-weight:900;line-height:1;">${escapeHtml(twoThirds?.count ?? '--')}</div>
-                            <div style="color:rgba(220,235,249,.58);font-size:13px;">${twoThirds ? `${formatPct(twoThirds.cumulativeShare)}% by ${formatCount(twoThirds.count)} addresses` : 'Live calculation unavailable'}</div>
+                            <div style="color:rgba(220,235,249,.58);font-size:13px;">${twoThirds ? `${formatPct(twoThirds.cumulativeShare)}% by ${groupDigits(twoThirds.count)} addresses` : 'Live calculation unavailable'}</div>
                         </div>
                     </div>
                     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">${sourceCards}</div>
@@ -5733,13 +5723,13 @@ function renderNakamotoCoefficientPanel(data) {
                     <span>Halt / fault boundary</span>
                     <strong id="health-nc-33">${oneThird?.count ?? '--'}</strong>
                     <em>&gt;33 1/3% of current-cycle power</em>
-                    <small>${oneThird ? `${formatPct(oneThird.cumulativeShare)}% crossed by ${formatCount(oneThird.count)} addresses` : 'Live calculation unavailable'}</small>
+                    <small>${oneThird ? `${formatPct(oneThird.cumulativeShare)}% crossed by ${groupDigits(oneThird.count)} addresses` : 'Live calculation unavailable'}</small>
                 </div>
                 <div class="health-nc-current-card quorum">
                     <span>Unilateral quorum control</span>
                     <strong id="health-nc-66">${twoThirds?.count ?? '--'}</strong>
                     <em>&gt;66 2/3% of current-cycle power</em>
-                    <small>${twoThirds ? `${formatPct(twoThirds.cumulativeShare)}% crossed by ${formatCount(twoThirds.count)} addresses` : 'Live calculation unavailable'}</small>
+                    <small>${twoThirds ? `${formatPct(twoThirds.cumulativeShare)}% crossed by ${groupDigits(twoThirds.count)} addresses` : 'Live calculation unavailable'}</small>
                 </div>
             </div>
             <div class="health-nc-live-meta" id="health-nc-live-meta">${renderNakamotoLiveMeta(live)}</div>
@@ -5775,7 +5765,7 @@ function updateNakamotoCoefficientPanel(data) {
         const small = card.querySelector('small');
         if (small) {
             setTextIfChanged(small, threshold
-                ? `${formatPct(threshold.cumulativeShare)}% crossed by ${formatCount(threshold.count)} addresses`
+                ? `${formatPct(threshold.cumulativeShare)}% crossed by ${groupDigits(threshold.count)} addresses`
                 : 'Live calculation unavailable');
         }
     });
@@ -5800,7 +5790,7 @@ function renderOctezVersionRows(rows) {
             <div class="health-octez-version-row ${row.current ? 'current' : ''}">
                 <div class="health-octez-version-main">
                     <strong>${escapeHtml(row.version)}</strong>
-                    <span>${row.current ? 'Latest observed' : `${formatCount(row.bakerCount)} ${Number(row.bakerCount) === 1 ? 'baker' : 'bakers'}`}</span>
+                    <span>${row.current ? 'Latest observed' : `${groupDigits(row.bakerCount)} ${Number(row.bakerCount) === 1 ? 'baker' : 'bakers'}`}</span>
                 </div>
                 <div class="health-octez-version-meter" aria-hidden="true"><span style="width:${width.toFixed(2)}%"></span></div>
                 <div class="health-octez-version-share">
@@ -5847,7 +5837,7 @@ function renderOctezVersionsPanel(data) {
             </div>
             <div class="lb-metric-grid health-metric-grid health-octez-metrics">
                 <div><span>Latest power</span><strong id="health-octez-latest-power">${formatPct(versions.latestPowerShare)}%</strong></div>
-                <div><span>Known bakers</span><strong id="health-octez-known">${formatCount(versions.knownBakers)} / ${formatCount(versions.totalBakers)}</strong></div>
+                <div><span>Known bakers</span><strong id="health-octez-known">${groupDigits(versions.knownBakers)} / ${groupDigits(versions.totalBakers)}</strong></div>
                 <div><span>Latest version change</span><strong id="health-octez-updated"${healthAgeAttr(versions.freshestDate)}>${formatAge(versions.freshestDate)}</strong></div>
             </div>
             <div class="health-octez-version-list" id="health-octez-version-list">
@@ -5878,9 +5868,9 @@ function renderMyTezosBakerPanel(data) {
             </div>
             <p class="health-my-baker-copy" id="health-my-baker-copy">${escapeHtml(baker.copy)}</p>
             <div class="lb-metric-grid health-metric-grid health-my-baker-metrics">
-                <div><span>Attestation misses</span><strong id="health-my-baker-attestations">${formatCount(baker.missedSlots)}</strong></div>
-                <div><span>Block misses</span><strong id="health-my-baker-blocks">${formatCount(baker.missedBlockCount)}</strong></div>
-                <div><span>Latest block</span><strong id="health-my-baker-latest">${baker.latestBlock ? formatCount(baker.latestBlock.level) : 'Not in sample'}</strong></div>
+                <div><span>Attestation misses</span><strong id="health-my-baker-attestations">${groupDigits(baker.missedSlots)}</strong></div>
+                <div><span>Block misses</span><strong id="health-my-baker-blocks">${groupDigits(baker.missedBlockCount)}</strong></div>
+                <div><span>Latest block</span><strong id="health-my-baker-latest">${baker.latestBlock ? groupDigits(baker.latestBlock.level) : 'Not in sample'}</strong></div>
             </div>
         </section>
     `;
@@ -5891,8 +5881,8 @@ function renderAttesterRows(attesters) {
     return attesters.slice(0, 12).map((item) => `
         <div class="lb-table-row health-attester-row" data-health-baker="${escapeHtml(item.address)}">
             <div class="lb-baker-cell">${bakerLinks(item.address, item.name)}</div>
-            <span>${formatCount(item.slots)}</span>
-            <span>${formatCount(item.latestLevel)} · <span${healthAgeAttr(item.latestTimestamp)}>${escapeHtml(formatAge(item.latestTimestamp))}</span></span>
+            <span>${groupDigits(item.slots)}</span>
+            <span>${groupDigits(item.latestLevel)} · <span${healthAgeAttr(item.latestTimestamp)}>${escapeHtml(formatAge(item.latestTimestamp))}</span></span>
         </div>
     `).join('');
 }
@@ -5903,9 +5893,9 @@ function renderMissedAttestationsPanel(data) {
         <section class="lb-panel health-panel health-missed-attestations chamber-anim-fade" style="animation-delay:180ms">
             <div class="lb-panel-title">Missed Attestations</div>
             <div class="lb-metric-grid health-metric-grid">
-                <div><span>Missed power</span><strong>${formatCount(missedPower)}</strong></div>
-                <div><span>Attesters</span><strong>${formatCount(data.missedAttesters.length)}</strong></div>
-                <div><span>Rows</span><strong>${formatCount(data.missedAttestations.length)}</strong></div>
+                <div><span>Missed power</span><strong>${groupDigits(missedPower)}</strong></div>
+                <div><span>Attesters</span><strong>${groupDigits(data.missedAttesters.length)}</strong></div>
+                <div><span>Rows</span><strong>${groupDigits(data.missedAttestations.length)}</strong></div>
             </div>
             <div class="lb-table health-attester-table">
                 <div class="lb-table-head"><span>Baker</span><span>Power</span><span>Latest miss</span></div>
@@ -5919,8 +5909,8 @@ function renderMissedBlockRows(missedBlocks) {
     if (!missedBlocks.length) return '<div class="lb-empty-inline">No missed baking rights in the recent lookback.</div>';
     return missedBlocks.slice(0, 12).map((right) => `
         <div class="lb-table-row health-missed-block-row" data-health-level="${Number(right.level) || 0}">
-            <span>${formatCount(right.level)}</span>
-            <span>${right.round === null ? '--' : `R${formatCount(right.round)}`}</span>
+            <span>${groupDigits(right.level)}</span>
+            <span>${right.round === null ? '--' : `R${groupDigits(right.round)}`}</span>
             <div class="lb-baker-cell">${bakerLinks(right.baker?.address, bakerName(right.baker))}</div>
         </div>
     `).join('');
@@ -5930,7 +5920,7 @@ function renderMissedBlocksPanel(data) {
     return `
         <section class="lb-panel health-panel health-missed-blocks chamber-anim-fade" style="animation-delay:240ms">
             <div class="lb-panel-title">Missed Blocks</div>
-            <div class="lb-panel-subtitle">Last ${formatCount(MISSED_BLOCK_LOOKBACK)} levels ending at head.</div>
+            <div class="lb-panel-subtitle">Last ${groupDigits(MISSED_BLOCK_LOOKBACK)} levels ending at head.</div>
             <div class="lb-table health-missed-block-table">
                 <div class="lb-table-head"><span>Level</span><span>Round</span><span>Baker</span></div>
                 <div id="health-missed-block-list">${renderMissedBlockRows(data.missedBlocks)}</div>
@@ -5944,7 +5934,7 @@ function renderActivityTapePanel(data) {
     const body = rows.length ? rows.map((row) => `
         <a class="lb-table-row health-activity-row" href="https://tzkt.io/${escapeHtml(row.hash)}" target="_blank" rel="noopener">
             <span>${escapeHtml(activityMethodLabel(row))}</span>
-            <span>${row.amount === null ? '--' : `${formatCount(Math.round(row.amount))} XTZ`}</span>
+            <span>${row.amount === null ? '--' : `${groupDigits(Math.round(row.amount))} XTZ`}</span>
             <span>${escapeHtml(row.target)}</span>
             <span${healthAgeAttr(row.timestamp)}>${escapeHtml(formatAge(row.timestamp))}</span>
         </a>
@@ -5966,7 +5956,7 @@ function renderRoundBadge(block) {
     const title = block.payloadRound !== block.blockRound
         ? `block round ${block.blockRound}, payload round ${block.payloadRound}`
         : `round ${block.blockRound}`;
-    return `<span class="health-round-badge ${cls}" title="${escapeHtml(title)}">R${formatCount(block.blockRound)}</span>`;
+    return `<span class="health-round-badge ${cls}" title="${escapeHtml(title)}">R${groupDigits(block.blockRound)}</span>`;
 }
 
 function renderHealthBlockActivitySetup() {
@@ -6021,7 +6011,7 @@ function recentBlockReceiptState(block) {
 function renderRecentBlockReceipts(block) {
     const state = recentBlockReceiptState(block);
     return `
-        <div class="health-block-receipts" data-health-block-receipts data-quiet-key="health-block-receipts-${Number(block.level) || 0}" data-health-receipt-signature="${escapeHtml(state.signature)}" aria-label="Block ${formatCount(block.level)} receipts">
+        <div class="health-block-receipts" data-health-block-receipts data-quiet-key="health-block-receipts-${Number(block.level) || 0}" data-health-receipt-signature="${escapeHtml(state.signature)}" aria-label="Block ${groupDigits(block.level)} receipts">
             ${renderLiveHeadActivityStatus(state.activity)}
             ${state.details.html}
         </div>
@@ -6041,11 +6031,11 @@ function renderRecentBlockRow(block, { isNew = false, savedAddresses = null } = 
         const personalHidden = personal.filtered ? ' aria-hidden="true"' : '';
         return `
             <div class="lb-table-row health-block-row${isNew ? ' lb-row-new' : ''}${personalClass}" data-health-level="${Number(block.level) || 0}" data-producer-address="${escapeHtml(block.producer?.address || '')}" data-my-tezos-block-state="${personal.state}"${personalHidden}>
-                <span class="health-block-level">${formatCount(block.level)}</span>
+                <span class="health-block-level">${groupDigits(block.level)}</span>
                 <span class="health-interval ${timeCls}">${formatSeconds(block.intervalSeconds)}</span>
                 <span>${renderRoundBadge(block)}</span>
-                <span class="health-power ${cls}" data-attestation-tone="${chainHealthState(block)}">${known ? `${formatCount(block.power)}<small>/${formatCount(block.committee)}</small>` : '--'}</span>
-                <span>${known ? formatCount(block.missedPower) : '--'}</span>
+                <span class="health-power ${cls}" data-attestation-tone="${chainHealthState(block)}">${known ? `${groupDigits(block.power)}<small>/${groupDigits(block.committee)}</small>` : '--'}</span>
+                <span>${known ? groupDigits(block.missedPower) : '--'}</span>
                 <div class="lb-baker-cell">${bakerLinks(block.producer?.address, bakerName(block.producer))}</div>
                 ${renderRecentBlockReceipts(block)}
             </div>
@@ -6148,12 +6138,12 @@ function latestIncident(data) {
         roundIncident ? {
             label: roundIncident.blockRound > 0 ? `round-${roundIncident.blockRound} block` : `${formatCompactPower(roundIncident.missedPower)} missed power`,
             timestamp: roundIncident.timestamp,
-            detail: `block ${formatCount(roundIncident.level)}`
+            detail: `block ${groupDigits(roundIncident.level)}`
         } : null,
         missedBlock ? {
             label: 'missed baking right',
             timestamp: missedBlock.timestamp,
-            detail: `level ${formatCount(missedBlock.level)}`
+            detail: `level ${groupDigits(missedBlock.level)}`
         } : null
     ].filter(Boolean).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     return incidents[0] || null;
@@ -6168,8 +6158,8 @@ function renderIncidentMemoryPanel(data) {
             <div class="lb-panel-title">Consensus Anomaly Memory</div>
             <div class="lb-metric-grid health-metric-grid">
                 <div><span>Last anomaly</span><strong>${incident ? escapeHtml(formatAge(incident.timestamp)) : 'None in sample'}</strong></div>
-                <div><span>Round > 0</span><strong>${formatCount(roundBlocks)}</strong></div>
-                <div><span>Material missed power</span><strong>${formatCount(missedPowerBlocks)}</strong></div>
+                <div><span>Round > 0</span><strong>${groupDigits(roundBlocks)}</strong></div>
+                <div><span>Material missed power</span><strong>${groupDigits(missedPowerBlocks)}</strong></div>
             </div>
             <div class="health-timing-note">${incident ? `${escapeHtml(incident.label)} at ${escapeHtml(incident.detail)}` : 'The current sample has no round delay, missed baking right, or block with at least 1% committee power missed.'}</div>
         </section>
@@ -6206,9 +6196,9 @@ function renderNetworkLoadPanel(data) {
         <section class="lb-panel health-panel health-load-panel chamber-anim-fade" id="health-network-load" style="animation-delay:210ms">
             <div class="lb-panel-title">Network Load</div>
             <div class="lb-metric-grid health-metric-grid">
-                <div><span>Large tx rows</span><strong>${formatCount(tape.length)}</strong></div>
+                <div><span>Large tx rows</span><strong>${groupDigits(tape.length)}</strong></div>
                 <div><span>Large XTZ moved</span><strong>${formatCompactPower(totalAmount)} XTZ</strong></div>
-                <div><span>Methods</span><strong>${formatCount(methods.size)}</strong></div>
+                <div><span>Methods</span><strong>${groupDigits(methods.size)}</strong></div>
             </div>
             <div class="health-timing-note">This is the chamber live-tape sample for 1,000+ XTZ transfers, not a full mempool.</div>
         </section>
@@ -6236,7 +6226,7 @@ function renderNetworkHealthChamber(data, container) {
             </div>
             <div class="chamber-proposal-info">
                 <div class="proposal-name">Immediate block and consensus health</div>
-                <div class="proposal-hash" id="health-head-meta">${latest ? `Head block ${formatCount(latest.level)} · ${headAge} · avg ${formatSeconds(data.timing.avgSeconds)}` : 'Live TzKT block feed'}</div>
+                <div class="proposal-hash" id="health-head-meta">${latest ? `Head block ${groupDigits(latest.level)} · ${headAge} · avg ${formatSeconds(data.timing.avgSeconds)}` : 'Live TzKT block feed'}</div>
             </div>
         </div>
         ${renderHealthVerdictPanel(data)}
@@ -6251,7 +6241,7 @@ function renderNetworkHealthChamber(data, container) {
             <div class="lb-explainer-facts" aria-label="Network health quick facts">
                 <span><strong>Cadence</strong> ${TARGET_BLOCK_SECONDS}s target</span>
                 <span><strong>Round</strong> R0 ideal</span>
-                <span><strong>Power</strong> ${formatCount(POWER_PER_BLOCK)} per block</span>
+                <span><strong>Power</strong> ${groupDigits(POWER_PER_BLOCK)} per block</span>
             </div>
         </section></div></details>
         ${renderContinuityProofPanel(data)}
@@ -6306,7 +6296,7 @@ function updateHealthHeader(data) {
     }
     setTextIfChanged('#health-refresh-state', `auto-refresh ${Math.round(CHAMBER_REFRESH_INTERVAL / 1000)}s`);
     const metaHtml = latest
-        ? `Head block ${formatCount(latest.level)} · ${headAge} · avg ${formatSeconds(data.timing.avgSeconds)}`
+        ? `Head block ${groupDigits(latest.level)} · ${headAge} · avg ${formatSeconds(data.timing.avgSeconds)}`
         : 'Live TzKT block feed';
     setHtmlIfSignatureChanged(
         '#health-head-meta',
@@ -6321,14 +6311,14 @@ function updateHealthScorePanel(data) {
     const headTimestamp = getHeadTimestamp(data);
     setTextIfChanged('#health-hero-score', `${formatPct(data.summary.score)}%`);
     setClassNameIfChanged('#health-hero-score', `health-hero-number ${cls}`);
-    setTextIfChanged('#health-hero-copy', `Last ${formatCount(data.summary.count)} blocks recorded ${formatCompactPower(data.summary.totalPower)} / ${formatCompactPower(data.summary.totalCommittee)} attestation power.`);
+    setTextIfChanged('#health-hero-copy', `Last ${groupDigits(data.summary.count)} blocks recorded ${formatCompactPower(data.summary.totalPower)} / ${formatCompactPower(data.summary.totalCommittee)} attestation power.`);
     const fill = document.getElementById('health-score-fill');
     if (fill) {
         fill.className = `health-score-fill ${cls}`;
         fill.style.width = `${width.toFixed(2)}%`;
     }
     setTextIfChanged('#health-summary-missed', formatCompactPower(data.summary.missingPower));
-    setTextIfChanged('#health-summary-range', `${formatCount(data.oldestLevel)} → ${formatCount(data.headLevel)}`);
+    setTextIfChanged('#health-summary-range', `${groupDigits(data.oldestLevel)} → ${groupDigits(data.headLevel)}`);
     const updated = document.getElementById('health-summary-updated');
     if (updated) {
         updated.dataset.healthAge = headTimestamp || '';
@@ -6341,7 +6331,7 @@ function updateHealthTimingPanel(data) {
     const cells = data.blocks.slice(0, -1).map((block) => {
         const cls = timingClass(block.intervalSeconds);
         return `
-            <span class="health-timing-cell ${cls}" title="Block ${formatCount(block.level)} interval ${formatSeconds(block.intervalSeconds)}">
+            <span class="health-timing-cell ${cls}" title="Block ${groupDigits(block.level)} interval ${formatSeconds(block.intervalSeconds)}">
                 ${formatSeconds(block.intervalSeconds)}
             </span>
         `;
@@ -6354,7 +6344,7 @@ function updateHealthTimingPanel(data) {
         cells,
         data.blocks.slice(0, -1).map((block) => `${block.level}:${formatSeconds(block.intervalSeconds)}`).join('|')
     );
-    setTextIfChanged('#health-timing-note', `Max round ${formatCount(data.timing.maxRound)} across the live sample.`);
+    setTextIfChanged('#health-timing-note', `Max round ${groupDigits(data.timing.maxRound)} across the live sample.`);
 }
 
 function updateMyTezosBakerPanel(data) {
@@ -6380,9 +6370,9 @@ function updateMyTezosBakerPanel(data) {
         status.className = `health-my-baker-status ${baker.className}`;
     }
     setTextIfChanged('#health-my-baker-copy', baker.copy);
-    setTextIfChanged('#health-my-baker-attestations', formatCount(baker.missedSlots));
-    setTextIfChanged('#health-my-baker-blocks', formatCount(baker.missedBlockCount));
-    setTextIfChanged('#health-my-baker-latest', baker.latestBlock ? formatCount(baker.latestBlock.level) : 'Not in sample');
+    setTextIfChanged('#health-my-baker-attestations', groupDigits(baker.missedSlots));
+    setTextIfChanged('#health-my-baker-blocks', groupDigits(baker.missedBlockCount));
+    setTextIfChanged('#health-my-baker-latest', baker.latestBlock ? groupDigits(baker.latestBlock.level) : 'Not in sample');
     initHealthBakerProfileLinks(panel);
 }
 
@@ -6479,7 +6469,7 @@ function updateNetworkHealthInPlace(data, container) {
             ? data.activityTape.slice(0, 8).map((row) => `
         <a class="lb-table-row health-activity-row" href="https://tzkt.io/${escapeHtml(row.hash)}" target="_blank" rel="noopener">
             <span>${escapeHtml(row.method)}</span>
-            <span>${row.amount === null ? '--' : `${formatCount(Math.round(row.amount))} XTZ`}</span>
+            <span>${row.amount === null ? '--' : `${groupDigits(Math.round(row.amount))} XTZ`}</span>
             <span>${escapeHtml(row.target)}</span>
             <span${healthAgeAttr(row.timestamp)}>${escapeHtml(formatAge(row.timestamp))}</span>
         </a>
@@ -6499,22 +6489,6 @@ function initHealthBakerProfileLinks(root = document) {
         link.dataset.healthProfileWired = '1';
         link.addEventListener('click', closeNetworkHealthChamber);
     });
-}
-
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow || '';
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
 }
 
 function renderNetworkHealthLoading(body) {
@@ -6611,7 +6585,7 @@ export async function openNetworkHealthChamber({ isCurrent = () => true } = {}) 
         label: 'Network Health Chamber',
         restoreFocusSelector: '.stat-card[data-stat="network-health"]'
     });
-    lockPageScroll();
+    pageScroll.lock();
     const content = overlay.querySelector('.health-content');
     if (content) content.scrollTop = 0;
     try {
@@ -6642,7 +6616,7 @@ export function closeNetworkHealthChamber() {
         deactivateChamberDialog(overlay);
     }
     document.getElementById('tooltip-network-health')?.classList.remove('is-open');
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 function wireNetworkHealthCard() {

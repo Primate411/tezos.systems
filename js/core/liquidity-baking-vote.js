@@ -5,13 +5,13 @@ const EMA_DENOMINATOR = 2_000_000_000;
 const DISABLE_THRESHOLD = 1_000_000_000;
 const voteCache = new Map();
 
-function voteFromToggle(toggle) {
+export function voteFromToggle(toggle) {
     if (toggle === true) return { key: 'on', label: 'ON', className: 'on', icon: '🟢' };
     if (toggle === false) return { key: 'off', label: 'OFF', className: 'off', icon: '🔴' };
     return { key: 'pass', label: 'PASS', className: 'pass', icon: '⚪' };
 }
 
-function formatAge(timestamp) {
+export function formatAge(timestamp) {
     const diff = Date.now() - new Date(timestamp).getTime();
     if (!Number.isFinite(diff) || diff < 0) return 'just now';
     const minutes = Math.floor(diff / 60_000);
@@ -23,7 +23,7 @@ function formatAge(timestamp) {
     return `${days}d ${hours % 24}h ago`;
 }
 
-function bakerName(producer) {
+export function bakerName(producer) {
     return producer?.alias || `${producer?.address?.slice(0, 6) || 'tz'}...${producer?.address?.slice(-5) || ''}`;
 }
 

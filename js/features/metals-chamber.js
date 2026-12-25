@@ -19,13 +19,27 @@ import { versionedAsset } from '../core/asset-version.js';
 import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.mjs';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
 import { assertSnapshotMatchesProjection } from '../core/snapshot-receipt.js';
-import { escapeHtml, formatFreshnessStamp } from '../core/utils.js';
-import { getChamberScrollContainer,
+import {
+    copyText,
+    directionClass,
+    escapeHtml,
+    firstNumeric,
+    firstText,
+    formatCompact,
+    formatFreshnessStamp,
+    formatSourceTimestamp,
+    numeric,
+    safeExternalUrl,
+    sourceAgeLabel
+} from '../core/utils.js';
+import {
+    getChamberScrollContainer,
     activateChamberDialog,
     deactivateChamberDialog,
     requestChamberClose,
     focusChamberTab,
-    wireChamberLauncher
+    wireChamberLauncher,
+    createPageScrollLock
 } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 
@@ -40,7 +54,6 @@ const METALS_SNAPSHOT_URL = '/data/metals-snapshot.json';
 const METALS_ENTRY_SUMMARY_URL = '/data/metals-entry-summary.json';
 const DEFAULT_REFRESH_MS = 5 * 60 * 1000;
 const STALE_AFTER_MS = 8 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const TROY_OUNCE_GRAMS = 31.1034768;
 
 const METAL_ORDER = Object.freeze(['XAU', 'XAG', 'XPT', 'XPD', 'XRH', 'XRU', 'XIR', 'XOS']);
@@ -80,26 +93,7 @@ let entryTimer = null;
 let visibilityReady = false;
 let refreshDeferred = false;
 let entryRefreshDeferred = false;
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
-
-function numeric(value) {
-    if (value === null || value === undefined || value === '') return null;
-    const number = Number(value);
-    return Number.isFinite(number) ? number : null;
-}
-
-function firstNumeric(...values) {
-    for (const value of values) {
-        const number = numeric(value);
-        if (number !== null) return number;
-    }
-    return null;
-}
-
-function firstText(...values) {
-    return values.find((value) => typeof value === 'string' && value.trim()) || '';
-}
+const pageScroll = createPageScrollLock();
 
 function readableList(value) {
     if (Array.isArray(value)) return value.filter((item) => typeof item === 'string' && item.trim()).join(' ');
@@ -122,25 +116,10 @@ function observationState({ status, observedAt, price }) {
     return hasCurrentStatus(status) && hasCurrentClock(observedAt) ? 'current' : 'last-good';
 }
 
-function safeExternalUrl(value) {
-    try {
-        const url = new URL(String(value || ''));
-        return url.protocol === 'https:' ? url.href : '';
-    } catch {
-        return '';
-    }
-}
-
 function formatNumber(value, maximumFractionDigits = 0) {
     const number = numeric(value);
     if (number === null) return 'Unavailable';
     return number.toLocaleString('en-US', { maximumFractionDigits });
-}
-
-function formatCompact(value, maximumFractionDigits = 1) {
-    const number = numeric(value);
-    if (number === null) return 'Unavailable';
-    return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits }).format(number);
 }
 
 function formatUsd(value, digits = null) {
@@ -170,25 +149,6 @@ function formatDate(value, monthOnly = false) {
     });
 }
 
-function formatTimestamp(value) {
-    const timestamp = Date.parse(value || '');
-    if (!Number.isFinite(timestamp)) return 'Unavailable';
-    return new Date(timestamp).toLocaleString('en-US', {
-        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-        hour12: false, timeZone: 'UTC', timeZoneName: 'short'
-    });
-}
-
-function ageLabel(value) {
-    const timestamp = Date.parse(value || '');
-    if (!Number.isFinite(timestamp)) return 'freshness unavailable';
-    const elapsed = Math.max(0, Date.now() - timestamp);
-    if (elapsed < 60 * 1000) return 'under 1m ago';
-    if (elapsed < 60 * 60 * 1000) return `${Math.floor(elapsed / (60 * 1000))}m ago`;
-    if (elapsed < DAY_MS) return `${Math.floor(elapsed / (60 * 60 * 1000))}h ago`;
-    return `${Math.floor(elapsed / DAY_MS)}d ago`;
-}
-
 function statusClass(status) {
     if (['ok', 'online', 'current'].includes(status)) return 'is-good';
     if (['stale', 'partial', 'review', 'dated', 'last-good'].includes(status)) return 'is-warn';
@@ -203,12 +163,6 @@ function statusLabel(status) {
 function issuerReadLabel(receipt) {
     const read = formatDate(receipt?.reviewedAt);
     return receipt?.status === 'retired' ? `last read ${read}, no longer checked` : `reviewed ${read}`;
-}
-
-function directionClass(value) {
-    const number = numeric(value);
-    if (number === null || Math.abs(number) < .005) return 'is-flat';
-    return number > 0 ? 'is-positive' : 'is-negative';
 }
 
 function ensureMetalsCss() {
@@ -524,7 +478,7 @@ function renderAssayCard(snapshot, row) {
     const retainedMonth = retainedSourceState(snapshot, 'imfPcps', { value: month?.value, naturalClock: true }) === 'last-good';
     const value = observed ? formatUsd(quote.price) : annual.value !== null ? formatUsd(annual.value) : 'Unavailable — not zero';
     const detail = observed
-        ? `Gold API · ${formatTimestamp(quote.observedAt)}`
+        ? `Gold API · ${formatSourceTimestamp(quote.observedAt)}`
         : annual.value !== null ? `USGS · ${annual.period || 'Year unavailable'} annual estimate` : 'No comparable public price';
     return `<article class="metals-assay-card" style="--metal-tone:${meta.tone}">
         <div class="metals-element"><span>${meta.number}</span><strong>${meta.symbol}</strong><small>${meta.name}</small></div>
@@ -563,7 +517,7 @@ function renderMarkets(snapshot) {
     const quartet = rows.filter(({ id }) => ['XAU', 'XAG', 'XPT', 'XPD'].includes(id));
     const quoteState = observationState(quote);
     const quoteHeading = quoteState === 'current' ? 'Indicative current · Gold API' : quoteState === 'last-good' ? 'Last-good indicative · Gold API' : 'Indicative quote unavailable · Gold API';
-    return `<section class="metals-clock-pair"><article><span class="metals-eyebrow">${quoteHeading}</span><strong>${escapeHtml(formatUsd(quote.price))}</strong><small>${escapeHtml(chosen.name)} · USD/troy oz · ${escapeHtml(formatTimestamp(quote.observedAt))}</small><p>${quoteState === 'last-good' ? 'A retained provider observation is shown for context and is not current. ' : ''}Public indicative observation with an undisclosed upstream methodology. It is not an LBMA benchmark, dealer quote, or executable price.</p></article><article><span class="metals-eyebrow">Completed-month · IMF PCPS</span><strong>${escapeHtml(formatUsd(latest?.value))}</strong><small>${escapeHtml(chosen.name)} · ${escapeHtml(formatDate(latest?.period, true))} monthly average</small><p>${escapeHtml(coverage.frequency)} · ${escapeHtml(coverage.unit)}. Retrieval time never upgrades a completed-month average into “live.”</p></article></section><section class="metals-panel metals-market-panel"><div class="metals-panel-head"><div><span class="metals-eyebrow">Comparable quartet</span><h4>Completed-month market history</h4></div><div class="metals-metal-switch" role="group" aria-label="Choose metal history">${quartet.map((row) => `<button type="button" data-metals-metal="${row.id}" aria-pressed="${row.id === currentMetal}" style="--metal-tone:${METAL_META[row.id].tone}">${METAL_META[row.id].symbol}<span>${METAL_META[row.id].name}</span></button>`).join('')}</div></div>${chartMarkup(history, chosen.id)}<div class="metals-market-footer"><span><b>${escapeHtml(coverage.start ? formatDate(coverage.start, true) : 'Coverage')}</b> first retained month</span><span><b>${escapeHtml(formatDate(coverage.end, true))}</b> latest completed month</span><span><b>${escapeHtml(latest?.mom === null ? 'Unavailable' : formatPct(latest?.mom))}</b> month over month</span><span><b>${escapeHtml(latest?.yoy === null ? 'Unavailable' : formatPct(latest?.yoy))}</b> year over year</span></div></section><section class="metals-quote-grid">${quartet.map((row) => { const current = quoteModel(row); const state = observationState(current); const month = latestHistory(snapshot, row.id); const label = state === 'current' ? 'indicative current' : state === 'last-good' ? 'last-good indicative' : 'indicative quote unavailable'; return `<article><span>${METAL_META[row.id].symbol} · ${METAL_META[row.id].name}</span><strong>${escapeHtml(formatUsd(current.price))}</strong><small>${label} · ${escapeHtml(formatTimestamp(current.observedAt))}</small><hr><b>${escapeHtml(formatUsd(month?.value))}</b><small>${escapeHtml(formatDate(month?.period, true))} IMF monthly average</small></article>`; }).join('')}</section><p class="metals-footnote">One troy ounce equals ${TROY_OUNCE_GRAMS} grams. All conversions and same-month ratios are derived only from observations sharing the stated source clock.</p>`;
+    return `<section class="metals-clock-pair"><article><span class="metals-eyebrow">${quoteHeading}</span><strong>${escapeHtml(formatUsd(quote.price))}</strong><small>${escapeHtml(chosen.name)} · USD/troy oz · ${escapeHtml(formatSourceTimestamp(quote.observedAt))}</small><p>${quoteState === 'last-good' ? 'A retained provider observation is shown for context and is not current. ' : ''}Public indicative observation with an undisclosed upstream methodology. It is not an LBMA benchmark, dealer quote, or executable price.</p></article><article><span class="metals-eyebrow">Completed-month · IMF PCPS</span><strong>${escapeHtml(formatUsd(latest?.value))}</strong><small>${escapeHtml(chosen.name)} · ${escapeHtml(formatDate(latest?.period, true))} monthly average</small><p>${escapeHtml(coverage.frequency)} · ${escapeHtml(coverage.unit)}. Retrieval time never upgrades a completed-month average into “live.”</p></article></section><section class="metals-panel metals-market-panel"><div class="metals-panel-head"><div><span class="metals-eyebrow">Comparable quartet</span><h4>Completed-month market history</h4></div><div class="metals-metal-switch" role="group" aria-label="Choose metal history">${quartet.map((row) => `<button type="button" data-metals-metal="${row.id}" aria-pressed="${row.id === currentMetal}" style="--metal-tone:${METAL_META[row.id].tone}">${METAL_META[row.id].symbol}<span>${METAL_META[row.id].name}</span></button>`).join('')}</div></div>${chartMarkup(history, chosen.id)}<div class="metals-market-footer"><span><b>${escapeHtml(coverage.start ? formatDate(coverage.start, true) : 'Coverage')}</b> first retained month</span><span><b>${escapeHtml(formatDate(coverage.end, true))}</b> latest completed month</span><span><b>${escapeHtml(latest?.mom === null ? 'Unavailable' : formatPct(latest?.mom))}</b> month over month</span><span><b>${escapeHtml(latest?.yoy === null ? 'Unavailable' : formatPct(latest?.yoy))}</b> year over year</span></div></section><section class="metals-quote-grid">${quartet.map((row) => { const current = quoteModel(row); const state = observationState(current); const month = latestHistory(snapshot, row.id); const label = state === 'current' ? 'indicative current' : state === 'last-good' ? 'last-good indicative' : 'indicative quote unavailable'; return `<article><span>${METAL_META[row.id].symbol} · ${METAL_META[row.id].name}</span><strong>${escapeHtml(formatUsd(current.price))}</strong><small>${label} · ${escapeHtml(formatSourceTimestamp(current.observedAt))}</small><hr><b>${escapeHtml(formatUsd(month?.value))}</b><small>${escapeHtml(formatDate(month?.period, true))} IMF monthly average</small></article>`; }).join('')}</section><p class="metals-footnote">One troy ounce equals ${TROY_OUNCE_GRAMS} grams. All conversions and same-month ratios are derived only from observations sharing the stated source clock.</p>`;
 }
 
 function vnxModel(snapshot) {
@@ -652,12 +606,12 @@ function renderVnxau(snapshot) {
         : vnx.tezos.supply === 0 && vnx.tezos.ledgerKeys === 0
             ? 'Deployed; no current indexed supply observed'
             : 'Current indexed token state observed';
-    return `<section class="metals-vnx-hero"><div><span class="metals-kicker">VNXAU · token market, not a gold benchmark · Metals.io ${escapeHtml(firstText(vnx.productStatus?.status, 'status unavailable'))}${vnx.productStatus?.asOf ? ` as of ${escapeHtml(formatDate(vnx.productStatus.asOf))}` : ''}</span><h3>${escapeHtml(formatUsd(vnx.price))}</h3><p>${escapeHtml(vnx.name)} ${marketLabel} · <span class="${directionClass(tokenState === 'current' ? vnx.change24h : null)}">${escapeHtml(vnxDelta)}</span> · ${escapeHtml(formatTimestamp(vnx.updatedAt))}</p><small>${escapeHtml(vnx.unit)}. This Chamber reports that issuer description without treating it as independently proven current backing or redemption availability.</small></div><div class="metals-comparison"><span>Indicative gold / gram</span><strong>${escapeHtml(formatUsd(perGram))}</strong><small>${goldState === 'current' ? `Gold API ounce quote ÷ ${TROY_OUNCE_GRAMS}` : 'Current Gold API observation unavailable'}</small><span>Observed token difference</span><strong class="${directionClass(premium)}">${escapeHtml(formatPct(premium))}</strong><small>${comparisonNote}</small></div></section><section class="metals-chain-grid"><article class="metals-panel"><span class="metals-eyebrow">Etherlink · observed chain state</span><h4>${escapeHtml(formatNumber(vnx.etherlink.supply, 5))} VNXAU</h4><div class="metals-ledger-kpis"><span><b>${escapeHtml(formatNumber(vnx.etherlink.holders))}</b><small>holder addresses</small></span><span><b>${escapeHtml(formatCompact(vnx.etherlink.transfers))}</b><small>indexed transfers</small></span><span><b>${escapeHtml(vnx.etherlink.status)}</b><small>source status</small></span></div>${contractStrip('Etherlink', vnx.etherlink.contract, `Observed ${formatTimestamp(vnx.etherlink.observedAt)}`)}</article><article class="metals-panel is-historical"><span class="metals-eyebrow">Tezos L1 · historical deployment</span><h4>${tezosHeading}</h4><p>${escapeHtml(vnx.tezos.note || 'Contract metadata exists, but the bounded ledger receipt did not observe issued supply or ledger keys.')}</p><div class="metals-ledger-kpis"><span><b>${escapeHtml(formatNumber(vnx.tezos.supply))}</b><small>observed supply</small></span><span><b>${escapeHtml(formatNumber(vnx.tezos.ledgerKeys))}</b><small>ledger keys</small></span><span><b>${escapeHtml(formatDate(vnx.tezos.lastActivityAt))}</b><small>last activity</small></span></div>${contractStrip('Tezos', vnx.tezos.contract)}</article></section>${catalog.length ? `<section class="metals-panel"><div class="metals-panel-head"><div><span class="metals-eyebrow">Metals.io catalog · ${escapeHtml(issuerReadLabel(sourceReceipt(snapshot, 'metalsIo')))}</span><h4>Precious-metal product status is not taxonomy</h4></div></div><div class="metals-catalog-grid">${catalog.map((item) => `<article><span>${escapeHtml(METAL_META[METAL_ORDER.find((id) => METAL_META[id].name.toLowerCase() === item.metal)]?.symbol || item.metal)}</span><strong>${escapeHtml(item.symbol || 'No product listed')}</strong><small class="${statusClass(item.productStatus === 'live' ? 'ok' : item.productStatus === 'coming-soon' ? 'review' : 'unavailable')}">${escapeHtml(item.productStatus)}</small></article>`).join('')}</div><p class="metals-footnote">${escapeHtml(firstText(vnx.catalog?.boundary, 'Reviewed catalog status is dated and does not imply future availability.'))}</p></section>` : ''}<section class="metals-panel metals-evidence-warning"><span class="metals-eyebrow">Evidence boundary</span><h4>Dated procedures are not current chain-specific assurance</h4><p>The VNXAU document is ${escapeHtml(firstText(vnx.reserveAup?.reportType, 'an agreed-upon procedures report'))} as of ${escapeHtml(formatDate(vnx.reserveAup?.statementAsAt))}—not an audit, review, or assurance conclusion. Its listed chain scope excludes ${escapeHtml((vnx.reserveAup?.networksNotSpecificallyReconciled || ['Etherlink', 'Tezos']).join(' and '))}. The legacy-platform notice says exchange operations and bridging ended ${escapeHtml(formatDate(notice?.exchangeOperationsSuspendedAt))}, with its withdrawal window ending ${escapeHtml(formatDate(notice?.withdrawalWindowEndedAt))}. No backing ratio or present redemption claim is calculated here.${sourceReceipt(snapshot, 'vnxIssuer')?.status === 'retired' ? ` These issuer pages refuse automated requests, so they were ${escapeHtml(issuerReadLabel(sourceReceipt(snapshot, 'vnxIssuer')))}.` : ''}</p><div class="metals-proof-actions">${aupUrl ? `<a href="${escapeHtml(aupUrl)}" target="_blank" rel="noopener noreferrer">Open dated procedures ↗</a>` : ''}</div></section>${boundaries.length ? `<section class="metals-boundary-grid">${boundaries.map((item) => `<article><strong>Boundary</strong><p>${escapeHtml(firstText(item?.note, item?.detail, item?.value, String(item)))}</p></article>`).join('')}</section>` : ''}<p class="metals-footnote">Token price, underlying indicative quote, on-chain supply, issuer terms, and dated procedures are independent receipts. Agreement between two numbers is not proof that every token is presently backed or redeemable.</p>`;
+    return `<section class="metals-vnx-hero"><div><span class="metals-kicker">VNXAU · token market, not a gold benchmark · Metals.io ${escapeHtml(firstText(vnx.productStatus?.status, 'status unavailable'))}${vnx.productStatus?.asOf ? ` as of ${escapeHtml(formatDate(vnx.productStatus.asOf))}` : ''}</span><h3>${escapeHtml(formatUsd(vnx.price))}</h3><p>${escapeHtml(vnx.name)} ${marketLabel} · <span class="${directionClass(tokenState === 'current' ? vnx.change24h : null)}">${escapeHtml(vnxDelta)}</span> · ${escapeHtml(formatSourceTimestamp(vnx.updatedAt))}</p><small>${escapeHtml(vnx.unit)}. This Chamber reports that issuer description without treating it as independently proven current backing or redemption availability.</small></div><div class="metals-comparison"><span>Indicative gold / gram</span><strong>${escapeHtml(formatUsd(perGram))}</strong><small>${goldState === 'current' ? `Gold API ounce quote ÷ ${TROY_OUNCE_GRAMS}` : 'Current Gold API observation unavailable'}</small><span>Observed token difference</span><strong class="${directionClass(premium)}">${escapeHtml(formatPct(premium))}</strong><small>${comparisonNote}</small></div></section><section class="metals-chain-grid"><article class="metals-panel"><span class="metals-eyebrow">Etherlink · observed chain state</span><h4>${escapeHtml(formatNumber(vnx.etherlink.supply, 5))} VNXAU</h4><div class="metals-ledger-kpis"><span><b>${escapeHtml(formatNumber(vnx.etherlink.holders))}</b><small>holder addresses</small></span><span><b>${escapeHtml(formatCompact(vnx.etherlink.transfers))}</b><small>indexed transfers</small></span><span><b>${escapeHtml(vnx.etherlink.status)}</b><small>source status</small></span></div>${contractStrip('Etherlink', vnx.etherlink.contract, `Observed ${formatSourceTimestamp(vnx.etherlink.observedAt)}`)}</article><article class="metals-panel is-historical"><span class="metals-eyebrow">Tezos L1 · historical deployment</span><h4>${tezosHeading}</h4><p>${escapeHtml(vnx.tezos.note || 'Contract metadata exists, but the bounded ledger receipt did not observe issued supply or ledger keys.')}</p><div class="metals-ledger-kpis"><span><b>${escapeHtml(formatNumber(vnx.tezos.supply))}</b><small>observed supply</small></span><span><b>${escapeHtml(formatNumber(vnx.tezos.ledgerKeys))}</b><small>ledger keys</small></span><span><b>${escapeHtml(formatDate(vnx.tezos.lastActivityAt))}</b><small>last activity</small></span></div>${contractStrip('Tezos', vnx.tezos.contract)}</article></section>${catalog.length ? `<section class="metals-panel"><div class="metals-panel-head"><div><span class="metals-eyebrow">Metals.io catalog · ${escapeHtml(issuerReadLabel(sourceReceipt(snapshot, 'metalsIo')))}</span><h4>Precious-metal product status is not taxonomy</h4></div></div><div class="metals-catalog-grid">${catalog.map((item) => `<article><span>${escapeHtml(METAL_META[METAL_ORDER.find((id) => METAL_META[id].name.toLowerCase() === item.metal)]?.symbol || item.metal)}</span><strong>${escapeHtml(item.symbol || 'No product listed')}</strong><small class="${statusClass(item.productStatus === 'live' ? 'ok' : item.productStatus === 'coming-soon' ? 'review' : 'unavailable')}">${escapeHtml(item.productStatus)}</small></article>`).join('')}</div><p class="metals-footnote">${escapeHtml(firstText(vnx.catalog?.boundary, 'Reviewed catalog status is dated and does not imply future availability.'))}</p></section>` : ''}<section class="metals-panel metals-evidence-warning"><span class="metals-eyebrow">Evidence boundary</span><h4>Dated procedures are not current chain-specific assurance</h4><p>The VNXAU document is ${escapeHtml(firstText(vnx.reserveAup?.reportType, 'an agreed-upon procedures report'))} as of ${escapeHtml(formatDate(vnx.reserveAup?.statementAsAt))}—not an audit, review, or assurance conclusion. Its listed chain scope excludes ${escapeHtml((vnx.reserveAup?.networksNotSpecificallyReconciled || ['Etherlink', 'Tezos']).join(' and '))}. The legacy-platform notice says exchange operations and bridging ended ${escapeHtml(formatDate(notice?.exchangeOperationsSuspendedAt))}, with its withdrawal window ending ${escapeHtml(formatDate(notice?.withdrawalWindowEndedAt))}. No backing ratio or present redemption claim is calculated here.${sourceReceipt(snapshot, 'vnxIssuer')?.status === 'retired' ? ` These issuer pages refuse automated requests, so they were ${escapeHtml(issuerReadLabel(sourceReceipt(snapshot, 'vnxIssuer')))}.` : ''}</p><div class="metals-proof-actions">${aupUrl ? `<a href="${escapeHtml(aupUrl)}" target="_blank" rel="noopener noreferrer">Open dated procedures ↗</a>` : ''}</div></section>${boundaries.length ? `<section class="metals-boundary-grid">${boundaries.map((item) => `<article><strong>Boundary</strong><p>${escapeHtml(firstText(item?.note, item?.detail, item?.value, String(item)))}</p></article>`).join('')}</section>` : ''}<p class="metals-footnote">Token price, underlying indicative quote, on-chain supply, issuer terms, and dated procedures are independent receipts. Agreement between two numbers is not proof that every token is presently backed or redeemable.</p>`;
 }
 
 function renderSources(snapshot) {
     const rows = sourceInventory(snapshot);
-    return `<div class="metals-table-wrap"><table class="chamber-table metals-table"><caption class="sr-only">Precious Metals Chamber source and freshness ledger</caption><thead><tr><th>Source</th><th>Status</th><th>Evidence clock</th><th>Coverage boundary</th></tr></thead><tbody>${rows.map((source) => `<tr><td>${source.url ? `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)} ↗</a>` : escapeHtml(source.label)}</td><td><span class="metals-status ${statusClass(source.status)}">${escapeHtml(statusLabel(source.status))}</span></td><td><b>${escapeHtml(formatTimestamp(source.observedAt))}</b>${source.checkedAt && source.checkedAt !== source.observedAt ? `<small>${source.status === 'retired' ? 'Last read' : 'Checked'} ${escapeHtml(formatTimestamp(source.checkedAt))}</small>` : ''}</td><td>${escapeHtml(source.note)}</td></tr>`).join('') || '<tr><td colspan="4">No source receipts available.</td></tr>'}</tbody></table></div>`;
+    return `<div class="metals-table-wrap"><table class="chamber-table metals-table"><caption class="sr-only">Precious Metals Chamber source and freshness ledger</caption><thead><tr><th>Source</th><th>Status</th><th>Evidence clock</th><th>Coverage boundary</th></tr></thead><tbody>${rows.map((source) => `<tr><td>${source.url ? `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)} ↗</a>` : escapeHtml(source.label)}</td><td><span class="metals-status ${statusClass(source.status)}">${escapeHtml(statusLabel(source.status))}</span></td><td><b>${escapeHtml(formatSourceTimestamp(source.observedAt))}</b>${source.checkedAt && source.checkedAt !== source.observedAt ? `<small>${source.status === 'retired' ? 'Last read' : 'Checked'} ${escapeHtml(formatSourceTimestamp(source.checkedAt))}</small>` : ''}</td><td>${escapeHtml(source.note)}</td></tr>`).join('') || '<tr><td colspan="4">No source receipts available.</td></tr>'}</tbody></table></div>`;
 }
 
 function renderProofbook(snapshot) {
@@ -680,7 +634,7 @@ function freshnessPresentation(snapshot) {
     const degraded = sourceInventory(snapshot).filter(({ status }) => !['ok', 'retired'].includes(status));
     const stale = !Number.isFinite(generated) || Date.now() - generated > STALE_AFTER_MS;
     const degradedLabel = degraded.length === 1 ? `${degraded[0].label} ${degraded[0].status}` : degraded.length > 1 ? `${degraded.length} sources degraded` : '';
-    const base = lastRefreshError ? `Last good ${ageLabel(snapshot.generatedAt)} · refresh failed` : `Generated ${ageLabel(snapshot.generatedAt)}`;
+    const base = lastRefreshError ? `Last good ${sourceAgeLabel(snapshot.generatedAt)} · refresh failed` : `Generated ${sourceAgeLabel(snapshot.generatedAt)}`;
     return { label: `${base} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}${degradedLabel ? ` · ${degradedLabel}` : ''}`, stale: stale || Boolean(lastRefreshError) || degraded.length > 0 };
 }
 
@@ -690,7 +644,7 @@ function syncMetalsFreshness(snapshot) {
     const presentation = freshnessPresentation(snapshot);
     const freshness = document.getElementById('metals-freshness');
     if (freshness) {
-        quietlySyncHtml(freshness, renderAgeingLabel(presentation.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt)));
+        quietlySyncHtml(freshness, renderAgeingLabel(presentation.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt)));
         freshness.classList.toggle('is-stale', presentation.stale);
     }
     const proofStatus = document.getElementById('metals-proof-refresh-status');
@@ -705,7 +659,7 @@ function syncMetalsFreshness(snapshot) {
 function renderChamber(snapshot) {
     const view = VIEWS.find(({ id }) => id === currentView) || VIEWS[0];
     const freshness = freshnessPresentation(snapshot);
-    return `<div class="metals-header market-room-header" data-quiet-key="metals-header">${renderChamberHeader({ room: 'metals-room', strip: ['Tezos.Systems', 'Precious Metals', 'Eight-metal assay'], glyph: 'au', title: 'Precious Metals Chamber', titleId: 'metals-title', chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : `${metalRows(snapshot).length} metals`, { tone: freshness.stale ? 'historical' : 'live', widest: 'Last-good receipt' })}<span class="metals-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="metals-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`, className: 'chamber-anim-fade' })}</div><div class="metals-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Precious Metals Chamber views">${VIEWS.map((item) => `<button class="metals-tab market-room-tab chamber-tab" id="metals-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="metals-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-metals-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>${renderChamberVerdict({ key: 'metals', state: lastRefreshError || freshness.stale ? 'watch' : 'snapshot', sentence: metalsAnswer(snapshot), note: 'Indicative observations and monthly averages have separate clocks. Neither is an executable quote.' })}<section class="metals-view-shell market-room-view-shell" id="metals-view-panel" role="tabpanel" aria-labelledby="metals-tab-${view.id}" data-quiet-key="metals-view-panel">${currentView === 'assay' ? '' : `<div class="metals-view-head market-room-view-head"><div><h3>${escapeHtml(view.title)}</h3><p>${escapeHtml(view.detail)}</p></div></div>`}<div class="metals-view-content market-room-view-content" id="metals-view-content" data-quiet-key="metals-view-content">${renderView(snapshot)}</div></section>${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}${renderChamberGuide('metals')}<p class="metals-disclaimer">Information only · public-source observations · not investment, custody, legal, redemption, or trading advice.</p>`;
+    return `<div class="metals-header market-room-header" data-quiet-key="metals-header">${renderChamberHeader({ room: 'metals-room', strip: ['Tezos.Systems', 'Precious Metals', 'Eight-metal assay'], glyph: 'au', title: 'Precious Metals Chamber', titleId: 'metals-title', chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : `${metalRows(snapshot).length} metals`, { tone: freshness.stale ? 'historical' : 'live', widest: 'Last-good receipt' })}<span class="metals-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="metals-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`, className: 'chamber-anim-fade' })}</div><div class="metals-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Precious Metals Chamber views">${VIEWS.map((item) => `<button class="metals-tab market-room-tab chamber-tab" id="metals-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="metals-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-metals-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>${renderChamberVerdict({ key: 'metals', state: lastRefreshError || freshness.stale ? 'watch' : 'snapshot', sentence: metalsAnswer(snapshot), note: 'Indicative observations and monthly averages have separate clocks. Neither is an executable quote.' })}<section class="metals-view-shell market-room-view-shell" id="metals-view-panel" role="tabpanel" aria-labelledby="metals-tab-${view.id}" data-quiet-key="metals-view-panel">${currentView === 'assay' ? '' : `<div class="metals-view-head market-room-view-head"><div><h3>${escapeHtml(view.title)}</h3><p>${escapeHtml(view.detail)}</p></div></div>`}<div class="metals-view-content market-room-view-content" id="metals-view-content" data-quiet-key="metals-view-content">${renderView(snapshot)}</div></section>${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}${renderChamberGuide('metals')}<p class="metals-disclaimer">Information only · public-source observations · not investment, custody, legal, redemption, or trading advice.</p>`;
 }
 
 function renderLoading(body) {
@@ -811,7 +765,7 @@ function markEntryRefreshFailure(error, { quiet = true } = {}) {
     updateEntry(retained, { quiet });
     const front = document.getElementById('metals-entry-front');
     const card = document.getElementById('metals-entry-card');
-    const label = `Compact receipt last-good ${ageLabel(retained.generatedAt)} · refresh failed`;
+    const label = `Compact receipt last-good ${sourceAgeLabel(retained.generatedAt)} · refresh failed`;
     const freshness = front?.querySelector('.metals-entry-freshness');
     if (freshness) freshness.textContent = label;
     if (card) {
@@ -824,14 +778,14 @@ function markRefreshFailure(error) {
     syncSnapshotStatus(document.getElementById('metals-chamber-body'), savedSnapshot, lastRefreshError);
     const freshness = document.getElementById('metals-freshness');
     if (freshness && lastSnapshot) {
-        const failedLabel = `Last good ${ageLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
-        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, ageLabel(lastSnapshot.generatedAt)));
+        const failedLabel = `Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, sourceAgeLabel(lastSnapshot.generatedAt)));
         setChamberReadingState(document.getElementById('metals-chamber-body'), 'watch');
         freshness.classList.add('is-stale');
     }
     const card = document.getElementById('metals-entry-card');
     if (card && (lastSnapshot || lastEntrySummary)) {
-        card.dataset.updatedLabel = `Last good ${ageLabel((lastSnapshot || lastEntrySummary).generatedAt)} · refresh failed`;
+        card.dataset.updatedLabel = `Last good ${sourceAgeLabel((lastSnapshot || lastEntrySummary).generatedAt)} · refresh failed`;
         window.syncChamberEntryFooters?.(card);
     } else if (!lastSnapshot && !lastEntrySummary) {
         renderEntryUnavailable(error);
@@ -864,18 +818,6 @@ function updateRouteState() {
     if (currentView === 'markets') url.searchParams.set('metal', currentMetal);
     else url.searchParams.delete('metal');
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-}
-
-async function copyText(button, value) {
-    if (!value) return;
-    try {
-        await navigator.clipboard.writeText(value);
-        const original = button.textContent;
-        button.textContent = 'Copied';
-        window.setTimeout(() => { if (button.isConnected) button.textContent = original; }, 1400);
-    } catch {
-        button.textContent = 'Copy failed';
-    }
 }
 
 function bindBodyEvents(body) {
@@ -928,22 +870,6 @@ function ensureOverlay() {
     bindBodyEvents(overlay.querySelector('.metals-body'));
     document.body.appendChild(overlay);
     return overlay;
-}
-
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow;
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
 }
 
 function refreshInterval() {
@@ -1105,7 +1031,7 @@ export async function openMetalsChamber({ isCurrent = () => true } = {}) {
     const overlay = ensureOverlay();
     const body = overlay.querySelector('.metals-body');
     overlay.classList.add('active');
-    lockPageScroll();
+    pageScroll.lock();
     const painted = Boolean(lastSnapshot);
     if (painted) renderBody(lastSnapshot);
     else renderLoading(body);
@@ -1136,7 +1062,7 @@ export function closeMetalsChamber() {
     stopRefreshTimer();
     overlay?.classList.remove('active');
     deactivateChamberDialog(overlay);
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 export function initMetalsChamber() {

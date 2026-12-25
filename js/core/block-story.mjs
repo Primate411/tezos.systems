@@ -513,5 +513,3 @@ export function classifyBlockStory({
         clipped: fragments.some((fragment) => fragment.clipped)
     });
 }
-
-export const BLOCK_STORY_ORDER = STORY_ORDER;

@@ -2865,7 +2865,6 @@
         display: inline-flex;
     }
 
-
 }
 
 @media (max-width: 480px) {
@@ -4413,7 +4412,6 @@ select:not([multiple]):not([size]):disabled {
     border-radius: var(--radius-room) !important;
 }
 
-
 .chamber-title {
     min-width: 0;
     font-size: var(--type-room-title);
@@ -5578,7 +5576,6 @@ body.release-update-safe-area-raised .chamber-room-scroll {
     }
 }
 
-
 /* Device-local Home layout. The root tokens are installed by a render-blocking
    preload, so hidden blocks never flash before the module app initializes. */
 html:not([data-home-layout-preview="all"])[data-home-hidden~="live-head"] #live-head,
@@ -5827,21 +5824,6 @@ html:not([data-chamber-categories-preview="all"])[data-chamber-rooms-hidden~="hi
 .block-ticker-strip[data-home-block] .block-ticker-hide-icon {
     width: 13px;
     height: 13px;
-}
-
-.command-deck[data-home-block] {
-    position: relative;
-}
-
-.command-deck[data-home-block] .command-deck-content {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    column-gap: 0.55rem;
-}
-
-.command-deck-hide {
-    align-self: start;
-    margin-top: 0.45rem;
 }
 
 .home-block-hide {
@@ -6430,10 +6412,6 @@ html:not([data-chamber-categories-preview="all"])[data-chamber-rooms-hidden~="hi
         min-height: 44px;
     }
 
-    .command-deck-hide {
-        margin-top: 0.18rem;
-    }
-
     .home-layout-modal {
         align-items: flex-end;
         padding: 0;
@@ -6617,7 +6595,7 @@ html:not([data-chamber-categories-preview="all"])[data-chamber-rooms-hidden~="hi
 /* Leave one spare character beyond "under 1m ago" for fractional glyph rounding. */
 .chamber-reading-clock time { display: inline-block; min-width: 13ch; font-variant-numeric: tabular-nums; letter-spacing: normal; white-space: nowrap; }
 .chamber-reading-guide { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 0 0 20px; padding: 0 3px; color: var(--text-secondary, #a5accb); text-align: left; }
-.chamber-reading-kicker { color: var(--text-primary, #e8edf7); font: 700 10px/1.5 var(--font-data, 'JetBrains Mono', monospace); text-transform: uppercase; letter-spacing: .12em; }
+
 .chamber-reading-guide p { margin: 5px 0 0; font-size: 12px; line-height: 1.65; }
 .chamber-reading-guide dl { margin: 0; font-size: 11px; line-height: 1.5; }
 .chamber-reading-guide dl > div { display: grid; grid-template-columns: 85px 1fr; gap: 8px; padding: 4px 0; }
@@ -7260,7 +7238,7 @@ body[data-theme]:not([data-theme="aurora"]) :is(.ecosystem-content, .ecosystem-e
     letter-spacing: 0.01em;
     text-transform: none;
 }
-.chamber-content .chamber-loading-subtext { color: var(--text-secondary, #a5accb); font-size: 12.5px; }
+
 .chamber-content .chamber-loading-bar {
     width: min(260px, 64vw);
     height: 3px;

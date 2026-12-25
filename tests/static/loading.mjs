@@ -398,7 +398,7 @@ export function createLoadingStaticChecks({
     if (!dailyBriefing.includes("fetch(MILESTONE_CATALOG_URL, { cache: 'no-cache'")) {
       fail('the mutable milestone catalog must conditionally revalidate instead of opting out of HTTP caching');
     }
-    if (!maxis.includes("fetchGeneratedSnapshot(sourceUrl.pathname, { cache: 'default' })")) {
+    if (!maxis.includes("fetchGeneratedSnapshot(sourceUrl.pathname, { stored: true, cache: 'default' })")) {
       fail('immutable, hash-verified Maxis Passport shards must use normal HTTP caching');
     }
     if (sw.includes('/passports\\/[0-9a-f]{2}\\.json$/.test(pathname)')) {

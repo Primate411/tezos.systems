@@ -43,7 +43,3 @@ export function findMyTezosContractRule(registry, layer, address) {
         : String(address || '');
     return (layer === 'l2' ? registry?.l2 : registry?.l1)?.find((rule) => rule.address === normalized) || null;
 }
-
-export function resetMyTezosContractRegistryForTests() {
-    registryPromise = null;
-}

@@ -7,14 +7,6 @@
 
 export const MY_TEZOS_DB_NAME = 'tezos-systems-my-tezos';
 export const MY_TEZOS_DB_VERSION = 1;
-export const MY_TEZOS_DB_STORES = Object.freeze([
-    'snapshots',
-    'activityByAccount',
-    'rewards',
-    'holdings',
-    'syncState',
-    'meta'
-]);
 
 const LEGACY_HISTORY_KEY = 'tezos-systems-my-tezos-portfolio-history-v1';
 const LEGACY_REWARDS_PREFIX = 'tezos-systems-rewards-v4-';
@@ -307,8 +299,4 @@ export async function migrateLegacyMyTezosStorage() {
 export async function initMyTezosDb() {
     await openMyTezosDb();
     return migrateLegacyMyTezosStorage();
-}
-
-export function resetMyTezosDbHandleForTests() {
-    dbPromise = null;
 }

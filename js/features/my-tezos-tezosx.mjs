@@ -583,15 +583,3 @@ export async function activateMyTezosTezosX({ force = false } = {}) {
     setStatus('Link an Etherlink account to begin.', 'empty');
     return null;
 }
-
-export function destroyMyTezosTezosXForTests() {
-    generation += 1;
-    refreshController?.abort();
-    refreshController = null;
-    refreshInFlight = null;
-    queuedLoadMore = null;
-    paginationBusy = false;
-    initialized = false;
-    accountRows = [];
-    currentDetails = null;
-}

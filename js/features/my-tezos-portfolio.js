@@ -1049,26 +1049,3 @@ export function initMyTezosPortfolio() {
         renderHistory();
     });
 }
-
-export function destroyMyTezosPortfolioForTests() {
-    if (portfolioChart) portfolioChart.destroy();
-    portfolioChart = null;
-    historyRenderIntent += 1;
-    historyChartFailed = false;
-    cancelPortfolioRead();
-    portfolioRange = '1y';
-    exactHistoryState = {
-        seriesByAddress: {},
-        aggregate: [],
-        coverageByAddress: {},
-        aggregateCoverage: {
-            completed: 0,
-            target: 0,
-            dailyCompleted: 0,
-            dailyTarget: 0,
-            complete: false
-        },
-        sourceStatus: { stage: 'cached' }
-    };
-    portfolioInitialized = false;
-}

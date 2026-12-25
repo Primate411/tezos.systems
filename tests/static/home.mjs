@@ -750,7 +750,6 @@ export function createHomeStaticChecks({
       "return 'Your collection';",
       "return 'Your .tez name';",
       "left?.spectacle !== 'quiet'",
-      "if (value == null || value === '') return null;",
       'MILESTONE_MOMENT_TTL_MS',
       'advanceMilestoneTrack(momentStore',
       "const requiresExactBoundary = ['blocks', 'cycle'].includes(track.id)",

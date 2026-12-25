@@ -89,8 +89,8 @@ for (const name of ['capital-snapshot', 'minerals-snapshot', 'ecosystem-stats'])
   assert.equal((await dispatchFetch(url)).status, 503, 'transport failures must not consult Cache Storage');
   self.navigator.onLine = false;
 }
-assert.equal(vm.runInContext("isNetworkOnlyDataPath('/data/transports/v1/data/maxis/seasons/example/passports/2a.json')", context), false,
-  'immutable Passport transports keep normal HTTP caching and frozen receipt validation');
+assert.equal(vm.runInContext("isNetworkOnlyDataPath('/data/maxis/seasons/example/passports/2a.json')", context), false,
+  'Passport shards keep normal HTTP caching and frozen receipt validation');
 
 self.navigator.onLine = true;
 fetchBehavior = async () => new Response('{}', { status: 200 });

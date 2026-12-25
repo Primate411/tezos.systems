@@ -475,3 +475,89 @@ export function observeElementChanges(root, selector, reconcile) {
     observer.observe(root, { childList: true, subtree: true });
     return observer;
 }
+
+/** A finite number, or null. Blank and missing values are never zero. */
+export function numeric(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+}
+
+export function firstNumeric(...values) {
+    for (const value of values) {
+        const number = numeric(value);
+        if (number !== null) return number;
+    }
+    return null;
+}
+
+export function firstText(...values) {
+    return values.find((value) => typeof value === 'string' && value.trim()) || '';
+}
+
+/** Digits grouped with commas. Missing reads as 0; use formatCount for '---'. */
+export function groupDigits(value) {
+    return Number(value || 0).toLocaleString('en-US');
+}
+
+export function formatCompact(value, maximumFractionDigits = 1) {
+    const number = numeric(value);
+    if (number === null) return 'Unavailable';
+    return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits }).format(number);
+}
+
+/** The full UTC date and time a source gave, for example a snapshot clock. */
+export function formatSourceTimestamp(value) {
+    const timestamp = Date.parse(value || '');
+    if (!Number.isFinite(timestamp)) return 'Unavailable';
+    return new Date(timestamp).toLocaleString('en-US', {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+        hour12: false, timeZone: 'UTC', timeZoneName: 'short'
+    });
+}
+
+export function sourceAgeLabel(value) {
+    const timestamp = Date.parse(value || '');
+    if (!Number.isFinite(timestamp)) return 'freshness unavailable';
+    const minutes = Math.floor(Math.max(0, Date.now() - timestamp) / 60_000);
+    if (minutes < 1) return 'under 1m ago';
+    if (minutes < 60) return `${minutes}m ago`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+    return `${Math.floor(minutes / 1440)}d ago`;
+}
+
+/** An https link from remote data, or '' when it is anything else. */
+export function safeExternalUrl(value) {
+    try {
+        const url = new URL(String(value || ''));
+        return url.protocol === 'https:' ? url.href : '';
+    } catch {
+        return '';
+    }
+}
+
+/** Class for a signed percentage; under 0.005 either way reads as flat. */
+export function directionClass(value) {
+    const number = numeric(value);
+    if (number === null || Math.abs(number) < .005) return 'is-flat';
+    return number > 0 ? 'is-positive' : 'is-negative';
+}
+
+/** Copy text and report the outcome on the button that asked for it. */
+export async function copyText(button, value) {
+    if (!value) return;
+    try {
+        await navigator.clipboard.writeText(value);
+        const original = button.textContent;
+        button.textContent = 'Copied';
+        window.setTimeout(() => { if (button.isConnected) button.textContent = original; }, 1400);
+    } catch {
+        button.textContent = 'Copy failed';
+    }
+}
+
+/** Offer an event to Hot Today and Live Pulse. */
+export function dispatchHotSignal(detail) {
+    if (typeof window === 'undefined' || typeof window.CustomEvent !== 'function') return;
+    window.dispatchEvent(new CustomEvent('hot-signal', { detail }));
+}

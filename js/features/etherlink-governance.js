@@ -2,7 +2,7 @@ import { pendingText, settlePendingText } from '../ui/text-loading.js';
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/l2chamber.mjs';
 import { renderChamberVerdict, syncChamberReading } from '../ui/chamber-reading.js';
-import { requestChamberClose, bindChamberVisibility, focusChamberTab } from '../ui/chamber-accessibility.js';
+import { bindChamberVisibility, createPageScrollLock, focusChamberTab, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Tezos X Governance Chamber
  * Read-only FAST / SLOW / Sequencer governance backed by TzKT receipts and
@@ -17,7 +17,7 @@ import {
     ETHERLINK_GOVERNANCE_TRACKS as TRACK_TEMPLATES,
     classifyEtherlinkGovernanceTrack
 } from '../core/etherlink-governance-contracts.mjs';
-import { escapeHtml, formatFreshnessStamp, formatUtcDateTime, setDataFreshnessState } from '../core/utils.js';
+import { dispatchHotSignal, escapeHtml, formatFreshnessStamp, formatUtcDateTime, setDataFreshnessState } from '../core/utils.js';
 import { fetchWithRetry } from '../core/api.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
@@ -102,8 +102,7 @@ function getChamberRefreshMs() {
     const override = Number(window.__ETHERLINK_GOVERNANCE_CHAMBER_REFRESH_MS__);
     return Number.isFinite(override) && override >= 1000 ? override : CHAMBER_REFRESH_MS;
 }
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 const targetTrackCache = new Map();
 
 async function fetchJson(url) {
@@ -163,11 +162,6 @@ function formatRequirementShare(value) {
     if (value < 1) return `${value.toFixed(2)}%`;
     if (value < 100) return `${value.toFixed(1)}%`;
     return `${Math.round(value)}%`;
-}
-
-function dispatchHotSignal(detail) {
-    if (typeof window === 'undefined' || typeof window.CustomEvent !== 'function') return;
-    window.dispatchEvent(new CustomEvent('hot-signal', { detail }));
 }
 
 function formatXTZ(value) {
@@ -1872,22 +1866,6 @@ function startEntryRefresh() {
     });
 }
 
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow || '';
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
-}
-
 function stopChamberRefresh() {
     if (chamberTimer) {
         window.clearInterval(chamberTimer);
@@ -2003,7 +1981,7 @@ export async function openEtherlinkGovernanceChamber(trackKey = '', { isCurrent 
         });
     }
 
-    lockPageScroll();
+    pageScroll.lock();
     overlay.classList.add('active');
     activateChamberDialog(overlay, {
         close: closeEtherlinkGovernanceChamber,
@@ -2029,7 +2007,7 @@ export function closeEtherlinkGovernanceChamber() {
         overlay.classList.remove('active');
         deactivateChamberDialog(overlay);
     }
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 export function initEtherlinkGovernanceChamber() {

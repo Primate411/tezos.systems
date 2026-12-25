@@ -1,14 +1,14 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/tz4.mjs';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
-import { requestChamberClose } from '../ui/chamber-accessibility.js';
+import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * tz4 Adoption Chamber
  * Live baker consensus-key adoption status and first-mover timing.
  */
 
 import { API_URLS } from '../core/config.js';
-import { escapeHtml, formatFreshnessStamp, formatMutez, matchesTextQuery, setDataFreshnessState } from '../core/utils.js';
+import { dispatchHotSignal, escapeHtml, formatFreshnessStamp, formatMutez, matchesTextQuery, setDataFreshnessState } from '../core/utils.js';
 import { fetchWithRetry } from '../core/api.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
@@ -36,8 +36,7 @@ let _tz4OperationsCache = null;
 let _tz4OperationCoverage = null;
 let _tz4OperationsObservedAt = null;
 let _tz4FetchPromise = null;
-let _savedBodyOverflow = null;
-let _savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 let _tz4ActiveFilter = 'all';
 let _tz4SearchQuery = '';
 let _tz4ShowAllBakers = false;
@@ -100,11 +99,6 @@ function formatRecentAge(value) {
 
 function bakerName(baker) {
     return baker?.alias || `${baker?.address?.slice(0, 8) || 'tz'}...${baker?.address?.slice(-5) || ''}`;
-}
-
-function dispatchHotSignal(detail) {
-    if (typeof window === 'undefined' || typeof window.CustomEvent !== 'function') return;
-    window.dispatchEvent(new CustomEvent('hot-signal', { detail }));
 }
 
 function dispatchTz4HotSignals(data) {
@@ -506,22 +500,6 @@ async function fetchTz4AdoptionData({ force = false } = {}) {
     } finally {
         _tz4FetchPromise = null;
     }
-}
-
-function lockPageScroll() {
-    if (_savedBodyOverflow !== null) return;
-    _savedBodyOverflow = document.body.style.overflow;
-    _savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (_savedBodyOverflow === null) return;
-    document.body.style.overflow = _savedBodyOverflow || '';
-    document.documentElement.style.overflow = _savedHtmlOverflow || '';
-    _savedBodyOverflow = null;
-    _savedHtmlOverflow = null;
 }
 
 function statusBadge(baker) {
@@ -1180,7 +1158,7 @@ export async function openTz4AdoptionChamber({ isCurrent = () => true } = {}) {
         titleId: 'tz4-adoption-title',
         label: 'tz4 Adoption Chamber'
     });
-    lockPageScroll();
+    pageScroll.lock();
     const content = overlay.querySelector('.tz4-content');
     if (content) content.scrollTop = 0;
     const body = overlay.querySelector('.tz4-body');
@@ -1213,7 +1191,7 @@ export function closeTz4AdoptionChamber() {
         overlay.classList.remove('active');
         deactivateChamberDialog(overlay);
     }
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 function wireTz4AdoptionTile() {

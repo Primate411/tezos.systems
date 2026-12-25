@@ -19,13 +19,15 @@ import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
 import { assertSnapshotMatchesProjection } from '../core/snapshot-receipt.js';
 import { fetchGeneratedSnapshot } from '../core/generated-snapshot.js';
-import { escapeHtml, formatFreshnessStamp } from '../core/utils.js';
-import { getChamberScrollContainer,
+import { directionClass, escapeHtml, formatCompact, formatFreshnessStamp, formatSourceTimestamp, numeric, safeExternalUrl, sourceAgeLabel } from '../core/utils.js';
+import {
+    getChamberScrollContainer,
     activateChamberDialog,
     deactivateChamberDialog,
     requestChamberClose,
     focusChamberTab,
-    wireChamberLauncher
+    wireChamberLauncher,
+    createPageScrollLock
 } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 
@@ -81,14 +83,7 @@ let chamberTimer = null;
 let visibilityReady = false;
 let refreshDeferred = false;
 let entryRefreshDeferred = false;
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
-
-function numeric(value) {
-    if (value === null || value === undefined || value === '') return null;
-    const number = typeof value === 'number' ? value : Number(value);
-    return Number.isFinite(number) ? number : null;
-}
+const pageScroll = createPageScrollLock();
 
 function sum(values, { requireAll = false } = {}) {
     const normalized = values.map(numeric);
@@ -101,15 +96,6 @@ function formatNumber(value, maximumFractionDigits = 0) {
     const number = numeric(value);
     if (number === null) return 'Unavailable';
     return number.toLocaleString('en-US', { maximumFractionDigits });
-}
-
-function formatCompact(value, maximumFractionDigits = 1) {
-    const number = numeric(value);
-    if (number === null) return 'Unavailable';
-    return new Intl.NumberFormat('en-US', {
-        notation: 'compact',
-        maximumFractionDigits
-    }).format(number);
 }
 
 function formatUsd(value, compact = true) {
@@ -172,31 +158,6 @@ function formatDate(value) {
     });
 }
 
-function formatTimestamp(value) {
-    const timestamp = Date.parse(value);
-    if (!Number.isFinite(timestamp)) return 'Unavailable';
-    return new Date(timestamp).toLocaleString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-        timeZone: 'UTC',
-        timeZoneName: 'short'
-    });
-}
-
-function ageLabel(value) {
-    const timestamp = Date.parse(value);
-    if (!Number.isFinite(timestamp)) return 'freshness unavailable';
-    const elapsed = Math.max(0, Date.now() - timestamp);
-    if (elapsed < 60 * 1000) return 'under 1m ago';
-    if (elapsed < 60 * 60 * 1000) return `${Math.floor(elapsed / (60 * 1000))}m ago`;
-    if (elapsed < DAY_MS) return `${Math.floor(elapsed / (60 * 60 * 1000))}h ago`;
-    return `${Math.floor(elapsed / DAY_MS)}d ago`;
-}
-
 function priceFreshnessLabel(snapshot) {
     const coin = snapshot?.markets?.xtz?.coin || {};
     const source = snapshot?.sources?.coingecko || {};
@@ -215,15 +176,6 @@ function truncate(value, length = 20) {
     const text = String(value ?? '');
     if (text.length <= length) return text;
     return `${text.slice(0, Math.max(6, length - 7))}…${text.slice(-6)}`;
-}
-
-function safeExternalUrl(value) {
-    try {
-        const url = new URL(String(value));
-        return url.protocol === 'https:' ? url.href : '';
-    } catch {
-        return '';
-    }
 }
 
 function ensureCapitalCss() {
@@ -466,12 +418,6 @@ function priceHistoryModel(rows, rangeId) {
     return { points, first, latest, low, high, floor, ceiling, changePct };
 }
 
-function priceDirection(value) {
-    const number = numeric(value);
-    if (number === null || Math.abs(number) < .005) return 'is-flat';
-    return number > 0 ? 'is-positive' : 'is-negative';
-}
-
 function priceHistoryLabel(model, rangeId) {
     return `XTZ USD ${rangeId} daily close history from ${formatDate(model.first.date)} to ${formatDate(model.latest.date)}. Open ${formatUsd(model.first.value, false)}, latest ${formatUsd(model.latest.value, false)}, high ${formatUsd(model.high, false)}, low ${formatUsd(model.low, false)}, range return ${formatPct(model.changePct, { signed: true })}.`;
 }
@@ -512,10 +458,10 @@ function renderPriceHistory(rows, rangeId, market = {}) {
                 <span><small>High</small><strong>${escapeHtml(formatUsd(model.high, false))}</strong></span>
                 <span><small>Low</small><strong>${escapeHtml(formatUsd(model.low, false))}</strong></span>
                 <span><small>Latest</small><strong>${escapeHtml(formatUsd(model.latest.value, false))}</strong></span>
-                <span class="${priceDirection(model.changePct)}"><small>${escapeHtml(rangeId)} return</small><strong>${escapeHtml(formatPct(model.changePct, { signed: true }))}</strong></span>
+                <span class="${directionClass(model.changePct)}"><small>${escapeHtml(rangeId)} return</small><strong>${escapeHtml(formatPct(model.changePct, { signed: true }))}</strong></span>
                 <span><small>Market cap</small><strong>${escapeHtml(formatUsd(market.marketCapUsd))}</strong></span>
                 <span><small>24h volume</small><strong>${escapeHtml(formatUsd(market.volume24hUsd))}</strong></span>
-                <span class="${priceDirection(market.change24hPct)}"><small>24h return</small><strong>${escapeHtml(formatPct(market.change24hPct, { signed: true }))}</strong></span>
+                <span class="${directionClass(market.change24hPct)}"><small>24h return</small><strong>${escapeHtml(formatPct(market.change24hPct, { signed: true }))}</strong></span>
             </div>
             <div class="capital-chart capital-featured-price-chart" role="img" aria-label="${escapeHtml(priceHistoryLabel(model, rangeId))}">
                 <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -558,7 +504,7 @@ function renderEntryPriceHistory(rows) {
         <div class="capital-entry-price-chart" role="img" aria-label="${escapeHtml(priceHistoryLabel(model, '90D'))}">
             <div class="capital-entry-price-copy" aria-hidden="true">
                 <span>XTZ / USD</span>
-                <strong class="${priceDirection(model.changePct)}">90D ${escapeHtml(formatPct(model.changePct, { signed: true }))}</strong>
+                <strong class="${directionClass(model.changePct)}">90D ${escapeHtml(formatPct(model.changePct, { signed: true }))}</strong>
             </div>
             <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                 <path class="capital-entry-price-area" d="${path} L${lastX},${height} L0,${height} Z"></path>
@@ -632,8 +578,8 @@ function sourceBar(snapshot, sourceIds, receipt = '') {
         })
         .join('');
     const ledger = sources.map((source) => {
-        const retrieved = source.retrievedAt ? formatTimestamp(source.retrievedAt) : 'Unavailable';
-        const checked = source.checkedAt && source.checkedAt !== source.retrievedAt ? ` · checked ${formatTimestamp(source.checkedAt)}` : '';
+        const retrieved = source.retrievedAt ? formatSourceTimestamp(source.retrievedAt) : 'Unavailable';
+        const checked = source.checkedAt && source.checkedAt !== source.retrievedAt ? ` · checked ${formatSourceTimestamp(source.checkedAt)}` : '';
         return `<article><strong>${escapeHtml(source.label || 'Source')}</strong><span class="is-${escapeHtml(source.status || 'unavailable')}">${escapeHtml(source.status || 'unavailable')}</span><p>Retrieved ${escapeHtml(retrieved)}${escapeHtml(checked)} · ${escapeHtml(compactCoverage(source.coverage))}</p></article>`;
     }).join('');
     return `
@@ -875,7 +821,7 @@ function renderSystem(snapshot) {
                 ${panel('Etherlink average gas price', 'Gas market', l2GasChart, `${range} · gwei per unit of gas`)}
             </div>
             <div class="capital-proof-grid" style="margin-top:12px">
-                <article class="capital-proof-card"><h4>Etherlink gas oracle</h4><dl><dt>Slow</dt><dd>${escapeHtml(formatGwei(gasPrices.slow))}</dd><dt>Average</dt><dd>${escapeHtml(formatGwei(gasPrices.average))}</dd><dt>Fast</dt><dd>${escapeHtml(formatGwei(gasPrices.fast))}</dd></dl><p>Blockscout tiers observed ${escapeHtml(formatTimestamp(l2Counters.observedAt))}. The chart uses completed daily averages.</p></article>
+                <article class="capital-proof-card"><h4>Etherlink gas oracle</h4><dl><dt>Slow</dt><dd>${escapeHtml(formatGwei(gasPrices.slow))}</dd><dt>Average</dt><dd>${escapeHtml(formatGwei(gasPrices.average))}</dd><dt>Fast</dt><dd>${escapeHtml(formatGwei(gasPrices.fast))}</dd></dl><p>Blockscout tiers observed ${escapeHtml(formatSourceTimestamp(l2Counters.observedAt))}. The chart uses completed daily averages.</p></article>
                 <article class="capital-proof-card"><h4>No fictional combined total</h4><p>L1 totals are fees gathered into indexed blocks. L2 totals are XTZ spent on EVM gas. The Chamber aligns their clocks and units without adding them into a synthetic one-system number.</p></article>
                 <article class="capital-proof-card"><h4>Coverage follows the receipts</h4><p>L1 history is intentionally bounded to ${escapeHtml(String(tzFees.coverage?.days || 0))} completed UTC days. Etherlink’s public stats service supplies the longer daily fee and gas series selected by the room range.</p></article>
             </div>
@@ -1075,8 +1021,8 @@ function freshnessPresentation(snapshot) {
     const generated = Date.parse(snapshot.generatedAt);
     const stale = !Number.isFinite(generated) || Date.now() - generated > STALE_AFTER_MS;
     const label = lastRefreshError
-        ? `Last good ${ageLabel(snapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
-        : `Generated ${ageLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        ? `Last good ${sourceAgeLabel(snapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
+        : `Generated ${sourceAgeLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
     return { label, stale: stale || Boolean(lastRefreshError) };
 }
 
@@ -1086,11 +1032,11 @@ function syncCapitalFreshness(snapshot) {
     const presentation = freshnessPresentation(snapshot);
     const freshness = document.getElementById('capital-freshness');
     if (freshness) {
-        quietlySyncHtml(freshness, renderAgeingLabel(presentation.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt)));
+        quietlySyncHtml(freshness, renderAgeingLabel(presentation.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt)));
         freshness.classList.toggle('is-stale', presentation.stale);
     }
     const entrySource = document.querySelector('#capital-entry-front .capital-entry-source-label');
-    const entryLabel = `snapshot ${ageLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+    const entryLabel = `snapshot ${sourceAgeLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
     if (entrySource && entrySource.textContent !== entryLabel) entrySource.textContent = entryLabel;
 }
 
@@ -1158,7 +1104,7 @@ function renderChamber(snapshot) {
                 glyph: 'cap',
                 title: 'Capital Chamber',
                 titleId: 'capital-title',
-                chips: `${renderChamberChip(freshness.stale ? 'Stale proofbook' : 'Proofbook', { tone: freshness.stale ? 'historical' : 'live', widest: 'Stale proofbook' })}<span class="capital-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="capital-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
+                chips: `${renderChamberChip(freshness.stale ? 'Stale proofbook' : 'Proofbook', { tone: freshness.stale ? 'historical' : 'live', widest: 'Stale proofbook' })}<span class="capital-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="capital-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`,
                 meta: escapeHtml(capitalHeaderMeta(snapshot)),
                 className: 'chamber-anim-fade'
             })}
@@ -1204,7 +1150,7 @@ function entryMarkup(snapshot) {
         <div>
             <div class="capital-entry-title-line"><h2 class="stat-label" id="capital-entry-title">Capital Chamber</h2><span class="capital-entry-chip">Public-source</span></div>
             <div class="stat-value capital-entry-value">${escapeHtml(formatUsd(totalTvl))}</div>
-            <div class="capital-source-line"><span class="stat-description">One-system DeFi TVL</span><span class="capital-entry-source-label">snapshot ${escapeHtml(ageLabel(snapshot.generatedAt))} · ${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}</span></div>
+            <div class="capital-source-line"><span class="stat-description">One-system DeFi TVL</span><span class="capital-entry-source-label">snapshot ${escapeHtml(sourceAgeLabel(snapshot.generatedAt))} · ${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}</span></div>
         </div>
         <div class="capital-entry-kpis">
             <div class="capital-entry-kpi"><span>Tezos L1 TVL</span><strong>${escapeHtml(formatUsd(tezos.tvl?.currentUsd))}</strong><small>Exact-chain</small></div>
@@ -1233,14 +1179,14 @@ function markRefreshFailure() {
     syncSnapshotStatus(document.getElementById('capital-chamber-body'), savedSnapshot, lastRefreshError);
     const freshness = document.getElementById('capital-freshness');
     if (freshness && lastSnapshot) {
-        const failedLabel = `Last good ${ageLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
-        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, ageLabel(lastSnapshot.generatedAt)));
+        const failedLabel = `Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, sourceAgeLabel(lastSnapshot.generatedAt)));
         setChamberReadingState(document.getElementById('capital-chamber-body'), 'watch');
         freshness.classList.add('is-stale');
     }
     const card = document.getElementById('capital-entry-card');
     if (card && lastSnapshot) {
-        card.dataset.updatedLabel = `Last good ${ageLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        card.dataset.updatedLabel = `Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
         window.syncChamberEntryFooters?.(card);
     }
 }
@@ -1325,22 +1271,6 @@ function ensureOverlay() {
     bindBodyEvents(overlay.querySelector('.capital-body'));
     document.body.appendChild(overlay);
     return overlay;
-}
-
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow;
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
 }
 
 function refreshInterval() {
@@ -1526,7 +1456,7 @@ export async function openCapitalChamber({ isCurrent = () => true } = {}) {
     const overlay = ensureOverlay();
     const body = overlay.querySelector('.capital-body');
     overlay.classList.add('active');
-    lockPageScroll();
+    pageScroll.lock();
     if (lastSnapshot) renderBody(lastSnapshot);
     else renderLoading(body);
     getChamberScrollContainer(body).scrollTop = 0;
@@ -1562,7 +1492,7 @@ export function closeCapitalChamber() {
     stopRefreshTimer();
     overlay?.classList.remove('active');
     deactivateChamberDialog(overlay);
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 export function initCapitalChamber() {

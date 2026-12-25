@@ -7,7 +7,7 @@ const THEME_KEY = 'tezos-systems-theme';
 export const THEMES = ['valley', 'matrix', 'hen', 'default', 'void', 'ember', 'signal', 'nerv', 'clean', 'dark', 'bubblegum', 'abyss', 'moss', 'aurora', 'warzone'];
 // Valley — painted horizon default; calm, rich, and legible.
 export const DEFAULT_THEME = 'valley';
-const THEME_CSS_VERSION = '741';
+const THEME_CSS_VERSION = '742';
 const THEME_FONT_FAMILIES = {
     aurora: ['Chakra+Petch:wght@400;600;700'],
     matrix: ['Share+Tech+Mono'],
@@ -462,19 +462,4 @@ function capitalizeTheme(theme) {
  */
 export function getAvailableThemes() {
     return [...THEMES];
-}
-
-/**
- * Get theme color palette for the current (or specified) theme.
- * Returns { accent, bg, textPrimary, textSecondary } for use in Chart.js and canvas effects.
- */
-export function getThemeColors(theme) {
-    const t = theme || document.body.getAttribute('data-theme') || 'matrix';
-    const colors = getPaletteTheme(t) === 'valley-winter' ? VALLEY_WINTER.colors : THEME_COLORS[t] || THEME_COLORS['matrix'];
-    return {
-        accent: colors.accent,
-        bg: colors.bg,
-        textPrimary: colors.text,
-        textSecondary: colors.text + '99' // 60% opacity variant
-    };
 }

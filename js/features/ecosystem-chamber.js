@@ -19,12 +19,14 @@ import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
 import { assertSnapshotMatchesProjection } from '../core/snapshot-receipt.js';
 import { fetchGeneratedSnapshot } from '../core/generated-snapshot.js';
-import { escapeHtml } from '../core/utils.js';
-import { getChamberScrollContainer,
+import { escapeHtml, formatCompact, formatSourceTimestamp, numeric, safeExternalUrl, sourceAgeLabel } from '../core/utils.js';
+import {
+    getChamberScrollContainer,
     activateChamberDialog,
     deactivateChamberDialog,
     requestChamberClose,
-    wireChamberLauncher
+    wireChamberLauncher,
+    createPageScrollLock
 } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 
@@ -79,27 +81,13 @@ let chamberTimer = null;
 let visibilityReady = false;
 let refreshDeferred = false;
 let entryRefreshDeferred = false;
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
-
-function numeric(value) {
-    if (value === null || value === undefined || value === '') return null;
-    const number = Number(value);
-    return Number.isFinite(number) ? number : null;
-}
+const pageScroll = createPageScrollLock();
 
 function formatNumber(value, maximumFractionDigits = 0) {
     const number = numeric(value);
     return number === null
         ? 'Unavailable'
         : number.toLocaleString('en-US', { maximumFractionDigits });
-}
-
-function formatCompact(value) {
-    const number = numeric(value);
-    return number === null
-        ? 'Unavailable'
-        : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(number);
 }
 
 function formatPct(value, { signed = false } = {}) {
@@ -117,40 +105,6 @@ function formatWeek(value) {
         year: 'numeric',
         timeZone: 'UTC'
     });
-}
-
-function formatTimestamp(value) {
-    const timestamp = Date.parse(value);
-    if (!Number.isFinite(timestamp)) return 'Unavailable';
-    return new Date(timestamp).toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-        timeZone: 'UTC',
-        timeZoneName: 'short'
-    });
-}
-
-function ageLabel(value) {
-    const timestamp = Date.parse(value);
-    if (!Number.isFinite(timestamp)) return 'freshness unavailable';
-    const elapsed = Math.max(0, Date.now() - timestamp);
-    if (elapsed < 60 * 1000) return 'under 1m ago';
-    if (elapsed < 60 * 60 * 1000) return `${Math.floor(elapsed / (60 * 1000))}m ago`;
-    if (elapsed < 24 * 60 * 60 * 1000) return `${Math.floor(elapsed / (60 * 60 * 1000))}h ago`;
-    return `${Math.floor(elapsed / (24 * 60 * 60 * 1000))}d ago`;
-}
-
-function safeExternalUrl(value) {
-    try {
-        const url = new URL(String(value));
-        return url.protocol === 'https:' ? url.href : '';
-    } catch {
-        return '';
-    }
 }
 
 function truncate(value, length = 24) {
@@ -456,7 +410,7 @@ function renderKpis(rows, snapshot) {
             <article><span>Tracked-app wallets</span><strong>${escapeHtml(formatNumber(tracked.activeWallets))}</strong><small>${escapeHtml(formatNumber(trackedAppCount))} reviewed dapps · same week</small></article>
             <article><span>Tracked interactions</span><strong>${escapeHtml(formatNumber(tracked.interactions))}</strong><small>${escapeHtml(formatNumber(tracked.callsPerWallet, 2))} calls / tracked wallet</small></article>
             <article><span>Returning tracked wallets</span><strong>${escapeHtml(formatPct(tracked.returningWalletRate))}</strong><small>from the prior completed week</small></article>
-            <article class="is-partial"><span>${escapeHtml(networkLabel)} · current week</span><strong>${escapeHtml(formatNumber(networkPartial?.activeWallets))}</strong><small>partial through ${escapeHtml(formatTimestamp(snapshot.networkActivity?.partialWeek?.observedAt))}</small></article>
+            <article class="is-partial"><span>${escapeHtml(networkLabel)} · current week</span><strong>${escapeHtml(formatNumber(networkPartial?.activeWallets))}</strong><small>partial through ${escapeHtml(formatSourceTimestamp(snapshot.networkActivity?.partialWeek?.observedAt))}</small></article>
         </div>
     `;
 }
@@ -600,8 +554,8 @@ function freshnessPresentation(snapshot) {
     return {
         stale: stale || Boolean(lastRefreshError),
         label: lastRefreshError
-            ? `Last good ${ageLabel(snapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
-            : `Generated ${ageLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
+            ? `Last good ${sourceAgeLabel(snapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
+            : `Generated ${sourceAgeLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
     };
 }
 
@@ -611,7 +565,7 @@ function syncEcosystemFreshness(snapshot) {
     const presentation = freshnessPresentation(snapshot);
     const freshness = document.getElementById('ecosystem-freshness');
     if (freshness) {
-        quietlySyncHtml(freshness, renderAgeingLabel(presentation.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt)));
+        quietlySyncHtml(freshness, renderAgeingLabel(presentation.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt)));
         freshness.classList.toggle('is-stale', presentation.stale);
     }
     const card = document.getElementById('ecosystem-entry-card');
@@ -701,7 +655,7 @@ function renderChamber(snapshot) {
                 glyph: 'eco',
                 title: 'Ecosystem Activity',
                 titleId: 'ecosystem-title',
-                chips: `${renderChamberChip(freshness.stale ? 'Stale snapshot' : 'Weekly ledger', { tone: freshness.stale ? 'historical' : 'live', widest: 'Stale snapshot' })}<span class="ecosystem-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="ecosystem-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
+                chips: `${renderChamberChip(freshness.stale ? 'Stale snapshot' : 'Weekly ledger', { tone: freshness.stale ? 'historical' : 'live', widest: 'Stale snapshot' })}<span class="ecosystem-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="ecosystem-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`,
                 summary: ecosystemHeaderMeta(snapshot),
                 summaryClass: 'ecosystem-intro',
                 className: 'chamber-anim-fade'
@@ -843,14 +797,14 @@ function markRefreshFailure() {
     syncSnapshotStatus(document.getElementById('ecosystem-chamber-body'), savedSnapshot, lastRefreshError);
     const freshness = document.getElementById('ecosystem-freshness');
     if (freshness && lastSnapshot) {
-        const failedLabel = `Last good ${ageLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
-        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, ageLabel(lastSnapshot.generatedAt)));
+        const failedLabel = `Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, sourceAgeLabel(lastSnapshot.generatedAt)));
         setChamberReadingState(document.getElementById('ecosystem-chamber-body'), 'watch');
         freshness.classList.add('is-stale');
     }
     const card = document.getElementById('ecosystem-entry-card');
     if (card && (lastSnapshot || lastEntrySummary)) {
-        card.dataset.updatedLabel = `Last good ${ageLabel((lastSnapshot || lastEntrySummary).generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        card.dataset.updatedLabel = `Last good ${sourceAgeLabel((lastSnapshot || lastEntrySummary).generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
         window.syncChamberEntryFooters?.(card);
     }
 }
@@ -985,22 +939,6 @@ function ensureOverlay() {
     bindBodyEvents(overlay.querySelector('.ecosystem-body'));
     document.body.appendChild(overlay);
     return overlay;
-}
-
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow;
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
 }
 
 function refreshInterval() {
@@ -1184,7 +1122,7 @@ export async function openEcosystemChamber({ isCurrent = () => true } = {}) {
     const overlay = ensureOverlay();
     const body = overlay.querySelector('.ecosystem-body');
     overlay.classList.add('active');
-    lockPageScroll();
+    pageScroll.lock();
     if (lastSnapshot) renderBody(lastSnapshot);
     else renderLoading(body);
     getChamberScrollContainer(body).scrollTop = 0;
@@ -1214,7 +1152,7 @@ export function closeEcosystemChamber() {
     stopRefreshTimer();
     overlay?.classList.remove('active');
     deactivateChamberDialog(overlay);
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 export function initEcosystemChamber() {

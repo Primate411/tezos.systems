@@ -13,23 +13,14 @@ export const CHAMBER_TRANSPORT_SOURCES = Object.freeze({
     ecosystem: 'data/ecosystem-stats.json'
 });
 
-export async function transportSources(root = ROOT, only = '') {
-    if (only && !Object.hasOwn(CHAMBER_TRANSPORT_SOURCES, only) && only !== 'maxis') throw new Error(`Unknown transport family: ${only}`);
-    const sources = Object.entries(CHAMBER_TRANSPORT_SOURCES).filter(([key]) => !only || only === key).map(([, value]) => value);
-    if (!only || only === 'maxis') {
-        const manifest = JSON.parse(await fs.readFile(path.join(root, 'data/maxis/manifest.json'), 'utf8'));
-        for (const season of manifest.seasons) {
-            if (!/^[A-Za-z0-9_-]+$/.test(season.id)) throw new Error('Invalid Maxis season transport identity');
-            const directory = `data/maxis/seasons/${season.id}/passports`;
-            const files = (await fs.readdir(path.join(root, directory))).filter(name => /^[0-9a-f]{2}\.json$/.test(name)).sort();
-            sources.push(...files.map(name => `${directory}/${name}`));
-        }
-    }
-    return sources;
+// Maxis Passport shards are stored in this form already; they need no mirror.
+export function transportSources(only = '') {
+    if (only && !Object.hasOwn(CHAMBER_TRANSPORT_SOURCES, only)) throw new Error(`Unknown transport family: ${only}`);
+    return only ? [CHAMBER_TRANSPORT_SOURCES[only]] : Object.values(CHAMBER_TRANSPORT_SOURCES);
 }
 
 export async function generateChamberTransports({ root = ROOT, only = '', check = false } = {}) {
-    const sources = await transportSources(root, only);
+    const sources = transportSources(only);
     for (const source of sources) {
         const original = await fs.readFile(path.join(root, source), 'utf8');
         const sourceDecoded = await decodeGeneratedTransport(original, source, digest);

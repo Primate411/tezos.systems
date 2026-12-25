@@ -80,8 +80,6 @@
     background-size: 180% 100%, 100% 28px;
 }
 
-@keyframes metals-slow-turn { to { transform: rotate(360deg); } }
-
 .metals-entry-front {
     position: relative;
     z-index: 1;
@@ -289,8 +287,6 @@
 .metals-status.is-good { color: #beeaa7; border-color: rgba(150, 213, 115, .28); }
 .metals-status.is-warn { color: #ffd094; border-color: rgba(255, 197, 95, .3); }
 .metals-status.is-bad { color: #ff9eab; border-color: rgba(255, 116, 135, .3); }
-
-.metals-intro { margin: 8px 0 12px; color: #98999c; overflow-wrap: break-word; }
 
 .metals-tab {
     color: #8d8f94;
@@ -506,15 +502,10 @@
 .metals-footnote { margin: 13px 2px 0; }
 .metals-disclaimer { margin: 0; padding: 0 24px 18px; text-align: center; }
 
-.metals-loading,
 .metals-error { display: grid; place-items: center; min-height: 100%; padding: 28px; text-align: center; }
-.metals-loading > div:last-child,
 .metals-error > div { display: grid; justify-items: center; gap: 7px; }
-.metals-loading strong,
 .metals-error strong { color: #f3e8cc; font: 720 1.2rem/1.2 var(--font-ui, system-ui, sans-serif); }
-.metals-loading span,
 .metals-error span { color: #8a8d93; font-size: .75rem; }
-.metals-loader { width: 68px; height: 68px; margin-bottom: 17px; border: 1px solid rgba(237, 197, 101, .28); border-radius: 50%; background: conic-gradient(from 0deg, transparent, rgba(238, 196, 97, .7), transparent 60%); animation: metals-slow-turn 1.6s linear infinite; }
 
 .metals-overlay .is-positive,
 .metals-entry-card .is-positive { color: #b9e991 !important; }
@@ -581,7 +572,6 @@ html[data-theme="default"] .metals-content { color-scheme: dark; }
     #chambers-grid .metals-entry-card .chamber-entry-footer { position: absolute; right: var(--chamber-card-inline-padding); bottom: .58rem; left: var(--chamber-card-inline-padding); margin-top: 0; padding-inline: 0; border-color: rgba(239, 200, 105, .16); }
     .metals-entry-card .chamber-expand-cue { color: #f1d17f; border-color: rgba(239, 200, 105, .35); background: rgba(15, 14, 12, .8); }
 
-    .metals-intro { margin-bottom: 9px; }
     .metals-hero { display: flex; min-height: 400px; }
     .metals-core-stage.is-room { position: absolute; inset: 0; }
     .metals-core-stage.is-room::after { background: linear-gradient(0deg, #08090d 0, rgba(8, 9, 13, .94) 35%, transparent 72%); }
@@ -634,16 +624,13 @@ html[data-theme="default"] .metals-content { color-scheme: dark; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .metals-entry-card::before,
-    .metals-loader { animation: none !important; }
+    .metals-entry-card::before { animation: none !important; }
     .metals-tab::after { transition: none !important; }
 }
 
 [data-quiet-refreshing="true"] .metals-entry-card::before,
 [data-quiet-refreshing="true"].metals-entry-card::before,
-[data-quiet-refreshing="true"] .metals-loader,
-.metals-body[data-quiet-refreshing="true"] .metals-entry-card::before,
-.metals-body[data-quiet-refreshing="true"] .metals-loader { animation: none !important; }
+.metals-body[data-quiet-refreshing="true"] .metals-entry-card::before { animation: none !important; }
 
 .metals-body[data-quiet-refresh-settled="true"] *,
 .metals-entry-front[data-quiet-refresh-settled="true"] * {

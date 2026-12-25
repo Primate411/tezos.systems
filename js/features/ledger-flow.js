@@ -3,7 +3,7 @@ import { chamberFrame } from '../ui/chamber-frame.js';
 import summaryPlan from '../ui/chamber-plans/ledger-summary.mjs';
 import resultsPlan from '../ui/chamber-plans/ledger-results.mjs';
 import { renderChamberVerdict, renderChamberGuide, renderChamberStamp, settleChamberArrival } from '../ui/chamber-reading.js';
-import { requestChamberClose } from '../ui/chamber-accessibility.js';
+import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Ledger Flow Chamber
  * Account-level diagram for bounded tez transfers and all-time account context.
@@ -20,7 +20,7 @@ import {
     normalizeTezDomainName,
     resolveTezDomainRecord
 } from '../core/tezos-domains.js';
-import { escapeHtml, formatFreshnessStamp } from '../core/utils.js';
+import { escapeHtml, formatFreshnessStamp, groupDigits } from '../core/utils.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 import {
@@ -77,8 +77,7 @@ const THRESHOLDS = [
     { label: '100K XTZ', mutez: 100000e6 }
 ];
 
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 let activeWindow = loadStoredWindow();
 let thresholdIndex = loadStoredThresholdIndex();
 let activeTarget = '';
@@ -165,10 +164,6 @@ function formatCompactXTZ(mutez, options = {}) {
     if (Math.abs(xtz) >= 10) return `${xtz.toFixed(1)}${suffix}`;
     if (Math.abs(xtz) >= 1) return `${xtz.toFixed(2)}${suffix}`;
     return `<0.01${suffix}`;
-}
-
-function formatCount(value) {
-    return Number(value || 0).toLocaleString('en-US');
 }
 
 function formatDate(value) {
@@ -380,7 +375,7 @@ function nodeLabel(item) {
 function nodeSubLabel(item) {
     const sample = item.sample ? ' sample' : '';
     if (item.isCohort) {
-        return `${formatCount(item.memberCount)} counterparties · ${formatCompactXTZ(item.total)}${sample}`;
+        return `${groupDigits(item.memberCount)} counterparties · ${formatCompactXTZ(item.total)}${sample}`;
     }
     if (item.isContext) return 'all-time first value';
     if (item.isFirstValue) return `first value · ${formatCompactXTZ(item.total)}${sample}`;
@@ -511,7 +506,7 @@ function renderFlowRow(edge, model, options = {}) {
             <button type="button" class="ledger-flow-path-button" data-ledger-edge="${escapeHtml(edge.id)}" aria-pressed="${selected ? 'true' : 'false'}" aria-controls="${escapeHtml(options.controls || 'ledger-flow-detail-panel')}">
                 <span class="ledger-flow-path-direction">${escapeHtml(direction)}</span>
                 <strong>${escapeHtml(nodeLabel(counterparty))}</strong>
-                <small>${escapeHtml(amount)}${scope} · ${escapeHtml(formatCount(edge.count))} ${edge.count === 1 ? 'row' : 'rows'}</small>
+                <small>${escapeHtml(amount)}${scope} · ${escapeHtml(groupDigits(edge.count))} ${edge.count === 1 ? 'row' : 'rows'}</small>
             </button>
             ${links}
         </article>
@@ -556,7 +551,7 @@ function renderMobileDirection(edges, model, direction) {
             </div>
             ${hidden.length ? `
                 <details class="ledger-flow-mobile-more" data-ledger-mobile-direction="${escapeHtml(direction)}" data-quiet-key="mobile-more:${escapeHtml(direction)}"${mobileExpandedDirections[direction] ? ' open' : ''}>
-                    <summary>Show ${escapeHtml(formatCount(hidden.length))} more ${inbound ? 'incoming' : 'outgoing'} ${hidden.length === 1 ? 'path' : 'paths'}</summary>
+                    <summary>Show ${escapeHtml(groupDigits(hidden.length))} more ${inbound ? 'incoming' : 'outgoing'} ${hidden.length === 1 ? 'path' : 'paths'}</summary>
                     <div class="ledger-flow-mobile-rows">
                         ${hidden.map((edge) => renderFlowRow(edge, model, { controls: 'ledger-flow-mobile-detail' })).join('')}
                     </div>
@@ -684,10 +679,10 @@ function edgeDetail(edge, model) {
             ${links}
             <div class="ledger-flow-detail-metrics">
                 <span><small>${edge.direction === 'first' ? 'First value' : model.coverage?.mode === 'sample' ? 'Sample amount' : 'Amount'}</small><b>${escapeHtml(amount)}</b></span>
-                <span><small>Rows</small><b>${escapeHtml(formatCount(edge.count))}</b></span>
+                <span><small>Rows</small><b>${escapeHtml(groupDigits(edge.count))}</b></span>
                 <span><small>Latest</small><b>${escapeHtml(when ? formatAge(when) : 'n/a')}</b></span>
             </div>
-            <small class="ledger-flow-detail-scope">${escapeHtml(scope)}${counterparty.isCohort ? ` · ${formatCount(counterparty.memberCount)} counterparties` : ''}</small>
+            <small class="ledger-flow-detail-scope">${escapeHtml(scope)}${counterparty.isCohort ? ` · ${groupDigits(counterparty.memberCount)} counterparties` : ''}</small>
         </div>
     `;
 }
@@ -745,7 +740,7 @@ function renderCounterpartyRow(item, model) {
                 <small data-kind="received">In <b>${escapeHtml(formatCompactXTZ(item.received))}</b></small>
                 <small data-kind="sent">Out <b>${escapeHtml(formatCompactXTZ(item.sent))}</b></small>
             </span>
-            <span class="ledger-flow-row-receipts">${escapeHtml(formatCount(item.count))} ${item.count === 1 ? 'row' : 'rows'} · ${escapeHtml(latest ? formatAge(latest) : 'time unknown')}</span>
+            <span class="ledger-flow-row-receipts">${escapeHtml(groupDigits(item.count))} ${item.count === 1 ? 'row' : 'rows'} · ${escapeHtml(latest ? formatAge(latest) : 'time unknown')}</span>
             <span class="ledger-flow-row-actions">${actions}</span>
         </article>
     `;
@@ -767,14 +762,14 @@ function renderCounterpartyResults(model) {
         : '';
     return `
         <div class="ledger-flow-counterparty-status" role="status">
-            Showing ${escapeHtml(formatCount(visible.length))} of ${escapeHtml(formatCount(rows.length))}${escapeHtml(queryCopy)} · ${escapeHtml(formatCount(model.counterparties.length))} loaded total. The map above keeps the ${escapeHtml(formatCount(DESKTOP_DIRECTION_PREVIEW))} largest paths per direction and reconciles the rest into “Other”.
+            Showing ${escapeHtml(groupDigits(visible.length))} of ${escapeHtml(groupDigits(rows.length))}${escapeHtml(queryCopy)} · ${escapeHtml(groupDigits(model.counterparties.length))} loaded total. The map above keeps the ${escapeHtml(groupDigits(DESKTOP_DIRECTION_PREVIEW))} largest paths per direction and reconciles the rest into “Other”.
         </div>
         <div class="ledger-flow-counterparty-list">
             ${visible.length
                 ? visible.map((item) => renderCounterpartyRow(item, model)).join('')
                 : '<div class="ledger-flow-muted">No loaded counterparty matches that alias or address prefix.</div>'}
         </div>
-        ${remaining ? `<button type="button" class="ledger-flow-show-more" data-ledger-counterparty-more>Show ${escapeHtml(formatCount(Math.min(COUNTERPARTY_PAGE_SIZE, remaining)))} more</button>` : ''}
+        ${remaining ? `<button type="button" class="ledger-flow-show-more" data-ledger-counterparty-more>Show ${escapeHtml(groupDigits(Math.min(COUNTERPARTY_PAGE_SIZE, remaining)))} more</button>` : ''}
     `;
 }
 
@@ -814,7 +809,7 @@ function renderStats(model) {
         <div class="ledger-flow-stats" aria-label="Ledger Flow summary">
             <div><span>Received${escapeHtml(qualifier)}</span><strong>${escapeHtml(formatCompactXTZ(model.totals.received))}</strong></div>
             <div><span>Sent${escapeHtml(qualifier)}</span><strong>${escapeHtml(formatCompactXTZ(model.totals.sent))}</strong></div>
-            <div><span>Counterparties${sample ? ' in sample' : shown ? ' shown' : ''}</span><strong>${escapeHtml(formatCount(model.counterparties.length))}</strong></div>
+            <div><span>Counterparties${sample ? ' in sample' : shown ? ' shown' : ''}</span><strong>${escapeHtml(groupDigits(model.counterparties.length))}</strong></div>
             <div><span>First value</span><strong>${firstValue?.amountMutez > 0 ? escapeHtml(formatCompactXTZ(firstValue.amountMutez)) : firstValue ? 'receipt' : 'n/a'}</strong></div>
         </div>
     `;
@@ -888,7 +883,7 @@ function renderTimeline(model) {
             : timeline.reason === 'all-window'
                 ? 'Choose 24H, 7D, 30D, or 1Y for a bounded time profile.'
                 : timeline.reason === 'invalid-rows'
-                    ? `Time profile hidden: ${formatCount(timeline.ignoredRows)} loaded ${timeline.ignoredRows === 1 ? 'row has' : 'rows have'} invalid or out-of-window time receipts.`
+                    ? `Time profile hidden: ${groupDigits(timeline.ignoredRows)} loaded ${timeline.ignoredRows === 1 ? 'row has' : 'rows have'} invalid or out-of-window time receipts.`
                 : 'Time profile unavailable for this window.';
         return `<div class="ledger-flow-timeline-unavailable">${escapeHtml(copy)}</div>`;
     }
@@ -903,7 +898,7 @@ function renderTimeline(model) {
         const sentHeight = bucket.sent > 0
             ? Math.max(4, (bucket.sent / maximum) * 100)
             : 0;
-        const title = `${timelineBoundaryLabel(bucket.start)}–${timelineBoundaryLabel(bucket.end)} UTC · received ${formatCompactXTZ(bucket.received)} · sent ${formatCompactXTZ(bucket.sent)} · ${formatCount(bucket.count)} rows`;
+        const title = `${timelineBoundaryLabel(bucket.start)}–${timelineBoundaryLabel(bucket.end)} UTC · received ${formatCompactXTZ(bucket.received)} · sent ${formatCompactXTZ(bucket.sent)} · ${groupDigits(bucket.count)} rows`;
         return `
             <li title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">
                 <i data-kind="received" style="height:${receivedHeight.toFixed(2)}%"></i>
@@ -1006,7 +1001,7 @@ function renderCoverage(model) {
     const windowLabel = WINDOW_OPTIONS.find((item) => item.key === coverage.windowKey)?.label || String(coverage.windowKey || '').toUpperCase();
     const selfRows = Number(model.selfTransferRows || 0);
     const selfDisclosure = selfRows
-        ? ` ${formatCount(selfRows)} account-to-itself ${selfRows === 1 ? 'row is' : 'rows are'} excluded from the map totals.`
+        ? ` ${groupDigits(selfRows)} account-to-itself ${selfRows === 1 ? 'row is' : 'rows are'} excluded from the map totals.`
         : '';
     if (Number(coverage.thresholdMutez || 0) !== Number(model.threshold || 0)) {
         return `
@@ -1020,14 +1015,14 @@ function renderCoverage(model) {
         return `
             <div class="ledger-flow-coverage is-sample" role="note">
                 <strong>Largest-row sample</strong>
-                <span>${escapeHtml(formatCount(coverage.fetchedRows))} largest matching tez transaction rows of ${escapeHtml(formatCount(coverage.totalRows))} observed in ${escapeHtml(windowLabel)} at ${escapeHtml(THRESHOLDS[thresholdIndex].label)} or more per transfer. Every amount, rank, and counterparty count below describes this sample, not the complete account.${escapeHtml(selfDisclosure)}</span>
+                <span>${escapeHtml(groupDigits(coverage.fetchedRows))} largest matching tez transaction rows of ${escapeHtml(groupDigits(coverage.totalRows))} observed in ${escapeHtml(windowLabel)} at ${escapeHtml(THRESHOLDS[thresholdIndex].label)} or more per transfer. Every amount, rank, and counterparty count below describes this sample, not the complete account.${escapeHtml(selfDisclosure)}</span>
             </div>
         `;
     }
     return `
             <div class="ledger-flow-coverage is-exact" role="note">
                 <strong>Exact observed window</strong>
-            <span>All ${escapeHtml(formatCount(coverage.totalRows))} matching tez transaction rows through ${escapeHtml(formatDate(coverage.until))}${model.threshold > 0 ? ` at ${escapeHtml(THRESHOLDS.find((item) => item.mutez === coverage.thresholdMutez)?.label || formatCompactXTZ(coverage.thresholdMutez))} or more per transfer` : ''}.${escapeHtml(selfDisclosure)}</span>
+            <span>All ${escapeHtml(groupDigits(coverage.totalRows))} matching tez transaction rows through ${escapeHtml(formatDate(coverage.until))}${model.threshold > 0 ? ` at ${escapeHtml(THRESHOLDS.find((item) => item.mutez === coverage.thresholdMutez)?.label || formatCompactXTZ(coverage.thresholdMutez))} or more per transfer` : ''}.${escapeHtml(selfDisclosure)}</span>
         </div>
     `;
 }
@@ -1605,22 +1600,6 @@ async function loadLedgerFlow(rawTarget, { isCurrent } = {}) {
     }
 }
 
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow || '';
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
-}
-
 function defaultTarget() {
     return readStorage(LAST_TARGET_KEY)
         || readStorage(STORAGE_KEY)
@@ -1684,7 +1663,7 @@ export async function openLedgerFlowChamber(target = '', { isCurrent = () => tru
         titleId: 'ledger-flow-title',
         label: 'Ledger Flow Chamber'
     });
-    lockPageScroll();
+    pageScroll.lock();
     const content = overlay.querySelector('.ledger-flow-content');
     if (content) content.scrollTop = 0;
 
@@ -1730,7 +1709,7 @@ export function closeLedgerFlowChamber() {
         overlay.classList.remove('active');
         deactivateChamberDialog(overlay);
     }
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 function miniMapSvg() {
@@ -1866,9 +1845,9 @@ function entryStoryMarkup(projection, waiting) {
 function entryMetricsMarkup(projection, waiting) {
     const metrics = projection?.metrics;
     const values = metrics ? [
-        ['24h moves', formatCount(metrics.operationCount), `≥${formatCount(metrics.minimumXtz)} XTZ`],
-        ['Senders', formatCount(metrics.uniqueSenders), 'distinct addresses'],
-        ['Recipients', formatCount(metrics.uniqueTargets), 'distinct addresses'],
+        ['24h moves', groupDigits(metrics.operationCount), `≥${groupDigits(metrics.minimumXtz)} XTZ`],
+        ['Senders', groupDigits(metrics.uniqueSenders), 'distinct addresses'],
+        ['Recipients', groupDigits(metrics.uniqueTargets), 'distinct addresses'],
         ['Gross observed', formatCompactXTZ(metrics.grossObservedMutez), 'not economic volume']
     ] : [
         ['24h moves', '—', 'awaiting archive'],
@@ -1941,7 +1920,7 @@ function updateLedgerFlowEntry(state = peekWhaleWatchArtifactState()) {
     });
     card.dataset.updatedLabel = entryFreshnessLabel(state, projection);
     card.dataset.shareValue = projection.metrics
-        ? `${formatCount(projection.metrics.operationCount)} moves ≥${formatCount(projection.metrics.minimumXtz)} XTZ · loaded 24h`
+        ? `${groupDigits(projection.metrics.operationCount)} moves ≥${groupDigits(projection.metrics.minimumXtz)} XTZ · loaded 24h`
         : 'Account transfer map';
     card.classList.toggle('chamber-data-stale', Boolean(state?.refreshFailed) || !projection.metrics);
     window.syncChamberEntryFooters?.(card);

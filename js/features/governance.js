@@ -5,7 +5,7 @@
 
 import { API_URLS } from '../core/config.js';
 import { loadDataAsset } from '../core/data-assets.js';
-import { fetchCurrentVotingPeriod } from '../core/api.js';
+import { chooseVotingProposal, fetchCurrentVotingPeriod } from '../core/api.js';
 import { proposalRace } from '../core/proposal-race.mjs';
 
 const TZKT_BASE = API_URLS.tzkt;
@@ -143,22 +143,6 @@ async function buildStaticProtocolFallback(lore = null, report = null) {
     }
 
     return protocols;
-}
-
-function chooseEpochProposal(period, epoch) {
-    const proposals = epoch?.proposals || [];
-    const scoped = proposals.filter(proposal => {
-        const first = proposal.firstPeriod ?? Number.NEGATIVE_INFINITY;
-        const last = proposal.lastPeriod ?? Number.POSITIVE_INFINITY;
-        return first <= period.index && period.index <= last;
-    });
-
-    return scoped.find(proposal => proposal.status === 'active')
-        || scoped.find(proposal => ['accepted', 'rejected'].includes(proposal.status))
-        || scoped[0]
-        || proposals.find(proposal => proposal.status === 'accepted')
-        || proposals[0]
-        || null;
 }
 
 function proposalDisplayName(proposal, report = null) {
@@ -300,7 +284,7 @@ export async function fetchVotingStatus() {
             fetchVotingEpoch(period.epoch),
             loadGovernanceReport()
         ]);
-        const proposal = chooseEpochProposal(period, epoch);
+        const proposal = chooseVotingProposal(period, epoch);
 
         // Canonical participation comes from the governance refresh report (computed
         // server-side on every commit). Only trust it when its proposal matches the
@@ -339,23 +323,6 @@ export async function fetchVotingStatus() {
         console.error('Failed to fetch voting status:', error);
         return buildVotingStatusFromReport(await loadGovernanceReport());
     }
-}
-
-/**
- * Format time until next voting milestone
- */
-export function formatTimeRemaining(endTime) {
-    const end = new Date(endTime);
-    const now = new Date();
-    const diff = end - now;
-    
-    if (diff <= 0) return 'Ending soon';
-    
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    
-    if (days > 0) return `${days}d ${hours}h remaining`;
-    return `${hours}h remaining`;
 }
 
 /**

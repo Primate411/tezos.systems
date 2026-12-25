@@ -18,13 +18,27 @@ import { versionedAsset } from '../core/asset-version.js';
 import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.mjs';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
 import { assertSnapshotMatchesProjection } from '../core/snapshot-receipt.js';
-import { escapeHtml, formatFreshnessStamp } from '../core/utils.js';
-import { getChamberScrollContainer,
+import {
+    copyText,
+    directionClass,
+    escapeHtml,
+    firstNumeric,
+    firstText,
+    formatCompact,
+    formatFreshnessStamp,
+    formatSourceTimestamp,
+    numeric,
+    safeExternalUrl,
+    sourceAgeLabel
+} from '../core/utils.js';
+import {
+    getChamberScrollContainer,
     activateChamberDialog,
     deactivateChamberDialog,
     requestChamberClose,
     focusChamberTab,
-    wireChamberLauncher
+    wireChamberLauncher,
+    createPageScrollLock
 } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 
@@ -98,27 +112,14 @@ let chamberTimer = null;
 let visibilityReady = false;
 let refreshDeferred = false;
 let entryRefreshDeferred = false;
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 const chartLookupState = new Map();
 const chartSeriesRegistry = new Map();
-
-function numeric(value) {
-    if (value === null || value === undefined || value === '') return null;
-    const normalized = typeof value === 'number' ? value : Number(value);
-    return Number.isFinite(normalized) ? normalized : null;
-}
 
 function formatNumber(value, maximumFractionDigits = 0) {
     const number = numeric(value);
     if (number === null) return 'Unavailable';
     return number.toLocaleString('en-US', { maximumFractionDigits });
-}
-
-function formatCompact(value, maximumFractionDigits = 1) {
-    const number = numeric(value);
-    if (number === null) return 'Unavailable';
-    return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits }).format(number);
 }
 
 function formatUsd(value, { compact = false, digits = null } = {}) {
@@ -150,55 +151,9 @@ function formatDate(value) {
     });
 }
 
-function formatTimestamp(value) {
-    const timestamp = Date.parse(value || '');
-    if (!Number.isFinite(timestamp)) return 'Unavailable';
-    return new Date(timestamp).toLocaleString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-        timeZone: 'UTC',
-        timeZoneName: 'short'
-    });
-}
-
-function ageLabel(value) {
-    const timestamp = Date.parse(value || '');
-    if (!Number.isFinite(timestamp)) return 'freshness unavailable';
-    const elapsed = Math.max(0, Date.now() - timestamp);
-    if (elapsed < 60 * 1000) return 'under 1m ago';
-    if (elapsed < 60 * 60 * 1000) return `${Math.floor(elapsed / (60 * 1000))}m ago`;
-    if (elapsed < DAY_MS) return `${Math.floor(elapsed / (60 * 60 * 1000))}h ago`;
-    return `${Math.floor(elapsed / DAY_MS)}d ago`;
-}
-
 function truncate(value, head = 8, tail = 6) {
     const text = String(value || '');
     return text.length <= head + tail + 1 ? text : `${text.slice(0, head)}…${text.slice(-tail)}`;
-}
-
-function safeExternalUrl(value) {
-    try {
-        const url = new URL(String(value || ''));
-        return url.protocol === 'https:' ? url.href : '';
-    } catch {
-        return '';
-    }
-}
-
-function firstNumeric(...values) {
-    for (const value of values) {
-        const number = numeric(value);
-        if (number !== null) return number;
-    }
-    return null;
-}
-
-function firstText(...values) {
-    return values.find((value) => typeof value === 'string' && value.trim()) || '';
 }
 
 function statusClass(status) {
@@ -288,12 +243,6 @@ function issuerRightsSummary(terms) {
             ? 'The issuer receipt states that no profit-sharing right is provided.'
             : 'The issuer receipt describes a profit-sharing right; consult the current terms before relying on it.';
     return `${deniedText} ${profitText}`;
-}
-
-function directionClass(value) {
-    const number = numeric(value);
-    if (number === null || Math.abs(number) < .005) return 'is-flat';
-    return number > 0 ? 'is-positive' : 'is-negative';
 }
 
 function ensureUraniumCss() {
@@ -1044,7 +993,7 @@ function renderMetric(label, value, note = '', className = '') {
 }
 
 function renderClock(label, value, source = '') {
-    return `<span class="uranium-clock"><b>${escapeHtml(label)}</b> ${escapeHtml(formatTimestamp(value))}${source ? ` · ${escapeHtml(source)}` : ''}</span>`;
+    return `<span class="uranium-clock"><b>${escapeHtml(label)}</b> ${escapeHtml(formatSourceTimestamp(value))}${source ? ` · ${escapeHtml(source)}` : ''}</span>`;
 }
 
 function heroPicture(className = '') {
@@ -1173,7 +1122,7 @@ function renderTrades(rows) {
             <thead><tr><th>Time</th><th>Side</th><th class="is-number">Price</th><th class="is-number">xU3O8</th></tr></thead>
             <tbody>${normalized.length ? normalized.map((trade) => {
                 const side = firstText(trade?.side, trade?.type, '—');
-                return `<tr><td>${escapeHtml(formatTimestamp(firstText(trade?.timestamp, trade?.observedAt, trade?.time)))}</td><td><span class="uranium-trade-side is-${side.toLowerCase() === 'buy' || side.toLowerCase() === 'b' ? 'buy' : 'sell'}">${escapeHtml(side)}</span></td><td class="is-number">${escapeHtml(formatUsd(firstNumeric(trade?.priceUsd, trade?.price), { digits: 3 }))}</td><td class="is-number">${escapeHtml(formatNumber(firstNumeric(trade?.amountTokens, trade?.volume, trade?.amount), 4))}</td></tr>`;
+                return `<tr><td>${escapeHtml(formatSourceTimestamp(firstText(trade?.timestamp, trade?.observedAt, trade?.time)))}</td><td><span class="uranium-trade-side is-${side.toLowerCase() === 'buy' || side.toLowerCase() === 'b' ? 'buy' : 'sell'}">${escapeHtml(side)}</span></td><td class="is-number">${escapeHtml(formatUsd(firstNumeric(trade?.priceUsd, trade?.price), { digits: 3 }))}</td><td class="is-number">${escapeHtml(formatNumber(firstNumeric(trade?.amountTokens, trade?.volume, trade?.amount), 4))}</td></tr>`;
             }).join('') : '<tr><td colspan="4">No recent trades in this bounded receipt.</td></tr>'}</tbody>
         </table></div>
     `;
@@ -1201,7 +1150,7 @@ function renderMarkets(snapshot) {
     return `
         <section class="uranium-market-lead">
             <div class="uranium-market-lockup"><span class="uranium-eyebrow">Kraken listing · public USD book</span><h3>${escapeHtml(kraken.pair)}</h3><p>Kraken says trading went live July 30, 2026. Its public tape adds a direct dollar book, OHLC, spread, depth, and trade receipts; it does not add reserve or redemption proof.</p></div>
-            <div class="uranium-live-quote"><span class="uranium-status ${statusClass(kraken.status)}">${escapeHtml(kraken.status)}</span><strong>${escapeHtml(formatUsd(kraken.last ?? coin.price, { digits: 3 }))}</strong><small>${escapeHtml(kraken.sourceStatus === 'ok' ? formatTimestamp(kraken.observedAt) : `Last good ${formatTimestamp(kraken.observedAt)} · checked ${formatTimestamp(kraken.sourceCheckedAt)}`)}</small></div>
+            <div class="uranium-live-quote"><span class="uranium-status ${statusClass(kraken.status)}">${escapeHtml(kraken.status)}</span><strong>${escapeHtml(formatUsd(kraken.last ?? coin.price, { digits: 3 }))}</strong><small>${escapeHtml(kraken.sourceStatus === 'ok' ? formatSourceTimestamp(kraken.observedAt) : `Last good ${formatSourceTimestamp(kraken.observedAt)} · checked ${formatSourceTimestamp(kraken.sourceCheckedAt)}`)}</small></div>
         </section>
         <section class="uranium-metric-grid is-market">
             ${renderMetric('Best bid', formatUsd(kraken.bestBid, { digits: 3 }), 'Kraken public book')}
@@ -1224,12 +1173,12 @@ function renderMarkets(snapshot) {
             <article class="uranium-panel">
                 <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Physical reference</span><h4>${escapeHtml(formatUsd(physical.oraclePrice))} / lb</h4></div><span class="uranium-status is-warn">Indicative</span></div>
                 <p>Uranium.io publishes a proprietary fair-value estimate between official industry prints. It updates separately from token venues and is explicitly non-executable.</p>
-                <div class="uranium-basis-readout"><span>Derived token reference</span><strong>${escapeHtml(formatUsd(physical.referenceValue))}</strong><small>${escapeHtml(formatNumber(physical.ouncesPerToken, 4))} oz/token · ${escapeHtml(formatTimestamp(physical.oracleUpdatedAt))}</small></div>
+                <div class="uranium-basis-readout"><span>Derived token reference</span><strong>${escapeHtml(formatUsd(physical.referenceValue))}</strong><small>${escapeHtml(formatNumber(physical.ouncesPerToken, 4))} oz/token · ${escapeHtml(formatSourceTimestamp(physical.oracleUpdatedAt))}</small></div>
                 <div class="uranium-basis-readout"><span>Token market basis · dated comparison</span><strong class="${directionClass(physical.basisPct)}">${escapeHtml(formatPct(physical.basisPct, { signed: true }))}</strong>${basisDates(snapshot, physical)}</div>
             </article>
         </section>
         <section class="uranium-panel">
-            <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Kraken tape</span><h4>Recent public trades</h4></div><span class="uranium-status is-neutral">First observed ${escapeHtml(formatTimestamp(kraken.firstTradeAt))}</span></div>
+            <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Kraken tape</span><h4>Recent public trades</h4></div><span class="uranium-status is-neutral">First observed ${escapeHtml(formatSourceTimestamp(kraken.firstTradeAt))}</span></div>
             ${renderTrades(kraken.recentTrades)}
         </section>
         <section class="uranium-panel">
@@ -1272,7 +1221,7 @@ function renderTransfers(rows) {
                 const to = firstText(transfer?.to?.address, transfer?.to, transfer?.toAddress);
                 const hash = firstText(transfer?.transactionHash, transfer?.txHash, transfer?.hash);
                 const url = safeExternalUrl(firstText(transfer?.explorerUrl, hash ? `https://explorer.etherlink.com/tx/${hash}` : ''));
-                return `<tr><td>${escapeHtml(formatTimestamp(firstText(transfer?.timestamp, transfer?.observedAt, transfer?.blockTimestamp)))}</td><td><code>${escapeHtml(truncate(from, 6, 4))}</code> <span aria-label="to">→</span> <code>${escapeHtml(truncate(to, 6, 4))}</code></td><td class="is-number">${escapeHtml(formatNumber(firstNumeric(transfer?.amountTokens, transfer?.value, transfer?.amount), 4))}</td><td>${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(truncate(hash, 7, 5))} ↗</a>` : '—'}</td></tr>`;
+                return `<tr><td>${escapeHtml(formatSourceTimestamp(firstText(transfer?.timestamp, transfer?.observedAt, transfer?.blockTimestamp)))}</td><td><code>${escapeHtml(truncate(from, 6, 4))}</code> <span aria-label="to">→</span> <code>${escapeHtml(truncate(to, 6, 4))}</code></td><td class="is-number">${escapeHtml(formatNumber(firstNumeric(transfer?.amountTokens, transfer?.value, transfer?.amount), 4))}</td><td>${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(truncate(hash, 7, 5))} ↗</a>` : '—'}</td></tr>`;
             }).join('') : '<tr><td colspan="4">No bounded transfer rows.</td></tr>'}</tbody>
         </table></div>
     `;
@@ -1302,8 +1251,8 @@ function renderChain(snapshot) {
             ${renderMetric('Indexed holders', formatNumber(chain.holders), 'Addresses, not investors')}
             ${renderMetric('Indexed transfers', formatNumber(chain.transfers), 'Blockscout counter')}
             ${chain.block === null
-        ? renderMetric('State observed', formatTimestamp(chain.observedAt), 'Etherlink / Blockscout clock')
-        : renderMetric('Observed block', formatNumber(chain.block), formatTimestamp(chain.observedAt))}
+        ? renderMetric('State observed', formatSourceTimestamp(chain.observedAt), 'Etherlink / Blockscout clock')
+        : renderMetric('Observed block', formatNumber(chain.block), formatSourceTimestamp(chain.observedAt))}
         </section>
         <section class="uranium-control-grid">
             ${renderControl('Paused', controlValue(controls, 'paused'), 'Whether ordinary transfers are currently paused.')}
@@ -1367,12 +1316,12 @@ function sourceClockFor(snapshot, id, source) {
 }
 
 function renderSourceClock(clock) {
-    const primary = clock.dateOnly ? formatDate(clock.value) : formatTimestamp(clock.value);
+    const primary = clock.dateOnly ? formatDate(clock.value) : formatSourceTimestamp(clock.value);
     const primaryTime = Date.parse(clock.value || '');
     const checkedTime = Date.parse(clock.checkedAt || '');
     const showChecked = Number.isFinite(checkedTime)
         && (!Number.isFinite(primaryTime) || Math.abs(checkedTime - primaryTime) > 60 * 1000);
-    return `<span class="uranium-source-clock"><b>${escapeHtml(clock.label)}</b><span>${escapeHtml(primary)}</span>${showChecked ? `<small>Checked ${escapeHtml(formatTimestamp(clock.checkedAt))}</small>` : ''}</span>`;
+    return `<span class="uranium-source-clock"><b>${escapeHtml(clock.label)}</b><span>${escapeHtml(primary)}</span>${showChecked ? `<small>Checked ${escapeHtml(formatSourceTimestamp(clock.checkedAt))}</small>` : ''}</span>`;
 }
 
 function renderSources(snapshot) {
@@ -1451,8 +1400,8 @@ function freshnessPresentation(snapshot) {
         ? `${degraded[0].label} ${degraded[0].status}`
         : degraded.length > 1 ? `${degraded.length} sources degraded` : '';
     const baseLabel = lastRefreshError
-        ? `Last good ${ageLabel(snapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
-        : `Generated ${ageLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        ? `Last good ${sourceAgeLabel(snapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
+        : `Generated ${sourceAgeLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
     return {
         label: degradedLabel ? `${baseLabel} · ${degradedLabel}` : baseLabel,
         stale: stale || Boolean(lastRefreshError) || degraded.length > 0
@@ -1465,7 +1414,7 @@ function syncUraniumFreshness(snapshot) {
     const presentation = freshnessPresentation(snapshot);
     const freshness = document.getElementById('uranium-freshness');
     if (freshness) {
-        quietlySyncHtml(freshness, renderAgeingLabel(presentation.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt)));
+        quietlySyncHtml(freshness, renderAgeingLabel(presentation.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt)));
         freshness.classList.toggle('is-stale', presentation.stale);
     }
     const proofGenerated = document.getElementById('uranium-proof-generated');
@@ -1492,7 +1441,7 @@ function renderChamber(snapshot) {
                 glyph: 'u3o8',
                 title: 'Uranium Chamber',
                 titleId: 'uranium-title',
-                chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : 'xU3O8', { tone: freshness.stale ? 'historical' : 'live', widest: 'Last-good receipt' })}<span class="uranium-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="uranium-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`,
+                chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : 'xU3O8', { tone: freshness.stale ? 'historical' : 'live', widest: 'Last-good receipt' })}<span class="uranium-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="uranium-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`,
                 summary: 'The token, the physical claim, the market, and the boundaries between them',
                 meta: escapeHtml(`xU3O8 ${formatUsd(coinModel(snapshot).price)} · Etherlink token · dated physical evidence`),
                 className: 'chamber-anim-fade'
@@ -1574,15 +1523,15 @@ function markRefreshFailure() {
     syncSnapshotStatus(document.getElementById('uranium-chamber-body'), savedSnapshot, lastRefreshError);
     const freshness = document.getElementById('uranium-freshness');
     if (freshness && lastSnapshot) {
-        const failedLabel = `Last good ${ageLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
-        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, ageLabel(lastSnapshot.generatedAt)));
+        const failedLabel = `Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, sourceAgeLabel(lastSnapshot.generatedAt)));
         setChamberReadingState(document.getElementById('uranium-chamber-body'), 'watch');
         freshness.classList.add('is-stale');
     }
     const card = document.getElementById('uranium-entry-card');
     if (card && (lastSnapshot || lastEntrySummary)) {
         const source = lastSnapshot || lastEntrySummary;
-        card.dataset.updatedLabel = `Last good ${ageLabel(source.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        card.dataset.updatedLabel = `Last good ${sourceAgeLabel(source.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
         window.syncChamberEntryFooters?.(card);
     }
 }
@@ -1610,18 +1559,6 @@ function updateRouteView() {
     if (currentView === 'markets') url.searchParams.set('range', currentRange);
     else url.searchParams.delete('range');
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-}
-
-async function copyText(button, value) {
-    if (!value) return;
-    try {
-        await navigator.clipboard.writeText(value);
-        const original = button.textContent;
-        button.textContent = 'Copied';
-        window.setTimeout(() => { if (button.isConnected) button.textContent = original; }, 1400);
-    } catch {
-        button.textContent = 'Copy failed';
-    }
 }
 
 function updateChartLookup(chart, requestedIndex) {
@@ -1762,22 +1699,6 @@ function ensureOverlay() {
     bindBodyEvents(overlay.querySelector('.uranium-body'));
     document.body.appendChild(overlay);
     return overlay;
-}
-
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow;
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
 }
 
 function refreshInterval() {
@@ -1956,7 +1877,7 @@ export async function openUraniumChamber({ isCurrent = () => true } = {}) {
     const overlay = ensureOverlay();
     const body = overlay.querySelector('.uranium-body');
     overlay.classList.add('active');
-    lockPageScroll();
+    pageScroll.lock();
     const paintedSnapshot = Boolean(lastSnapshot);
     if (paintedSnapshot) renderBody(lastSnapshot);
     else renderLoading(body);
@@ -1991,7 +1912,7 @@ export function closeUraniumChamber() {
     stopKrakenStream();
     overlay?.classList.remove('active');
     deactivateChamberDialog(overlay);
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 export function initUraniumChamber() {

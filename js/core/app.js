@@ -13,7 +13,6 @@ import { CHAMBER_FEATURES } from './chamber-features.mjs';
 import { fetchAllStats, fetchHeroStats, fetchHistoricalDataReceipt, checkApiHealth, fetchWithDeadline, fetchWithRetry } from './api.js';
 import {
     CHAMBER_CATEGORY_META,
-    SITE_MAP,
     searchSiteMap,
     findCurrentSiteMapContext,
     findCurrentSiteMapEntry,
@@ -45,7 +44,6 @@ import {
 import {
     formatCount,
     formatPercentage,
-    formatXTZ,
     formatLarge,
     formatTimestamp,
     formatSupply,
@@ -76,7 +74,7 @@ import {
     upsertSavedMyTezosEntry,
     writeSavedMyTezosEntries
 } from './wallet.js';
-import { resolveTezReverseNames } from './tezos-domains.js';
+import { isTezDomainName, resolveTezDomainAddress, resolveTezReverseName, resolveTezReverseNames } from './tezos-domains.js';
 import { initArcadeEffects, toggleUltraMode } from '../effects/arcade-effects.js';
 let closeCycleHistoryChamber, initHistoryModal, updateSparklines, addCardHistoryButtons, setLatestLiveMetric, openCardHistoryModal;
 import { ensureCardShareButton, initShare, initProtocolShare, setLiveAPY } from '../ui/share.js';
@@ -1377,28 +1375,6 @@ function initMyTezosButton() {
     }
     if (scrim) scrim.setAttribute('aria-hidden', 'true');
 
-    // Cache for .tez domain lookups
-    const _tezDomainCache = {};
-
-    async function resolveTezDomain(address) {
-        if (_tezDomainCache[address] !== undefined) return _tezDomainCache[address];
-        try {
-            const resp = await fetch('https://api.tezos.domains/graphql', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ query: `query{reverseRecord(address:"${address}"){domain{name}}}` })
-            });
-            if (resp.ok) {
-                const json = await resp.json();
-                const name = json?.data?.reverseRecord?.domain?.name || null;
-                _tezDomainCache[address] = name;
-                return name;
-            }
-        } catch {}
-        _tezDomainCache[address] = null;
-        return null;
-    }
-
     async function updateButtonState() {
         const address = localStorage.getItem(STORAGE_KEY);
         if (address) {
@@ -1410,7 +1386,7 @@ function initMyTezosButton() {
             btn.title = 'My Tezos — click to open your dashboard';
 
             // Build label: .tez name or short address + balance
-            const tezName = await resolveTezDomain(address);
+            const tezName = await resolveTezReverseName(address).catch(() => null);
             const data = window._myTezosData;
             const displayName = tezName || (address.slice(0, 6) + '…' + address.slice(-4));
             const balance = data?.totalXTZ != null
@@ -7393,11 +7369,6 @@ function isTezosAccountAddress(value) {
     return /^(tz[1-4]|KT1)[a-zA-Z0-9]{33}$/.test(String(value || '').trim());
 }
 
-function isTezDomainName(value) {
-    const domain = String(value || '').trim();
-    return domain.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+tez$/i.test(domain);
-}
-
 function decodeRouteTarget(value) {
     try {
         return decodeURIComponent(value);
@@ -7416,32 +7387,13 @@ function getMyTezosPathTarget() {
     return null;
 }
 
-async function resolveForwardTezDomain(name) {
-    try {
-        const resp = await fetch('https://api.tezos.domains/graphql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                query: `query ResolveDomain($name: String!) { domain(name: $name) { address owner } }`,
-                variables: { name }
-            })
-        });
-        if (!resp.ok) return null;
-        const data = await resp.json();
-        const domain = data?.data?.domain || {};
-        return [domain.address, domain.owner].find(isTezosAccountAddress) || null;
-    } catch {
-        return null;
-    }
-}
-
 async function resolveMyTezosTarget(rawTarget) {
     const target = String(rawTarget || '').trim();
     if (!target) return { address: '', label: '' };
     if (isTezosAccountAddress(target)) return { address: target, label: target };
     if (isTezDomainName(target)) {
         const domain = target.toLowerCase();
-        const address = await resolveForwardTezDomain(domain);
+        const address = await resolveTezDomainAddress(domain).catch(() => null);
         return { address: address || '', label: domain };
     }
     return { address: '', label: target };

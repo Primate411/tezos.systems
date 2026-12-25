@@ -3,7 +3,7 @@ import { chamberFrame, framePlanFor } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/whales.mjs';
 import { renderChamberVerdict, renderChamberStamp, settleChamberArrival } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
-import { getChamberScrollContainer, requestChamberClose } from '../ui/chamber-accessibility.js';
+import { createPageScrollLock, getChamberScrollContainer, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Whale Watch Chamber
  *
@@ -30,9 +30,7 @@ import {
     getWhaleAddressLabel,
     getWhaleOperationContext,
     getWhaleSnapshot,
-    groupWhaleOperations,
     refreshWhaleData,
-    whaleOperationAmount,
     whaleOperationAmountPresentation,
     whaleOperationGroupHash,
     whaleOperationId,
@@ -41,7 +39,6 @@ import {
 import {
     disableAwakeningNotifications,
     formatDormancy,
-    formatGiantAmount,
     getAwakeningNotificationState,
     getSleepingGiantsSnapshot,
     refreshSleepingGiantsData,
@@ -83,8 +80,7 @@ let refreshDeferred = false;
 let visibilityReady = false;
 let lastArtifactRead = 0;
 let lastGiantMonitor = 0;
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 let whaleWatchFocusedBeforeOpen = null;
 const artifactSubscribers = new Set();
 
@@ -935,22 +931,6 @@ function bindBodyEvents(body) {
     });
 }
 
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow;
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
-}
-
 async function monitorAwakeningsIfEnabled() {
     if (!getAwakeningNotificationState().enabled || Date.now() - lastGiantMonitor < GIANT_MONITOR_MS) return;
     try {
@@ -1063,7 +1043,7 @@ export async function openWhaleChamber(requestedView = '', { isCurrent = () => t
             : null;
     }
     overlay.classList.add('active');
-    lockPageScroll();
+    pageScroll.lock();
     renderBody();
     getChamberScrollContainer(body).scrollTop = 0;
     activateChamberDialog(overlay, {
@@ -1092,7 +1072,7 @@ export function closeWhaleChamber({ preserveRoute = false } = {}) {
     stopRefreshTimer();
     overlay?.classList.remove('active');
     deactivateChamberDialog(overlay, { restoreFocus: !preserveRoute });
-    unlockPageScroll();
+    pageScroll.unlock();
     const remembered = whaleWatchFocusedBeforeOpen;
     const isVisibleFocusTarget = (element) => Boolean(
         element?.isConnected

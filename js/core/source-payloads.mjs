@@ -43,13 +43,6 @@ export function validateCachedStats(value) {
     return value;
 }
 
-export function validateVoteTally(value) {
-    requirePayload(Array.isArray(value) && value.every(row => object(row)
-        && ['yay', 'nay', 'pass', 'voted_yay', 'voted_nay', 'voted_pass'].includes(row.status)
-        && integer(row.votingPower)), 'TzKT vote tally');
-    return value;
-}
-
 export function validateLbBlocks(value) {
     requirePayload(Array.isArray(value) && value.length === 1 && object(value[0]) && integer(value[0].level)
         && value[0].level > 0 && Object.prototype.hasOwnProperty.call(value[0], 'lbToggleEma')

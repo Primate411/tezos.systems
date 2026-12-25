@@ -1,6 +1,6 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/leaderboard.mjs';
-import { loadingText, loadingRows, pendingText, settlePendingText } from '../ui/text-loading.js';
+import { loadingText, pendingText, settlePendingText } from '../ui/text-loading.js';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
@@ -33,12 +33,12 @@ import {
     wireChamberLauncher
 } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
+import { resolveTezDomainAddress } from '../core/tezos-domains.js';
 
 const TZKT = API_URLS.tzkt;
 const TOGGLE_KEY = 'tezos-systems-leaderboard-visible';
 const SORT_KEY = 'tezos-systems-leaderboard-sort';
 const CACHE_KEY = 'tezos-systems-leaderboard-cache-v6';
-const LEGACY_CACHE_KEYS = [1, 2, 3, 4, 5].map((version) => `tezos-systems-leaderboard-cache-v${version}`);
 const FIT_KEY = 'tezos-systems-baker-fit';
 const LEADERBOARD_CSS_URL = versionedAsset('/css/leaderboard.min.css');
 const GOVERNANCE_SIGNALS_URL = '/data/baker-governance-signals.json';
@@ -957,50 +957,6 @@ function setLauncherToggleState(btn, isOn) {
     if (pill) pill.textContent = btn?.dataset[isOn ? 'statusOn' : 'statusOff'] || (isOn ? 'Showing' : 'Hidden');
 }
 
-export function initLeaderboard() {
-    const section = document.getElementById('leaderboard-section');
-    if (!section) return;
-
-    const toggleBtn = document.getElementById('leaderboard-toggle');
-    const container = document.getElementById('leaderboard-results');
-    if (!toggleBtn || !container) return;
-
-    try {
-        LEGACY_CACHE_KEYS.forEach((key) => localStorage.removeItem(key));
-    } catch {}
-
-    // Restore sort preference
-    try {
-        const saved = JSON.parse(localStorage.getItem(SORT_KEY));
-        if (saved?.col) currentSort = saved;
-    } catch {}
-
-    // Keep the established launcher id for deep links, onboarding, and tests,
-    // but its primary action now enters the full Chamber. The legacy inline
-    // section remains readable for visitors who previously opted into it.
-    toggleBtn.addEventListener('click', () => {
-        openBakerDirectoryChamber().catch((error) => {
-            console.warn('Failed to open Baker Directory Chamber:', error);
-        });
-    });
-    toggleBtn.setAttribute('aria-label', 'Open Baker Directory Chamber');
-    toggleBtn.setAttribute('aria-haspopup', 'dialog');
-    toggleBtn.setAttribute('aria-controls', 'baker-directory-modal');
-    toggleBtn.title = 'Open Baker Directory Chamber';
-
-    window.addEventListener('my-baker-updated', () => {
-        if (!bakersData.length || !section.classList.contains('visible')) return;
-        container.dataset.focusMyBaker = '1';
-        render(container);
-    });
-
-    // The former inline board remains a compatibility target for baker-profile
-    // deep links, but the Explore control now always opens the Chamber.
-    section.classList.remove('visible');
-    toggleBtn.classList.remove('active');
-    toggleBtn.removeAttribute('aria-pressed');
-}
-
 /**
  * Refresh leaderboard data (called on main refresh)
  */
@@ -1052,17 +1008,7 @@ export async function openBakerProfile(address) {
     // Resolve .tez domains to tz addresses (silently; keep drawer open either way)
     if (address.endsWith('.tez')) {
         try {
-            const domainResp = await fetch('https://api.tezos.domains/graphql', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
-                    query: `query ResolveDomain($name: String!) { domain(name: $name) { address owner } }`,
-                    variables: { name: address }
-                }),
-            });
-            const domainData = await domainResp.json();
-            const domain = domainData?.data?.domain || {};
-            const resolved = [domain.address, domain.owner].find(isValidAddress);
+            const resolved = await resolveTezDomainAddress(address);
             if (!resolved) throw new Error(`Domain "${address}" not found`);
             address = resolved;
         } catch (err) {

@@ -240,8 +240,3 @@ export function initMyTezosScope() {
     window.addEventListener('my-tezos-drawer-opened', renderMyTezosScope);
     renderMyTezosScope();
 }
-
-export function resetMyTezosScopeForTests() {
-    initialized = false;
-    latestPortfolioDetail = null;
-}

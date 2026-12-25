@@ -371,7 +371,7 @@ export function createMyTezosNavigationSmokeSuites({
           && story?.nftAssetsCollected === 501
           && story?.creatorStats?.totalCreated === 501
           && story?.creatorStats?.totalSalesVolume === 2.5
-          && story?.domainAlias === 'qa-baker.tez';
+          && story?.domainAlias === 'three-weeks.tez';
       }, SAMPLE_DELEGATOR_ADDRESS, { timeout: 30000 });
     } catch (error) {
       const snapshot = await page.evaluate(() => ({
@@ -396,7 +396,7 @@ export function createMyTezosNavigationSmokeSuites({
     assert(storyText.includes('Smoke'), `my tezos proposal attribution: proposal alias missing: ${storyText}`);
     assert(storyText.includes('Collected 501 NFTs'), `my tezos proposal attribution: NFT collection count missing: ${storyText}`);
     assert(storyText.includes('Created 501 NFTs') && storyText.includes('2.50 XTZ sales'), `my tezos proposal attribution: creator stats missing: ${storyText}`);
-    assert(storyText.includes('Known as qa-baker.tez'), `my tezos proposal attribution: domain alias missing: ${storyText}`);
+    assert(storyText.includes('Known as three-weeks.tez'), `my tezos proposal attribution: domain alias missing: ${storyText}`);
 
     await page.evaluate(() => {
       window.dispatchEvent(new CustomEvent('hot-signal', {
@@ -466,7 +466,7 @@ export function createMyTezosNavigationSmokeSuites({
     assert(storySurface.overviewStoryCards === 0 && storySurface.recentChapter.includes('While you were away'), `my tezos proposal attribution: Story was not isolated in its own view ${JSON.stringify(storySurface)}`);
     assert(storySurface.signals >= 4, `my tezos proposal attribution: network context signals missing: ${JSON.stringify(storySurface)}`);
     assert(storySurface.signalLeads === 1, `my tezos proposal attribution: Tezos-now signal hierarchy missing: ${JSON.stringify(storySurface)}`);
-    assert(storySurface.personalFacts >= 6 && storySurface.personalText.includes('qa-baker.tez') && storySurface.personalText.includes('501'), `my tezos proposal attribution: wallet spotlight is not genuinely personal: ${JSON.stringify(storySurface)}`);
+    assert(storySurface.personalFacts >= 6 && storySurface.personalText.includes('three-weeks.tez') && storySurface.personalText.includes('501'), `my tezos proposal attribution: wallet spotlight is not genuinely personal: ${JSON.stringify(storySurface)}`);
     assert(storySurface.signalRelevance >= 1, `my tezos proposal attribution: Tezos-now signals lack wallet relevance: ${JSON.stringify(storySurface)}`);
     assert(
       storySurface.signalOrder.some((signal) => (
@@ -560,8 +560,8 @@ export function createMyTezosNavigationSmokeSuites({
       picker: document.querySelector('#share-modal .tweet-picker')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       captured: window.__lastHtml2CanvasText?.replace(/\s+/g, ' ').trim() || ''
     }));
-    assert(shareState.picker.includes('qa-baker.tez'), `my tezos proposal attribution: share tweet picker missing domain alias: ${shareState.picker}`);
-    assert(shareState.captured.includes('Known as qa-baker.tez'), `my tezos proposal attribution: share card capture missing domain alias: ${shareState.captured}`);
+    assert(shareState.picker.includes('three-weeks.tez'), `my tezos proposal attribution: share tweet picker missing domain alias: ${shareState.picker}`);
+    assert(shareState.captured.includes('Known as three-weeks.tez'), `my tezos proposal attribution: share card capture missing domain alias: ${shareState.captured}`);
     assert(shareState.picker.includes('Collected 501 NFTs'), `my tezos proposal attribution: share tweet picker missing NFT count: ${shareState.picker}`);
     assert(shareState.captured.includes('Collected 501 NFTs'), `my tezos proposal attribution: share card capture missing NFT count: ${shareState.captured}`);
     assert(shareState.picker.includes('Created 501 NFTs'), `my tezos proposal attribution: share tweet picker missing creator stats: ${shareState.picker}`);

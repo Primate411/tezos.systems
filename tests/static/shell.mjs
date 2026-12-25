@@ -620,7 +620,7 @@ export function createShellStaticChecks({
     assert(!summarizeSoftware(bakerSoftwareReceipt, 'v25.2').detail.includes(oldSoftwareDate));
     assert(summarizeSoftware({ ...bakerSoftwareReceipt, softwareUpdateTime: null }, 'v25.2').detail.includes('time unavailable'));
     const softwareTooltip = vm.runInNewContext(`${myBaker.slice(
-      myBaker.indexOf('function octezVersionTooltip('), myBaker.indexOf('/**\n * Resolve Tezos Domains name')
+      myBaker.indexOf('function octezVersionTooltip('), myBaker.indexOf('async function getStakingAPY(')
     )}; octezVersionTooltip`, softwareModel);
     assert(softwareTooltip(bakerSoftwareReceipt).includes(new Date(bakerVersionTime).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })));
     assert(softwareTooltip({ ...bakerSoftwareReceipt, softwareUpdateTime: null }).includes('time unavailable'));
@@ -773,7 +773,6 @@ export function createShellStaticChecks({
       ['Hero search starters use a curated responsive card grid', '.live-head-panel .hero-search-group.is-starter', heroSearchCss],
       ['Hero search offers a real clipboard hash action', "result.action === 'paste'", search],
       ['Hero search imports ranked site map search', 'searchSiteMap', search],
-      ['Hero search derives starter rows from site map', 'siteMapStarters', search],
       ['Hero search derives quick chips from site map', 'siteMapSearchChips', search],
       ['Hero search uses canonical site-map routes', 'siteMapRoute', search],
       ['Hero search root hash page normalization', 'const rootHashEntry', search],
@@ -1007,7 +1006,7 @@ export function createShellStaticChecks({
       ['Ledger Flow received color class', '.ledger-flow-edge-received', ledgerFlowCss],
       ['Ledger Flow first-funding color class', '.ledger-flow-edge-first', ledgerFlowCss],
       ['Ledger Flow shared archive subscription', 'subscribeWhaleWatchArtifact', ledgerFlow],
-      ['Ledger Flow card real 24-hour metrics', "['24h moves', formatCount(metrics.operationCount)", ledgerFlow],
+      ['Ledger Flow card real 24-hour metrics', "['24h moves', groupDigits(metrics.operationCount)", ledgerFlow],
       ['Ledger Flow card gross-observed qualifier', "'not economic volume'", ledgerFlow],
       ['Ledger Flow measured share headline', 'card.dataset.shareValue = projection.metrics', ledgerFlow],
       ['Ledger Flow private resume share exclusion', 'data-share-exclude href="#ledger-flow=', ledgerFlow],
@@ -1288,7 +1287,7 @@ export function createShellStaticChecks({
       ['404 My Tezos route fallback', "path.toLowerCase() === 'my'", await fs.readFile(path.join(ROOT, '404.html'), 'utf8')],
       ['app direct account path handler', 'function getMyTezosPathTarget()', app],
       ['app My Tezos pretty route handler', "case 'my-tezos':", app],
-      ['app direct domain resolver', 'function resolveForwardTezDomain(name)', app],
+      ['app direct domain resolver', 'await resolveTezDomainAddress(domain)', app],
       ['health tile card copy link', 'data-copy-hash="#health"', index],
       ['health tile expand cue', 'data-stat="network-health"', index],
       ['health tile chamber wiring', 'openNetworkHealthChamber', health],
@@ -1883,7 +1882,7 @@ export function createShellStaticChecks({
     }
     // Exercise production classification at both sides of each display boundary,
     // including a different committee and the integer-rounded quorum.
-    const classifyReceipt = vm.runInNewContext(`${health.slice(health.indexOf('function latestBlockStatus('), health.indexOf('function chainHealthReadout('))}; ({ latestBlockStatus, chainHealthState })`, { formatCount: String });
+    const classifyReceipt = vm.runInNewContext(`${health.slice(health.indexOf('function latestBlockStatus('), health.indexOf('function chainHealthReadout('))}; ({ latestBlockStatus, chainHealthState })`, { groupDigits: String });
     for (const [committee, power, expected] of [
       [7000, 7000, 'perfect'], [7000, 6999, 'strong'], [7000, 6500, 'strong'],
       [7000, 6499, 'watch'], [7000, 6000, 'watch'],

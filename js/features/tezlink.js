@@ -3,7 +3,7 @@ import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/tezosx.mjs';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
-import { requestChamberClose } from '../ui/chamber-accessibility.js';
+import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Tezos X Chamber
  * Atomic L2 rollup surface backed by current mainnet L2 data sources.
@@ -11,7 +11,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 
 import { ETHERLINK_ROLLUP_ADDRESS } from '../core/block-story.mjs';
 import { API_URLS } from '../core/config.js';
-import { escapeHtml, formatFreshnessStamp, setDataFreshnessState } from '../core/utils.js';
+import { dispatchHotSignal, escapeHtml, formatFreshnessStamp, setDataFreshnessState } from '../core/utils.js';
 import { fetchWithRetry } from '../core/api.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
@@ -35,8 +35,7 @@ function getChamberRefreshMs() {
     const override = Number(window.__TEZLINK_CHAMBER_REFRESH_MS__);
     return Number.isFinite(override) && override >= 1000 ? override : CHAMBER_REFRESH_MS;
 }
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 
 async function fetchJson(url, options = {}) {
     return fetchWithRetry(url, { cache: 'no-store', memoryCache: false, ...options }, 2);
@@ -74,11 +73,6 @@ function compactNumber(value, options = {}) {
         notation: 'compact',
         maximumFractionDigits: options.maximumFractionDigits ?? (Math.abs(number) >= 1000 ? 1 : 2)
     }).format(number);
-}
-
-function dispatchHotSignal(detail) {
-    if (typeof window === 'undefined' || typeof window.CustomEvent !== 'function') return;
-    window.dispatchEvent(new CustomEvent('hot-signal', { detail }));
 }
 
 function dispatchTezlinkHotSignals(data) {
@@ -738,22 +732,6 @@ function renderTezlinkChamber(data, container, { quiet = false } = {}) {
     else container.innerHTML = html;
 }
 
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow;
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
-}
-
 function stopChamberRefresh() {
     if (!chamberTimer) return;
     chamberTimer();
@@ -817,7 +795,7 @@ export async function openTezlinkChamber({ isCurrent = () => true } = {}) {
         });
     }
 
-    lockPageScroll();
+    pageScroll.lock();
     overlay.classList.add('active');
     activateChamberDialog(overlay, {
         close: closeTezlinkChamber,
@@ -846,7 +824,7 @@ export function closeTezlinkChamber() {
         overlay.classList.remove('active');
         deactivateChamberDialog(overlay);
     }
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 async function refreshEntryCard({ force = false } = {}) {

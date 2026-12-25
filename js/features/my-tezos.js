@@ -61,6 +61,7 @@ import {
     hasExplicitLinkedEtherlinkAccount,
     readMyTezosJourneyOrigin
 } from '../core/site-journey.js';
+import { resolveTezReverseName as lookUpTezReverseName } from '../core/tezos-domains.js';
 
 const TZKT = API_URLS.tzkt;
 const OCTEZ = API_URLS.octez;
@@ -770,10 +771,6 @@ function getCreatorSummaryText(stats) {
     return `Created ${created} with ${sales}`;
 }
 
-function isTezDomainAlias(value) {
-    return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+tez$/i.test(String(value || '').trim());
-}
-
 function shortAddress(address) {
     if (!address) return 'Unknown';
     return `${address.slice(0, 8)}...${address.slice(-4)}`;
@@ -809,19 +806,7 @@ async function resolveTezReverseName(address) {
 
     let name = null;
     try {
-        const resp = await fetch('https://api.tezos.domains/graphql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                query: 'query ReverseLookup($address: String!) { reverseRecord(address: $address) { domain { name } } }',
-                variables: { address: key }
-            })
-        });
-        if (resp.ok) {
-            const json = await resp.json();
-            const candidate = json?.data?.reverseRecord?.domain?.name || null;
-            name = isTezDomainAlias(candidate) ? candidate.toLowerCase() : null;
-        }
+        name = await lookUpTezReverseName(key);
     } catch (_) {}
 
     const entry = { name, ts: Date.now() };
@@ -2752,10 +2737,6 @@ function renderStoryPanel(card, data) {
     });
 }
 
-// Minibar removed — address shown in nav button, details in drawer
-function createMinibar() {}
-function updateMinibar() {}
-
 function finishBriefRender(address, requestSeq) {
     if (requestSeq !== _briefRequestSeq) return;
     _briefRendering = false;
@@ -2987,7 +2968,6 @@ async function renderMorningBrief(address, force = false) {
         updateFreshness();
 
         // Update minibar on main page
-        updateMinibar(data);
 
         window.dispatchEvent(new Event('my-tezos-data-ready'));
     } catch (err) {
@@ -3515,7 +3495,6 @@ export function initMyTezos() {
         setMyTezosView('overview', { focus: true, routeMode: 'push' });
     });
     // Create minibar under price bar
-    createMinibar();
     initDrawerLiveRefresh();
 
     const address = localStorage.getItem(STORAGE_KEY);

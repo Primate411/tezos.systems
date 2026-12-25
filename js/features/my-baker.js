@@ -5,7 +5,7 @@
 
 import { API_URLS } from '../core/config.js';
 import { escapeHtml, formatNumber } from '../core/utils.js';
-import { fetchProtocolConstants, fetchStakingAPY, fetchWithDeadline, getExternalStakerApy } from '../core/api.js';
+import { fetchProtocolConstants, fetchStakingAPY, getExternalStakerApy } from '../core/api.js';
 import { fetchBakerLiquidityBakingVote } from '../core/liquidity-baking-vote.js';
 import { classifyOctezVersion, fetchOctezVersions, normalizeBakerSoftware } from '../core/octez-versions.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
@@ -16,10 +16,10 @@ import {
     upsertSavedMyTezosEntry,
     writeSavedMyTezosEntries
 } from '../core/wallet.js';
+import { isTezDomainName, resolveTezDomainAddress, resolveTezReverseName } from '../core/tezos-domains.js';
 
 const STORAGE_KEY = MY_TEZOS_ADDRESS_KEY;
 const TZKT = API_URLS.tzkt;
-const TEZ_DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+tez$/i;
 const DEFAULT_DELEGATION_LIMIT = 9;
 const INTERACTIVE_TZKT_INIT = { cache: 'no-store', memoryCache: false, __tezosSystemsPriority: 'interactive', __tezosSystemsSurface: '#my-tezos-drawer.open, #my-baker-section' };
 let _bakerRenderSeq = 0;
@@ -32,35 +32,6 @@ let _delegationLimitPromise = null;
 export function isValidAddress(addr) {
     if (!addr || addr.length !== 36) return false;
     return /^(tz[1-4]|KT1)[a-zA-Z0-9]{33}$/.test(addr);
-}
-
-/**
- * Check if input looks like a Tezos domain
- */
-function isTezDomain(input) {
-    const domain = String(input || '').trim();
-    return domain.length <= 253 && TEZ_DOMAIN_RE.test(domain);
-}
-
-/**
- * Resolve a .tez domain to an address
- */
-async function resolveForwardDomain(name) {
-    try {
-        const resp = await fetchWithDeadline('https://api.tezos.domains/graphql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                query: `query ResolveDomain($name: String!) { domain(name: $name) { address owner } }`,
-                variables: { name }
-            })
-        });
-        const data = await resp.json();
-        const domain = data?.data?.domain || {};
-        return [domain.address, domain.owner].find(isValidAddress) || null;
-    } catch {
-        return null;
-    }
 }
 
 /**
@@ -90,26 +61,6 @@ function octezVersionDisplay(baker, latestVersion) {
         className: `my-baker-octez-${status.className}`,
         tooltip: `${octezVersionTooltip(baker)}.${latestText}`.replace(/\.\./g, '.')
     };
-}
-
-/**
- * Resolve Tezos Domains name for an address
- */
-async function resolveDomain(address) {
-    try {
-        const resp = await fetchWithDeadline('https://api.tezos.domains/graphql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                query: `query ReverseLookup($address: String!) { reverseRecord(address: $address) { domain { name } } }`,
-                variables: { address }
-            })
-        });
-        const data = await resp.json();
-        return data?.data?.reverseRecord?.domain?.name || null;
-    } catch {
-        return null;
-    }
 }
 
 async function getStakingAPY() {
@@ -359,7 +310,7 @@ async function renderBakerData(address, container, { quiet = false } = {}) {
         // Fetch APY, domain, and participation data in parallel (missed rights deferred to avoid 429s)
         const [apy, delegateDomain, participation, dalParticipation, lbVote, octezVersions, delegationLimit] = await Promise.all([
             getStakingAPY(),
-            account.delegate?.address ? resolveDomain(account.delegate.address) : Promise.resolve(null),
+            account.delegate?.address ? resolveTezReverseName(account.delegate.address).catch(() => null) : Promise.resolve(null),
             participationAddr ? fetchParticipation(participationAddr) : Promise.resolve(null),
             participationAddr ? fetchDALParticipation(participationAddr) : Promise.resolve(null),
             participationAddr ? fetchBakerLiquidityBakingVote(participationAddr, { priority: 'interactive' }) : Promise.resolve(null),
@@ -883,9 +834,9 @@ export function init() {
             setStatus(statusEl, 'Paste a wallet or .tez name first.', 'error');
             return '';
         }
-        if (isTezDomain(label)) {
+        if (isTezDomainName(label)) {
             setStatus(statusEl, 'Resolving domain...', 'loading');
-            const resolved = await resolveForwardDomain(label.toLowerCase());
+            const resolved = await resolveTezDomainAddress(label.toLowerCase()).catch(() => null);
             if (!resolved) {
                 setStatus(statusEl, `Could not resolve "${label}". Domain not found.`, 'error');
                 return '';
@@ -916,7 +867,7 @@ export function init() {
         updateShareLink(addr);
         updateLedgerFlowLink(addr);
         showCopyMode(addr);
-        addToSavedAddresses(addr, isTezDomain(raw) ? raw.trim().toLowerCase() : null);
+        addToSavedAddresses(addr, isTezDomainName(raw) ? raw.trim().toLowerCase() : null);
         setDrawerConnectionState(true);
         if (openAfterSave) openDrawer(true);
         window.dispatchEvent(new CustomEvent('my-baker-updated', { detail: { address: addr, source: 'my-baker', previousAddress } }));

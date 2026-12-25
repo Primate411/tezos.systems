@@ -20,13 +20,15 @@ import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
 import { assertSnapshotMatchesProjection } from '../core/snapshot-receipt.js';
 import { fetchGeneratedSnapshot } from '../core/generated-snapshot.js';
-import { escapeHtml, formatFreshnessStamp } from '../core/utils.js';
-import { getChamberScrollContainer,
+import { copyText, directionClass, escapeHtml, firstNumeric, firstText, formatFreshnessStamp, formatSourceTimestamp, numeric, safeExternalUrl, sourceAgeLabel } from '../core/utils.js';
+import {
+    getChamberScrollContainer,
     activateChamberDialog,
     deactivateChamberDialog,
     requestChamberClose,
     focusChamberTab,
-    wireChamberLauncher
+    wireChamberLauncher,
+    createPageScrollLock
 } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 
@@ -41,7 +43,6 @@ const MINERALS_SNAPSHOT_URL = '/data/minerals-snapshot.json';
 const MINERALS_ENTRY_SUMMARY_URL = '/data/minerals-entry-summary.json';
 const DEFAULT_REFRESH_MS = 5 * 60 * 1000;
 const STALE_AFTER_MS = 8 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const VIEWS = Object.freeze([
     { id: 'atlas', label: 'Atlas', title: 'Critical Mineral Atlas', detail: 'Search and filter the complete 60-mineral catalog without turning missing evidence into a synthetic score.' },
@@ -91,35 +92,7 @@ let visibilityReady = false;
 let routeReady = false;
 let refreshDeferred = false;
 let entryRefreshDeferred = false;
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
-
-function numeric(value) {
-    if (value === null || value === undefined || value === '') return null;
-    const number = Number(value);
-    return Number.isFinite(number) ? number : null;
-}
-
-function firstNumeric(...values) {
-    for (const value of values) {
-        const number = numeric(value);
-        if (number !== null) return number;
-    }
-    return null;
-}
-
-function firstText(...values) {
-    return values.find((value) => typeof value === 'string' && value.trim()) || '';
-}
-
-function safeExternalUrl(value) {
-    try {
-        const url = new URL(String(value || ''));
-        return url.protocol === 'https:' ? url.href : '';
-    } catch {
-        return '';
-    }
-}
+const pageScroll = createPageScrollLock();
 
 function formatNumber(value, maximumFractionDigits = 2) {
     const number = numeric(value);
@@ -144,37 +117,12 @@ function formatDate(value, monthOnly = false) {
     });
 }
 
-function formatTimestamp(value) {
-    const timestamp = Date.parse(value || '');
-    if (!Number.isFinite(timestamp)) return 'Unavailable';
-    return new Date(timestamp).toLocaleString('en-US', {
-        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-        hour12: false, timeZone: 'UTC', timeZoneName: 'short'
-    });
-}
-
-function ageLabel(value) {
-    const timestamp = Date.parse(value || '');
-    if (!Number.isFinite(timestamp)) return 'freshness unavailable';
-    const elapsed = Math.max(0, Date.now() - timestamp);
-    if (elapsed < 60 * 1000) return 'under 1m ago';
-    if (elapsed < 60 * 60 * 1000) return `${Math.floor(elapsed / (60 * 1000))}m ago`;
-    if (elapsed < DAY_MS) return `${Math.floor(elapsed / (60 * 60 * 1000))}h ago`;
-    return `${Math.floor(elapsed / DAY_MS)}d ago`;
-}
-
 function statusClass(value) {
     const status = String(value || '').toLowerCase();
     if (['ok', 'online', 'current', 'verified', 'catalogued', 'available'].includes(status)) return 'is-good';
     if (['stale', 'partial', 'review', 'dated', 'last-good', 'attributed'].includes(status)) return 'is-warn';
     if (status === 'retired') return 'is-retired';
     return 'is-bad';
-}
-
-function directionClass(value) {
-    const number = numeric(value);
-    if (number === null || Math.abs(number) < .005) return 'is-flat';
-    return number > 0 ? 'is-positive' : 'is-negative';
 }
 
 function performanceValue(value) {
@@ -201,7 +149,7 @@ function freshnessModel(value) {
     const generatedAt = generatedAtOf(value);
     const timestamp = Date.parse(generatedAt || '');
     const stale = !Number.isFinite(timestamp) || Date.now() - timestamp > STALE_AFTER_MS;
-    const label = `Generated ${ageLabel(generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+    const label = `Generated ${sourceAgeLabel(generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
     return { generatedAt, stale, label };
 }
 
@@ -211,11 +159,11 @@ function syncMineralsFreshness(snapshot) {
     const freshness = freshnessModel(snapshot);
     const chamberFreshness = document.getElementById('minerals-freshness');
     if (chamberFreshness) {
-        quietlySyncHtml(chamberFreshness, renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt)));
+        quietlySyncHtml(chamberFreshness, renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt)));
         chamberFreshness.classList.toggle('is-stale', freshness.stale);
     }
     const proofFreshness = document.getElementById('minerals-proof-freshness');
-    if (proofFreshness) quietlySyncHtml(proofFreshness, renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt)));
+    if (proofFreshness) quietlySyncHtml(proofFreshness, renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt)));
     const entryFreshness = document.querySelector('#minerals-entry-front .minerals-entry-freshness');
     const entryLabel = formatFreshnessStamp(generatedAtOf(snapshot), { source: 'Generated minerals receipt' });
     if (entryFreshness && entryFreshness.textContent !== entryLabel) entryFreshness.textContent = entryLabel;
@@ -630,7 +578,7 @@ function renderIssuerClaims(claims) {
         ['Price discovery', claims.priceDiscovery]
     ].filter(([, value]) => firstText(value));
     const limitations = Array.isArray(claims.limitations) ? claims.limitations.filter(Boolean) : [];
-    return `<div class="minerals-claim-clock"><span>Issuer claim</span><b>${escapeHtml(formatTimestamp(claims.claimAt))}</b></div>${fields.map(([label, value]) => `<div class="minerals-claim-row"><strong>${escapeHtml(label)}</strong><p>${escapeHtml(value)}</p></div>`).join('')}${limitations.length ? `<div class="minerals-limitations"><strong>Stated limitations</strong><ul>${limitations.map((item) => `<li>${escapeHtml(String(item))}</li>`).join('')}</ul></div>` : ''}`;
+    return `<div class="minerals-claim-clock"><span>Issuer claim</span><b>${escapeHtml(formatSourceTimestamp(claims.claimAt))}</b></div>${fields.map(([label, value]) => `<div class="minerals-claim-row"><strong>${escapeHtml(label)}</strong><p>${escapeHtml(value)}</p></div>`).join('')}${limitations.length ? `<div class="minerals-limitations"><strong>Stated limitations</strong><ul>${limitations.map((item) => `<li>${escapeHtml(String(item))}</li>`).join('')}</ul></div>` : ''}`;
 }
 
 function issuerReview(snapshot) {
@@ -650,7 +598,7 @@ function renderTokenProduct(key, product, snapshot) {
     const holders = Array.isArray(chain.topHolders) ? chain.topHolders.slice(0, 5) : [];
     const transfers = Array.isArray(chain.recentTransfers) ? chain.recentTransfers.slice(0, 5) : [];
     const controls = chain.controls || {};
-    return `<article class="minerals-token-product" data-quiet-key="token-${escapeHtml(key)}"><header><div><span class="minerals-token-symbol">${escapeHtml(firstText(product.symbol, token.symbol, key))}</span><h4>${escapeHtml(firstText(product.name, token.name, key))}</h4></div><div class="minerals-token-status"><span class="minerals-status ${statusClass(product.catalogStatus)}">${escapeHtml(firstText(product.catalogStatus, 'catalog unavailable'))}${snapshot.sources?.metalsIoCatalog?.status === 'retired' ? ` as of ${escapeHtml(formatDate(snapshot.sources.metalsIoCatalog.reviewedAt))}` : ''}</span><span class="minerals-status ${statusClass(chain.status)}">chain ${escapeHtml(firstText(chain.status, 'unavailable'))}</span></div></header><p class="minerals-token-commodities">Catalog commodities · ${escapeHtml(Array.isArray(product.commodityIds) && product.commodityIds.length ? product.commodityIds.join(' · ') : 'Unavailable')}</p>${contractLine('Etherlink token', token.address)}<div class="minerals-chain-kpis"><span><small>Total supply</small><strong>${escapeHtml(formatNumber(token.totalSupply, 6))}</strong></span><span><small>Holder addresses</small><strong>${escapeHtml(formatNumber(counters.holderAddresses, 0))}</strong></span><span><small>Indexed transfers</small><strong>${escapeHtml(formatNumber(counters.transfers, 0))}</strong></span><span><small>Observed</small><strong>${escapeHtml(formatTimestamp(chain.observedAt))}</strong></span></div>${issuerReview(snapshot)}<details class="minerals-token-details"><summary>Issuer claims</summary>${renderIssuerClaims(product.issuerClaims)}</details><details class="minerals-token-details"><summary>Bounded holder and transfer receipts</summary><div class="minerals-receipt-columns"><div><h5>Top indexed holders</h5>${holders.length ? `<ol>${holders.map((holder) => `<li><code title="${escapeHtml(holder.address)}">${escapeHtml(truncate(holder.address))}</code><span>${escapeHtml(formatNumber(holder.value, 6))}</span></li>`).join('')}</ol>` : '<p>Unavailable.</p>'}</div><div><h5>Recent indexed transfers</h5>${transfers.length ? `<ol>${transfers.map((transfer) => `<li><span><time datetime="${escapeHtml(transfer.timestamp || '')}">${escapeHtml(formatTimestamp(transfer.timestamp))}</time><code title="${escapeHtml(transfer.transactionHash)}">${escapeHtml(truncate(transfer.transactionHash))}</code></span><b>${escapeHtml(formatNumber(transfer.value, 6))}</b><small>${escapeHtml(truncate(transfer.from))} → ${escapeHtml(truncate(transfer.to))}</small></li>`).join('')}</ol>` : '<p>Unavailable.</p>'}</div></div></details><details class="minerals-token-details"><summary>Contract controls</summary><dl class="minerals-control-grid"><div><dt>Proxy type</dt><dd>${escapeHtml(firstText(controls.proxyType, 'Unavailable'))}</dd></div><div><dt>Implementation</dt><dd>${escapeHtml(firstText(controls.implementationName, 'Unavailable'))}</dd></div><div><dt>Implementation address</dt><dd><code title="${escapeHtml(controls.implementationAddress || '')}">${escapeHtml(controls.implementationAddress ? truncate(controls.implementationAddress) : 'Unavailable')}</code></dd></div><div><dt>Verified</dt><dd>${controls.verified === true ? 'Yes' : controls.verified === false ? 'No' : 'Unavailable'}</dd></div></dl></details></article>`;
+    return `<article class="minerals-token-product" data-quiet-key="token-${escapeHtml(key)}"><header><div><span class="minerals-token-symbol">${escapeHtml(firstText(product.symbol, token.symbol, key))}</span><h4>${escapeHtml(firstText(product.name, token.name, key))}</h4></div><div class="minerals-token-status"><span class="minerals-status ${statusClass(product.catalogStatus)}">${escapeHtml(firstText(product.catalogStatus, 'catalog unavailable'))}${snapshot.sources?.metalsIoCatalog?.status === 'retired' ? ` as of ${escapeHtml(formatDate(snapshot.sources.metalsIoCatalog.reviewedAt))}` : ''}</span><span class="minerals-status ${statusClass(chain.status)}">chain ${escapeHtml(firstText(chain.status, 'unavailable'))}</span></div></header><p class="minerals-token-commodities">Catalog commodities · ${escapeHtml(Array.isArray(product.commodityIds) && product.commodityIds.length ? product.commodityIds.join(' · ') : 'Unavailable')}</p>${contractLine('Etherlink token', token.address)}<div class="minerals-chain-kpis"><span><small>Total supply</small><strong>${escapeHtml(formatNumber(token.totalSupply, 6))}</strong></span><span><small>Holder addresses</small><strong>${escapeHtml(formatNumber(counters.holderAddresses, 0))}</strong></span><span><small>Indexed transfers</small><strong>${escapeHtml(formatNumber(counters.transfers, 0))}</strong></span><span><small>Observed</small><strong>${escapeHtml(formatSourceTimestamp(chain.observedAt))}</strong></span></div>${issuerReview(snapshot)}<details class="minerals-token-details"><summary>Issuer claims</summary>${renderIssuerClaims(product.issuerClaims)}</details><details class="minerals-token-details"><summary>Bounded holder and transfer receipts</summary><div class="minerals-receipt-columns"><div><h5>Top indexed holders</h5>${holders.length ? `<ol>${holders.map((holder) => `<li><code title="${escapeHtml(holder.address)}">${escapeHtml(truncate(holder.address))}</code><span>${escapeHtml(formatNumber(holder.value, 6))}</span></li>`).join('')}</ol>` : '<p>Unavailable.</p>'}</div><div><h5>Recent indexed transfers</h5>${transfers.length ? `<ol>${transfers.map((transfer) => `<li><span><time datetime="${escapeHtml(transfer.timestamp || '')}">${escapeHtml(formatSourceTimestamp(transfer.timestamp))}</time><code title="${escapeHtml(transfer.transactionHash)}">${escapeHtml(truncate(transfer.transactionHash))}</code></span><b>${escapeHtml(formatNumber(transfer.value, 6))}</b><small>${escapeHtml(truncate(transfer.from))} → ${escapeHtml(truncate(transfer.to))}</small></li>`).join('')}</ol>` : '<p>Unavailable.</p>'}</div></div></details><details class="minerals-token-details"><summary>Contract controls</summary><dl class="minerals-control-grid"><div><dt>Proxy type</dt><dd>${escapeHtml(firstText(controls.proxyType, 'Unavailable'))}</dd></div><div><dt>Implementation</dt><dd>${escapeHtml(firstText(controls.implementationName, 'Unavailable'))}</dd></div><div><dt>Implementation address</dt><dd><code title="${escapeHtml(controls.implementationAddress || '')}">${escapeHtml(controls.implementationAddress ? truncate(controls.implementationAddress) : 'Unavailable')}</code></dd></div><div><dt>Verified</dt><dd>${controls.verified === true ? 'Yes' : controls.verified === false ? 'No' : 'Unavailable'}</dd></div></dl></details></article>`;
 }
 
 function renderRareBasket(snapshot) {
@@ -705,7 +653,7 @@ function renderProofbook(snapshot) {
         }))
     ];
     const freshness = freshnessModel(snapshot);
-    return `<section class="minerals-proof-hero"><div><span class="minerals-kicker">Integrity before interpretation</span><h3>Every clock keeps its own name.</h3><p>List edition, annual report year, completed market month, issuer-claim date, chain observation, retrieval, review, and generation are different facts. The proofbook does not upgrade any of them to “live.”</p></div><div><strong>60</strong><span>taxonomy rows</span><small id="minerals-proof-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</small></div></section><section class="minerals-proof-grid">${methodologyCards(snapshot.methodology)}</section><section class="minerals-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">Public receipts</span><h4>Source clocks</h4><p>Status and clock fields are reproduced independently. Retrieval does not change an observation’s effective date.</p></div><span class="minerals-status ${lastRefreshError ? 'is-bad' : 'is-good'}" id="minerals-proof-refresh-status">${lastRefreshError ? 'last-good retained' : 'integrity verified'}</span></div><div class="minerals-table-wrap" tabindex="0" aria-label="Scrollable minerals source proofbook"><table class="chamber-table minerals-table minerals-source-table"><thead><tr><th>Source</th><th>Status</th><th>Observed / reviewed</th><th>Retrieved / expiry</th><th>Receipt</th></tr></thead><tbody>${sources.map((source) => `<tr data-quiet-key="source-${escapeHtml(source.id)}"><th scope="row"><b>${source.url ? `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)} ↗</a>` : escapeHtml(source.label)}</b><small>${escapeHtml(source.credit || source.id)}</small></th><td><span class="minerals-status ${statusClass(source.status)}">${escapeHtml(source.status === 'retired' ? 'no longer checked' : source.status)}</span>${source.error ? `<small>${escapeHtml(source.error)}</small>` : ''}</td><td><b>${escapeHtml(formatTimestamp(source.observedAt || source.reviewedAt))}</b><small>${source.observedAt && source.reviewedAt ? `reviewed ${escapeHtml(formatTimestamp(source.reviewedAt))}` : 'Natural clock shown'}</small></td><td><b>${escapeHtml(formatTimestamp(source.retrievedAt))}</b><small>${source.expiresAt ? `expires ${escapeHtml(formatTimestamp(source.expiresAt))}` : 'No expiry supplied'}</small></td><td>${escapeHtml(source.receipt || 'Public-source receipt')}</td></tr>`).join('')}</tbody></table></div></section><section class="minerals-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">Deliberate gaps</span><h4>Unavailable evidence</h4><p>Unavailable is retained as a first-class result, never silently converted to zero.</p></div></div><div class="minerals-unavailable-grid">${unavailable.length ? unavailable.map((item) => `<article><span>${escapeHtml(firstText(item.id, 'gap'))}</span><strong>${escapeHtml(firstText(item.label, 'Unavailable'))}</strong><p>${escapeHtml(firstText(item.reason, 'No defensible public receipt was retained.'))}</p></article>`).join('') : '<article><strong>No declared gaps</strong><p>The generator did not publish an unavailable-evidence row.</p></article>'}</div></section><section class="minerals-integrity"><div><span>Snapshot SHA-256 content receipt</span><code title="${escapeHtml(snapshot.contentHash)}">${escapeHtml(snapshot.contentHash)}</code></div><div><span>Schema</span><strong>v${escapeHtml(String(snapshot.schemaVersion))}</strong></div><div><span>Generated</span><strong>${escapeHtml(formatTimestamp(snapshot.generatedAt))}</strong></div></section><nav class="minerals-pathways" aria-label="Adjacent commodity Chambers"><a href="/uranium/"><strong>Uranium Chamber</strong><small>xU3O8, uranium references, and bounded Etherlink receipts</small></a><a href="/metals/"><strong>Precious Metals Chamber</strong><small>Eight-metal assay, completed-month history, and VNXAU evidence</small></a></nav>`;
+    return `<section class="minerals-proof-hero"><div><span class="minerals-kicker">Integrity before interpretation</span><h3>Every clock keeps its own name.</h3><p>List edition, annual report year, completed market month, issuer-claim date, chain observation, retrieval, review, and generation are different facts. The proofbook does not upgrade any of them to “live.”</p></div><div><strong>60</strong><span>taxonomy rows</span><small id="minerals-proof-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</small></div></section><section class="minerals-proof-grid">${methodologyCards(snapshot.methodology)}</section><section class="minerals-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">Public receipts</span><h4>Source clocks</h4><p>Status and clock fields are reproduced independently. Retrieval does not change an observation’s effective date.</p></div><span class="minerals-status ${lastRefreshError ? 'is-bad' : 'is-good'}" id="minerals-proof-refresh-status">${lastRefreshError ? 'last-good retained' : 'integrity verified'}</span></div><div class="minerals-table-wrap" tabindex="0" aria-label="Scrollable minerals source proofbook"><table class="chamber-table minerals-table minerals-source-table"><thead><tr><th>Source</th><th>Status</th><th>Observed / reviewed</th><th>Retrieved / expiry</th><th>Receipt</th></tr></thead><tbody>${sources.map((source) => `<tr data-quiet-key="source-${escapeHtml(source.id)}"><th scope="row"><b>${source.url ? `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)} ↗</a>` : escapeHtml(source.label)}</b><small>${escapeHtml(source.credit || source.id)}</small></th><td><span class="minerals-status ${statusClass(source.status)}">${escapeHtml(source.status === 'retired' ? 'no longer checked' : source.status)}</span>${source.error ? `<small>${escapeHtml(source.error)}</small>` : ''}</td><td><b>${escapeHtml(formatSourceTimestamp(source.observedAt || source.reviewedAt))}</b><small>${source.observedAt && source.reviewedAt ? `reviewed ${escapeHtml(formatSourceTimestamp(source.reviewedAt))}` : 'Natural clock shown'}</small></td><td><b>${escapeHtml(formatSourceTimestamp(source.retrievedAt))}</b><small>${source.expiresAt ? `expires ${escapeHtml(formatSourceTimestamp(source.expiresAt))}` : 'No expiry supplied'}</small></td><td>${escapeHtml(source.receipt || 'Public-source receipt')}</td></tr>`).join('')}</tbody></table></div></section><section class="minerals-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">Deliberate gaps</span><h4>Unavailable evidence</h4><p>Unavailable is retained as a first-class result, never silently converted to zero.</p></div></div><div class="minerals-unavailable-grid">${unavailable.length ? unavailable.map((item) => `<article><span>${escapeHtml(firstText(item.id, 'gap'))}</span><strong>${escapeHtml(firstText(item.label, 'Unavailable'))}</strong><p>${escapeHtml(firstText(item.reason, 'No defensible public receipt was retained.'))}</p></article>`).join('') : '<article><strong>No declared gaps</strong><p>The generator did not publish an unavailable-evidence row.</p></article>'}</div></section><section class="minerals-integrity"><div><span>Snapshot SHA-256 content receipt</span><code title="${escapeHtml(snapshot.contentHash)}">${escapeHtml(snapshot.contentHash)}</code></div><div><span>Schema</span><strong>v${escapeHtml(String(snapshot.schemaVersion))}</strong></div><div><span>Generated</span><strong>${escapeHtml(formatSourceTimestamp(snapshot.generatedAt))}</strong></div></section><nav class="minerals-pathways" aria-label="Adjacent commodity Chambers"><a href="/uranium/"><strong>Uranium Chamber</strong><small>xU3O8, uranium references, and bounded Etherlink receipts</small></a><a href="/metals/"><strong>Precious Metals Chamber</strong><small>Eight-metal assay, completed-month history, and VNXAU evidence</small></a></nav>`;
 }
 
 function renderView(snapshot) {
@@ -719,7 +667,7 @@ function renderView(snapshot) {
 function renderChamber(snapshot) {
     const view = VIEWS.find(({ id }) => id === currentView) || VIEWS[0];
     const freshness = freshnessModel(snapshot);
-    return `<div class="minerals-header market-room-header" data-quiet-key="minerals-header">${renderChamberHeader({ room: 'minerals-room', strip: ['Tezos.Systems', 'Critical Minerals', 'Strategic materials'], glyph: 'min', title: firstText(snapshot.identity?.title, 'Critical Minerals Chamber'), titleId: 'minerals-title', chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : `${mineralRows(snapshot).length} minerals`, { tone: freshness.stale ? 'historical' : 'live', widest: 'Last-good receipt' })}<span class="minerals-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="minerals-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, ageLabel(snapshot.generatedAt))}</span>`, meta: escapeHtml(`${mineralRows(snapshot).length} minerals · ${Object.keys(snapshot.markets?.series || {}).length} monthly series · final 2025 U.S. list`), className: 'chamber-anim-fade' })}</div><div class="minerals-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Critical Minerals Chamber views">${VIEWS.map((item) => `<button class="minerals-tab market-room-tab chamber-tab" id="minerals-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="minerals-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-minerals-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>${renderChamberVerdict({ key: 'minerals', state: lastRefreshError || freshness.stale ? 'watch' : 'snapshot', sentence: `World Bank monthly prices cover ${Object.keys(snapshot.markets?.series || {}).length} of ${mineralRows(snapshot).length} listed minerals.` })}<section class="minerals-view-shell market-room-view-shell" id="minerals-view-panel" role="tabpanel" aria-labelledby="minerals-tab-${view.id}" data-quiet-key="minerals-view-panel">${currentView === 'atlas' ? '' : `<div class="minerals-view-head market-room-view-head"><div><h3>${escapeHtml(view.title)}</h3><p>${escapeHtml(view.detail)}</p></div></div>`}<div class="minerals-view-content market-room-view-content" id="minerals-view-content" data-quiet-key="minerals-view-content">${renderView(snapshot)}</div></section>${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}${renderChamberGuide('minerals')}<p class="minerals-disclaimer">Information only · public-source observations · no investment, custody, legal, redemption, or execution advice.</p>`;
+    return `<div class="minerals-header market-room-header" data-quiet-key="minerals-header">${renderChamberHeader({ room: 'minerals-room', strip: ['Tezos.Systems', 'Critical Minerals', 'Strategic materials'], glyph: 'min', title: firstText(snapshot.identity?.title, 'Critical Minerals Chamber'), titleId: 'minerals-title', chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : `${mineralRows(snapshot).length} minerals`, { tone: freshness.stale ? 'historical' : 'live', widest: 'Last-good receipt' })}<span class="minerals-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="minerals-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`, meta: escapeHtml(`${mineralRows(snapshot).length} minerals · ${Object.keys(snapshot.markets?.series || {}).length} monthly series · final 2025 U.S. list`), className: 'chamber-anim-fade' })}</div><div class="minerals-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Critical Minerals Chamber views">${VIEWS.map((item) => `<button class="minerals-tab market-room-tab chamber-tab" id="minerals-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="minerals-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-minerals-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>${renderChamberVerdict({ key: 'minerals', state: lastRefreshError || freshness.stale ? 'watch' : 'snapshot', sentence: `World Bank monthly prices cover ${Object.keys(snapshot.markets?.series || {}).length} of ${mineralRows(snapshot).length} listed minerals.` })}<section class="minerals-view-shell market-room-view-shell" id="minerals-view-panel" role="tabpanel" aria-labelledby="minerals-tab-${view.id}" data-quiet-key="minerals-view-panel">${currentView === 'atlas' ? '' : `<div class="minerals-view-head market-room-view-head"><div><h3>${escapeHtml(view.title)}</h3><p>${escapeHtml(view.detail)}</p></div></div>`}<div class="minerals-view-content market-room-view-content" id="minerals-view-content" data-quiet-key="minerals-view-content">${renderView(snapshot)}</div></section>${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}${renderChamberGuide('minerals')}<p class="minerals-disclaimer">Information only · public-source observations · no investment, custody, legal, redemption, or execution advice.</p>`;
 }
 
 function renderLoading(body) {
@@ -815,7 +763,7 @@ function markEntryRefreshFailure(error, { quiet = true } = {}) {
     updateEntry(retained, { quiet });
     const front = document.getElementById('minerals-entry-front');
     const card = document.getElementById('minerals-entry-card');
-    const label = `Compact receipt last-good ${ageLabel(generatedAtOf(retained))} · refresh failed`;
+    const label = `Compact receipt last-good ${sourceAgeLabel(generatedAtOf(retained))} · refresh failed`;
     const freshness = front?.querySelector('.minerals-entry-freshness');
     if (freshness) freshness.textContent = label;
     if (card) {
@@ -828,14 +776,14 @@ function markRefreshFailure(error) {
     syncSnapshotStatus(document.getElementById('minerals-chamber-body'), savedSnapshot, lastRefreshError);
     const freshness = document.getElementById('minerals-freshness');
     if (freshness && lastSnapshot) {
-        const failedLabel = `Last good ${ageLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
-        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, ageLabel(lastSnapshot.generatedAt)));
+        const failedLabel = `Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, sourceAgeLabel(lastSnapshot.generatedAt)));
         setChamberReadingState(document.getElementById('minerals-chamber-body'), 'watch');
         freshness.classList.add('is-stale');
     }
     const card = document.getElementById('minerals-entry-card');
     if (card && (lastSnapshot || lastEntrySummary)) {
-        card.dataset.updatedLabel = `Last good ${ageLabel(generatedAtOf(lastSnapshot || lastEntrySummary))} · refresh failed`;
+        card.dataset.updatedLabel = `Last good ${sourceAgeLabel(generatedAtOf(lastSnapshot || lastEntrySummary))} · refresh failed`;
         window.syncChamberEntryFooters?.(card);
     } else if (!lastSnapshot && !lastEntrySummary) renderEntryUnavailable(error);
     const proofStatus = document.getElementById('minerals-proof-refresh-status');
@@ -882,18 +830,6 @@ function bindRouteState() {
         applyRouteState();
         if (lastSnapshot && document.getElementById('minerals-modal')?.classList.contains('active')) renderBody(lastSnapshot);
     });
-}
-
-async function copyText(button, value) {
-    if (!value) return;
-    try {
-        await navigator.clipboard.writeText(value);
-        const original = button.textContent;
-        button.textContent = 'Copied';
-        window.setTimeout(() => { if (button.isConnected) button.textContent = original; }, 1400);
-    } catch {
-        button.textContent = 'Copy failed';
-    }
 }
 
 function applyAtlasFilters(body) {
@@ -994,22 +930,6 @@ function ensureOverlay() {
     bindBodyEvents(overlay.querySelector('.minerals-body'));
     document.body.appendChild(overlay);
     return overlay;
-}
-
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow;
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
 }
 
 function refreshInterval() {
@@ -1171,7 +1091,7 @@ export async function openMineralsChamber({ isCurrent = () => true } = {}) {
     const overlay = ensureOverlay();
     const body = overlay.querySelector('.minerals-body');
     overlay.classList.add('active');
-    lockPageScroll();
+    pageScroll.lock();
     const painted = Boolean(lastSnapshot);
     if (painted) renderBody(lastSnapshot);
     else renderLoading(body);
@@ -1202,7 +1122,7 @@ export function closeMineralsChamber() {
     stopRefreshTimer();
     overlay?.classList.remove('active');
     deactivateChamberDialog(overlay);
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 export function initMineralsChamber() {

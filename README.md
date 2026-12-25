@@ -1911,9 +1911,9 @@ Legacy seasons retain their original measurement and remain readable. The approv
 v2 storage adapters for historical evaluator-hash verification; all scoring,
 source IO, frozen rules, and finalized archives remain unchanged. Run
 `node scripts/refresh-maxis-data.mjs --migrate-storage` for an idempotent,
-network-free migration of active/settling seasons only. Mirrored download
-transports reuse the same envelope and never wrap it a second time. The
-transaction state may not exceed 16 MiB, any Passport shard may not exceed 1
+network-free migration of active/settling seasons only. Browsers read
+those stored shards directly; they have no second copy under `data/transports/`.
+The transaction state may not exceed 16 MiB, any Passport shard may not exceed 1
 MiB, and rules + summary + state + shards may not exceed 64 MiB. If the
 complete Transaction Passport tree would cross those limits, that lane is
 withheld and the other exhaustive lanes publish from the already collected
@@ -2585,11 +2585,12 @@ and shows Retry. Rooms that draw their own header are measured whole under a
 room knows its view. Explore Tezos ships its directory already in place. After
 measuring a room again, run `npm run routes:chambers` too.
 
-Capital, Critical Minerals, Ecosystem Activity, and Maxis Passport shards use
-independent versioned transports under `data/transports/v1/data/`. Decoding
+Capital, Critical Minerals, and Ecosystem Activity use independent versioned
+transports under `data/transports/v1/data/`. Maxis Passport shards are stored in
+the same form and read in place (`stored: true`), so they are not mirrored. Decoding
 reconstructs the exact expanded bytes before existing source, schema, and hash
 checks. Expanded public data and frozen season artifacts remain authoritative.
-The generator checks all 67 derivations; scheduled lanes refresh them atomically
+The generator checks all three derivations; scheduled lanes refresh them atomically
 with their sources. Only absent rollout files (404/410) fall back to expanded
 data. Mutable transports retain the service worker's network-only policy.
 `npm run measure:chamber-transports` measures both transfer savings and decoding

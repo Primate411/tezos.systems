@@ -2,7 +2,7 @@ import { pendingText } from '../ui/text-loading.js';
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/lb.mjs';
 import { renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
-import { requestChamberClose } from '../ui/chamber-accessibility.js';
+import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Liquidity Baking Monitor
  * Chamber-style monitor for per-block LB toggle votes and EMA status.
@@ -10,9 +10,10 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 
 import { API_URLS } from '../core/config.js';
 import { loadDataAsset } from '../core/data-assets.js';
-import { escapeHtml, formatFreshnessStamp, matchesTextQuery, setDataFreshnessState } from '../core/utils.js';
+import { dispatchHotSignal, escapeHtml, formatFreshnessStamp, groupDigits, matchesTextQuery, setDataFreshnessState } from '../core/utils.js';
 import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher } from '../ui/chamber-accessibility.js';
 import { quietlyMutate, quietlySyncElement, quietlySyncHtml } from '../core/quiet-refresh.js';
+import { bakerName, formatAge, voteFromToggle } from '../core/liquidity-baking-vote.js';
 export { fetchBakerLiquidityBakingVote } from '../core/liquidity-baking-vote.js';
 
 const TZKT = API_URLS.tzkt;
@@ -36,8 +37,7 @@ const LB_LORE_PROTOCOLS = ['Granada', 'Ithaca', 'Jakarta'];
 let _lbCache = null;
 let _lbCacheTime = 0;
 let _lbWindowFetchPromise = null;
-let _savedBodyOverflow = null;
-let _savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 let _lbLiveTimer = null;
 let _lbRefreshInFlight = false;
 let _lbActiveFilter = 'all';
@@ -46,11 +46,6 @@ let _lbEntryTimer = null;
 let _lbEntryRefreshInFlight = false;
 let _lbEntryVisibilityWired = false;
 let _lbLoreCache = null;
-
-function dispatchHotSignal(detail) {
-    if (typeof window === 'undefined' || typeof window.CustomEvent !== 'function') return;
-    window.dispatchEvent(new CustomEvent('hot-signal', { detail }));
-}
 
 function readLiquidityBakingHotState() {
     try {
@@ -110,22 +105,18 @@ function dispatchLiquidityBakingHotSignal(data) {
     }
 }
 
-function formatCount(value) {
-    return Number(value || 0).toLocaleString('en-US');
-}
-
 function formatCompactCount(value) {
     const count = Number(value || 0);
     if (Math.abs(count) >= 1000000) return `${(count / 1000000).toFixed(1)}M`;
     if (Math.abs(count) >= 1000) return `${(count / 1000).toFixed(1)}K`;
-    return formatCount(count);
+    return groupDigits(count);
 }
 
 function formatCompactLevel(value) {
     const level = Number(value || 0);
     if (Math.abs(level) >= 1000000) return `${(level / 1000000).toFixed(3)}M`;
     if (Math.abs(level) >= 1000) return `${(level / 1000).toFixed(1)}K`;
-    return formatCount(level);
+    return groupDigits(level);
 }
 
 function formatCompactLevelRange(oldest, latest) {
@@ -138,7 +129,7 @@ function formatCompactLevelRange(oldest, latest) {
 }
 
 function formatLevel(value) {
-    return formatCount(value || 0);
+    return groupDigits(value || 0);
 }
 
 function compactText(value) {
@@ -171,18 +162,6 @@ function firstMatchingSection(sections, pattern) {
     return sections.find((section) => pattern.test(`${section.heading || ''} ${section.content || ''}`) && section.content);
 }
 
-function formatAge(timestamp) {
-    const diff = Date.now() - new Date(timestamp).getTime();
-    if (!Number.isFinite(diff) || diff < 0) return 'just now';
-    const minutes = Math.floor(diff / 60000);
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return `${minutes}m ago`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}h ${minutes % 60}m ago`;
-    const days = Math.floor(hours / 24);
-    return `${days}d ${hours % 24}h ago`;
-}
-
 function formatSpan(startTime, endTime) {
     const diff = new Date(endTime).getTime() - new Date(startTime).getTime();
     if (!Number.isFinite(diff) || diff <= 0) return 'n/a';
@@ -193,10 +172,6 @@ function formatSpan(startTime, endTime) {
         return `~${days}d ${hours % 24}h`;
     }
     return `~${hours}h ${minutes}m`;
-}
-
-function bakerName(producer) {
-    return producer?.alias || `${producer?.address?.slice(0, 6) || 'tz'}...${producer?.address?.slice(-5) || ''}`;
 }
 
 function bakerLinks(address, name) {
@@ -211,12 +186,6 @@ function bakerLinks(address, name) {
             <a class="lb-baker-source-link" href="https://tzkt.io/${encoded}" target="_blank" rel="noopener" title="Open baker on TzKT">TzKT</a>
         </span>
     `;
-}
-
-function voteFromToggle(toggle) {
-    if (toggle === true) return { key: 'on', label: 'ON', className: 'on', icon: '🟢' };
-    if (toggle === false) return { key: 'off', label: 'OFF', className: 'off', icon: '🔴' };
-    return { key: 'pass', label: 'PASS', className: 'pass', icon: '⚪' };
 }
 
 function emaPct(ema) {
@@ -371,7 +340,7 @@ function renderEmaForecastPanel(data) {
             <div class="lb-metric-grid">
                 <div><span>Direction</span><strong>${escapeHtml(direction)}</strong></div>
                 <div><span>Drift</span><strong title="${perDaySign}${drift.perDay.toFixed(2)} percentage points per day">${escapeHtml(perDayValue)}</strong></div>
-                <div><span>Window</span><strong title="${formatCount(drift.sampleBlocks)} blocks">${escapeHtml(windowValue)}</strong></div>
+                <div><span>Window</span><strong title="${groupDigits(drift.sampleBlocks)} blocks">${escapeHtml(windowValue)}</strong></div>
             </div>
             <div class="lb-panel-subtitle">${escapeHtml(drift.forecast)} · sample moved ${deltaSign}${drift.delta.toFixed(1)}pp.</div>
         </section>
@@ -382,7 +351,7 @@ function renderEmaHistoryPanel(data) {
     const drift = calculateEmaDrift(data.blocks);
     return `
         <section class="lb-panel lb-history-panel chamber-anim-fade" id="lb-ema-history" style="animation-delay:150ms">
-            <div class="lb-panel-title">EMA History Strip · ${formatCount(data.blocks.length)} blocks</div>
+            <div class="lb-panel-title">EMA History Strip · ${groupDigits(data.blocks.length)} blocks</div>
             ${renderEmaHistorySparkline(data.blocks)}
             <div class="lb-panel-subtitle">${drift ? `Sample ${formatLevel(drift.first.level)} → ${formatLevel(drift.last.level)} · ${drift.first.pct.toFixed(2)}% → ${drift.last.pct.toFixed(2)}%` : 'Waiting for sampled history.'}</div>
         </section>
@@ -441,19 +410,19 @@ function renderEntrySwitcher(change) {
 function renderEntrySwitcherStrip(data) {
     const switchers = recentUniqueVoteChanges(data.blocks);
     const visible = switchers.slice(0, LB_ENTRY_SWITCHER_LIMIT);
-    const coverage = `${formatCount(data.blocks.length)} blocks · ${data.timeSpan}`;
+    const coverage = `${groupDigits(data.blocks.length)} blocks · ${data.timeSpan}`;
     const body = visible.length
         ? `
             <div class="lb-entry-switcher-rows">
                 ${visible.map(renderEntrySwitcher).join('')}
-                ${switchers.length > 1 ? `<span class="lb-entry-switcher-more" aria-label="${formatCount(switchers.length - 1)} more recent switchers">+${formatCount(switchers.length - 1)} more</span>` : ''}
+                ${switchers.length > 1 ? `<span class="lb-entry-switcher-more" aria-label="${groupDigits(switchers.length - 1)} more recent switchers">+${groupDigits(switchers.length - 1)} more</span>` : ''}
             </div>
         `
-        : `<div class="lb-entry-switcher-empty" data-quiet-key="lb-entry-switch-empty">No vote changes in this ${formatCount(data.blocks.length)}-block · ${escapeHtml(data.timeSpan)} sample</div>`;
+        : `<div class="lb-entry-switcher-empty" data-quiet-key="lb-entry-switch-empty">No vote changes in this ${groupDigits(data.blocks.length)}-block · ${escapeHtml(data.timeSpan)} sample</div>`;
     return `
         <div class="lb-entry-switcher-strip" id="lb-entry-switcher-strip" data-lb-sample-blocks="${data.blocks.length}" data-lb-switcher-count="${switchers.length}" aria-label="Recent Liquidity Baking vote switchers">
             <div class="lb-entry-switcher-head">
-                <span>Recent switchers${switchers.length ? ` <strong>${formatCount(switchers.length)}</strong>` : ''}</span>
+                <span>Recent switchers${switchers.length ? ` <strong>${groupDigits(switchers.length)}</strong>` : ''}</span>
                 <small>${escapeHtml(coverage)}</small>
             </div>
             ${body}
@@ -676,29 +645,13 @@ async function fetchLiquidityBakingLore() {
     return _lbLoreCache;
 }
 
-function lockPageScroll() {
-    if (_savedBodyOverflow !== null) return;
-    _savedBodyOverflow = document.body.style.overflow;
-    _savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (_savedBodyOverflow === null) return;
-    document.body.style.overflow = _savedBodyOverflow || '';
-    document.documentElement.style.overflow = _savedHtmlOverflow || '';
-    _savedBodyOverflow = null;
-    _savedHtmlOverflow = null;
-}
-
 function renderVoteBar(label, key, count, total) {
     const pct = total ? (count / total) * 100 : 0;
     return `
         <div class="lb-vote-bar-row lb-${key}" data-lb-vote-bar="${key}">
             <span class="lb-vote-bar-label">${escapeHtml(label)}</span>
             <div class="lb-vote-bar-track"><div class="lb-vote-bar-fill" style="width:${pct.toFixed(2)}%"></div></div>
-            <span class="lb-vote-bar-value">${formatCount(count)} <span>${pct.toFixed(1)}%</span></span>
+            <span class="lb-vote-bar-value">${groupDigits(count)} <span>${pct.toFixed(1)}%</span></span>
         </div>
     `;
 }
@@ -836,7 +789,7 @@ function renderGlobalMetrics(data) {
                 })}
             </div>
             <div class="lb-metric-grid">
-                <div><span>Blocks analyzed</span><strong id="lb-global-blocks">${formatCount(total)}</strong></div>
+                <div><span>Blocks analyzed</span><strong id="lb-global-blocks">${groupDigits(total)}</strong></div>
                 <div><span>Time span</span><strong id="lb-global-timespan">${escapeHtml(data.timeSpan)}</strong></div>
                 <div><span>Block range</span><strong id="lb-global-range" title="${escapeHtml(data.blockRange)}">${escapeHtml(data.blockRangeShort || data.blockRange)}</strong></div>
             </div>
@@ -971,7 +924,7 @@ function renderSavedBaker(data) {
                         linkText: 'Read more'
                     })}
                 </div>
-                <div class="lb-empty-inline">Saved address not found in the current ${formatCount(data.blocks.length)}-block sample.</div>
+                <div class="lb-empty-inline">Saved address not found in the current ${groupDigits(data.blocks.length)}-block sample.</div>
             </section>
         `;
     }
@@ -1040,7 +993,7 @@ function filterBakers(bakers, filter, query = _lbSearchQuery) {
 function renderBakerRows(bakers) {
     if (!bakers.length) return '<div class="lb-empty-inline">No bakers in this block sample.</div>';
     const cap = bakers.length > 60
-        ? `<div class="lb-panel-subtitle">Showing the latest 60 of ${formatCount(bakers.length)} matches. Search covers all sampled bakers.</div>`
+        ? `<div class="lb-panel-subtitle">Showing the latest 60 of ${groupDigits(bakers.length)} matches. Search covers all sampled bakers.</div>`
         : '';
     return cap + bakers.slice(0, 60).map((baker) => `
         <div class="lb-table-row" data-lb-baker="${escapeHtml(baker.address)}" data-lb-level="${Number(baker.level) || 0}">
@@ -1070,10 +1023,10 @@ function renderBakerVotes(data, activeFilter = _lbActiveFilter) {
             <div class="lb-panel-subtitle">One row per baker, using each baker's latest block inside this sample.</div>
             <label class="chamber-table-search">Find baker<input type="search" data-lb-search value="${escapeHtml(_lbSearchQuery)}" placeholder="Alias or tz address" autocomplete="off"></label>
             <div class="lb-filter-row">
-                <button class="lb-filter-btn ${filter === 'all' ? 'active' : ''}" data-lb-filter="all">All ${formatCount(bakers.length)}</button>
-                <button class="lb-filter-btn ${filter === 'off' ? 'active' : ''}" data-lb-filter="off">OFF ${formatCount(counts.off)}</button>
-                <button class="lb-filter-btn ${filter === 'on' ? 'active' : ''}" data-lb-filter="on">ON ${formatCount(counts.on)}</button>
-                <button class="lb-filter-btn ${filter === 'pass' ? 'active' : ''}" data-lb-filter="pass">PASS ${formatCount(counts.pass)}</button>
+                <button class="lb-filter-btn ${filter === 'all' ? 'active' : ''}" data-lb-filter="all">All ${groupDigits(bakers.length)}</button>
+                <button class="lb-filter-btn ${filter === 'off' ? 'active' : ''}" data-lb-filter="off">OFF ${groupDigits(counts.off)}</button>
+                <button class="lb-filter-btn ${filter === 'on' ? 'active' : ''}" data-lb-filter="on">ON ${groupDigits(counts.on)}</button>
+                <button class="lb-filter-btn ${filter === 'pass' ? 'active' : ''}" data-lb-filter="pass">PASS ${groupDigits(counts.pass)}</button>
             </div>
             <div class="lb-table lb-baker-table">
                 <div class="lb-table-head"><span>Baker</span><span>Vote</span><span>Latest block</span></div>
@@ -1128,14 +1081,14 @@ function updateVoteBar(key, count, total) {
     const fill = row.querySelector('.lb-vote-bar-fill');
     const value = row.querySelector('.lb-vote-bar-value');
     if (fill) fill.style.width = `${pct.toFixed(2)}%`;
-    if (value && value.textContent !== `${formatCount(count)} ${pct.toFixed(1)}%`) {
-        quietlySyncHtml(value, `${formatCount(count)} <span>${pct.toFixed(1)}%</span>`);
+    if (value && value.textContent !== `${groupDigits(count)} ${pct.toFixed(1)}%`) {
+        quietlySyncHtml(value, `${groupDigits(count)} <span>${pct.toFixed(1)}%</span>`);
     }
 }
 
 function updateGlobalMetrics(data) {
     const total = data.blocks.length;
-    setTextIfChanged('#lb-global-blocks', formatCount(total));
+    setTextIfChanged('#lb-global-blocks', groupDigits(total));
     setTextIfChanged('#lb-global-timespan', data.timeSpan);
     setTextIfChanged('#lb-global-range', data.blockRangeShort || data.blockRange);
     const range = document.querySelector('#lb-global-range');
@@ -1216,10 +1169,10 @@ function updateBakerVoteList(data, activeFilter = _lbActiveFilter) {
     window._lbBakers = bakers;
     const filter = ['all', 'off', 'on', 'pass'].includes(activeFilter) ? activeFilter : 'all';
     const labels = {
-        all: `All ${formatCount(bakers.length)}`,
-        off: `OFF ${formatCount(counts.off)}`,
-        on: `ON ${formatCount(counts.on)}`,
-        pass: `PASS ${formatCount(counts.pass)}`
+        all: `All ${groupDigits(bakers.length)}`,
+        off: `OFF ${groupDigits(counts.off)}`,
+        on: `ON ${groupDigits(counts.on)}`,
+        pass: `PASS ${groupDigits(counts.pass)}`
     };
     document.querySelectorAll('.lb-filter-btn').forEach((btn) => {
         const key = btn.dataset.lbFilter || 'all';
@@ -1399,7 +1352,7 @@ export async function openLiquidityBakingMonitor({ isCurrent = () => true } = {}
         label: 'Liquidity Baking Monitor',
         restoreFocusSelector: '#lb-entry-card'
     });
-    lockPageScroll();
+    pageScroll.lock();
     const content = overlay.querySelector('.lb-content');
     if (content) content.scrollTop = 0;
 
@@ -1432,7 +1385,7 @@ export function closeLiquidityBakingMonitor() {
     }
     // Clear the entry card's info tooltip too, so it isn't left stuck on screen
     document.getElementById('tooltip-liquidity-baking')?.classList.remove('is-open');
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 export function initLiquidityBaking() {

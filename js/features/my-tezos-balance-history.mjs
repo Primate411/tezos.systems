@@ -576,7 +576,3 @@ export async function syncExactBalanceHistory(entries, {
     await progress(sourceStatus.stage);
     return view;
 }
-
-export function resetExactBalanceHistoryProvidersForTests() {
-    archiveVerification.clear();
-}

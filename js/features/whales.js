@@ -9,6 +9,7 @@
 import { debugLog, escapeHtml } from '../core/utils.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { THRESHOLDS, API_URLS } from '../core/config.js';
+import { resolveTezReverseNames } from '../core/tezos-domains.js';
 
 const ADDRESS_LABEL_OBSERVED_AT = '2026-07-22';
 const CURATED_ADDRESS_LABELS = {
@@ -174,33 +175,15 @@ function dispatchHotWhaleSignal(tx) {
     }));
 }
 
-async function resolveDomain(address) {
-    if (!address) return null;
-    if (domainCache.has(address)) return domainCache.get(address);
-    try {
-        const response = await fetch('https://api.tezos.domains/graphql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                query: 'query GetReverseDomain($address: String!) { reverseRecord(address: $address) { domain { name } } }',
-                variables: { address }
-            })
-        });
-        if (!response.ok) return null;
-        const data = await response.json();
-        const name = data?.data?.reverseRecord?.domain?.name || null;
-        domainCache.set(address, name);
-        return name;
-    } catch {
-        return null;
-    }
-}
-
+/** One request names a whole page of addresses; a failed page is asked again. */
 async function batchResolveDomains(addresses) {
     const unresolved = [...new Set(addresses)].filter((address) => address && !domainCache.has(address));
-    for (let index = 0; index < unresolved.length; index += 10) {
-        await Promise.all(unresolved.slice(index, index + 10).map(resolveDomain));
-    }
+    const pages = [];
+    for (let index = 0; index < unresolved.length; index += 25) pages.push(unresolved.slice(index, index + 25));
+    await Promise.all(pages.map(async (page) => {
+        const names = await resolveTezReverseNames(page).catch(() => null);
+        names?.forEach((name, address) => domainCache.set(address, name));
+    }));
 }
 
 export function getWhaleAddressLabel(address, alias = null) {

@@ -531,15 +531,3 @@ export async function activateMyTezosCollection({ force = false } = {}) {
     }
     return null;
 }
-
-export function destroyMyTezosCollectionForTests() {
-    generation += 1;
-    refreshController?.abort();
-    refreshController = null;
-    refreshInFlight = null;
-    initialized = false;
-    currentRecords = [];
-    currentProfiles = [];
-    renderedAssetLimit = MY_TEZOS_COLLECTION_PAGE_SIZE;
-    renderedAssetSignature = '';
-}

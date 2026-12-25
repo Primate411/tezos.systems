@@ -73,6 +73,25 @@ function bindRoomControls(dialog) {
     });
 }
 
+/** One room's page-scroll lock. Each room restores exactly what it found. */
+export function createPageScrollLock() {
+    let saved = null;
+    return {
+        lock() {
+            if (saved) return;
+            const elements = [document.body, document.documentElement];
+            saved = elements.map(element => element.style.overflow);
+            elements.forEach(element => { element.style.overflow = 'hidden'; });
+        },
+        unlock() {
+            if (!saved) return;
+            document.body.style.overflow = saved[0];
+            document.documentElement.style.overflow = saved[1];
+            saved = null;
+        }
+    };
+}
+
 /** An open room owns its catch-up even when its dashboard tile never existed. */
 export function bindChamberVisibility(overlayId, refresh) {
     if (roomVisibility.has(overlayId)) return;

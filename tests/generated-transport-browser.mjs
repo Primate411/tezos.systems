@@ -71,11 +71,10 @@ try {
     const largest = shardFiles.sort((a, b) => b.bytes - a.bytes)[0].name;
     const shard = (await decodeGeneratedTransport(await fs.readFile(path.join(ROOT, directory, largest), 'utf8'), `${directory}/${largest}`, text => createHash('sha256').update(text).digest('hex'))).value;
     const address = Object.keys(shard.passports)[0];
-    for (const width of [1440, 390]) for (const sourceMode of ['transport', 'canonical-fallback']) {
+    for (const width of [1440, 390]) {
         const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
         try {
             await context.route('**/*', route => new URL(route.request().url()).origin === new URL(baseUrl).origin ? route.continue() : route.abort());
-            if (sourceMode === 'canonical-fallback') await context.route('**/data/transports/v1/data/maxis/**', route => route.fulfill({ status: 404, body: '' }));
             await context.addInitScript(() => {
                 localStorage.setItem('tezos-systems-theme', 'matrix');
                 localStorage.setItem('tezos-toured', '1'); localStorage.setItem('tezos-welcomed', '1');
@@ -86,11 +85,10 @@ try {
             await page.goto(`${baseUrl}/maxis/?view=passport&address=${address}`, { waitUntil: 'domcontentloaded' });
             await page.locator('.maxis-passport-identity').waitFor({ timeout: 20000 });
             assert((await page.locator('.maxis-passport-identity').textContent()).includes(address));
-            assert(requests.includes(generatedTransportPath(`${directory}/${largest}`)), 'largest real Passport shard uses its versioned transport');
-            if (sourceMode === 'transport') assert(requests.every(request => request.startsWith('/data/transports/v1/')), 'Passport does not download both representations');
-            else assert(requests.includes(`/${directory}/${largest}`), 'canonical compressed shard loads when the mirror is unavailable');
+            assert(requests.includes(`/${directory}/${largest}`), 'largest real Passport shard loads from its stored transport form');
+            assert(requests.every(request => !request.startsWith('/data/transports/')), 'Passport shards have no second copy to request');
             assert.deepEqual(errors, []);
-            if (artifactsDir) await page.screenshot({ path: path.join(artifactsDir, `maxis-${sourceMode}-${width}.png`) });
+            if (artifactsDir) await page.screenshot({ path: path.join(artifactsDir, `maxis-passport-${width}.png`) });
         } finally { await context.close(); }
     }
 } finally { await browser.close(); }

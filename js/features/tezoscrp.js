@@ -1,6 +1,6 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/tezoscrp.mjs';
-import { loadingRows, pendingText } from '../ui/text-loading.js';
+import { pendingText } from '../ui/text-loading.js';
 import { renderChamberStamp, renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 /**
@@ -13,7 +13,7 @@ import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { escapeHtml } from '../core/utils.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { decodeTezosCrpDataset } from '../core/tezoscrp-codec.mjs';
-import { activateChamberDialog, deactivateChamberDialog, wireChamberLauncher, requestChamberClose } from '../ui/chamber-accessibility.js';
+import { activateChamberDialog, createPageScrollLock, deactivateChamberDialog, requestChamberClose, wireChamberLauncher } from '../ui/chamber-accessibility.js';
 import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 
 const SUMMARY_URL = versionedAsset('/data/tezoscrp-summary.json');
@@ -35,8 +35,7 @@ let opening = 0;
 const ARCHIVE_CHECK_MS = 60 * 60 * 1000;
 let summaryData = null;
 let fullData = null;
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 
 const state = {
     view: 'hall',
@@ -870,12 +869,7 @@ export async function openTezosCrpChamber({ isCurrent = () => true } = {}) {
     await ensureStyles();
     if (!isCurrent()) return;
     const overlay = ensureOverlay();
-    if (!overlay.classList.contains('active')) {
-        savedBodyOverflow = document.body.style.overflow;
-        savedHtmlOverflow = document.documentElement.style.overflow;
-    }
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
+    pageScroll.lock();
     readRouteState();
     overlay.classList.add('active');
     activateChamberDialog(overlay, {
@@ -899,8 +893,7 @@ export function closeTezosCrpChamber() {
     stopPolling?.();
     overlay.classList.remove('active');
     deactivateChamberDialog(overlay);
-    document.body.style.overflow = savedBodyOverflow || '';
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
+    pageScroll.unlock();
 }
 
 export function initTezosCrpChamber() {

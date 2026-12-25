@@ -597,7 +597,7 @@ export async function fetchCycleInfo() {
 /**
  * Fetch governance/voting info
  */
-function chooseVotingProposal(period, epoch) {
+export function chooseVotingProposal(period, epoch) {
     const proposals = epoch?.proposals || [];
     const scoped = proposals.filter(proposal => {
         const first = proposal.firstPeriod ?? Number.NEGATIVE_INFINITY;

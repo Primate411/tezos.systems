@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
+import { loadModule } from './lib/browser-source-vm.mjs';
 import vm from 'node:vm';
 import { CHAMBER_FEATURES } from '../js/core/chamber-features.mjs';
 import { ETHERLINK_ROLLUP_ADDRESS } from '../js/core/block-story.mjs';
 import { ballotProposal, proposalOperationRows, proposalRace, proposalSupporters, supportPercent } from '../js/core/proposal-race.mjs';
 
 const ROOT = new URL('../', import.meta.url);
+
+// Rooms share these real helpers; the stubs below still win where a check needs one.
+const SHARED_ROOM_HELPERS = await loadModule('js/core/utils.js',
+  'numeric, firstNumeric, firstText, groupDigits, directionClass, dispatchHotSignal: () => {}');
+const VOTE_HELPERS = await loadModule('js/core/liquidity-baking-vote.js', 'voteFromToggle, bakerName, formatAge');
+const PAGE_SCROLL = { createPageScrollLock: () => ({ lock() {}, unlock() {} }) };
 
 async function loadBrowserModule(relativePath, exposure, globals = {}) {
   let source = await fs.readFile(new URL(relativePath, ROOT), 'utf8');
@@ -16,6 +23,9 @@ async function loadBrowserModule(relativePath, exposure, globals = {}) {
     .replace(/\bexport\s+(?=(?:async\s+)?function\b|(?:const|let|class)\b)/g, '');
   source += `\nglobalThis.__pollingCheck = { ${exposure} };\n`;
   const context = vm.createContext({
+    ...SHARED_ROOM_HELPERS,
+    ...VOTE_HELPERS,
+    ...PAGE_SCROLL,
     console,
     AbortSignal,
     URLSearchParams,

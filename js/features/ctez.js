@@ -1,6 +1,6 @@
 import { loadingRows } from '../ui/text-loading.js';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
-import { requestChamberClose, activateChamberDialog, deactivateChamberDialog } from '../ui/chamber-accessibility.js';
+import { activateChamberDialog, createPageScrollLock, deactivateChamberDialog, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * ctez End of Life Chamber
  * Opt-in recovery console for users withdrawing tez from old ctez ovens.
@@ -18,7 +18,8 @@ import {
     getWalletInfo,
     preloadOctezConnect,
     requestWalletOperation,
-    shortAddress
+    shortAddress,
+    isTezosAccountAddress
 } from '../core/wallet.js';
 
 const CTEZ_CONTRACT = 'KT1GWnsoFZVHGh7roXEER3qeCcgJgrXT3de2';
@@ -28,8 +29,7 @@ const CTEZ_OVENS_LIMIT = 50;
 const CTEZ_REFRESH_MS = 30_000;
 const TZKT = API_URLS.tzkt;
 
-let _savedBodyOverflow = null;
-let _savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 let _ctezState = {
     address: '',
     ovens: [],
@@ -40,20 +40,6 @@ let _ctezState = {
 };
 let _ctezWalletBusy = false;
 let stopOvenPolling;
-
-function lockPageScroll() {
-    _savedBodyOverflow = document.body.style.overflow || '';
-    _savedHtmlOverflow = document.documentElement.style.overflow || '';
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    document.body.style.overflow = _savedBodyOverflow || '';
-    document.documentElement.style.overflow = _savedHtmlOverflow || '';
-    _savedBodyOverflow = null;
-    _savedHtmlOverflow = null;
-}
 
 function normalizeMicroInput(value) {
     return String(value ?? '').replace(/[,_\s]/g, '').trim();
@@ -66,10 +52,6 @@ function isNatString(value) {
 function isPositiveNatString(value) {
     const raw = normalizeMicroInput(value);
     return /^\d+$/.test(raw) && BigInt(raw) > 0n;
-}
-
-function isTezosAccountAddress(address) {
-    return /^(tz[1-4])[a-zA-Z0-9]{33}$/.test(String(address || '').trim());
 }
 
 function formatGroupedNumber(value) {
@@ -846,7 +828,7 @@ export function openCtezChamber({ isCurrent = () => true } = {}) {
     }
 
     overlay.classList.add('active');
-    lockPageScroll();
+    pageScroll.lock();
     activateChamberDialog(overlay, { close: closeCtezChamber, dialogSelector: '.ctez-content', label: 'ctez Chamber', restoreFocusSelector: '#ctez-launcher' });
     const content = overlay.querySelector('.ctez-content');
     if (content) content.scrollTop = 0;
@@ -866,7 +848,7 @@ export function closeCtezChamber() {
     if (overlay) overlay.classList.remove('active');
     deactivateChamberDialog(overlay);
     document.getElementById('tooltip-ctez')?.classList.remove('is-open');
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 export function initCtezChamber() {

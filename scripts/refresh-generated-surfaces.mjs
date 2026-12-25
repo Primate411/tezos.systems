@@ -328,7 +328,7 @@ async function main() {
   // Transports are derived independently from source schemas and frozen Maxis
   // rules. Always rebuild/check them after their source-family work is settled.
   if (modeName === 'all' || (modeName === 'precommit' && initialStaged.some(file =>
-    /^data\/(?:capital-snapshot\.json|minerals-snapshot\.json|ecosystem-stats\.json|maxis\/seasons\/.*\/passports\/|transports\/)/.test(file)
+    /^data\/(?:capital-snapshot\.json|minerals-snapshot\.json|ecosystem-stats\.json|transports\/)/.test(file)
       || /^(?:scripts\/generate-chamber-transports\.mjs|js\/core\/generated-transport\.mjs)$/.test(file)))) {
     nodeScript('scripts/generate-chamber-transports.mjs');
     ran.push('chamber-transports');

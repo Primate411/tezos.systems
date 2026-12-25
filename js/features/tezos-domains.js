@@ -2,13 +2,13 @@ import { pendingText, settlePendingText } from '../ui/text-loading.js';
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/domains.mjs';
 import { renderChamberVerdict } from '../ui/chamber-reading.js';
-import { requestChamberClose, getChamberScrollContainer } from '../ui/chamber-accessibility.js';
+import { createPageScrollLock, getChamberScrollContainer, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Tezos Domains Chamber
  * Live identity, auction, market, and expiration pulse for .tez names.
  */
 
-import { debounce, escapeHtml, formatFreshnessStamp, formatLiveDuration, startLiveTimeTicker } from '../core/utils.js';
+import { debounce, dispatchHotSignal, escapeHtml, formatFreshnessStamp, formatLiveDuration, groupDigits, startLiveTimeTicker } from '../core/utils.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
 import { quietlySyncHtml, quietlySyncElement } from '../core/quiet-refresh.js';
@@ -48,8 +48,7 @@ let chamberRequest = 0;
 let activeDataFetch = null;
 let lookupState = { status: 'idle', name: '' };
 let lookupToken = 0;
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 
 function ensureTezosDomainsStyles() {
     return ensureChamberStylesheet('tezos-domains-css', TEZOS_DOMAINS_CSS_URL);
@@ -76,10 +75,6 @@ function shortHash(value) {
     const text = String(value || '');
     if (text.length <= 13) return text || 'operation';
     return `${text.slice(0, 7)}...${text.slice(-5)}`;
-}
-
-function formatCount(value) {
-    return Number(value || 0).toLocaleString('en-US');
 }
 
 function formatTez(mutez, options = {}) {
@@ -284,11 +279,6 @@ function eventKey(event) {
     ].join(':'));
 }
 
-function dispatchHotSignal(detail) {
-    if (typeof window === 'undefined' || typeof window.CustomEvent !== 'function') return;
-    window.dispatchEvent(new CustomEvent('hot-signal', { detail }));
-}
-
 function safeHotId(value, fallback = 'signal') {
     return String(value || fallback).replace(/[^a-z0-9-]/gi, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').toLowerCase() || fallback;
 }
@@ -306,7 +296,7 @@ function dispatchTezosDomainsHotSignals(data) {
             score: 82,
             title: '.tez registrations',
             detail: 'Identity pulse',
-            text: `${formatCount(registrations24h)} .tez names registered in the last 24h.`,
+            text: `${groupDigits(registrations24h)} .tez names registered in the last 24h.`,
             route: '/domains/',
             ttlMs: ENTRY_REFRESH_MS * 2
         });
@@ -369,7 +359,7 @@ function dispatchTezosDomainsHotSignals(data) {
             score: 70,
             title: '.tez expiry pressure',
             detail: 'Renewal window',
-            text: `${formatCount(expiringSoon)} .tez names expire in the next renewal window.`,
+            text: `${groupDigits(expiringSoon)} .tez names expire in the next renewal window.`,
             route: '/domains/',
             ttlMs: ENTRY_REFRESH_MS * 2
         });
@@ -682,11 +672,11 @@ function buildPulseMetrics(data) {
     const counts = data?.counts || {};
     return [
         ['24h names', String(Number(counts.registrations24h || 0) + Number(counts.renewals24h || 0)), 'registered + renewed'],
-        ['Reverse', formatCount(counts.reverseRecords24h), '24h identity claims'],
-        ['7d reg', formatCount(counts.registrations7d), 'new ownership'],
-        ['Market', formatCount(counts.marketplace7d), '7d bids/offers'],
-        ['Auctions', formatCount(counts.activeAuctions), 'live bidding'],
-        ['30d drops', formatCount(counts.expiringSoon), 'renewal cliffs']
+        ['Reverse', groupDigits(counts.reverseRecords24h), '24h identity claims'],
+        ['7d reg', groupDigits(counts.registrations7d), 'new ownership'],
+        ['Market', groupDigits(counts.marketplace7d), '7d bids/offers'],
+        ['Auctions', groupDigits(counts.activeAuctions), 'live bidding'],
+        ['30d drops', groupDigits(counts.expiringSoon), 'renewal cliffs']
     ];
 }
 
@@ -694,13 +684,13 @@ function buildChamberPulseMetrics(data) {
     const counts = data?.counts || {};
     return [
         ['24h names', String(Number(counts.registrations24h || 0) + Number(counts.renewals24h || 0)), 'registered + renewed'],
-        ['24h reverse', formatCount(counts.reverseRecords24h), 'identity claims'],
-        ['24h transfers', formatCount(counts.transfers24h), 'ownership moves'],
-        ['7d registrations', formatCount(counts.registrations7d), 'fresh claims'],
-        ['7d market', formatCount(counts.marketplace7d), 'bids/offers/settles'],
-        ['Live auctions', formatCount(counts.activeAuctions), 'in progress'],
-        ['Active asks', formatCount(counts.sellOffers), 'sell offers'],
-        ['30d drops', formatCount(counts.expiringSoon), 'renewal cliffs']
+        ['24h reverse', groupDigits(counts.reverseRecords24h), 'identity claims'],
+        ['24h transfers', groupDigits(counts.transfers24h), 'ownership moves'],
+        ['7d registrations', groupDigits(counts.registrations7d), 'fresh claims'],
+        ['7d market', groupDigits(counts.marketplace7d), 'bids/offers/settles'],
+        ['Live auctions', groupDigits(counts.activeAuctions), 'in progress'],
+        ['Active asks', groupDigits(counts.sellOffers), 'sell offers'],
+        ['30d drops', groupDigits(counts.expiringSoon), 'renewal cliffs']
     ];
 }
 
@@ -812,7 +802,7 @@ function lookupStatus(result) {
         return {
             tone: 'market',
             label: 'Auction live',
-            detail: `${formatCount(result.currentAuction.bidCount || 0)} bid${Number(result.currentAuction.bidCount) === 1 ? '' : 's'} · ends ${formatDate(result.currentAuction.endsAtUtc)}`
+            detail: `${groupDigits(result.currentAuction.bidCount || 0)} bid${Number(result.currentAuction.bidCount) === 1 ? '' : 's'} · ends ${formatDate(result.currentAuction.endsAtUtc)}`
         };
     }
     if (result.currentOffer) {
@@ -1019,7 +1009,7 @@ function renderAuctionRows(rows, empty = 'No live auctions are bidding right now
             <a class="td-name-link" href="${escapeHtml(domainUrl(auction.domainName))}" target="_blank" rel="noopener">${escapeHtml(auction.domainName)}</a>
             <strong>${escapeHtml(formatTez(auction.highestBid?.amount || auction.bidAmountSum))}</strong>
             ${timing}
-            <small>${escapeHtml(formatCount(auction.bidCount))} bid${Number(auction.bidCount) === 1 ? '' : 's'} · by ${escapeHtml(actorLabel(auction.highestBid?.bidder, auction.highestBid?.bidderReverseRecord))}</small>
+            <small>${escapeHtml(groupDigits(auction.bidCount))} bid${Number(auction.bidCount) === 1 ? '' : 's'} · by ${escapeHtml(actorLabel(auction.highestBid?.bidder, auction.highestBid?.bidderReverseRecord))}</small>
         </article>
     `;
     }).join('');
@@ -1053,7 +1043,7 @@ function renderSellOfferRows(rows) {
     const aspirational = rows.filter(isAspirationalAsk);
     const leadAsk = rows[0];
     const verdict = aspirational.length
-        ? `${formatCount(aspirational.length)} aspirational ask${aspirational.length === 1 ? '' : 's'} above 100K XTZ are separated from the market signal.`
+        ? `${groupDigits(aspirational.length)} aspirational ask${aspirational.length === 1 ? '' : 's'} above 100K XTZ are separated from the market signal.`
         : `Highest visible ask is ${formatTez(leadAsk?.price)}.`;
     return `
         <div class="td-market-verdict">${escapeHtml(verdict)}</div>
@@ -1164,7 +1154,7 @@ function renderChamber(data) {
                 <span class="lb-system-brand">Tezos Domains</span>
                 <span>identity market</span>
                 <span>live .tez market</span>
-                <span class="td-block-chip">block ${escapeHtml(formatCount(data.block?.level || 0))}</span>
+                <span class="td-block-chip">block ${escapeHtml(groupDigits(data.block?.level || 0))}</span>
             </div>
             <div class="chamber-title-row">
                     <h2 id="tezos-domains-title" class="chamber-title">Tezos Domains Chamber</h2>
@@ -1179,7 +1169,7 @@ function renderChamber(data) {
         ${renderLookupPanel()}
         ${renderChamberVerdict({
             key: 'domains', state: 'observed',
-            sentence: `${formatCount(liveAuctionCount)} live ${liveAuctionCount === 1 ? 'auction' : 'auctions'}. ${formatCount(registrationCount)} ${registrationCount === 1 ? 'registration' : 'registrations'} among the latest ${formatCount(data.recentEvents.length)} events shown.`,
+            sentence: `${groupDigits(liveAuctionCount)} live ${liveAuctionCount === 1 ? 'auction' : 'auctions'}. ${groupDigits(registrationCount)} ${registrationCount === 1 ? 'registration' : 'registrations'} among the latest ${groupDigits(data.recentEvents.length)} events shown.`,
             note: 'The event list covers a variable period. The 24-hour count includes registrations and auction settlements.',
             receipts: [['Live auctions', liveAuctionCount], ['Registrations in 24h', data.counts.registrations24h]],
             timestamp: data.freshTimestamp, clockLabel: 'Latest event'
@@ -1212,7 +1202,7 @@ function renderChamber(data) {
 
             <section class="td-panel chamber-anim-fade" style="animation-delay:180ms">
                 <div class="td-panel-title">Auctions <span>live bids, then settlement backlog</span></div>
-                ${renderPanelVerdict(`Showing ${data.liveAuctions.length} of ${formatCount(liveAuctionCount)} live auctions and ${data.settlementAuctions.length} of ${formatCount(settlementCount)} settlement windows.`)}
+                ${renderPanelVerdict(`Showing ${data.liveAuctions.length} of ${groupDigits(liveAuctionCount)} live auctions and ${data.settlementAuctions.length} of ${groupDigits(settlementCount)} settlement windows.`)}
                 <div class="td-market-list">
                     ${renderAuctionRows(data.liveAuctions)}
                     ${renderAuctionRows(data.settlementAuctions, 'No settlement backlog returned.')}
@@ -1239,7 +1229,7 @@ function renderChamber(data) {
         <div class="chamber-footer tezos-domains-footer chamber-anim-fade" style="animation-delay:320ms">
             <span>Source: Tezos Domains GraphQL</span>
             <span class="chamber-footer-sep">·</span>
-            <span>Latest indexer block ${escapeHtml(formatCount(data.block?.level || 0))}</span>
+            <span>Latest indexer block ${escapeHtml(groupDigits(data.block?.level || 0))}</span>
             <span class="chamber-footer-sep">·</span>
             <a class="panel-direct-link" href="/domains/" aria-label="Direct link to Tezos Domains Chamber">Direct: /domains/</a>
         </div>
@@ -1407,10 +1397,7 @@ export async function openTezosDomainsChamber(initialName = '', { isCurrent = ()
         titleId: 'tezos-domains-title',
         label: 'Tezos Domains Chamber'
     });
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
+    pageScroll.lock();
     stopDomainsPolling?.();
     stopDomainsPolling = startChamberPolling({
         intervalMs: CHAMBER_REFRESH_MS,
@@ -1438,8 +1425,7 @@ export function closeTezosDomainsChamber() {
         overlay.classList.remove('active');
         deactivateChamberDialog(overlay);
     }
-    document.body.style.overflow = savedBodyOverflow || '';
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
+    pageScroll.unlock();
 }
 
 function wireEntryCard(card) {

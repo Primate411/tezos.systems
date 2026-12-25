@@ -21,7 +21,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
  * Keeps the live proposal window visible even before the first proposal lands.
  */
 
-import { escapeHtml, formatFreshnessStamp, formatLiveCountdown, matchesTextQuery, setDataFreshnessState, startLiveTimeTicker } from '../core/utils.js';
+import { escapeHtml, formatFreshnessStamp, formatLiveCountdown, groupDigits, matchesTextQuery, setDataFreshnessState, startLiveTimeTicker } from '../core/utils.js';
 import { ballotProposal, proposalInfo, proposalRace, supportPercent } from '../core/proposal-race.mjs';
 import { closeGovernanceShare, showProposalRace } from './governance-proposals.js';
 import { quietlyMutate, quietlySyncElement, quietlySyncHtml } from '../core/quiet-refresh.js';
@@ -344,10 +344,6 @@ function fmtPower(mutez) {
     if (xtz >= 1e6) return `${(xtz / 1e6).toFixed(1)}M`;
     if (xtz >= 1e3) return `${(xtz / 1e3).toFixed(0)}K`;
     return xtz.toFixed(0);
-}
-
-function formatCount(value) {
-    return Number(value || 0).toLocaleString('en-US');
 }
 
 function fmtCountdown(endTime) {
@@ -1499,7 +1495,7 @@ function renderProposalIntel(data) {
     const proposalPeriod = findPeriod(data.epoch, 'proposal');
     const proposals = Array.isArray(data.epoch?.proposals) ? data.epoch.proposals : [];
     const rivals = Math.max(0, proposals.length - 1);
-    const upvotes = data.proposal?.upvotes ? `${formatCount(data.proposal.upvotes)} upvotes` : 'upvotes unavailable';
+    const upvotes = data.proposal?.upvotes ? `${groupDigits(data.proposal.upvotes)} upvotes` : 'upvotes unavailable';
     const contextBullets = changes.length ? changes : liveContext?.bullets || [];
     const context = contextBullets.length
         ? contextBullets.map((change) => `<li>${escapeHtml(change)}</li>`).join('')
@@ -1704,7 +1700,7 @@ function latestVoteReceipt(data) {
     const metrics = [
         Number.isFinite(yayPct) ? `${precisePctText(yayPct)} Yay` : '',
         Number.isFinite(turnout) ? `${precisePctText(turnout)} turnout` : '',
-        ballots !== null ? `${formatCount(ballots)} ballots` : ''
+        ballots !== null ? `${groupDigits(ballots)} ballots` : ''
     ].filter(Boolean).join(' · ');
 
     return {
@@ -2781,7 +2777,7 @@ async function loadEntryCardStatus({ force = false } = {}) {
             if (card) card.dataset.chamberEntrySize = 'wide';
             setEntryMetrics(metricsEl, [
                 { label: 'Time left', value: entryCountdown(period.endTime), countdownEndTime: period.endTime },
-                { label: 'Candidates', value: formatCount(candidates.length) },
+                { label: 'Candidates', value: groupDigits(candidates.length) },
                 { label: 'Top power', value: supportPercent(candidates[0], race) },
                 { label: 'Threshold', value: threshold === null ? 'Unknown' : `${period.upvotesQuorum}%` }
             ]);

@@ -90,8 +90,6 @@
     background-size: 190% 100%, 100% 26px;
 }
 
-@keyframes minerals-core-turn { to { transform: rotate(360deg); } }
-
 .minerals-entry-front {
     position: relative;
     z-index: 1;
@@ -285,8 +283,6 @@
 .minerals-status.is-good { color: #b9eba2; border-color: rgba(148, 211, 116, .29); }
 .minerals-status.is-warn { color: #f0c180; border-color: rgba(213, 139, 80, .34); }
 .minerals-status.is-bad { color: #ff9b9a; border-color: rgba(212, 83, 71, .36); }
-
-.minerals-intro { margin: 8px 0 11px; color: #899c9c; overflow-wrap: anywhere; }
 
 .minerals-tab {
     color: #829697;
@@ -594,15 +590,10 @@
 .minerals-footnote { margin: 13px 2px 0; }
 .minerals-disclaimer { margin: 0; padding: 0 24px 18px; text-align: center; }
 
-.minerals-loading,
 .minerals-error { display: grid; place-items: center; min-height: 100%; padding: 28px; text-align: center; }
-.minerals-loading > div:last-child,
 .minerals-error > div { display: grid; justify-items: center; gap: 7px; }
-.minerals-loading strong,
 .minerals-error strong { color: #dff6f2; font: 720 1.2rem/1.2 var(--font-ui, system-ui, sans-serif); }
-.minerals-loading span,
 .minerals-error span { color: #789091; font-size: .75rem; }
-.minerals-loader { width: 68px; height: 68px; margin-bottom: 17px; border: 1px solid rgba(107, 225, 225, .28); border-radius: 50%; background: conic-gradient(from 0deg, transparent, rgba(101, 228, 229, .74), rgba(193, 104, 67, .55), transparent 63%); animation: minerals-core-turn 1.6s linear infinite; }
 
 .minerals-overlay .is-positive,
 .minerals-entry-card .is-positive { color: #b7e996 !important; }
@@ -726,8 +717,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .minerals-entry-card::before,
-    .minerals-loader { animation: none !important; }
+    .minerals-entry-card::before { animation: none !important; }
     .minerals-tab,
     .minerals-entry-card { transition: none !important; }
 }

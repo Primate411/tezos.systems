@@ -5,7 +5,7 @@ import { quietlySyncHtml, quietlySyncElement } from '../core/quiet-refresh.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
 import { renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
-import { requestChamberClose } from '../ui/chamber-accessibility.js';
+import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Staking Chamber
  * A compact launcher and complete applied stake/unstake tape above 10,000 tez.
@@ -57,8 +57,7 @@ let archiveCacheLoaded = false;
 let archiveBoundaries = { stake: 0, unstake: 0 };
 let overviewData = null;
 let roomRequest = 0;
-let savedBodyOverflow = null;
-let savedHtmlOverflow = null;
+const pageScroll = createPageScrollLock();
 let moverTrail = null;
 let moverTrailRequest = 0;
 let moverTrailReturnFocus = null;
@@ -760,22 +759,6 @@ function startEntryRefresh() {
         isOpen: () => !document.querySelector('#staking-chamber-modal.active'),
         refresh: () => refreshEntryCard({ force: true })
     });
-}
-
-function lockPageScroll() {
-    if (savedBodyOverflow !== null) return;
-    savedBodyOverflow = document.body.style.overflow;
-    savedHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-}
-
-function unlockPageScroll() {
-    if (savedBodyOverflow === null) return;
-    document.body.style.overflow = savedBodyOverflow || '';
-    document.documentElement.style.overflow = savedHtmlOverflow || '';
-    savedBodyOverflow = null;
-    savedHtmlOverflow = null;
 }
 
 function ensureOverlay() {
@@ -1507,7 +1490,7 @@ export async function openStakingChamber({ isCurrent = () => true } = {}) {
         titleId: 'staking-chamber-title',
         restoreFocusSelector: '#staking-entry-card'
     });
-    lockPageScroll();
+    pageScroll.lock();
     const content = overlay.querySelector('.staking-chamber-content');
     if (content) content.scrollTop = 0;
     await loadRoom();
@@ -1523,7 +1506,7 @@ export function closeStakingChamber() {
     deactivateChamberDialog(overlay);
     moverTrailRequest += 1;
     moverTrail = null;
-    unlockPageScroll();
+    pageScroll.unlock();
 }
 
 export function initStakingChamber() {

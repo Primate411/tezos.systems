@@ -304,11 +304,6 @@
 
 .uranium-freshness.is-stale { color: #ffd093; border-color: rgba(255, 198, 109, .28); }
 
-.uranium-intro {
-    margin: 8px 0 12px;
-    color: #8a9c90;
-}
-
 .uranium-tab {
     color: #73857a;
     font: 650 10px/1.2 var(--font-data, "JetBrains Mono"), monospace;
@@ -903,23 +898,16 @@
 
 .uranium-disclaimer { margin: 0 20px 22px; color: #56675c; font: 500 10px/1.4 var(--font-data, "JetBrains Mono"), monospace; text-align: center; }
 
-.uranium-loading,
 .uranium-error { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 500px; padding: 40px; text-align: left; }
-.uranium-loading strong,
 .uranium-error strong { display: block; margin-bottom: 7px; color: #e7ffdd; font: 680 1rem/1.35 var(--font-data, "JetBrains Mono"), monospace; }
-.uranium-loading span,
 .uranium-error span { color: #738579; font-size: .72rem; }
 .uranium-error { text-align: center; }
 .uranium-error button { display: block; margin: 14px auto 0; }
-
-.uranium-loader-core { width: 54px; height: 54px; border: 1px solid rgba(157, 255, 74, .35); border-radius: 41% 58% 45% 55%; background: radial-gradient(circle at 40% 38%, #ceff86, #5fce37 22%, #16351d 55%, #071008 75%); box-shadow: 0 0 30px rgba(157, 255, 74, .25); animation: uranium-loader 2.4s ease-in-out infinite; }
-@keyframes uranium-loader { 0%, 100% { transform: rotate(-5deg) scale(.96); } 50% { transform: rotate(7deg) scale(1.05); box-shadow: 0 0 48px rgba(157, 255, 74, .42); } }
 
 html[data-theme="clean"] .uranium-entry-card,
 html[data-theme="default"] .uranium-entry-card {
     border-color: rgba(48, 147, 62, .3);
 }
-
 
 @media (max-width: 1120px) {
     .uranium-metric-grid.is-market { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1027,7 +1015,7 @@ html[data-theme="default"] .uranium-entry-card {
         box-shadow: 0 0 16px rgba(0, 230, 118, .09);
     }
     .uranium-core-stage.is-entry { min-height: 0; }
-    .uranium-intro { margin-bottom: 9px; }
+
     .uranium-hero-panel { min-height: 460px; }
     .uranium-hero-copy { align-self: end; padding: 50px 18px 22px; }
     .uranium-hero-copy h3 { font-size: 2.25rem; }
@@ -1082,15 +1070,12 @@ html[data-theme="default"] .uranium-entry-card {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .uranium-entry-card::before,
-    .uranium-loader-core { animation: none !important; }
+    .uranium-entry-card::before { animation: none !important; }
     .uranium-tab::after { transition: none !important; }
 }
 
 [data-quiet-refreshing="true"] .uranium-entry-card::before,
-[data-quiet-refreshing="true"] .uranium-loader-core,
-.uranium-body[data-quiet-refreshing="true"] .uranium-entry-card::before,
-.uranium-body[data-quiet-refreshing="true"] .uranium-loader-core {
+.uranium-body[data-quiet-refreshing="true"] .uranium-entry-card::before {
     animation: none !important;
 }
 

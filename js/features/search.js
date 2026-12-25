@@ -33,7 +33,6 @@ import {
     searchMatchRanges,
     siteMapSearchScore,
     siteMapSearchChips,
-    siteMapStarters,
     suggestSiteMapQuery
 } from '../core/site-map.js';
 import { getAvailableThemes, openThemePicker, setTheme } from '../ui/theme.js';
