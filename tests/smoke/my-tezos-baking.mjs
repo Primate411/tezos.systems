@@ -7,6 +7,7 @@ export function createMyTezosBakingSmokeSuites({
   SAMPLE_ADDRESS_2,
   SAMPLE_DELEGATOR_ADDRESS,
   SAMPLE_HEAVY_STAKER_ADDRESS,
+  SAMPLE_FORMER_STAKER_ADDRESS,
   SAMPLE_HISTORICAL_REWARDS_ADDRESS,
   SAMPLE_IDLE_ADDRESS,
   SAMPLE_REGULAR_DELEGATOR_ADDRESS,
@@ -876,6 +877,17 @@ export function createMyTezosBakingSmokeSuites({
     assert(state.lifetimeText.includes('0.7500 XTZ'), `my tezos historical rewards: lifetime history was lost: ${state.lifetimeText}`);
     assert(state.latestRewardCycle === 1023 && state.hasRewardRole === false, `my tezos historical rewards: My Tezos role/cycle contract is dishonest: ${JSON.stringify(state)}`);
     assert(!/earning\s+~|% APY/i.test(state.statsText), `my tezos historical rewards: inactive wallet was presented as actively earning: ${state.statsText}`);
+
+    assert(!rewardsRequests.some((url) => url.includes('/rewards/stakers/') && url.includes('limit=2000')), 'my tezos historical rewards: a wallet that never staked paid for a staking read');
+
+    const { state: unstaked } = await getMyTezosRewardReport(browser, baseUrl, {
+      label: 'my tezos former staker',
+      address: SAMPLE_FORMER_STAKER_ADDRESS,
+      requiredText: ['103.4583 XTZ']
+    });
+    assert(unstaked.lifetimeText.includes('Protocol staking rewards 102.9583 XTZ + estimated delegation share 0.5000 XTZ'), `my tezos former staker: exact staking and the estimate are not told apart: ${unstaked.lifetimeText}`);
+    assert(unstaked.lifetimeText.includes('Since cycle 1141') && unstaked.lifetimeText.includes('3 cycles tracked'), `my tezos former staker: cycles counted twice or lost: ${unstaked.lifetimeText}`);
+    assert(unstaked.currentCycleValue === '0.0000 XTZ' && unstaked.currentCycleText.includes('Staking reward plus estimated delegation share'), `my tezos former staker: the unstaking cycle is mislabeled: ${unstaked.currentCycleText}`);
 
     log('ok - my tezos historical rewards smoke');
   }

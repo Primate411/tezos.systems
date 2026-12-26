@@ -44,7 +44,8 @@ function parsePrice(xtzPrice) {
 }
 
 function fmt(n, d = 2) {
-  return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // Round first: a loss of a few mutez must read 0.0000, not -0.0000.
+  return (Number(Number(n).toFixed(d)) + 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 
 function fmtXtz(mutez) {
@@ -148,6 +149,26 @@ function normalizeDelegatorRewards(rows) {
   }));
 }
 
+/**
+ * One row per cycle for a wallet that has unstaked: its exact staking rewards
+ * plus its delegation estimate. The staking part is kept so the card can say
+ * how much of the total is exact.
+ */
+function mergePastStaking(delegatorRows, stakerRows) {
+  const byCycle = new Map(delegatorRows.map((row) => [Number(row.cycle), row]));
+  for (const row of stakerRows) {
+    const cycle = Number(row.cycle);
+    const delegated = byCycle.get(cycle);
+    const base = delegated || { ...row, _earnedRewards: 0 };
+    byCycle.set(cycle, {
+      ...base,
+      _earnedRewards: base._earnedRewards + row._earnedRewards,
+      _stakedRewards: (base._stakedRewards || 0) + row._earnedRewards
+    });
+  }
+  return [...byCycle.values()].sort((left, right) => Number(right.cycle) - Number(left.cycle));
+}
+
 function rewardAmountMutez(row) {
   if (row?._earnedRewards !== undefined) return Number(row._earnedRewards) || 0;
   if (row?.rewards !== undefined) return Number(row.rewards) || 0;
@@ -186,6 +207,7 @@ async function fetchRewards(address, { force = false } = {}) {
             cycle: row.cycle,
             _rewardKind: row.role,
             _earnedRewards: row.earned,
+            _stakedRewards: row.staked,
             _futureRewards: row.future,
             _missedRewards: row.missed
           })),
@@ -223,7 +245,13 @@ async function fetchRewards(address, { force = false } = {}) {
     } else {
       // Inactive accounts can still have historical delegation records. One
       // delegator read preserves that history without probing three endpoints.
-      data = normalizeDelegatorRewards(await fetchJson(`${API_URLS.tzkt}/rewards/delegators/${enc}?sort.desc=cycle&limit=${REWARDS_LIMIT}`));
+      // Only a wallet that has ever staked needs its staking history as well.
+      const hasStaked = (Number(account?.stakingOpsCount) || 0) > 0;
+      const [delegated, staked] = await Promise.all([
+        fetchJson(`${API_URLS.tzkt}/rewards/delegators/${enc}?sort.desc=cycle&limit=${REWARDS_LIMIT}`),
+        hasStaked ? fetchJson(`${API_URLS.tzkt}/rewards/stakers/${enc}?sort.desc=cycle&limit=${REWARDS_LIMIT}`) : []
+      ]);
+      data = mergePastStaking(normalizeDelegatorRewards(delegated), normalizeStakerRewards(staked));
     }
   } catch {
     data = [];
@@ -249,6 +277,7 @@ async function fetchRewards(address, { force = false } = {}) {
       role: row._rewardKind || currentRole,
       cycle: Number(row.cycle),
       earned: rewardAmountMutez(row),
+      staked: row._stakedRewards,
       future: Number(row._futureRewards) || 0,
       missed: Number(row._missedRewards) || 0,
       confidence: row._rewardKind === 'delegator-estimate' ? 'estimated' : 'exact',
@@ -589,7 +618,7 @@ function buildCurrentCycleBody(report, cycleData, price) {
     return `${value}<div class="rt-sub">Protocol staking reward recorded for cycle ${cycleData.currentCycle}</div>${usd}<div class="rt-sub" style="margin-top:0.3rem">No baker-efficiency score applies to a staker reward.</div>`;
   }
   if (kind === 'delegator-estimate') {
-    return `${value}<div class="rt-sub">Estimated delegation share for cycle ${cycleData.currentCycle}</div>${usd}<div class="rt-sub" style="margin-top:0.3rem">Estimate from baker rewards; payout policies vary.</div>`;
+    return `${value}<div class="rt-sub">${cycleData.recent._stakedRewards ? 'Staking reward plus estimated delegation share' : 'Estimated delegation share'} for cycle ${cycleData.currentCycle}</div>${usd}<div class="rt-sub" style="margin-top:0.3rem">Estimate from baker rewards; payout policies vary.</div>`;
   }
   return `${value}<div class="rt-sub">Reward record for cycle ${cycleData.currentCycle}</div>${usd}`;
 }
@@ -625,7 +654,11 @@ function buildContainer(report, stats, xtzPrice) {
   const trackedCycles = trackedRewards.map((row) => Number(row?.cycle)).filter(Number.isFinite);
   const firstCycle = trackedCycles.length ? Math.min(...trackedCycles) : null;
   const rewardKind = rewards.find((row) => row?._rewardKind)?._rewardKind || 'unknown';
-  const lifetimeSubtitle = rewardKind === 'baker'
+  const hasPastStaking = rewards.some((row) => row?._stakedRewards !== undefined);
+  const pastStakingMutez = rewards.reduce((total, row) => total + (row?._stakedRewards || 0), 0);
+  const lifetimeSubtitle = hasPastStaking && rewards.some((row) => row?._rewardKind === 'delegator-estimate')
+    ? `Protocol staking rewards ${fmtXtz(pastStakingMutez)} XTZ + estimated delegation share ${fmtXtz(lifetimeMutez - pastStakingMutez)} XTZ`
+    : rewardKind === 'baker'
     ? 'Gross on-chain baker receipts before delegator payouts; external-staker shared rewards excluded'
     : rewardKind === 'staker'
       ? 'Protocol staking rewards'

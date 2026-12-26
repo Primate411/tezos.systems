@@ -301,6 +301,7 @@ const SAMPLE_SMALL_DELEGATOR_ADDRESS = 'tz1hh3pqYnm3umz3U7zJ6xkaCmpXbnKA7aAm';
 const SAMPLE_STAKER_ADDRESS = 'tz1XrutuvkFRG15HmV2gdon86F38NMMGMAXr';
 const SAMPLE_HEAVY_STAKER_ADDRESS = 'tz1dKGGEVmYrm6V8hBKexLQLdWCapoEAZb1i';
 const SAMPLE_HISTORICAL_REWARDS_ADDRESS = 'tz1HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH';
+const SAMPLE_FORMER_STAKER_ADDRESS = 'tz1FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF';
 const SAMPLE_LARGE_STAKER_ADDRESS = 'tz1dCgGWymGmVefmNTHSBhSYXXfeJ2aprCLv';
 const SAMPLE_STAKING_BAKER_ADDRESS = 'tz1StakingBaker11111111111111111111111';
 const SAMPLE_UNSTAKER_ADDRESS = 'tz1Unstaker11111111111111111111111111';
@@ -3846,6 +3847,35 @@ async function installFeatureMocks(context, options = {}) {
           firstActivityTime: '2024-02-20T00:00:00Z'
         });
       }
+      if (url.includes(`/accounts/${SAMPLE_FORMER_STAKER_ADDRESS}`) && !url.includes('/operations?')) {
+        return fulfillJson(route, {
+          address: SAMPLE_FORMER_STAKER_ADDRESS,
+          type: 'user',
+          active: true,
+          balance: 125000000,
+          stakedBalance: 0,
+          unstakedBalance: 0,
+          stakingOpsCount: 4,
+          delegate: { address: SAMPLE_ADDRESS, alias: 'QA Baker', active: true },
+          firstActivity: 4123456,
+          firstActivityTime: '2022-08-10T00:00:00Z'
+        });
+      }
+      if (url.includes(`/rewards/stakers/${SAMPLE_FORMER_STAKER_ADDRESS}`)) {
+        return fulfillJson(route, [
+          { cycle: 1143, baker: { address: SAMPLE_ADDRESS }, rewards: -2 },
+          { cycle: 1142, baker: { address: SAMPLE_ADDRESS }, rewards: 2958289 },
+          { cycle: 1141, baker: { address: SAMPLE_ADDRESS }, rewards: 100000000 }
+        ]);
+      }
+      if (url.includes(`/rewards/delegators/${SAMPLE_FORMER_STAKER_ADDRESS}`)) {
+        return fulfillJson(route, [1143, 1142].map((cycle) => ({
+          cycle,
+          delegatedBalance: cycle === 1143 ? 0 : 125000000,
+          baker: { address: SAMPLE_ADDRESS, alias: 'QA Baker' },
+          bakerRewards: { externalDelegatedBalance: 1250000000, blockRewardsDelegated: 5000000 }
+        })));
+      }
       if (url.includes(`/accounts/${SAMPLE_HISTORICAL_REWARDS_ADDRESS}`) && !url.includes('/operations?')) {
         return fulfillJson(route, {
           address: SAMPLE_HISTORICAL_REWARDS_ADDRESS,
@@ -6526,6 +6556,7 @@ const { smokeMyTezosBakerActivity, smokeMyTezosBakerLiveSignal, smokeMyTezosBake
   SAMPLE_ADDRESS_2,
   SAMPLE_DELEGATOR_ADDRESS,
   SAMPLE_HEAVY_STAKER_ADDRESS,
+  SAMPLE_FORMER_STAKER_ADDRESS,
   SAMPLE_HISTORICAL_REWARDS_ADDRESS,
   SAMPLE_IDLE_ADDRESS,
   SAMPLE_REGULAR_DELEGATOR_ADDRESS,

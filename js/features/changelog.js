@@ -5,6 +5,12 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-26',
+        entries: [
+            { type: '🔧', text: 'Lifetime Rewards counts past staking rewards after a wallet has unstaked, where it showed only the delegation estimate. The card states the two parts separately.' }
+        ]
+    },
+    {
         date: '2026-12-25',
         entries: [
             { type: '⚡', text: 'Links to My Tezos show the room at once, already in its finished shape, with your saved account or the start screen, instead of an opening message.' },

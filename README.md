@@ -107,6 +107,9 @@ minification, Playwright, governance refresh scripts, and shared git hooks.
   senders the visitor ticks. It ranks likely payout wallets by name, rhythm and
   steady amounts but never ticks one, and suggests a contract only by name. Prices are TzKT's at the block that paid.
   A failed or too long read exports nothing rather than part of the record.
+- Lifetime Rewards adds the exact staking history of a wallet that has unstaked
+  to its delegation estimate, one row per cycle, and states the two apart. A
+  wallet that never staked makes no staking read.
 - My Tezos loads with the dashboard only for a visitor with a saved address or a
   My Tezos link; otherwise its code arrives on hover, focus or opening.
 - My Tezos prewarms its styles on launcher intent and waits for them before
