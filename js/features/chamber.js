@@ -23,7 +23,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 
 import { escapeHtml, formatFreshnessStamp, formatLiveCountdown, groupDigits, matchesTextQuery, setDataFreshnessState, startLiveTimeTicker } from '../core/utils.js';
 import { ballotProposal, proposalInfo, proposalRace, supportPercent } from '../core/proposal-race.mjs';
-import { closeGovernanceShare, showProposalRace } from './governance-proposals.js';
+import { closeGovernanceShare, renderExplainers, showProposalRace } from './governance-proposals.js';
 import { quietlyMutate, quietlySyncElement, quietlySyncHtml } from '../core/quiet-refresh.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
 import { versionedAsset } from '../core/asset-version.js';
@@ -233,6 +233,7 @@ async function fetchEpochData(epochIndex, currentPeriod = null, periodIndex = nu
         ? proposalRace(epoch, currentPeriod) : null;
     if (race) await ensureProposalStyles();
     const proposal = race ? race.leader : ballotProposal(epoch, currentPeriod);
+    if (!race && currentPeriod?.status === 'active' && proposalInfo(proposal?.hash)) await ensureProposalStyles();
     const votePeriod = periodIndex === null
         ? (race ? null : chooseVotePeriod(epoch, currentPeriod))
         : epoch.periods?.find((period) => period.index === periodIndex && isBallotPeriod(period));
@@ -2269,6 +2270,7 @@ function renderChamber(data, container) {
         ${renderGovernancePhaseHero(data)}
         ${renderGovernanceNow(data)}
         ${renderProposalIntel(data)}
+        ${isLive && proposalInfo(data.proposal?.hash) ? renderExplainers([{ hash: data.proposal.hash, name: proposalDisplayName(data) }]) : ''}
         ${liveGridHtml + pipelineHtml + processHtml}`;
     container.innerHTML = `
         ${overview}

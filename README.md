@@ -1131,6 +1131,10 @@ inline modal styles in `js/core/app.js`.
   `/stake/?view=earn` compares one balance across every funded baker, staked after
   the baker's edge and delegated before the baker's off-chain fee, with each
   baker's staking-edge history from chain.
+- Plain explanations of each live L1 proposal in `/chamber/`, led by the draft
+  post-quantum accounts standard that both Vienna proposals build on. Each names its
+  sources and the day it was checked; a proposal without a reviewed one says so.
+  `/chamber/?explain=post-quantum-accounts` opens that one directly.
 - Upgrade readiness at `/leaderboard/?view=upgrade`: every funded baker's last
   reported Octez version against the one the next protocol needs, with the date it
   would activate. The needed version is a reviewed fact beside each proposal's

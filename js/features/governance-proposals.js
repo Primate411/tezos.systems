@@ -1,5 +1,6 @@
 import { escapeHtml as esc, formatLiveCountdown, formatUtcDateTime, matchesTextQuery } from '../core/utils.js';
 import { proposalOperationRows, proposalRace, proposalSupporters, supportPercent } from '../core/proposal-race.mjs';
+import { explainersFor } from '../core/proposal-explainers.mjs';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { getChamberScrollContainer } from '../ui/chamber-accessibility.js';
 import { renderChamberHeader } from '../ui/chamber-header.js';
@@ -53,6 +54,30 @@ function renderStandings(race) {
             <a href="${esc(source.href)}" ${out}>Tezos Agora ↗</a>
             <a href="https://research-development.nomadic-labs.com/vienna-announcement.html" ${out}>Full changes ↗</a></div>` : ''}
     </section>`;
+}
+
+/** What each live proposal means, as disclosures whose summary is already the answer. */
+export function renderExplainers(proposals, open = new URLSearchParams(window.location.search).get('explain')) {
+    const day = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+    const items = explainersFor(proposals);
+    if (!items.length) return '';
+    return `<section id="proposal-explained" class="proposal-explained" tabindex="-1" aria-labelledby="proposal-explained-title">
+        <h3 id="proposal-explained-title">In plain words</h3>
+        ${items.map(({ id, name, status, answer, points, sources, checked }) => answer ? `<details class="proposal-explainer" id="explain-${esc(id)}" data-chamber-disclosure data-quiet-key="explain-${esc(id)}"${open === id ? ' open' : ''}>
+            <summary><small>${esc(status)}</small><strong>${esc(name)}</strong><span>${esc(answer)}</span></summary>
+            <dl>${points.map(([term, text]) => `<div><dt>${esc(term)}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>
+            <p>${sources.map(({ label, href }) => `<a href="${esc(href)}" ${out}>${esc(label)} ↗</a>`).join('')}<small>Checked against these on ${esc(day.format(new Date(checked)))}</small></p>
+        </details>` : `<div class="proposal-explainer" data-quiet-key="explain-${esc(id)}"><small>${esc(status)}</small><strong>${esc(name)}</strong><span>No plain explanation has been written for this proposal yet.</span></div>`).join('')}
+    </section>`;
+}
+
+/** A link to one explainer opens there; nothing else ever moves the reader. */
+export function showRequestedExplainer(root) {
+    const id = new URLSearchParams(window.location.search).get('explain');
+    const target = id && root.querySelector(`#explain-${CSS.escape(id)}`);
+    if (!target) return;
+    const scroller = getChamberScrollContainer(root);
+    scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 80;
 }
 
 // Concentric rows form a chamber. Allocate seats by arc length, then fill
@@ -195,6 +220,7 @@ function renderResults(race, bakers, actions, state) {
         ${renderStandings(race)}
         <section class="pr-panel pr-turnout"><h3 class="pr-kicker">Baker turnout</h3>${renderTurnout(race, bakers)}</section>
     </div>` : `<p>The network is waiting for the first submission. Prior epoch proposals remain available below as historical receipts.</p>`}
+    ${renderExplainers(candidates)}
     <div class="pr-rule"><span>Only a sole leader${race.threshold !== null ? ` with at least ${period.upvotesQuorum}% of eligible power` : ' meeting the proposal threshold'} advances to Exploration. Otherwise, a new Proposal period starts. <a href="https://octez.tezos.com/docs/active/voting.html" ${out}>Rules ↗</a></span></div>
     ${candidates.length ? renderSupporters(race, actions, state) : ''}`;
 }
@@ -339,6 +365,7 @@ export function showProposalRace(root, race, read, interval, openCurrentPeriod, 
     }
     const onVisibility = () => { if (visible()) refresh(); };
     root.innerHTML = renderResults(race, null, null, view('Checking TzKT…'));
+    requestAnimationFrame(() => { if (!stopped) showRequestedExplainer(root); });
     root.addEventListener('click', onClick);
     root.addEventListener('input', filterRows);
     root.addEventListener('change', filterRows);

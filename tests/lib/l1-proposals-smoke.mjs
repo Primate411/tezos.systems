@@ -159,6 +159,14 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
                 nodes.filter(el => el.scrollWidth > el.clientWidth + 2 || el.getBoundingClientRect().right > innerWidth + 1)
                     .map(el => el.id || el.className));
             assert.deepEqual(overflow, [], `${width}: proposal results and baker rows must fit`);
+            // Plain explainers: the draft first, then the race's own order, closed until asked.
+            const explainers = room.locator('.proposal-explainer');
+            assert.deepEqual(await explainers.locator('summary strong').allTextContents(), ['Post-quantum accounts', 'Vienna B', 'Vienna A']);
+            assert.equal(await room.locator('.proposal-explainer[open]').count(), 0);
+            await explainers.first().locator('summary').click();
+            assert.match(await explainers.first().innerText(), /cannot recover a key you lose[\s\S]*Bakers do not vote on it directly[\s\S]*merge request 228/);
+            const spill = await explainers.first().evaluate(node => [node.scrollWidth - node.clientWidth, node.querySelector('p a').getBoundingClientRect().left - node.getBoundingClientRect().left]);
+            assert.ok(spill[0] <= 1 && spill[1] >= 12, `${width}: explainer overflow or missing source inset ${spill}`);
             await room.locator('#proposal-filter').selectOption(A);
             const search = room.locator('#proposal-search');
             const layout = await search.evaluate(input => {
@@ -223,6 +231,7 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
                     .every(node => getComputedStyle(node).opacity === '1' && getComputedStyle(node).transform === 'none');
                 return { state, moved, final: roll.scrollTop, settled };
             });
+            assert.equal(await room.locator('.proposal-explainer[open]').count(), 1, `${width}: a refresh keeps the opened explainer open`);
             assert.deepEqual(after.state, before, `${width}: quiet refresh preserves the reader's position and search`);
             assert.ok(after.moved > before.room && after.final === after.moved && after.settled);
             assert.equal(await visible.count(), 24);
@@ -280,6 +289,16 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             fixture = proposalFixture(0, now);
             await currentPeriod.click();
             await room.locator('#proposal-jump').filter({ hasText: 'Baker 26' }).waitFor();
+            await page.goto(`${baseUrl}/chamber/?explain=post-quantum-accounts`, { waitUntil: 'domcontentloaded' });
+            const asked = room.locator('#explain-post-quantum-accounts[open]');
+            await asked.waitFor();
+            await page.waitForFunction(() => {
+                const top = document.querySelector('#explain-post-quantum-accounts').getBoundingClientRect().top;
+                return top >= 0 && top < innerHeight / 3;
+            }, null, { timeout: 10000 });
+            await asked.locator('summary').click();
+            await page.evaluate(() => window.__chamberTick());
+            assert.equal(await room.locator('.proposal-explainer[open]').count(), 0, `${width}: a refresh reopened an explainer the reader closed`);
             const supportsNotifications = width === 1440;
             if (!supportsNotifications) await page.addInitScript(() => { delete window.Notification; });
             await page.goto(`${baseUrl}/?theme=${theme}`, { waitUntil: 'domcontentloaded' });

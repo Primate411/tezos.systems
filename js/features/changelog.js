@@ -10,7 +10,8 @@ export const CHANGELOG = [
             { type: '✨', text: 'Not getting rewards? Paste an address in the Staking Chamber and get one plain reason: no baker, an inactive or full baker, an exchange, an unstake in progress, or rewards already added inside your stake.' },
             { type: '✨', text: 'Unstake timeline in the Staking Chamber: see each request go from requested to frozen, ready and finalized, with the unlock time. It also warns that changing baker unstakes everything for about 4 days.' },
             { type: '✨', text: 'What would I earn? Enter a balance in the Staking Chamber to compare staked and delegated rewards across every baker, and see how each baker’s staking edge has changed over time.' },
-            { type: '✨', text: 'Upgrade readiness board in the Baker Directory: see which bakers already run the Octez version the next protocol upgrade needs. If an upgrade is certain and your baker is behind, My Tezos tells you.' }
+            { type: '✨', text: 'Upgrade readiness board in the Baker Directory: see which bakers already run the Octez version the next protocol upgrade needs. If an upgrade is certain and your baker is behind, My Tezos tells you.' },
+            { type: '✨', text: 'Plain explanations for the proposals bakers are deciding on, starting with post-quantum accounts: what it changes for you, what people question, and where to read more. Find them in Tezos L1 Governance.' }
         ]
     },
     {

@@ -66,6 +66,9 @@ export const SITE_MAP = [
         chamberCategory: 'governance',
         detail: 'Current vote room, quorum, baker ballots, and governance context',
         keywords: ['governance', 'vote', 'proposal', 'chamber', 'ballot', 'quorum'],
+        searchIntents: [
+            { id: 'post-quantum-accounts-explained', title: 'Post-quantum Accounts, Explained', href: '/chamber/?explain=post-quantum-accounts', detail: 'What the post-quantum accounts draft would change for your address, in plain words', keywords: ['post-quantum', 'quantum', 'tza', 'tz5', 'rescue key', 'stateful accounts', 'vienna explained', 'proposal explained'], directory: true }
+        ],
         sitemap: { changefreq: 'hourly', priority: '0.9' }
     },
     {

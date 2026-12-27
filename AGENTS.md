@@ -701,6 +701,10 @@ Stamping gotchas:
 - What would I earn: `js/features/stake-earn.js` with `stake-earn-model.mjs`. Delegation
   fees are not on chain, so delegated figures stay gross and labelled; never estimate a
   fee. Order is staked result, then room, and never a quality score.
+- Proposal explainers: `js/core/proposal-explainers.mjs`, keyed by full hash and
+  shown during the Proposal period and ballots. Write one from the authors' own text
+  when a proposal appears, in plain words, with its criticism; never infer one. A
+  draft standard is labelled as not a vote.
 - Upgrade readiness: `js/features/upgrade-board.js`, with rules in the DOM-free
   `js/core/upgrade-readiness.mjs`. Add each new proposal's `octez` version to
   `js/core/proposal-race.mjs` from its authors' announcement; leave it out when
