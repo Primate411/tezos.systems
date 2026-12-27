@@ -61,8 +61,11 @@ const pageScroll = createPageScrollLock();
 let moverTrail = null;
 let moverTrailRequest = 0;
 let moverTrailReturnFocus = null;
-let guideOpen = false;
-let guideFirst = false;
+const openPanels = new Set();
+let firstPanel = null;
+let stakeCheck = null;
+let stakeCheckLoad = null;
+let stakeCheckFailed = false;
 const richRowCache = new Map();
 const moverTrailCache = new Map();
 
@@ -137,16 +140,17 @@ function formatRate(value, digits = 1) {
     return Number.isFinite(number) && number > 0 ? `~${number.toFixed(digits)}%` : 'Unavailable';
 }
 
-function guideViewRequested() {
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('view') === 'guide';
+function requestedPanel() {
+    if (typeof window === 'undefined') return null;
+    const view = new URLSearchParams(window.location.search).get('view');
+    return PANELS.find((panel) => panel.view === view) || null;
 }
 
-function updateGuideRoute(open) {
+function updatePanelRoute(view, open) {
     if (typeof window === 'undefined' || !/^\/stake\/?$/.test(window.location.pathname)) return;
     const url = new URL(window.location.href);
-    if (open) url.searchParams.set('view', 'guide');
-    else url.searchParams.delete('view');
+    if (open) url.searchParams.set('view', view);
+    else if (url.searchParams.get('view') === view) url.searchParams.delete('view');
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
@@ -169,7 +173,7 @@ function guideIssuanceDetail(overview) {
     return `${protocol.toFixed(2)}% protocol · LB state unavailable`;
 }
 
-function renderStakingGuide(overview = null) {
+function renderGuideBody(overview = null) {
     const copy = STAKING_GUIDE_COPY;
     const freshness = guideFreshness(overview);
     const totalDelegated = overview?.totalDelegated === null || overview?.totalDelegated === undefined
@@ -177,16 +181,6 @@ function renderStakingGuide(overview = null) {
         : formatCompactXtz(Number(overview.totalDelegated) * 1e6);
     const totalIssuance = Number(overview?.currentIssuanceRate);
     return `
-        <details class="staking-guide-panel chamber-anim-fade" id="staking-guide" data-chamber-disclosure data-quiet-key="staking-guide"${guideOpen ? ' open' : ''}>
-            <summary>
-                <span class="staking-guide-summary-copy">
-                    <span>${escapeHtml(copy.kicker)}</span>
-                    <strong>${escapeHtml(copy.title)}</strong>
-                    <small>Role differences, live rate context, risks, and a careful start path</small>
-                </span>
-                <span class="staking-guide-summary-action" data-staking-guide-action>${guideOpen ? 'Close guide' : 'Open guide'}</span>
-            </summary>
-            <div class="staking-guide-body">
                 <p class="staking-guide-intro">${escapeHtml(copy.intro)}</p>
 
                 <section class="staking-guide-role-grid" aria-label="Tezos staking roles">
@@ -246,21 +240,87 @@ function renderStakingGuide(overview = null) {
                     <a href="https://stake.tezos.com" target="_blank" rel="noopener">Open the official staking app ↗</a>
                     <a href="https://docs.tez.capital" target="_blank" rel="noopener">Run a baker with Tez Capital docs ↗</a>
                 </nav>
-            </div>
+    `;
+}
+
+function renderPanel({ id, kicker, title, summary, action, body }, overview) {
+    const open = openPanels.has(id);
+    return `
+        <details class="staking-guide-panel chamber-anim-fade" id="${id}" data-chamber-disclosure data-quiet-key="${id}"${open ? ' open' : ''}>
+            <summary>
+                <span class="staking-guide-summary-copy">
+                    <span>${escapeHtml(kicker)}</span>
+                    <strong>${escapeHtml(title)}</strong>
+                    <small>${escapeHtml(summary)}</small>
+                </span>
+                <span class="staking-guide-summary-action" data-staking-panel-action>${open ? 'Close' : 'Open'} ${action}</span>
+            </summary>
+            <div class="staking-guide-body">${body(overview)}</div>
         </details>
     `;
 }
 
-function wireGuideDisclosure() {
-    const guide = document.getElementById('staking-guide');
-    if (!guide || guide.dataset.stakingGuideWired) return;
-    guide.dataset.stakingGuideWired = '1';
-    guide.addEventListener('toggle', () => {
-        guideOpen = guide.open;
-        const action = guide.querySelector('[data-staking-guide-action]');
-        if (action) action.textContent = guideOpen ? 'Close guide' : 'Open guide';
-        updateGuideRoute(guideOpen);
+/** A panel opened by its own address comes first; the others keep their order. */
+function renderPanels(place, overview = overviewData) {
+    return PANELS.filter((panel) => (panel === firstPanel) === (place === 'first'))
+        .map((panel) => renderPanel(panel, overview)).join('');
+}
+
+function loadStakeCheck() {
+    stakeCheckLoad ||= import('./stake-check.js').then((module) => {
+        stakeCheck = module;
+        stakeCheckFailed = false;
+    }).catch((error) => {
+        console.warn('Rewards check unavailable:', error);
+        stakeCheckLoad = null;
+        stakeCheckFailed = true;
+    }).then(() => {
+        const body = document.querySelector('#staking-check > .staking-guide-body');
+        if (body) quietlySyncHtml(body, renderCheckBody());
     });
+}
+
+function renderCheckBody() {
+    if (stakeCheck) return stakeCheck.renderStakeCheck();
+    return `<p class="staking-check-status" role="status">${stakeCheckFailed ? 'This check did not load. Close it and open it again.' : 'Loading…'}</p>`;
+}
+
+const PANELS = [
+    {
+        id: 'staking-guide', view: 'guide', action: 'guide',
+        kicker: STAKING_GUIDE_COPY.kicker, title: STAKING_GUIDE_COPY.title,
+        summary: 'Role differences, live rate context, risks, and a careful start path',
+        body: renderGuideBody
+    },
+    {
+        id: 'staking-check', view: 'rewards', action: 'check',
+        kicker: 'Check an address', title: 'Why am I not getting rewards?',
+        summary: 'Paste an address and get one plain reason, read from the chain',
+        body: renderCheckBody, load: loadStakeCheck
+    }
+];
+
+function wirePanels() {
+    for (const { id, view, action, load } of PANELS) {
+        const panel = document.getElementById(id);
+        if (!panel || panel.dataset.stakingPanelWired) continue;
+        panel.dataset.stakingPanelWired = '1';
+        if (panel.open) load?.();
+        panel.addEventListener('toggle', (event) => {
+            if (event.target !== panel) return;
+            if (panel.open) openPanels.add(id);
+            else openPanels.delete(id);
+            const label = panel.querySelector('[data-staking-panel-action]');
+            if (label) label.textContent = `${panel.open ? 'Close' : 'Open'} ${action}`;
+            updatePanelRoute(view, panel.open);
+            if (panel.open) load?.();
+        });
+        panel.addEventListener('submit', (event) => {
+            if (!event.target.matches('[data-staking-check-form]')) return;
+            event.preventDefault();
+            stakeCheck?.submitStakeCheck(event.target);
+        });
+    }
 }
 
 function formatAge(timestamp) {
@@ -819,10 +879,10 @@ function renderLoadingRoom() {
     // Only the archive is pending. Readers can already inspect independently fetched moves.
     body.innerHTML = `
         ${stakingHeader({ chip: 'Scanning', tone: 'current', meta: '<span id="staking-archive-progress">Building the complete &gt;10,000 ꜩ stake / unstake tape</span>' })}
-        ${guideFirst ? renderStakingGuide(overviewData) : ''}
+        ${renderPanels('first')}
         ${latestSection(null, true)}
         <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
-        ${guideFirst ? '' : renderStakingGuide(overviewData)}
+        ${renderPanels('rest')}
         ${renderChamberVerdict(recentCounts && Date.now() - recentCounts.checkedAt < ENTRY_REFRESH_MS ? headline(recentCounts.stake, recentCounts.unstake) : { ...headline('00', '00'), state: 'partial', pending: true })}
         <section class="chamber-stats staking-overview-grid" aria-label="Staking overview">${overviewCards(null, true)}</section>
         <div id="staking-tape" class="staking-tape">${chamberFrame(tapePlan, { label: 'Building the complete stake and unstake tape' })}</div>
@@ -831,7 +891,7 @@ function renderLoadingRoom() {
     body.dataset.chamberFramed = '';
     wireInternalRoomLinks(body);
     wireRatioHistory();
-    wireGuideDisclosure();
+    wirePanels();
 }
 
 function headline(stakes, unstakes) {
@@ -852,12 +912,8 @@ function patchLoadingHeadline() {
 function patchLoadingOverview(overview) {
     const cards = document.querySelector('#staking-chamber-modal .staking-overview-grid');
     if (cards) quietlySyncHtml(cards, overviewCards(overview, true));
-    const currentGuide = document.getElementById('staking-guide');
-    if (currentGuide) {
-        guideOpen = currentGuide.open;
-        quietlySyncElement(currentGuide, renderStakingGuide(overview));
-        wireGuideDisclosure();
-    }
+    const guideBody = document.querySelector('#staking-guide > .staking-guide-body');
+    if (guideBody) quietlySyncHtml(guideBody, renderGuideBody(overview));
 }
 
 function archiveSummary(rows) {
@@ -1121,10 +1177,10 @@ function renderRoom() {
     const delayed = movesDelayed || overviewDelayed;
     quietlySyncHtml(body, `
         ${stakingHeader({ chip: movesDelayed ? 'Tape delayed' : overviewDelayed ? 'Rates delayed' : 'Complete tape', tone: delayed ? 'historical' : 'live', meta: `${formatCount(archiveRows.length)} moves over 10,000 ꜩ since staking began` })}
-        ${guideFirst ? renderStakingGuide(overviewData) : ''}
+        ${renderPanels('first')}
         ${latestSection(latest)}
         <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
-        ${guideFirst ? '' : renderStakingGuide(overviewData)}
+        ${renderPanels('rest')}
         ${renderChamberVerdict(headline(summary.stakeCount24h, summary.unstakeCount24h))}
         <section class="chamber-stats staking-overview-grid chamber-anim-fade" aria-label="Staking overview">
             ${overviewCards(overviewData)}
@@ -1202,10 +1258,10 @@ function renderRoomError(error, latest) {
     body.setAttribute('aria-busy', 'false');
     quietlySyncHtml(body, `
         ${stakingHeader({ chip: 'Tape unavailable', tone: 'historical', meta: 'The stake / unstake tape could not be completed' })}
-        ${guideFirst ? renderStakingGuide(overviewData) : ''}
+        ${renderPanels('first')}
         ${latest ? latestSection(latest) : ''}
         <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
-        ${guideFirst ? '' : renderStakingGuide(overviewData)}
+        ${renderPanels('rest')}
         <section class="chamber-stats staking-overview-grid">
             ${ratioCard(overviewData)}
         </section>
@@ -1223,7 +1279,7 @@ function renderRoomError(error, latest) {
     `);
     wireInternalRoomLinks(body);
     document.getElementById('staking-room-retry')?.addEventListener('click', () => loadRoom({ force: true }));
-    wireGuideDisclosure();
+    wirePanels();
 }
 
 function wireInternalRoomLinks(root = document) {
@@ -1251,7 +1307,7 @@ function wireRatioHistory() {
 }
 
 function wireRoomInteractions() {
-    wireGuideDisclosure();
+    wirePanels();
     wireRatioHistory();
     document.querySelectorAll('[data-staking-filter]').forEach((button) => {
         button.addEventListener('click', () => {
@@ -1358,7 +1414,7 @@ async function loadRoom({ force = false } = {}) {
     stopRoomPolling?.();
     const request = ++roomRequest;
     const active = () => request === roomRequest && document.getElementById('staking-chamber-modal')?.classList.contains('active');
-    guideFirst = guideOpen;
+    firstPanel = requestedPanel();
     movesDelayed = false;
     overviewDelayed = false;
     overviewData = null;
@@ -1469,7 +1525,8 @@ export async function openStakingChamber({ isCurrent = () => true } = {}) {
     if (!isCurrent()) return;
     await ensureStakingStyles();
     if (!isCurrent()) return;
-    if (guideViewRequested()) guideOpen = true;
+    const requested = requestedPanel();
+    if (requested) openPanels.add(requested.id);
     const overlay = ensureOverlay();
     overlay.classList.add('active');
     activateChamberDialog(overlay, {

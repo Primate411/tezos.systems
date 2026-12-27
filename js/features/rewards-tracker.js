@@ -103,7 +103,7 @@ function sumMissedRewards(row) {
     + (Number(row?.missedBlockFees) || 0);
 }
 
-function estimateDelegatorReward(row) {
+export function estimateDelegatorReward(row) {
   const baker = row?.bakerRewards || row;
   const delegated = Number(row?.delegatedBalance) || 0;
   const externalDelegated = Number(baker?.externalDelegatedBalance ?? row?.externalDelegatedBalance) || 0;
@@ -618,7 +618,7 @@ function buildCurrentCycleBody(report, cycleData, price) {
     return `${value}<div class="rt-sub">Protocol staking reward recorded for cycle ${cycleData.currentCycle}</div>${usd}<div class="rt-sub" style="margin-top:0.3rem">No baker-efficiency score applies to a staker reward.</div>`;
   }
   if (kind === 'delegator-estimate') {
-    return `${value}<div class="rt-sub">${cycleData.recent._stakedRewards ? 'Staking reward plus estimated delegation share' : 'Estimated delegation share'} for cycle ${cycleData.currentCycle}</div>${usd}<div class="rt-sub" style="margin-top:0.3rem">Estimate from baker rewards; payout policies vary.</div>`;
+    return `${value}<div class="rt-sub">${cycleData.recent._stakedRewards ? 'Staking reward plus estimated delegation share' : 'Estimated delegation share'} for cycle ${cycleData.currentCycle}</div>${usd}<div class="rt-sub" style="margin-top:0.3rem">Estimate from baker rewards; payout policies vary. <a class="rt-accent" href="/stake/?view=rewards">Not arriving?</a></div>`;
   }
   return `${value}<div class="rt-sub">Reward record for cycle ${cycleData.currentCycle}</div>${usd}`;
 }

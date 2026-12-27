@@ -78,6 +78,7 @@ import { createMyTezosAccountSmokeSuites } from './smoke/my-tezos-account.mjs';
 import { createMyTezosBakingSmokeSuites } from './smoke/my-tezos-baking.mjs';
 import { createMyTezosViewsSmokeSuites } from './smoke/my-tezos-views.mjs';
 import { createMyTezosTaxSmokeSuites } from './smoke/my-tezos-tax.mjs';
+import { createStakingCheckSmokeSuites } from './smoke/staking-check.mjs';
 import { createMyTezosNavigationSmokeSuites } from './smoke/my-tezos-navigation.mjs';
 import { createNetworkHealthSmokeSuites } from './smoke/network-health.mjs';
 import { createMaxisSmokeSuites } from './smoke/maxis.mjs';
@@ -2734,6 +2735,11 @@ async function installFeatureMocks(context, options = {}) {
           blocks_per_cycle: Number(cycleMilestone?.blocksPerCycle) || 10800,
           minimal_block_delay: '6',
           minimal_participation_ratio: { numerator: 2, denominator: 3 },
+          limit_of_delegation_over_baking: 9,
+          minimal_stake: '6000000000',
+          minimal_frozen_stake: '600000000',
+          consensus_rights_delay: 2,
+          unstake_finalization_delay: 3,
           dal_parametric: { incentives_enable: true, minimal_participation_ratio: { numerator: '16', denominator: '25' } },
           hard_gas_limit_per_block: '1040000',
           consensus_committee_size: 7000,
@@ -6138,6 +6144,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'my-tezos-portfolio', description: 'My Tezos adaptive tabs, exact multi-address totals, unified account journeys, complete-only failure state, quiet refresh, and desktop geometry', run: () => smokeMyTezosAddressSwitch(browser, baseUrl) },
     { name: 'my-tezos-balance-history', description: 'My Tezos exact total-XTZ history verifies archive fallback, immutable caching, hidden-tab resume, and quiet chart state', run: () => smokeMyTezosBalanceHistory(browser, baseUrl) },
     { name: 'my-tezos-memory', description: 'My Tezos persists exact per-address balance points while handing human-readable receipts to Transactions and Your Story', run: () => smokeMyTezosMemory(browser, baseUrl) },
+    { name: 'staking-check', description: 'The rewards check gives one reason, stays put through room refreshes, and never answers from a failed read', run: () => smokeStakingCheck(browser, baseUrl) },
     { name: 'my-tezos-tax', description: 'Rewards for taxes suggests payout wallets, exports only confirmed senders, and never exports a failed read', run: () => smokeMyTezosTax(browser, baseUrl) },
     { name: 'my-tezos-collection', description: 'Collection aggregates included L1 NFT holdings without presenting marketplace asks as portfolio value', run: () => smokeMyTezosCollection(browser, baseUrl) },
     { name: 'my-tezos-tezosx', description: 'Tezos X links device-local Etherlink accounts with explicit L2 provenance, assets, activity, and independent inclusion', run: () => smokeMyTezosTezosX(browser, baseUrl) },
@@ -6594,6 +6601,8 @@ const { smokeMyTezosDrawerLiveRefresh, smokeMyTezosBalanceHistory, smokeMyTezosM
   sleep,
   waitForIntentionalRealTime
 });
+
+const { smokeStakingCheck } = createStakingCheckSmokeSuites({ assert, attachIssueCollectors, installFeatureMocks, log });
 
 const { smokeMyTezosTax } = createMyTezosTaxSmokeSuites({ SAMPLE_DELEGATOR_ADDRESS, assert, attachIssueCollectors, installFeatureMocks, log });
 

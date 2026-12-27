@@ -635,10 +635,11 @@ export function createDataStaticChecks({
       fail('staking guide must distinguish off-chain delegation terms from the on-chain direct-staking edge');
     }
     if (!stakingChamber.includes('STAKING_GUIDE_COPY')
-        || !stakingChamber.includes('renderStakingGuide(overviewData)')
+        || !stakingChamber.includes("${renderPanels('rest')}")
         || !stakingChamber.includes('fetchStakingAPY()')
         || !stakingChamber.includes('fetchIssuance()')
-        || !stakingChamber.includes("url.searchParams.set('view', 'guide')")) {
+        || !stakingChamber.includes("id: 'staking-guide', view: 'guide'")
+        || !stakingChamber.includes("url.searchParams.set('view', view)")) {
       fail('Staking Chamber must visibly render the shared guide, source its live economics, and preserve the canonical guide-view route');
     }
 

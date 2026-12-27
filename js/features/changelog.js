@@ -5,6 +5,12 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-27',
+        entries: [
+            { type: '✨', text: 'Not getting rewards? Paste an address in the Staking Chamber and get one plain reason: no baker, an inactive or full baker, an exchange, an unstake in progress, or rewards already added inside your stake.' }
+        ]
+    },
+    {
         date: '2026-12-26',
         entries: [
             { type: '🔧', text: 'Lifetime Rewards counts past staking rewards after a wallet has unstaked, where it showed only the delegation estimate. The card states the two parts separately.' }

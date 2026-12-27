@@ -1122,7 +1122,11 @@ inline modal styles in `js/core/app.js`.
   progressive guide preserves the former `/staking/` page's delegation,
   direct-staking, baking, liquidity, penalty, reward-policy, baker-edge, and
   getting-started explanations alongside source-state-aware gross rate and
-  participation context. `/staking/` is retained only as a noindex compatibility
+  participation context. A rewards check at `/stake/?view=rewards` takes one
+  address and gives one plain reason its rewards are not arriving, reusing the
+  tax tool's payout-wallet detection. It reads only when asked, keeps the address
+  out of the URL, and gives no answer when any part of the read fails.
+  `/staking/` is retained only as a noindex compatibility
   redirect into `/stake/?view=guide`. The narrow launcher keeps one latest
   applied stake and one latest applied unstake strictly over 10,000 tez visible.
   Its staking ratio reads the shared source when the launcher initializes, so

@@ -691,6 +691,11 @@ Stamping gotchas:
   applied explicit stake/unstake moves over 10,000 tez with the explanatory
   delegation/direct-staking guide. `/staking/` is a noindex compatibility
   redirect to `/stake/?view=guide`; do not restore it as a separate content page.
+  Tools are entries in that file's `PANELS` list, each with its own `?view=`; their
+  modules load when opened and render from state, so room refreshes keep them.
+- Rewards check: `js/features/stake-check.js`, with every reason in the DOM-free
+  `stake-check-model.mjs`. The first cause that stops rewards by itself wins. An
+  incomplete read gives no reason, and an exchange match is only TzKT's label.
 - OBJKT/HEN: `objkt.js`, `hen-mode.js`
 - Extras: `streak.js`, `state-of-tezos.js`, `upgrade-effect.js`,
   `tooltip-tour.js`, `changelog.js`

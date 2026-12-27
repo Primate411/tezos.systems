@@ -358,6 +358,140 @@
     border-top: 1px solid rgba(var(--staking-accent-rgb), 0.14);
 }
 
+.staking-check-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-top: 1rem;
+}
+
+.staking-check-form label {
+    flex: 1 0 100%;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.staking-check-form input {
+    flex: 1 1 16rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid rgba(var(--staking-accent-rgb), 0.35);
+    border-radius: 8px;
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+    font: 500 1rem/1.2 var(--font-data, "JetBrains Mono"), monospace;
+}
+
+.staking-check-form button {
+    min-height: 44px;
+    padding: 0 1.1rem;
+    border: 1px solid var(--staking-accent);
+    border-radius: 8px;
+    background: rgba(var(--staking-accent-rgb), 0.16);
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.staking-check-form :is(input, button):focus-visible {
+    outline: 2px solid var(--staking-accent);
+    outline-offset: 2px;
+}
+
+.staking-check-result {
+    display: grid;
+    gap: 0.8rem;
+    min-width: 0;
+}
+
+.staking-check-result:empty {
+    display: none;
+}
+
+.staking-check-result p {
+    margin: 0;
+    line-height: 1.5;
+}
+
+.staking-check-status,
+.staking-check-note {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
+
+.staking-check-status[data-tone="error"] {
+    color: var(--chamber-risk-color);
+}
+
+.staking-check-answer {
+    --check-tone: var(--staking-accent);
+    display: grid;
+    gap: 0.45rem;
+    padding: 1rem;
+    border: 1px solid color-mix(in srgb, var(--check-tone) 45%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--check-tone) 8%, transparent);
+}
+
+.staking-check-result [data-tone="good"] { --check-tone: var(--chamber-good-color); }
+.staking-check-result [data-tone="watch"] { --check-tone: var(--chamber-watch-color); }
+.staking-check-result [data-tone="risk"] { --check-tone: var(--chamber-risk-color); }
+
+.staking-check-answer h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 1.15rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.staking-check-answer p {
+    max-width: 70ch;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.staking-check-answer a {
+    justify-self: start;
+    padding: 0.35rem 0;
+    color: var(--staking-accent);
+    font-size: 0.85rem;
+    font-weight: 800;
+}
+
+.staking-check-note a { color: var(--staking-accent); }
+
+.staking-check-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.staking-check-facts > div {
+    min-width: 0;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid rgba(var(--staking-accent-rgb), 0.18);
+    border-radius: 8px;
+}
+
+.staking-check-facts dt {
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    line-height: 1.35;
+}
+
+.staking-check-facts dd {
+    margin: 0.2rem 0 0;
+    color: var(--check-tone, var(--text-primary));
+    font-size: 0.85rem;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
 .staking-guide-intro {
     max-width: 48rem;
     margin: 0;
@@ -1423,6 +1557,10 @@
         max-width: none;
         align-self: flex-start;
         text-align: left;
+    }
+
+    .staking-check-form button {
+        flex: 1 0 100%;
     }
 
     .staking-guide-actions {
