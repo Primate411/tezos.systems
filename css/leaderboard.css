@@ -1933,3 +1933,40 @@
     .baker-directory-fit > .baker-directory-fit-questions { order: 2; }
     .baker-directory-fit > .chamber-disclosure { order: 3; }
 }
+
+/* Upgrade readiness: one state per baker, spelled out as well as coloured. */
+.baker-upgrade-view .baker-directory-section-heading a { color: var(--accent); }
+.baker-upgrade-table.baker-directory-table { min-width: 0; white-space: normal; table-layout: fixed; }
+.baker-upgrade-table.baker-directory-table th { padding: 10px 12px; }
+/* Fixed widths: held and finished rows wrap the same way. */
+.baker-upgrade-table.baker-directory-table th:nth-child(2) { width: 30%; }
+.baker-upgrade-table.baker-directory-table th:last-child { width: 25%; }
+.baker-upgrade-table .baker-directory-name-button strong { overflow: visible; overflow-wrap: anywhere; }
+
+.baker-upgrade-version {
+    display: inline-block;
+    min-width: 3.4rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.baker-upgrade-state {
+    --state: var(--text-secondary);
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--state) 45%, transparent);
+    border-radius: 999px;
+    color: var(--state);
+    font-size: 0.75rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.baker-upgrade-state[data-state="ready"] { --state: var(--chamber-good-color); }
+.baker-upgrade-state[data-stage="scheduled"][data-state="behind"] { --state: var(--chamber-risk-color); }
+
+@media (max-width: 640px) {
+    .baker-upgrade-table.baker-directory-table th:nth-child(2) { width: 9.25rem; }
+    .baker-upgrade-table.baker-directory-table th:last-child { width: 5rem; }
+    .baker-upgrade-table.baker-directory-table :is(th, td) { padding-inline: 8px; }
+    .baker-upgrade-version { min-width: 2.9rem; }
+}

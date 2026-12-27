@@ -78,6 +78,7 @@ import { createMyTezosAccountSmokeSuites } from './smoke/my-tezos-account.mjs';
 import { createMyTezosBakingSmokeSuites } from './smoke/my-tezos-baking.mjs';
 import { createMyTezosViewsSmokeSuites } from './smoke/my-tezos-views.mjs';
 import { createMyTezosTaxSmokeSuites } from './smoke/my-tezos-tax.mjs';
+import { createUpgradeReadinessSmokeSuites } from './smoke/upgrade-readiness.mjs';
 import { createStakingCheckSmokeSuites } from './smoke/staking-check.mjs';
 import { createMyTezosNavigationSmokeSuites } from './smoke/my-tezos-navigation.mjs';
 import { createNetworkHealthSmokeSuites } from './smoke/network-health.mjs';
@@ -6144,6 +6145,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'my-tezos-portfolio', description: 'My Tezos adaptive tabs, exact multi-address totals, unified account journeys, complete-only failure state, quiet refresh, and desktop geometry', run: () => smokeMyTezosAddressSwitch(browser, baseUrl) },
     { name: 'my-tezos-balance-history', description: 'My Tezos exact total-XTZ history verifies archive fallback, immutable caching, hidden-tab resume, and quiet chart state', run: () => smokeMyTezosBalanceHistory(browser, baseUrl) },
     { name: 'my-tezos-memory', description: 'My Tezos persists exact per-address balance points while handing human-readable receipts to Transactions and Your Story', run: () => smokeMyTezosMemory(browser, baseUrl) },
+    { name: 'upgrade-readiness', description: 'The upgrade board states who is ready, and only a certain activation alerts an unready baker’s delegators', run: () => smokeUpgradeReadiness(browser, baseUrl) },
     { name: 'staking-check', description: 'The rewards check gives one reason, stays put through room refreshes, and never answers from a failed read; the unstake timeline and earnings comparison work', run: () => smokeStakingCheck(browser, baseUrl) },
     { name: 'my-tezos-tax', description: 'Rewards for taxes suggests payout wallets, exports only confirmed senders, and never exports a failed read', run: () => smokeMyTezosTax(browser, baseUrl) },
     { name: 'my-tezos-collection', description: 'Collection aggregates included L1 NFT holdings without presenting marketplace asks as portfolio value', run: () => smokeMyTezosCollection(browser, baseUrl) },
@@ -6601,6 +6603,8 @@ const { smokeMyTezosDrawerLiveRefresh, smokeMyTezosBalanceHistory, smokeMyTezosM
   sleep,
   waitForIntentionalRealTime
 });
+
+const { smokeUpgradeReadiness } = createUpgradeReadinessSmokeSuites({ SAMPLE_ADDRESS, SAMPLE_REGULAR_DELEGATOR_ADDRESS, assert, attachIssueCollectors, installFeatureMocks, log });
 
 const { smokeStakingCheck } = createStakingCheckSmokeSuites({ SAMPLE_ADDRESS, assert, attachIssueCollectors, installFeatureMocks, log });
 

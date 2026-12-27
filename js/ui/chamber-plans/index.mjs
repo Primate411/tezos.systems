@@ -24,7 +24,7 @@ export const CHAMBER_PLANS = Object.freeze({
     tezoscrp: { route: 'tezoscrp', region: '#tezoscrp-modal .tezoscrp-body', views: ['records', 'latest', 'categories', 'archive'] },
     tz4: { route: 'tz4', region: '#tz4-adoption-modal .tz4-body' },
     health: { route: 'health', region: '#network-health-modal .health-body', serial: true },
-    leaderboard: { route: 'leaderboard', region: '#baker-directory-body', views: ['directory', 'signals'] },
+    leaderboard: { route: 'leaderboard', region: '#baker-directory-body', views: ['directory', 'signals', 'upgrade'] },
     funding: { route: 'funding', region: '#funding-panel', views: ['campaigns', 'history'] },
     pulse: { route: 'pulse', region: '#network-pulse-modal .network-pulse-body', serial: true },
     whales: { route: 'whales', region: '#whale-watch-panel-overview', views: ['flows', 'dormant', 'awakenings'] },

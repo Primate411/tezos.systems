@@ -24,6 +24,9 @@ function bindRoomControls(dialog) {
     // A visible edge cue distinguishes a clipped rail from its final choice.
     // It follows actual overflow, including replacement tablists and resizes.
     let railFrame = 0;
+    // A direct link can open on a tab past the edge. Reveal it once per rail;
+    // after that the rail belongs to the reader.
+    const revealedRails = new WeakSet();
     const refreshRailCues = () => {
         if (railFrame) return;
         railFrame = requestAnimationFrame(() => {
@@ -31,6 +34,16 @@ function bindRoomControls(dialog) {
             if (!dialog.closest('.active') || document.visibilityState !== 'visible') return;
             for (const rail of dialog.querySelectorAll('.chamber-tabs, .market-room-tabs, .whale-watch-tabs, .ecosystem-tabs, .network-pulse-nav, .tezoscrp-tabs, .minerals-filter-rail')) {
                 rail.dataset.quietOverflowEnd = String(rail.scrollWidth - rail.clientWidth - rail.scrollLeft > 2);
+                const selected = rail.querySelector('[role="tab"][aria-selected="true"]');
+                if (selected && rail.clientWidth && !revealedRails.has(rail)) {
+                    revealedRails.add(rail);
+                    // A tab that is only trimmed already reads as selected; moving would hide its neighbours.
+                    const tab = selected.getBoundingClientRect(), view = rail.getBoundingClientRect(), middle = (tab.left + tab.right) / 2;
+                    if (middle < view.left || middle > view.right) {
+                        revealChamberTab(selected);
+                        rail.dataset.quietOverflowEnd = String(rail.scrollWidth - rail.clientWidth - rail.scrollLeft > 2);
+                    }
+                }
             }
             syncChamberExit(dialog);
         });
@@ -196,7 +209,11 @@ export function findChamberLauncher(cardSelector) {
 export function focusChamberTab(tab) {
     if (!(tab instanceof HTMLElement)) return;
     tab.focus({ preventScroll: true });
+    revealChamberTab(tab);
+}
 
+/** Bring a tab into its rail's visible part without moving the page. */
+function revealChamberTab(tab) {
     const tablist = tab.closest('[role="tablist"]');
     if (!(tablist instanceof HTMLElement)) return;
     const tabBounds = tab.getBoundingClientRect();

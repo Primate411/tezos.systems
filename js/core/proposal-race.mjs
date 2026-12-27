@@ -2,7 +2,9 @@
 // thread, a submitter and even the same operation hash.
 const VIENNA = {
     href: 'https://forum.tezosagora.org/t/vienna-two-tezos-protocol-proposals-to-stay-ahead-of-quantum-and-ai-threats/7301',
-    change: 'Users could switch to post-quantum keys without changing their Tezos address.'
+    change: 'Users could switch to post-quantum keys without changing their Tezos address.',
+    // The Octez version its authors say will carry it (upgrade-readiness.mjs).
+    octez: '27.0'
 };
 const PROPOSALS = new Map([
     ['PsViennaAZVMmEM7Fm8VfaY6fyRkyLiN7Cv96jM2yJywf24zK1N', {
@@ -120,4 +122,25 @@ export function proposalOperationRows(bakers) {
         }
     }
     return rows.sort((a, b) => b.level - a.level || b.id - a.id || Date.parse(b.timestamp) - Date.parse(a.timestamp));
+}
+
+// Octez version labels such as v26.1. They live here, beside the version each
+// proposal needs, because startup already loads this module.
+export function versionParts(version) {
+    const parts = String(version || '').match(/\d+/g);
+    return parts ? parts.map((part) => Number(part)) : [];
+}
+
+export function compareVersionLabels(a, b) {
+    const left = versionParts(a);
+    const right = versionParts(b);
+    if (!left.length && !right.length) return String(a || '').localeCompare(String(b || ''));
+    if (!left.length) return -1;
+    if (!right.length) return 1;
+    const length = Math.max(left.length, right.length);
+    for (let index = 0; index < length; index += 1) {
+        const delta = (left[index] || 0) - (right[index] || 0);
+        if (delta) return delta;
+    }
+    return String(a || '').localeCompare(String(b || ''));
 }

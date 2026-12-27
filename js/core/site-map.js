@@ -478,7 +478,8 @@ export const SITE_MAP = [
         searchIntents: [
             { id: 'leaderboard-discover', title: 'Discover a Baker', href: '/leaderboard/?view=discover', detail: 'Find candidates through transparent delegation-lane filters', keywords: ['find baker', 'choose baker', 'delegator match'], directory: true },
             { id: 'leaderboard-directory', title: 'All Active Bakers', href: '/leaderboard/?view=directory', detail: 'Search, filter, and sort the complete funded active-baker directory', keywords: ['all bakers', 'active baker list'], directory: true },
-            { id: 'leaderboard-signals', title: 'Baker Signals', href: '/leaderboard/?view=signals', detail: 'Read the factual tenure, governance, capacity, and tz4 signal methodology', keywords: ['baker signals', 'governance streak', 'accepted proposal', 'tz4 baker'], directory: true }
+            { id: 'leaderboard-signals', title: 'Baker Signals', href: '/leaderboard/?view=signals', detail: 'Read the factual tenure, governance, capacity, and tz4 signal methodology', keywords: ['baker signals', 'governance streak', 'accepted proposal', 'tz4 baker'], directory: true },
+            { id: 'leaderboard-upgrade', title: 'Upgrade Readiness', href: '/leaderboard/?view=upgrade', detail: 'See which bakers already run the Octez version the next protocol upgrade needs', keywords: ['upgrade readiness', 'baker ready', 'octez version', 'next activation', 'vienna upgrade', 'is my baker ready'], directory: true }
         ],
         fresh: true,
         sitemap: { changefreq: 'hourly', priority: '0.8' }

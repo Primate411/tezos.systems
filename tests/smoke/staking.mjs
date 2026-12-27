@@ -346,7 +346,7 @@ export function createStakingSmokeSuites({
     assert(await page.locator('#chambers-grid').count() === 0, 'Baker Directory direct boot must not render hidden home launchers');
     assert(mockState.bakerPageOffsets.includes(0) && mockState.bakerPageOffsets.includes(500), `Baker Directory: complete active set was not fetched through the second page: ${JSON.stringify(mockState.bakerPageOffsets)}`);
     assert(new URL(page.url()).pathname === '/leaderboard/' && new URL(page.url()).searchParams.get('view') === 'directory', `Baker Directory: direct route state drifted: ${page.url()}`);
-    await expectCount(page, '#baker-directory-modal [role="tab"][data-bdc-view]', 3, 'Baker Directory views');
+    await expectCount(page, '#baker-directory-modal [role="tab"][data-bdc-view]', 4, 'Baker Directory views');
     await expectCount(page, '#baker-directory-panel .baker-directory-table tbody tr', 502, 'Baker Directory complete funded active set');
 
     const overCapacityState = await page.evaluate(() => {

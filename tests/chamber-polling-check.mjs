@@ -831,6 +831,7 @@ async function checkSharedOctezReceipts() {
   class Clock extends Date { static now() { return now; } }
   const row = (version, power) => ({ address: `tz1-fixture-${version}`, bakingPower: power, software: { version } });
   const { api } = await loadBrowserModule('js/core/octez-versions.js', 'fetchOctezVersions, classifyOctezVersion', {
+    ...await import('../js/core/proposal-race.mjs'),
     Date: Clock,
     fetchWithRetry: async (url, options) => {
       calls++;

@@ -1131,6 +1131,11 @@ inline modal styles in `js/core/app.js`.
   `/stake/?view=earn` compares one balance across every funded baker, staked after
   the baker's edge and delegated before the baker's off-chain fee, with each
   baker's staking-edge history from chain.
+- Upgrade readiness at `/leaderboard/?view=upgrade`: every funded baker's last
+  reported Octez version against the one the next protocol needs, with the date it
+  would activate. The needed version is a reviewed fact beside each proposal's
+  description. Once an activation is certain, My Tezos alerts the delegators of a
+  baker that is behind; while a vote is still open nobody is alerted.
   `/staking/` is retained only as a noindex compatibility
   redirect into `/stake/?view=guide`. The narrow launcher keeps one latest
   applied stake and one latest applied unstake strictly over 10,000 tez visible.

@@ -13,7 +13,7 @@ import { formatGovTimeLeft } from '../core/governance-time.js';
 export { formatGovTimeLeft } from '../core/governance-time.js';
 import { escapeHtml, formatFreshnessStamp } from '../core/utils.js';
 import { countsAsProtocolUpgrade } from '../core/protocol-count.js';
-import { fetchProtocolConstants, fetchStakingAPY, fetchWithRetry, getExternalStakerApy } from '../core/api.js';
+import { fetchCurrentVotingPeriod, fetchProtocolConstants, fetchStakingAPY, fetchWithRetry, getExternalStakerApy } from '../core/api.js';
 import { bakerSwitchWarning, buildBakerCapacitySnapshot } from '../core/baker-capacity.mjs';
 import { BAKER_INCIDENT_LIMIT, buildBakerIncidents, readAttestationAllowance } from '../core/baker-incidents.mjs';
 import { BAKER_SCHEDULE_LIMIT, MAINTENANCE_BUFFER_MINUTES, MAINTENANCE_DURATIONS, buildBakerSchedule, isBakerScheduleFresh, planBakerMaintenance, readBakerRewardThresholds } from '../core/baker-schedule.mjs';
@@ -317,6 +317,13 @@ function summarizeOctezSoftware(baker, latestVersion = 'Unknown') {
     };
 }
 
+const _lastUpgradeAlert = new Map();
+/** Only a scheduled activation needs the readiness code; most of the year there is none. */
+async function readUpgradeAlert(software) {
+    if ((await fetchCurrentVotingPeriod())?.kind !== 'adoption') return null;
+    return (await import('./upgrade-board.js')).upgradeAlertFor(software);
+}
+
 async function fetchBakerOctezSoftware(bakerAddr) {
     // The active baker is part of every 15-second operator read. Retain raw
     // receipts only for failures; never let a software TTL hide a new version.
@@ -328,6 +335,9 @@ async function fetchBakerOctezSoftware(bakerAddr) {
     const receipt = delegate || _lastGoodOctezSoftware.get(bakerAddr);
     const value = summarizeOctezSoftware(receipt, versions?.latestVersion);
     if (!delegate && receipt) value.detail += ' · refresh unavailable';
+    value.upgradeAlert = await readUpgradeAlert(value).catch(() => _lastUpgradeAlert.get(bakerAddr) || null);
+    _lastUpgradeAlert.set(bakerAddr, value.upgradeAlert);
+    if (value.upgradeAlert) value.state = 'issue';
     return value;
 }
 
@@ -1084,6 +1094,12 @@ function renderBakerSchedule(receipt) {
     </section>`;
 }
 
+function upgradeAlertCopy(alert, bakerName, isBaker) {
+    const who = isBaker ? 'You run' : `${bakerName && bakerName !== 'None' ? bakerName : 'Your baker'} runs`;
+    const effect = isBaker ? 'Upgrade before then to keep baking.' : 'If it does not upgrade by then it cannot bake, and your rewards stop. Ask your baker.';
+    return `${who} Octez ${alert.version}. ${alert.name} activates around ${alert.day} and needs Octez ${alert.required}. ${effect}`;
+}
+
 function renderBakerOperatorStatus(status, isBaker, bakerName = '', loading = false) {
     const container = document.getElementById('drawer-operator-status');
     if (!container) return;
@@ -1136,6 +1152,7 @@ function renderBakerOperatorStatus(status, isBaker, bakerName = '', loading = fa
                     <select id="baker-maintenance-duration">${MAINTENANCE_DURATIONS.map(minutes => `<option value="${minutes}"${minutes === _maintenanceDurationMinutes ? ' selected' : ''}>${minutes} min</option>`).join('')}</select>
                 </label>
             </div>
+            ${status.octez?.upgradeAlert ? `<p class="drawer-upgrade-alert" role="note"><strong>Not ready for the next upgrade.</strong> ${escapeHtml(upgradeAlertCopy(status.octez.upgradeAlert, bakerName, isBaker))} <a href="/leaderboard/?view=upgrade">See every baker</a></p>` : ''}
             <div class="drawer-operator-grid">
                 ${next}
                 ${octez}
@@ -1661,6 +1678,12 @@ function buildMorningBrief(data) {
             ? `Your baker has voted this period.<br><span class="brief-sub"><a href="#chamber">Open Chamber</a> · <a href="/feed.xml">RSS feed</a></span>`
             : 'Baker participation unknown. No current vote receipt is available.' });
     }
+
+    const upgradeAlert = data.operatorStatus?.octez?.upgradeAlert;
+    if (upgradeAlert) cards.push({
+        icon: '⚠️', title: data.isBaker ? 'Upgrade your node' : 'Your baker is not ready', accent: 'governance',
+        body: `${escapeHtml(upgradeAlertCopy(upgradeAlert, data.bakerName, data.isBaker))}<br><span class="brief-sub"><a href="/leaderboard/?view=upgrade">See every baker</a></span>`
+    });
 
     // Card 1: Earnings summary
     const usdNote = data.xtzPrice ? ` That's $${(data.rewardsLastCycle * data.xtzPrice).toFixed(2)}.` : '';

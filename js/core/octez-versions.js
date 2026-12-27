@@ -1,6 +1,7 @@
 /** Shared, bounded Octez software receipts. No Network Health UI or polling. */
 import { API_URLS } from './config.js';
 import { fetchWithRetry } from './api.js';
+import { compareVersionLabels, versionParts } from './proposal-race.mjs';
 const TZKT = API_URLS.tzkt;
 const OCTEZ_VERSIONS_TTL = 30 * 60 * 1000;
 const OCTEZ_VERSION_PAGE_LIMIT = 500;
@@ -35,25 +36,6 @@ export function normalizeBakerSoftware(baker) {
         version: known ? version : 'Unknown',
         firstUsedAt: known && Number.isFinite(dateMs) && dateMs <= Date.now() ? rawDate : null
     };
-}
-
-function versionParts(version) {
-    const parts = String(version || '').match(/\d+/g);
-    return parts ? parts.map((part) => Number(part)) : [];
-}
-
-function compareVersionLabels(a, b) {
-    const left = versionParts(a);
-    const right = versionParts(b);
-    if (!left.length && !right.length) return String(a || '').localeCompare(String(b || ''));
-    if (!left.length) return -1;
-    if (!right.length) return 1;
-    const length = Math.max(left.length, right.length);
-    for (let index = 0; index < length; index += 1) {
-        const delta = (left[index] || 0) - (right[index] || 0);
-        if (delta) return delta;
-    }
-    return String(a || '').localeCompare(String(b || ''));
 }
 
 export function classifyOctezVersion(version, latestVersion) {

@@ -599,7 +599,7 @@ export function createShellStaticChecks({
     const softwareModel = vm.runInNewContext(`${octezVersions.slice(
       octezVersions.indexOf('export function normalizeBakerSoftware('),
       octezVersions.indexOf('function startOctezVersionsRequest(')
-    ).replace(/^export /gm, '')}; ({ normalizeBakerSoftware, classifyOctezVersion, buildOctezVersions })`);
+    ).replace(/^export /gm, '')}; ({ normalizeBakerSoftware, classifyOctezVersion, buildOctezVersions })`, { ...await import('../../js/core/proposal-race.mjs') });
     const oldSoftwareDate = '2026-01-01T00:00:00Z';
     const bakerVersionTime = new Date(Date.now() - 3 * 86400000).toISOString();
     const bakerSoftwareReceipt = { address: 'qa-baker', bakingPower: 10, software: { version: 'v25.1', date: oldSoftwareDate }, softwareUpdateTime: bakerVersionTime };
@@ -630,6 +630,7 @@ export function createShellStaticChecks({
     )}; fetchBakerOctezSoftware`, {
       TZKT: 'https://api.tzkt.io/v1', _lastGoodOctezSoftware: new Map(), summarizeOctezSoftware: summarizeSoftware,
       fetchOctezVersions: async () => ({ latestVersion: 'v25.2' }),
+      _lastUpgradeAlert: new Map(), readUpgradeAlert: async () => { throw new Error('schedule offline'); },
       fetchJsonWithTimeout: async () => { softwareReads++; return currentSoftwareReceipt; }
     });
     assert.equal((await readSoftware('qa-baker')).version, 'v25.1');

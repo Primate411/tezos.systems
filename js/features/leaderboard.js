@@ -11,7 +11,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 
 import { API_URLS } from '../core/config.js';
 import { versionedAsset } from '../core/asset-version.js';
-import { escapeHtml, formatFreshnessStamp, formatMutez } from '../core/utils.js';
+import { escapeHtml, formatFreshnessStamp, formatMutez, pluralize } from '../core/utils.js';
 import { bakerSwitchWarning, buildBakerCapacitySnapshot } from '../core/baker-capacity.mjs';
 import {
     isValidAddress,
@@ -51,7 +51,8 @@ const BAKER_DIRECTORY_REFRESH_MS = 10 * 60 * 1000;
 const BAKER_DIRECTORY_VIEWS = Object.freeze([
     { id: 'discover', label: 'Discover' },
     { id: 'directory', label: 'Directory' },
-    { id: 'signals', label: 'Signals' }
+    { id: 'signals', label: 'Signals' },
+    { id: 'upgrade', label: 'Upgrade' }
 ]);
 const BAKER_DIRECTORY_VIEW_IDS = new Set(BAKER_DIRECTORY_VIEWS.map(({ id }) => id));
 const BAKER_DIRECTORY_SIGNAL_IDS = new Set(['all', 'og', 'veteran', 'accepted', 'voting', 'rising', 'tz4']);
@@ -1806,9 +1807,65 @@ function bakerDirectorySignalsHtml() {
     `;
 }
 
+// Loaded with its view: startup never pays for it.
+let upgradeBoard = null;
+let upcomingUpgrade = null;
+let upcomingUpgradeFailed = false;
+
+/** The board's own shape while the voting schedule is read; the bakers are already known. */
+function bakerDirectoryUpgradeWaitHtml(bakers) {
+    const failed = upcomingUpgradeFailed;
+    const held = (text) => failed ? '—' : pendingText(text);
+    return `
+        <section class="baker-directory-view baker-upgrade-view" aria-labelledby="baker-upgrade-title">
+            <div class="baker-directory-section-heading"><div>
+                <span class="feature-kicker">Next activation</span>
+                <h2 id="baker-upgrade-title">${failed ? 'Upgrade readiness is unknown' : loadingText('Reading the voting schedule', 'Nothing to do yet for this proposal')}</h2>
+                <p>${failed ? 'The voting schedule did not load. It will be read again with the next refresh.' : pendingText('It needs Octez 00.0, and no baker runs that yet. The vote is in its Exploration stage. If bakers adopt it, it would activate around September 00, 0000.')}</p>
+                <p>Each version is the last one TzKT saw that baker use in a block.</p>
+                ${failed ? '' : `<p>${pendingText('Where the version is announced · Follow the vote')}</p>`}
+            </div></div>
+            <div class="baker-directory-table-wrap">
+                <table class="chamber-table baker-directory-table baker-upgrade-table"${failed ? '' : ' aria-busy="true"'}>
+                    <caption>${bakers.length} funded active ${pluralize(bakers.length, 'baker')}, largest first.</caption>
+                    <thead><tr><th scope="col">Baker</th><th scope="col">Octez version</th><th scope="col" class="numeric">Baking power</th></tr></thead>
+                    <tbody>${bakers.map((baker) => `<tr data-address="${escapeHtml(baker.address)}"><td><button type="button" class="baker-directory-name-button" data-bdc-select="${escapeHtml(baker.address)}"><strong>${escapeHtml(baker.name)}</strong></button></td><td><span class="baker-upgrade-version">${held('v00.0')} </span><span class="baker-upgrade-state">${held('Not yet')}</span></td><td class="numeric">${formatMutez(Number(baker.bakingPower) || 0)}</td></tr>`).join('')}</tbody>
+                </table>
+            </div>
+        </section>`;
+}
+
+function bakerDirectoryUpgradeHtml() {
+    const found = bakersData.filter((baker) => bakerMatchesDirectorySearch(baker, bakerDirectoryState.search));
+    if (!upcomingUpgrade) return bakerDirectoryUpgradeWaitHtml([...found].sort((a, b) => (Number(b.bakingPower) || 0) - (Number(a.bakingPower) || 0)));
+    return upgradeBoard.renderUpgradeBoard({
+        upgrade: upcomingUpgrade,
+        bakers: bakersData,
+        matches: new Set(found.map(({ address }) => address)),
+        detail: directoryBakerDetailHtml(selectedDirectoryBaker())
+    });
+}
+
+/** The voting schedule is read only while its view is open; a failed read keeps the last good one. */
+async function refreshUpcomingUpgrade() {
+    if (bakerDirectoryState.view !== 'upgrade') return;
+    try {
+        upgradeBoard ||= await import('./upgrade-board.js');
+        upcomingUpgrade = await upgradeBoard.fetchUpcomingUpgrade();
+        upcomingUpgradeFailed = false;
+    } catch (error) {
+        console.warn('Upgrade schedule unavailable:', error);
+        upcomingUpgradeFailed = true;
+    }
+    if (bakerDirectoryState.view === 'upgrade' && bakersData.length && document.getElementById('baker-directory-modal')?.classList.contains('active')) {
+        renderBakerDirectoryChamber({ quiet: true });
+    }
+}
+
 function bakerDirectoryViewHtml() {
     if (bakerDirectoryState.view === 'directory') return bakerDirectoryDirectoryHtml();
     if (bakerDirectoryState.view === 'signals') return bakerDirectorySignalsHtml();
+    if (bakerDirectoryState.view === 'upgrade') return bakerDirectoryUpgradeHtml();
     return bakerDirectoryDiscoverHtml();
 }
 
@@ -1901,6 +1958,7 @@ function setBakerDirectoryView(view, { focusTab = false } = {}) {
     if (!BAKER_DIRECTORY_VIEW_IDS.has(view)) return;
     bakerDirectoryState.view = view;
     if (view !== 'directory') bakerDirectoryState.fitOnly = false;
+    refreshUpcomingUpgrade();
     updateBakerDirectoryRouteState();
     renderBakerDirectoryChamber({ quiet: true });
     if (focusTab) {
@@ -2187,6 +2245,7 @@ export async function refreshBakerDirectoryChamber({ quiet = true, includeGovern
     }
 
     bakerDirectoryRefreshIncludesGovernance = includeGovernance;
+    refreshUpcomingUpgrade();
     const requests = [
         fetchBakers(),
         fetchDelegationLimit()
