@@ -48,3 +48,8 @@ export function buildBakerCapacitySnapshot(baker, globalLimit = DEFAULT_GLOBAL_D
         pendingStakingParameters: baker?.pendingStakingParameters || null
     };
 }
+
+/** Shown wherever someone with stake might change baker. */
+export function bakerSwitchWarning(days = 4) {
+    return `Changing baker unstakes everything you have staked. It stays frozen for about ${days} days and earns no staking rewards, then you finalize it, and only then can you stake with the new baker.`;
+}

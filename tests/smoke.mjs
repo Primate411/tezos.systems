@@ -6753,6 +6753,7 @@ const { smokeStakingChamber, smokeLeaderboardSignals, smokeBakerWalletActions } 
   SAMPLE_ADDRESS_2,
   SAMPLE_ADDRESS_3,
   SAMPLE_IDLE_ADDRESS,
+  SAMPLE_HEAVY_STAKER_ADDRESS,
   SAMPLE_LARGE_STAKER_ADDRESS,
   SAMPLE_REGULAR_DELEGATOR_ADDRESS,
   assert,

@@ -5,6 +5,7 @@ export function createStakingSmokeSuites({
   SAMPLE_ADDRESS_2,
   SAMPLE_ADDRESS_3,
   SAMPLE_IDLE_ADDRESS,
+  SAMPLE_HEAVY_STAKER_ADDRESS,
   SAMPLE_LARGE_STAKER_ADDRESS,
   SAMPLE_REGULAR_DELEGATOR_ADDRESS,
   assert,
@@ -756,6 +757,16 @@ export function createStakingSmokeSuites({
       assert(await page.locator('#baker-action-modal [data-baker-action-submit="delegate"]').isDisabled(), 'Baker delegation action: switching control must stay disabled');
       await context.close();
       assert(issues.length === 0, `Baker stake action browser issues:\n${issues.join('\n')}`);
+    }
+
+    {
+      const { context, issues, page } = await openDirectory(SAMPLE_HEAVY_STAKER_ADDRESS, 'Baker switch warning');
+      await page.locator(`#baker-directory-panel tr[data-address="${SAMPLE_ADDRESS}"] [data-baker-action="delegate"]`).click();
+      const warning = page.locator('#baker-action-modal.active .baker-action-warning', { hasText: 'Changing baker unstakes everything' });
+      await warning.waitFor({ state: 'visible', timeout: 10000 });
+      assert(/about 4 days.*finalize it/.test(await warning.innerText()), 'Baker switch warning: the wait and the finalize step must both be named');
+      await context.close();
+      assert(issues.length === 0, `Baker switch warning browser issues:\n${issues.join('\n')}`);
     }
 
     log('ok - Baker Directory wallet-reviewed delegation and stake actions');

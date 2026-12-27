@@ -5,7 +5,7 @@
  * The order of the checks is the answer. The first thing that would stop
  * rewards by itself wins, and the rest stay visible as checks underneath.
  */
-import { buildBakerCapacitySnapshot } from '../core/baker-capacity.mjs';
+import { bakerSwitchWarning, buildBakerCapacitySnapshot } from '../core/baker-capacity.mjs';
 
 const DAY_MS = 86_400_000;
 export const PAYOUT_WINDOW_DAYS = 90;
@@ -35,6 +35,8 @@ export function stakeProtocol(constants) {
         minBakingPower: number(constants?.minimal_stake),
         minOwnStake: number(constants?.minimal_frozen_stake),
         rightsDelay: number(constants?.consensus_rights_delay),
+        // The cycle of the request, then the full cycles the protocol waits.
+        unstakeCycles: number(constants?.unstake_finalization_delay) + 1,
         cycleMs: number(constants?.blocks_per_cycle) * number(constants?.minimal_block_delay) * 1000
     };
     return Object.values(protocol).every((value) => Number.isFinite(value) && value > 0) ? protocol : null;
@@ -48,6 +50,66 @@ function lastPayer(senders) {
 /** A payer still counts as paying until it is clearly overdue by its own rhythm. */
 function stillPaying(payer, now) {
     return Boolean(payer) && now - payer.lastTime <= Math.max(10, 3 * (payer.everyDays || 0)) * DAY_MS;
+}
+
+const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+function dayTime(value) {
+    return `${clock.format(new Date(value))} UTC`;
+}
+
+/**
+ * One unstake request as four steps. Unlocking happens by itself; finalizing
+ * is a separate operation, and until it lands the XTZ cannot be spent.
+ */
+export function unstakeTimeline(row, cycle) {
+    const unlockCycle = Number(row.unlockCycle);
+    const finalized = row.status === 'finalized';
+    const unlocked = finalized || cycle >= unlockCycle;
+    const restaked = Number(row.restakedAmount) || 0;
+    const slashed = Number(row.slashedAmount) || 0;
+    const amount = Number(row.actualAmount) || 0;
+    return {
+        id: row.id,
+        amount: finalized || amount ? amount : Number(row.requestedAmount) || 0,
+        baker: row.baker?.alias || row.baker?.address || '',
+        state: finalized ? (amount ? 'finalized' : 'restaked') : unlocked ? 'ready' : 'frozen',
+        unlockTime: row.unlockTime,
+        notes: [
+            restaked ? `${formatTez(restaked)} of the request was staked again.` : '',
+            slashed ? `${formatTez(slashed)} was lost to a slashing penalty on the baker.` : ''
+        ].filter(Boolean),
+        steps: [
+            { label: 'Requested', state: 'done', detail: `${dayTime(row.firstTime)}, in cycle ${row.cycle}` },
+            { label: `Frozen until cycle ${unlockCycle}`, state: unlocked ? 'done' : 'now', detail: unlocked ? `Unlocked ${dayTime(row.unlockTime)}` : 'It earns no staking rewards, and can still be slashed for what the baker did before.' },
+            { label: 'Ready to finalize', state: finalized ? 'done' : unlocked ? 'now' : 'next', detail: finalized ? 'No longer waiting' : unlocked ? 'Unlocked, but not spendable yet.' : `Around ${dayTime(row.unlockTime)}` },
+            { label: 'Finalized', state: finalized ? 'done' : 'next', detail: finalized ? `${dayTime(row.lastTime)}. Back in the spendable balance.` : 'Its own step: choose Finalize in your wallet. Staking or unstaking again also does it, and some bakers and bots do it for you.' }
+        ]
+    };
+}
+
+/** What changing baker would do to this wallet, if it was done now. */
+export function bakerSwitchImpact({ account, unstakes, protocol, cycle, cycleEnd }) {
+    const staked = Number(account.stakedBalance) || 0;
+    const waitDays = Math.round(protocol.unstakeCycles * protocol.cycleMs / DAY_MS);
+    const waiting = unstakes.filter((row) => row.status !== 'finalized' && cycle < Number(row.unlockCycle));
+    const elsewhere = waiting.filter((row) => row.baker?.address && row.baker.address !== account.delegate?.address);
+    if (staked) {
+        return {
+            tone: 'watch',
+            title: `Changing baker unstakes all ${formatTez(staked)}`,
+            detail: `${bakerSwitchWarning(waitDays)} Done now, it would unlock around ${dayTime(cycleEnd + (protocol.unstakeCycles - 1) * protocol.cycleMs)}.`
+        };
+    }
+    if (elsewhere.length) {
+        const last = Math.max(...elsewhere.map((row) => Date.parse(row.unlockTime)));
+        return {
+            tone: 'watch',
+            title: `You cannot stake with ${account.delegate?.alias || 'a new baker'} yet`,
+            detail: `Stake that is leaving ${elsewhere[0].baker.alias || 'your earlier baker'} has to unlock first, around ${dayTime(last)}. Delegating to the new baker already works for the XTZ you can spend.`
+        };
+    }
+    return null;
 }
 
 /**
@@ -142,7 +204,7 @@ export function rewardsVerdict({ account, baker, staking = [], delegating = [], 
     }
     if (unstaked > liquid) {
         return answer('unstaking', 'watch', 'Your XTZ is being unstaked',
-            `${formatTez(unstaked)} is on its way out of staking and earns no staking rewards. ${unstakeNote}`);
+            `${formatTez(unstaked)} is on its way out of staking and earns no staking rewards. ${unstakeNote}`, { label: 'See each step', href: '/stake/?view=unstake' });
     }
     if (paying) {
         return answer('paying', 'good', 'Payouts do seem to be arriving',

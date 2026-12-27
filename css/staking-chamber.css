@@ -492,6 +492,72 @@
     overflow-wrap: anywhere;
 }
 
+.staking-unstake {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid rgba(var(--staking-accent-rgb), 0.25);
+    border-radius: 10px;
+}
+
+.staking-unstake header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+}
+
+.staking-unstake h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+}
+
+.staking-unstake h3 small {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.staking-unstake header > span {
+    color: var(--chamber-watch-color);
+    font-size: 0.8rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.staking-unstake[data-state="ready"] header > span { color: var(--chamber-good-color); }
+.staking-unstake:is([data-state="finalized"], [data-state="restaked"]) header > span { color: var(--text-secondary); }
+
+.staking-unstake ol {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0.9rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.staking-unstake li {
+    --step: color-mix(in srgb, var(--text-secondary) 45%, transparent);
+    display: grid;
+    align-content: start;
+    gap: 0.2rem;
+    padding-top: 0.6rem;
+    border-top: 3px solid var(--step);
+}
+
+.staking-unstake li[data-step="done"] { --step: var(--chamber-good-color); }
+.staking-unstake li[data-step="now"] { --step: var(--chamber-watch-color); }
+.staking-unstake li[data-step="next"] { border-top-style: dashed; }
+.staking-unstake li strong { color: var(--text-primary); font-size: 0.85rem; line-height: 1.3; }
+.staking-unstake li[data-step="now"] strong::after { content: ' · now'; color: var(--chamber-watch-color); }
+.staking-unstake li span { color: var(--text-secondary); font-size: 0.78rem; line-height: 1.45; }
+.staking-unstake > p { margin-top: 0.7rem; color: var(--text-secondary); font-size: 0.8rem; }
+.staking-unstake-past > summary { padding: 0.6rem 0; color: var(--staking-accent); font-size: 0.85rem; font-weight: 750; cursor: pointer; }
+.staking-unstake-past .staking-unstake + .staking-unstake { margin-top: 0.6rem; }
+
 .staking-guide-intro {
     max-width: 48rem;
     margin: 0;
@@ -1562,6 +1628,20 @@
     .staking-check-form button {
         flex: 1 0 100%;
     }
+
+    .staking-unstake ol {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+
+    .staking-unstake li {
+        padding: 0 0 0.8rem 0.8rem;
+        border-top: 0;
+        border-left: 3px solid var(--step);
+    }
+
+    .staking-unstake li[data-step="next"] { border-left-style: dashed; }
+    .staking-unstake li:last-child { padding-bottom: 0; }
 
     .staking-guide-actions {
         grid-template-columns: 1fr;

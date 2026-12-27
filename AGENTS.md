@@ -695,7 +695,21 @@ Stamping gotchas:
   modules load when opened and render from state, so room refreshes keep them.
 - Rewards check: `js/features/stake-check.js`, with every reason in the DOM-free
   `stake-check-model.mjs`. The first cause that stops rewards by itself wins. An
-  incomplete read gives no reason, and an exchange match is only TzKT's label.
+  incomplete read gives no reason, and an exchange match is only TzKT's label. The
+  unstake timeline is the second tool in the same module. `bakerSwitchWarning` in
+  `baker-capacity.mjs` is the one wording for the cost of changing baker.
+- What would I earn: `js/features/stake-earn.js` with `stake-earn-model.mjs`. Delegation
+  fees are not on chain, so delegated figures stay gross and labelled; never estimate a
+  fee. Order is staked result, then room, and never a quality score.
+- Proposal explainers: `js/core/proposal-explainers.mjs`, keyed by full hash and
+  shown during the Proposal period and ballots. Write one from the authors' own text
+  when a proposal appears, in plain words, with its criticism; never infer one. A
+  draft standard is labelled as not a vote.
+- Upgrade readiness: `js/features/upgrade-board.js`, with rules in the DOM-free
+  `js/core/upgrade-readiness.mjs`. Add each new proposal's `octez` version to
+  `js/core/proposal-race.mjs` from its authors' announcement; leave it out when
+  unnamed. Only the Adoption period may alert delegators, and an unreported
+  version is never called unready.
 - OBJKT/HEN: `objkt.js`, `hen-mode.js`
 - Extras: `streak.js`, `state-of-tezos.js`, `upgrade-effect.js`,
   `tooltip-tour.js`, `changelog.js`

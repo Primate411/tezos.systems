@@ -260,7 +260,7 @@ function renderPanel({ id, kicker, title, summary, action, body }, overview) {
     `;
 }
 
-/** A panel opened by its own address comes first; the others keep their order. */
+/** A panel opened by its own address comes first; the others follow the room's answer. */
 function renderPanels(place, overview = overviewData) {
     return PANELS.filter((panel) => (panel === firstPanel) === (place === 'first'))
         .map((panel) => renderPanel(panel, overview)).join('');
@@ -271,17 +271,19 @@ function loadStakeCheck() {
         stakeCheck = module;
         stakeCheckFailed = false;
     }).catch((error) => {
-        console.warn('Rewards check unavailable:', error);
+        console.warn('Stake check unavailable:', error);
         stakeCheckLoad = null;
         stakeCheckFailed = true;
     }).then(() => {
-        const body = document.querySelector('#staking-check > .staking-guide-body');
-        if (body) quietlySyncHtml(body, renderCheckBody());
+        for (const { id, body } of PANELS.filter(({ load }) => load === loadStakeCheck)) {
+            const element = document.querySelector(`#${id} > .staking-guide-body`);
+            if (element) quietlySyncHtml(element, body());
+        }
     });
 }
 
-function renderCheckBody() {
-    if (stakeCheck) return stakeCheck.renderStakeCheck();
+function renderCheckBody(tool) {
+    if (stakeCheck) return stakeCheck.renderStakeTool(tool);
     return `<p class="staking-check-status" role="status">${stakeCheckFailed ? 'This check did not load. Close it and open it again.' : 'Loading…'}</p>`;
 }
 
@@ -296,7 +298,13 @@ const PANELS = [
         id: 'staking-check', view: 'rewards', action: 'check',
         kicker: 'Check an address', title: 'Why am I not getting rewards?',
         summary: 'Paste an address and get one plain reason, read from the chain',
-        body: renderCheckBody, load: loadStakeCheck
+        body: () => renderCheckBody('rewards'), load: loadStakeCheck
+    },
+    {
+        id: 'staking-unstake', view: 'unstake', action: 'timeline',
+        kicker: 'Unstake timeline', title: 'Where is the XTZ I unstaked?',
+        summary: 'Requested, frozen, ready, finalized, and what changing baker would do',
+        body: () => renderCheckBody('unstake'), load: loadStakeCheck
     }
 ];
 
@@ -316,9 +324,9 @@ function wirePanels() {
             if (panel.open) load?.();
         });
         panel.addEventListener('submit', (event) => {
-            if (!event.target.matches('[data-staking-check-form]')) return;
+            if (!event.target.matches('[data-staking-tool]')) return;
             event.preventDefault();
-            stakeCheck?.submitStakeCheck(event.target);
+            stakeCheck?.submitStakeTool(event.target);
         });
     }
 }
@@ -882,8 +890,8 @@ function renderLoadingRoom() {
         ${renderPanels('first')}
         ${latestSection(null, true)}
         <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
-        ${renderPanels('rest')}
         ${renderChamberVerdict(recentCounts && Date.now() - recentCounts.checkedAt < ENTRY_REFRESH_MS ? headline(recentCounts.stake, recentCounts.unstake) : { ...headline('00', '00'), state: 'partial', pending: true })}
+        ${renderPanels('rest')}
         <section class="chamber-stats staking-overview-grid" aria-label="Staking overview">${overviewCards(null, true)}</section>
         <div id="staking-tape" class="staking-tape">${chamberFrame(tapePlan, { label: 'Building the complete stake and unstake tape' })}</div>
         ${renderNativeWayfinder()}
@@ -1180,8 +1188,8 @@ function renderRoom() {
         ${renderPanels('first')}
         ${latestSection(latest)}
         <div id="staking-mover-slot">${renderMoverTrailPanel()}</div>
-        ${renderPanels('rest')}
         ${renderChamberVerdict(headline(summary.stakeCount24h, summary.unstakeCount24h))}
+        ${renderPanels('rest')}
         <section class="chamber-stats staking-overview-grid chamber-anim-fade" aria-label="Staking overview">
             ${overviewCards(overviewData)}
         </section>

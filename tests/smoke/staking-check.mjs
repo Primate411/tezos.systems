@@ -1,4 +1,4 @@
-// The rewards check inside the Staking Chamber: one address in, one reason out.
+// The rewards check inside the Staking Chamber: one address in, one reason or one timeline out.
 const WALLET = 'tz1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ';
 const BAKER = 'tz1RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR';
 
@@ -20,6 +20,10 @@ export function createStakingCheckSmokeSuites({ assert, attachIssueCollectors, i
           type: 'user', address: WALLET, balance: 500_000_000, stakedBalance: 0, unstakedBalance: 0,
           delegate: { address: BAKER, alias: '<b>QA</b> Oven', active }, delegationTime: '2024-01-01T00:00:00Z'
         });
+        if (url.pathname.endsWith('/staking/unstake_requests')) return reply([
+          { id: 9, cycle: 1022, baker: { address: 'tz1TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT', alias: 'Old Oven' }, requestedAmount: 80_000_000, actualAmount: 80_000_000, status: 'pending', unlockCycle: 9999, unlockTime: new Date(Date.now() + 2 * 86_400_000).toISOString(), firstTime: new Date(Date.now() - 86_400_000).toISOString(), lastTime: new Date().toISOString() },
+          { id: 8, cycle: 1, baker: { address: BAKER, alias: 'QA Oven' }, requestedAmount: 5_000_000, actualAmount: 5_000_000, status: 'finalized', unlockCycle: 5, unlockTime: '2026-01-05T00:00:00Z', firstTime: '2026-01-01T00:00:00Z', lastTime: '2026-01-06T00:00:00Z' }
+        ]);
         if (url.pathname.endsWith(`/delegates/${BAKER}`)) return reply({
           address: BAKER, alias: '<b>QA</b> Oven', active, bakingPower: 50_000_000_000, stakedBalance: 10_000_000_000,
           externalStakedBalance: 0, externalDelegatedBalance: 40_000_000_000
@@ -34,11 +38,12 @@ export function createStakingCheckSmokeSuites({ assert, attachIssueCollectors, i
         localStorage.setItem('tezos-toured', '1');
         localStorage.setItem('tezos-welcomed', '1');
       });
+      await context.route((url) => url.hostname === 'api.tzkt.io' && /\/cycles\/\d+$/.test(url.pathname), (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ endTime: new Date(Date.now() + 3_600_000).toISOString() }) }));
       const page = await context.newPage();
       attachIssueCollectors(page, name, issues);
       await page.goto(`${baseUrl}/stake/?view=rewards`, { waitUntil: 'domcontentloaded' });
       const panel = page.locator('#staking-check');
-      const input = panel.locator('#staking-check-address');
+      const input = panel.locator('#staking-rewards-address');
       await input.waitFor({ state: 'visible', timeout: 20000 });
       assert(read.length === 0, `${name}: read a wallet before being asked`);
       assert(await page.evaluate(() => {
@@ -80,8 +85,27 @@ export function createStakingCheckSmokeSuites({ assert, attachIssueCollectors, i
       assert(!page.url().includes(WALLET), `${name}: the address leaked into the page address`);
       await panel.locator('> summary').click();
       await page.waitForFunction(() => location.search === '');
+
+      // The timeline: its own panel and link, the same address, one step marked as now.
+      const timeline = page.locator('#staking-unstake');
+      await timeline.locator('> summary').click();
+      await page.waitForFunction(() => location.search === '?view=unstake');
+      const show = timeline.getByRole('button', { name: 'Show timeline' });
+      await show.waitFor({ state: 'visible' });
+      assert(await timeline.locator('.staking-unstake').count() === 0, `${name}: the timeline read before being asked`);
+      await timeline.locator('input').fill(WALLET);
+      await show.click();
+      const request = timeline.locator('.staking-unstake[data-state="frozen"]');
+      await request.waitFor({ timeout: 20000 });
+      const steps = await request.locator('li').evaluateAll((nodes) => nodes.map((node) => `${node.dataset.step}:${node.querySelector('strong').textContent}`));
+      assert(steps.join() === 'done:Requested,now:Frozen until cycle 9999,next:Ready to finalize,next:Finalized', `${name}: steps ${steps}`);
+      assert(/^Frozen · 1d 2\dh left$/.test((await request.locator('header > span').textContent()).trim()), `${name}: countdown ${await request.locator('header > span').textContent()}`);
+      assert((await timeline.locator('[data-reason="switch"] h3').textContent()).startsWith('You cannot stake with <b>QA</b> Oven yet'), `${name}: earlier baker's stake did not block restaking`);
+      assert(!(await timeline.locator('.staking-unstake[data-state="finalized"]').isVisible()), `${name}: finished requests crowd the open one`);
+      const wide = await timeline.evaluate((node) => node.scrollWidth - node.clientWidth);
+      assert(wide <= 1, `${name}: the timeline overflows by ${wide}px`);
       // The deliberate failed read warns once; nothing else may.
-      const unexpected = issues.filter((issue) => !/Rewards check unavailable: Error: Request failed: 400|status of 400/.test(issue));
+      const unexpected = issues.filter((issue) => !/Stake check unavailable: Error: Request failed: 400|status of 400/.test(issue));
       assert(!unexpected.length, `${name} browser issues:\n${unexpected.join('\n')}`);
       await context.close();
     }

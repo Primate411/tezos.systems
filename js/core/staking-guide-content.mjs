@@ -33,6 +33,7 @@ export const STAKING_GUIDE_COPY = Object.freeze({
         Object.freeze({ label: 'Availability', delegation: 'Not frozen; transferable', staking: 'Frozen while staked, then subject to unstaking and finalization' }),
         Object.freeze({ label: 'Custody', delegation: 'You keep your keys', staking: 'You keep your keys' }),
         Object.freeze({ label: 'Protocol penalties', delegation: 'Delegated balance is not slashable', staking: 'Stake can share penalties for punishable baker offenses' }),
+        Object.freeze({ label: 'Changing baker', delegation: 'One operation; your coins stay spendable', staking: 'Unstakes everything first. It stays frozen for about 4 days, then has to be finalized before you can stake again' }),
         Object.freeze({ label: 'Reward terms', delegation: 'Off-chain baker payout policy; verify timing, rate, and fee directly', staking: 'Protocol-distributed reward split after the baker\'s on-chain edge' }),
         Object.freeze({ label: 'Minimum', delegation: 'No protocol minimum', staking: 'No protocol minimum; a baker may set an acceptance minimum' })
     ]),

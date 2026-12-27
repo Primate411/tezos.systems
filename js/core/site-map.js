@@ -195,7 +195,8 @@ export const SITE_MAP = [
         keywords: ['staking chamber', 'staking guide', 'stake', 'unstake', 'stakers', 'staking ratio', 'large stake', 'staking moves', 'delegation', 'direct staking', 'staking rewards', 'staking apy', 'how to stake', '/stake'],
         searchIntents: [
             { id: 'staking-guide', title: 'Staking Guide', href: '/stake/?view=guide', detail: 'Compare liquid delegation, frozen direct staking, reward policy, baker edge, risks, and live rate context', keywords: ['staking guide', 'how to stake tezos', 'delegation vs staking', 'direct staking', 'staking rewards', 'staking risks'], directory: true },
-            { id: 'staking-rewards-check', title: 'Why am I not getting rewards?', href: '/stake/?view=rewards', detail: 'Paste an address and get one plain reason its delegation or staking rewards are not arriving', keywords: ['why no rewards', 'no rewards', 'missing rewards', 'rewards not arriving', 'baker not paying', 'payout missing', 'check rewards'], directory: true }
+            { id: 'staking-rewards-check', title: 'Why am I not getting rewards?', href: '/stake/?view=rewards', detail: 'Paste an address and get one plain reason its delegation or staking rewards are not arriving', keywords: ['why no rewards', 'no rewards', 'missing rewards', 'rewards not arriving', 'baker not paying', 'payout missing', 'check rewards'], directory: true },
+            { id: 'staking-unstake-timeline', title: 'Unstake Timeline', href: '/stake/?view=unstake', detail: 'Follow an unstake from request to unlock to finalize, and see what changing baker would do', keywords: ['unstake timeline', 'finalize unstake', 'unstaked where', 'unstaking how long', 'change baker', 'switch baker', 'frozen stake'], directory: true }
         ],
         starter: 3,
         searchChip: { label: '/stake', order: 3 },

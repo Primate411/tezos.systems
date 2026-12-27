@@ -12,7 +12,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 import { API_URLS } from '../core/config.js';
 import { versionedAsset } from '../core/asset-version.js';
 import { escapeHtml, formatFreshnessStamp, formatMutez } from '../core/utils.js';
-import { buildBakerCapacitySnapshot } from '../core/baker-capacity.mjs';
+import { bakerSwitchWarning, buildBakerCapacitySnapshot } from '../core/baker-capacity.mjs';
 import {
     isValidAddress,
     connectOctezWallet,
@@ -1338,6 +1338,9 @@ async function renderBakerActionDialog({ refresh = false } = {}) {
     const pending = baker.pendingStakingParameters
         ? '<p class="baker-action-warning">This baker has a pending staking-parameter change. Review the wallet request and current terms carefully.</p>'
         : '';
+    const switching = delegatedElsewhere && Number(account?.stakedBalance) > 0
+        ? `<p class="baker-action-warning">${escapeHtml(bakerSwitchWarning())} <a href="/stake/?view=unstake">See your timeline</a></p>`
+        : '';
     const connectedWalletLabel = connected
         ? (walletName ? `${walletName} · ${shortAddress(wallet.address)}` : shortAddress(wallet.address))
         : 'Not connected';
@@ -1355,6 +1358,7 @@ async function renderBakerActionDialog({ refresh = false } = {}) {
             <div><dt>Staker reward edge</dt><dd>${(Number(baker.rewardEdge || 0) * 100).toFixed(1)}%</dd></div>
         </dl>
         ${pending}
+        ${switching}
         ${mode === 'stake' ? `
             <label class="baker-action-amount">Amount to stake
                 <span><input id="baker-action-stake-amount" type="number" min="0.000001" step="0.000001" inputmode="decimal" placeholder="0.000000"> XTZ</span>

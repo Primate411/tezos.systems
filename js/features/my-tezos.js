@@ -14,7 +14,7 @@ export { formatGovTimeLeft } from '../core/governance-time.js';
 import { escapeHtml, formatFreshnessStamp } from '../core/utils.js';
 import { countsAsProtocolUpgrade } from '../core/protocol-count.js';
 import { fetchProtocolConstants, fetchStakingAPY, fetchWithRetry, getExternalStakerApy } from '../core/api.js';
-import { buildBakerCapacitySnapshot } from '../core/baker-capacity.mjs';
+import { bakerSwitchWarning, buildBakerCapacitySnapshot } from '../core/baker-capacity.mjs';
 import { BAKER_INCIDENT_LIMIT, buildBakerIncidents, readAttestationAllowance } from '../core/baker-incidents.mjs';
 import { BAKER_SCHEDULE_LIMIT, MAINTENANCE_BUFFER_MINUTES, MAINTENANCE_DURATIONS, buildBakerSchedule, isBakerScheduleFresh, planBakerMaintenance, readBakerRewardThresholds } from '../core/baker-schedule.mjs';
 import {
@@ -2426,7 +2426,7 @@ function guidanceBlockedReason({ baker, capacity, wallet, account }) {
     if (wallet.network?.type && wallet.network.type !== 'mainnet') return 'Switch the connected wallet to Tezos Mainnet.';
     if (account?.type === 'delegate') return 'Registered baker accounts are not handled by this delegator action.';
     if (account?.delegate?.address === BAKING_BENJAMINS_DELEGATE_ADDRESS) return 'This wallet already delegates to Baking Benjamins.';
-    if (account?.delegate?.address) return `This wallet already delegates to ${account.delegate.alias || shortWalletAddress(account.delegate.address)}. Baker switching is not offered here.`;
+    if (account?.delegate?.address) return `This wallet already delegates to ${account.delegate.alias || shortWalletAddress(account.delegate.address)}. Baker switching is not offered here.${Number(account.stakedBalance) > 0 ? ` ${bakerSwitchWarning()}` : ''}`;
     if (baker?.active === false || !capacity?.active) return 'Baking Benjamins is not currently active.';
     const walletBalance = Math.max(0, Number(account?.balance || 0) / 1_000_000);
     if (walletBalance > Math.max(0, Number(capacity?.freeDelegationCapacity || 0))) {
