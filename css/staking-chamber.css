@@ -492,6 +492,57 @@
     overflow-wrap: anywhere;
 }
 
+.staking-earn-form label {
+    display: grid;
+    flex: 1 1 14rem;
+    gap: 0.4rem;
+}
+
+.staking-earn-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.staking-earn-table caption {
+    padding: 0.2rem 0 0.6rem;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    text-align: left;
+}
+
+.staking-earn-table :is(th, td) {
+    padding: 0.65rem 0.75rem 0.65rem 0;
+    border-top: 1px solid rgba(var(--staking-accent-rgb), 0.14);
+    color: var(--text-primary);
+    text-align: left;
+    vertical-align: top;
+}
+
+.staking-earn-table thead th { border-top: 0; color: var(--text-secondary); font-size: 0.75rem; }
+.staking-earn-table th a { color: var(--staking-accent); overflow-wrap: anywhere; }
+.staking-earn-none,
+.staking-earn-edge small { color: var(--text-secondary); font-size: 0.78rem; font-weight: 500; }
+.staking-earn-edge small[data-tone="watch"] { color: var(--chamber-watch-color); }
+.staking-earn-edge summary { cursor: pointer; }
+.staking-earn-edge ul { display: grid; gap: 0.35rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.staking-earn-edge li small { display: block; }
+
+:is(.staking-earn-more, [data-staking-earn-retry]) {
+    justify-self: start;
+    min-height: 44px;
+    padding: 0 1.1rem;
+    border: 1px solid var(--staking-accent);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 750;
+    cursor: pointer;
+}
+
 .staking-unstake {
     min-width: 0;
     padding: 1rem;
@@ -1627,6 +1678,28 @@
 
     .staking-check-form button {
         flex: 1 0 100%;
+    }
+
+    .staking-earn-table,
+    .staking-earn-table :is(tbody, caption) { display: block; }
+    .staking-earn-table thead { display: none; }
+
+    .staking-earn-table tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.35rem 0.75rem;
+        padding: 0.8rem 0;
+        border-top: 1px solid rgba(var(--staking-accent-rgb), 0.2);
+    }
+
+    .staking-earn-table tbody :is(th, td) { padding: 0; border: 0; }
+    .staking-earn-table tbody :is(th, td:last-child) { grid-column: 1 / -1; }
+
+    .staking-earn-table td::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--text-secondary);
+        font-size: 0.72rem;
     }
 
     .staking-unstake ol {

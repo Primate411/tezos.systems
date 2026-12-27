@@ -266,6 +266,17 @@ function renderPanels(place, overview = overviewData) {
         .map((panel) => renderPanel(panel, overview)).join('');
 }
 
+let stakeEarn = null;
+let stakeEarnLoad = null;
+let stakeEarnFailed = false;
+
+function paintPanels(load) {
+    for (const { id, body } of PANELS.filter((panel) => panel.load === load)) {
+        const element = document.querySelector(`#${id} > .staking-guide-body`);
+        if (element) quietlySyncHtml(element, body());
+    }
+}
+
 function loadStakeCheck() {
     stakeCheckLoad ||= import('./stake-check.js').then((module) => {
         stakeCheck = module;
@@ -274,17 +285,30 @@ function loadStakeCheck() {
         console.warn('Stake check unavailable:', error);
         stakeCheckLoad = null;
         stakeCheckFailed = true;
+    }).then(() => paintPanels(loadStakeCheck));
+}
+
+function loadStakeEarn() {
+    stakeEarnLoad ||= import('./stake-earn.js').then((module) => {
+        stakeEarn = module;
+        stakeEarnFailed = false;
+    }).catch((error) => {
+        console.warn('Earnings comparison unavailable:', error);
+        stakeEarnLoad = null;
+        stakeEarnFailed = true;
     }).then(() => {
-        for (const { id, body } of PANELS.filter(({ load }) => load === loadStakeCheck)) {
-            const element = document.querySelector(`#${id} > .staking-guide-body`);
-            if (element) quietlySyncHtml(element, body());
-        }
+        paintPanels(loadStakeEarn);
+        return stakeEarn?.loadStakeEarn();
     });
+}
+
+function renderPanelLoading(failed) {
+    return `<p class="staking-check-status" role="status">${failed ? 'This did not load. Close it and open it again.' : 'Loading…'}</p>`;
 }
 
 function renderCheckBody(tool) {
     if (stakeCheck) return stakeCheck.renderStakeTool(tool);
-    return `<p class="staking-check-status" role="status">${stakeCheckFailed ? 'This check did not load. Close it and open it again.' : 'Loading…'}</p>`;
+    return renderPanelLoading(stakeCheckFailed);
 }
 
 const PANELS = [
@@ -305,6 +329,12 @@ const PANELS = [
         kicker: 'Unstake timeline', title: 'Where is the XTZ I unstaked?',
         summary: 'Requested, frozen, ready, finalized, and what changing baker would do',
         body: () => renderCheckBody('unstake'), load: loadStakeCheck
+    },
+    {
+        id: 'staking-earn', view: 'earn', action: 'comparison',
+        kicker: 'Compare bakers', title: 'What would I earn?',
+        summary: 'Staked or delegated, with each baker, and how each staking edge changed',
+        body: () => (stakeEarn ? stakeEarn.renderStakeEarn() : renderPanelLoading(stakeEarnFailed)), load: loadStakeEarn
     }
 ];
 
@@ -324,9 +354,14 @@ function wirePanels() {
             if (panel.open) load?.();
         });
         panel.addEventListener('submit', (event) => {
-            if (!event.target.matches('[data-staking-tool]')) return;
             event.preventDefault();
-            stakeCheck?.submitStakeTool(event.target);
+            if (event.target.matches('[data-staking-tool]')) stakeCheck?.submitStakeTool(event.target);
+        });
+        panel.addEventListener('input', (event) => {
+            if (event.target.closest('[data-staking-earn]')) stakeEarn?.handleStakeEarnInput(event.target);
+        });
+        panel.addEventListener('click', (event) => {
+            if (id === 'staking-earn') stakeEarn?.handleStakeEarnClick(event.target);
         });
     }
 }

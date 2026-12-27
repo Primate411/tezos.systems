@@ -186,7 +186,7 @@ async function fetchBakers() {
         while (true) {
             const resp = await fetch(
                 `${TZKT}/delegates?active=true&select=address,alias,stakingBalance,bakingPower,consensusAddress,externalStakedBalance,externalDelegatedBalance,numDelegators,stakersCount,stakedBalance,balance,software,firstActivity,firstActivityTime,limitOfStakingOverBaking,edgeOfBakingOverStaking,pendingStakingParameters&sort.desc=id&limit=${limit}&offset=${offset}`,
-                { __tezosSystemsSurface: '#baker-directory-modal.active, #baker-directory-entry-card' }
+                { __tezosSystemsSurface: '#baker-directory-modal.active, #baker-directory-entry-card, #staking-earn[open]' }
             );
             if (!resp.ok) throw new Error(`Baker directory HTTP ${resp.status}`);
             const batch = await resp.json();
@@ -437,6 +437,12 @@ function earnedBadgesFor(baker) {
     }
 
     return badges;
+}
+
+/** The directory's funded bakers and the live delegation limit, for other surfaces. */
+export async function fetchDirectoryBakers() {
+    const [bakers, delegationLimit] = await Promise.all([fetchBakers(), fetchDelegationLimit()]);
+    return { bakers, delegationLimit };
 }
 
 /**

@@ -1,8 +1,9 @@
 // The rewards check inside the Staking Chamber: one address in, one reason or one timeline out.
+// The comparison: one amount in, every baker's terms out.
 const WALLET = 'tz1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ';
 const BAKER = 'tz1RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR';
 
-export function createStakingCheckSmokeSuites({ assert, attachIssueCollectors, installFeatureMocks, log }) {
+export function createStakingCheckSmokeSuites({ SAMPLE_ADDRESS, assert, attachIssueCollectors, installFeatureMocks, log }) {
   async function smokeStakingCheck(browser, baseUrl) {
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       const name = `staking check ${viewport.width}`;
@@ -39,6 +40,14 @@ export function createStakingCheckSmokeSuites({ assert, attachIssueCollectors, i
         localStorage.setItem('tezos-welcomed', '1');
       });
       await context.route((url) => url.hostname === 'api.tzkt.io' && /\/cycles\/\d+$/.test(url.pathname), (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ endTime: new Date(Date.now() + 3_600_000).toISOString() }) }));
+      // Edge history: the first read fails, so the comparison must offer a retry.
+      let termReads = 0;
+      await context.route((url) => url.hostname === 'api.tzkt.io' && url.pathname.endsWith('/operations/set_delegate_parameters'), async (route) => {
+        termReads += 1;
+        if (termReads > 1) await new Promise((resolve) => setTimeout(resolve, 800));
+        const row = (level, edge) => ({ level, timestamp: `2025-0${level}-01T00:00:00Z`, sender: { address: SAMPLE_ADDRESS }, edgeOfBakingOverStaking: edge, activationCycle: 800 + level });
+        return route.fulfill({ status: termReads === 1 ? 400 : 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([row(1, 50_000_000), row(2, 100_000_000)]) });
+      });
       const page = await context.newPage();
       attachIssueCollectors(page, name, issues);
       await page.goto(`${baseUrl}/stake/?view=rewards`, { waitUntil: 'domcontentloaded' });
@@ -104,8 +113,37 @@ export function createStakingCheckSmokeSuites({ assert, attachIssueCollectors, i
       assert(!(await timeline.locator('.staking-unstake[data-state="finalized"]').isVisible()), `${name}: finished requests crowd the open one`);
       const wide = await timeline.evaluate((node) => node.scrollWidth - node.clientWidth);
       assert(wide <= 1, `${name}: the timeline overflows by ${wide}px`);
+
+      // The comparison: one read when opened, then typing only recalculates.
+      const earn = page.locator('#staking-earn');
+      await earn.locator('> summary').click();
+      await page.waitForFunction(() => location.search === '?view=earn');
+      await earn.getByRole('button', { name: 'Try again' }).click({ timeout: 20000 });
+      const rows = earn.locator('.staking-earn-table:not([aria-busy]) tbody tr');
+      // The wait holds the finished table's shape: ten rows, the button and the note.
+      const held = await earn.locator('#staking-earn-result').evaluate((node) => [node.querySelectorAll('[aria-busy="true"] tbody tr').length, Boolean(node.querySelector('.staking-earn-more')), Boolean(node.querySelector('.staking-check-note'))]);
+      assert(held.join() === '10,true,true', `${name}: the comparison's loading shape is ${held}`);
+      await rows.first().waitFor({ timeout: 20000 });
+      assert(termReads === 2, `${name}: ${termReads} edge history reads, expected the failed one and its retry`);
+      await earn.locator('input[name="amount"]').fill('1000');
+      const before = await rows.first().locator('td').first().textContent();
+      await earn.locator('input[name="amount"]').fill('2,000');
+      const after = await rows.first().locator('td').first().textContent();
+      const number = (text) => Number(text.replace(/[^\d.]/g, ''));
+      assert(number(before) > 0 && Math.abs(number(after) / number(before) - 2) < 0.05, `${name}: doubling the amount gave ${before} then ${after}`);
+      assert(await earn.locator('input[name="amount"]').evaluate((node) => node === document.activeElement), `${name}: typing lost the amount field`);
+      const history = rows.locator('details.staking-earn-edge').first();
+      await history.locator('summary').click();
+      assert(/5% → 10%/.test(await history.innerText()), `${name}: edge history ${await history.innerText()}`);
+      await earn.locator('input[name="search"]').fill('no such baker');
+      await earn.getByText('No baker with room matches.').waitFor();
+      await earn.locator('input[name="amount"]').fill('0');
+      await earn.getByText('Enter an amount of XTZ above zero.').waitFor();
+      assert(termReads === 2, `${name}: typing read the chain again`);
+      const spill = await earn.evaluate((node) => node.scrollWidth - node.clientWidth);
+      assert(spill <= 1, `${name}: the comparison overflows by ${spill}px`);
       // The deliberate failed read warns once; nothing else may.
-      const unexpected = issues.filter((issue) => !/Stake check unavailable: Error: Request failed: 400|status of 400/.test(issue));
+      const unexpected = issues.filter((issue) => !/(?:Stake check|Baker terms) unavailable: Error: Request failed: 400|status of 400/.test(issue));
       assert(!unexpected.length, `${name} browser issues:\n${unexpected.join('\n')}`);
       await context.close();
     }
