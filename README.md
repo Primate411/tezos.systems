@@ -2603,6 +2603,9 @@ fits the longest label the card can show, including last-good and unavailable
 readings. The
 `chamber-geometry` smoke fails when a panel, header, card height or card tile
 count changes as data arrives.
+The label beside a room title must keep one width in every state, so Precious Metals
+and Uranium always count degraded sources there and name them under Sources &
+refresh. The suite sets 0, 1 and 3 itself, so no outcome depends on the last refresh.
 
 A direct room link paints before any script runs. `npm run routes:chambers` builds
 that room's own window, with its measured placeholders for three screen widths and

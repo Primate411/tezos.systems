@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { governanceStage } from '../../js/core/governance-stage.mjs';
 import { installProposalWindow } from './l1-proposals-smoke.mjs';
@@ -39,19 +40,41 @@ const readRoom = (page, room) => page.evaluate(({ overlayId, dialogSelector }) =
   };
 }, room);
 
-async function measureChamberGeometry(browser, baseUrl, support, route, width) {
+const stable = value => Array.isArray(value) ? value.map(stable)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
+
+// A snapshot whose sources are all current except the `count` longest names, so
+// the header state never depends on which source answered the last refresh. The
+// room checks both files' hashes, so the pair is signed again together.
+async function withDegradedSources(route, count) {
+  const read = async name => JSON.parse(await readFile(new URL(`../../data/${route}-${name}.json`, import.meta.url), 'utf8'));
+  const sha = text => createHash('sha256').update(text).digest('hex');
+  const sign = ({ contentHash, ...content }) => ({ ...content, contentHash: sha(JSON.stringify(stable(content))) });
+  const [snapshot, summary] = await Promise.all([read('snapshot'), read('entry-summary')]);
+  const sources = Object.values(snapshot.sources).filter(source => source.status !== 'retired');
+  sources.sort((a, b) => (b.label || '').length - (a.label || '').length).forEach((source, index) => { source.status = index < count ? 'stale' : 'ok'; });
+  const signed = sign(snapshot), body = JSON.stringify(signed);
+  return { snapshot: body, 'entry-summary': JSON.stringify(sign({ ...summary, source: { ...summary.source, contentHash: signed.contentHash, fileSha256: sha(body) } })) };
+}
+
+async function measureChamberGeometry(browser, baseUrl, support, route, width, degraded = null) {
   const held = await heldPage(browser, baseUrl, support.installFeatureMocks, { width, reducedMotion: true });
   const { page } = held;
   try {
     const room = rooms[route];
     // The fixtures describe a ballot period; a returning reader already knows it.
     if (route === 'chamber') await page.addInitScript(() => localStorage.setItem('tezos-systems-l1-stage', JSON.stringify({ index: 9999, kind: 'exploration', endTime: '2100-01-01T00:00:00Z', proposals: 0 })));
+    if (degraded !== null) {
+      for (const [name, body] of Object.entries(await withDegradedSources(route, degraded))) {
+        await page.route(`**/data/${route}-${name}.json*`, async request => { await held.opened; return request.fulfill({ contentType: 'application/json', body }); });
+      }
+    }
     await page.goto(`${baseUrl}/${route}/`, { waitUntil: 'domcontentloaded' });
     await page.locator(`#${room.overlayId} [data-text-pending]`).first().waitFor({ state: 'attached' });
     await page.evaluate(() => document.fonts.ready);
     await frames(page);
     const before = await readRoom(page, room);
-    if (support.artifactsDir) {
+    if (support.artifactsDir && degraded === null) {
       await mkdir(support.artifactsDir, { recursive: true });
       await page.screenshot({ path: path.join(support.artifactsDir, `geometry-${route}-${width}-loading.png`) });
     }
@@ -59,7 +82,7 @@ async function measureChamberGeometry(browser, baseUrl, support, route, width) {
     await page.waitForFunction(id => !document.querySelector(`#${id} .chamber-frame`), room.overlayId, { timeout: 30000 });
     await settled(page, `#${room.overlayId}`);
     await frames(page);
-    return { before, after: await readRoom(page, room) };
+    return { before, after: await readRoom(page, room), freshness: degraded === null ? '' : await page.locator(`#${route}-freshness`).innerText() };
   } finally { held.release(); await held.context.close(); }
 }
 // Rooms whose own markup is the placeholder: they fill in place without a frame.
@@ -291,6 +314,18 @@ export async function smokeChamberGeometry(browser, baseUrl, support) {
       for (let route; (route = queue.shift());) await attempt(async () => assertSteady(await measureChamberGeometry(browser, baseUrl, support, route, width), route, width));
     }));
   }
+  // These two rooms count their degraded sources beside the title.
+  const counts = ['metals', 'uranium'].flatMap(route => [1440, 390].flatMap(width => [0, 1, 3].map(degraded => [route, width, degraded])));
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let job; (job = counts.shift());) {
+      const [route, width, degraded] = job;
+      await attempt(async () => {
+        const state = await measureChamberGeometry(browser, baseUrl, support, route, width, degraded);
+        assertSteady(state, `${route} with ${degraded} degraded`, width);
+        assert.match(state.freshness, new RegExp(`\\b${degraded} sources? degraded`, 'i'), `${route} ${width}px: the header must count ${degraded} degraded sources`);
+      });
+    }
+  }));
   // The page itself, before any script: a phone everywhere, a desktop for each window type.
   const pages = [...FIRST_PAINT_ROUTES.map(route => [route, 390]), ...['capital', 'ecosystem', 'leaderboard', 'history', 'anthology'].map(route => [route, 1440])];
   await Promise.all(Array.from({ length: 4 }, async () => { for (let job; (job = pages.shift());) await attempt(() => assertRoomFirstPaint(browser, baseUrl, support, ...job)); }));

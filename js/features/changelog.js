@@ -7,7 +7,8 @@ export const CHANGELOG = [
     {
         date: '2026-12-28',
         entries: [
-            { type: '🔧', text: 'Tezos X Governance follows the sequencer voting contract that Tezos X itself uses. The site had listed an unused copy, so it could have missed the next sequencer vote. No past votes were affected.' }
+            { type: '🔧', text: 'Tezos X Governance follows the sequencer voting contract that Tezos X itself uses. The site had listed an unused copy, so it could have missed the next sequencer vote. No past votes were affected.' },
+            { type: '🔧', text: 'Precious Metals and Uranium keep their title in place as data arrives. The label beside it now always counts degraded sources; each one is named under Sources & refresh.' }
         ]
     },
     {

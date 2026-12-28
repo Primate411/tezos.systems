@@ -633,9 +633,11 @@ function freshnessPresentation(snapshot) {
     const generated = Date.parse(snapshot.generatedAt || '');
     const degraded = sourceInventory(snapshot).filter(({ status }) => !['ok', 'retired'].includes(status));
     const stale = !Number.isFinite(generated) || Date.now() - generated > STALE_AFTER_MS;
-    const degradedLabel = degraded.length === 1 ? `${degraded[0].label} ${degraded[0].status}` : degraded.length > 1 ? `${degraded.length} sources degraded` : '';
+    // Always a count: the room holds these words' width beside the centred title,
+    // and names each source under Sources & refresh.
+    const degradedLabel = `${degraded.length} ${degraded.length === 1 ? 'source' : 'sources'} degraded`;
     const base = lastRefreshError ? `Last good ${sourceAgeLabel(snapshot.generatedAt)} · refresh failed` : `Generated ${sourceAgeLabel(snapshot.generatedAt)}`;
-    return { label: `${base} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}${degradedLabel ? ` · ${degradedLabel}` : ''}`, stale: stale || Boolean(lastRefreshError) || degraded.length > 0 };
+    return { label: `${base} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL} · ${degradedLabel}`, stale: stale || Boolean(lastRefreshError) || degraded.length > 0 };
 }
 
 function syncMetalsFreshness(snapshot) {

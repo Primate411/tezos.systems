@@ -1396,14 +1396,14 @@ function freshnessPresentation(snapshot) {
     const generated = Date.parse(snapshot.generatedAt || '');
     const stale = !Number.isFinite(generated) || Date.now() - generated > STALE_AFTER_MS;
     const degraded = sourceInventory(snapshot).filter(({ status }) => status !== 'ok');
-    const degradedLabel = degraded.length === 1
-        ? `${degraded[0].label} ${degraded[0].status}`
-        : degraded.length > 1 ? `${degraded.length} sources degraded` : '';
+    // Always a count: the room holds these words' width beside the centred title,
+    // and names each source under Sources & refresh.
+    const degradedLabel = `${degraded.length} ${degraded.length === 1 ? 'source' : 'sources'} degraded`;
     const baseLabel = lastRefreshError
         ? `Last good ${sourceAgeLabel(snapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
         : `Generated ${sourceAgeLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
     return {
-        label: degradedLabel ? `${baseLabel} · ${degradedLabel}` : baseLabel,
+        label: `${baseLabel} · ${degradedLabel}`,
         stale: stale || Boolean(lastRefreshError) || degraded.length > 0
     };
 }
