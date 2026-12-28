@@ -1140,6 +1140,10 @@ fall back for themes such as `nerv`, `abyss`, `moss`, and `warzone`.
   Governance career artifact from TzKT count receipts and terminal period
   exhaustion. `npm run check:maxis-careers` validates the committed artifact,
   and normal pre-commit runs check it without rewriting frozen season data.
+  Votes land mid-refresh: read every vote up to one block, and compare with the
+  season only at its recorded cutoff. `currentProtocolContext` must keep the
+  season's count, which the static gate cross-checks; later votes go in
+  `sinceReceipt`. Guarded by `tests/maxis-career-consistency-check.mjs`.
 - `scripts/lib/maxis-evaluator-v2.mjs` and
   `scripts/lib/maxis-source-v2.mjs`: immutable v2 scoring plus source/build
   semantics. `scripts/lib/maxis-transactions-v2.mjs` owns the resumable exact

@@ -14,6 +14,7 @@ const OUTPUT_FILE = path.join(ROOT, 'data/maxis-careers.json');
 const SEASON_MANIFEST_FILE = path.join(ROOT, 'data/maxis/manifest.json');
 const TZKT = 'https://api.tzkt.io/v1';
 const PAGE_SIZE = 1000;
+const MAX_READS = 4;
 const TRANSIENT = 'MAXIS_CAREER_TZKT_TRANSIENT';
 
 function cliValue(name) {
@@ -209,20 +210,33 @@ async function readSeasonContext() {
   const summary = await readJsonIfExists(path.join(ROOT, 'data/maxis/seasons', season.id, 'summary.json'));
   return {
     season,
-    seasonGovernanceReceipt: summary?.sourceReceipts?.governance || null
+    seasonGovernanceReceipt: summary?.sourceReceipts?.governance || null,
+    seasonObservedThrough: summary?.generatedAt || null
   };
 }
 
-async function buildArtifact(generatedAt) {
-  const [ballots, proposals, votingPeriods, activeDelegates, head, seasonContext] = await Promise.all([
-    fetchCompleteCollection('/operations/ballots', {
-      status: 'applied',
-      'sort.asc': 'id'
-    }, { orderKey: 'id' }),
-    fetchCompleteCollection('/operations/proposals', {
-      status: 'applied',
-      'sort.asc': 'id'
-    }, { orderKey: 'id' }),
+// Every vote is read up to one block. The delegate counters cannot be, so when a
+// vote landed while they were read, take a fresh head and read again.
+async function readSources(wait) {
+  for (let read = 1; read <= MAX_READS; read += 1) {
+    const head = await fetchTzktHead();
+    const sources = await readSourcesAt(head);
+    const later = await Promise.all(['/operations/ballots', '/operations/proposals'].map((pathname) => (
+      fetchTzktCount(pathname, { status: 'applied', 'level.gt': String(head.receipt.level) })
+    )));
+    const arrived = later[0] + later[1];
+    if (!arrived) return sources;
+    console.warn(`${arrived} governance vote(s) landed during read ${read}/${MAX_READS}`);
+    if (read < MAX_READS) await wait(5000);
+  }
+  throw new Error(`Governance votes kept arriving through ${MAX_READS} complete reads; the last good careers stay published`);
+}
+
+async function readSourcesAt(head) {
+  const throughHead = { status: 'applied', 'level.le': String(head.receipt.level), 'sort.asc': 'id' };
+  const [ballots, proposals, votingPeriods, activeDelegates] = await Promise.all([
+    fetchCompleteCollection('/operations/ballots', throughHead, { orderKey: 'id' }),
+    fetchCompleteCollection('/operations/proposals', throughHead, { orderKey: 'id' }),
     fetchCompleteCollection('/voting/periods', {}, {
       orderKey: 'index',
       useCount: false,
@@ -232,19 +246,14 @@ async function buildArtifact(generatedAt) {
     fetchCompleteCollection('/delegates', {
       active: 'true',
       select: 'address,alias,numBallots,numProposals,lastActivityTime'
-    }, { orderKey: 'address', orderKind: 'text', verifyOrder: false }),
-    fetchTzktHead(),
-    readSeasonContext()
+    }, { orderKey: 'address', orderKind: 'text', verifyOrder: false })
   ]);
-  return buildGovernanceCareerArtifact({
-    generatedAt,
-    ballots,
-    proposals,
-    votingPeriods,
-    activeDelegates,
-    head,
-    ...seasonContext
-  });
+  return { ballots, proposals, votingPeriods, activeDelegates, head };
+}
+
+async function buildArtifact(generatedAt, { wait = sleep, readSeason = readSeasonContext } = {}) {
+  const [sources, seasonContext] = await Promise.all([readSources(wait), readSeason()]);
+  return buildGovernanceCareerArtifact({ generatedAt, ...sources, ...seasonContext });
 }
 
 async function main() {

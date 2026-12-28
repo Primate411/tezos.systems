@@ -6,6 +6,10 @@ export const MAXIS_GOVERNANCE_CAREER_KIND = 'maxis-governance-careers';
 export const ACTIONABLE_GOVERNANCE_PERIOD_KINDS = Object.freeze(['proposal', 'exploration', 'promotion']);
 export const BALLOT_GOVERNANCE_PERIOD_KINDS = Object.freeze(['exploration', 'promotion']);
 
+// The season reads operations up to its own cutoff, and the indexer can be a few
+// blocks behind when it does, so votes this close to the cutoff may be missing.
+const SEASON_INDEX_LAG_MS = 60_000;
+
 function integer(value) {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : 0;
@@ -210,7 +214,15 @@ function contextPeriod(period) {
   };
 }
 
-function currentProtocolContext({ season, receipt, periods, operations }) {
+// Periods that opened after the season was read are not a disagreement.
+function openedAfterSeasonRead(period, observedThrough) {
+  const cutoff = Date.parse(observedThrough || '');
+  return Number.isFinite(cutoff) && Date.parse(period?.startTime || '') >= cutoff - SEASON_INDEX_LAG_MS;
+}
+
+// The careers are read after the season, so more votes may exist by now. Compare
+// both at the season's cutoff, publish that count, and list later votes apart.
+function currentProtocolContext({ season, receipt, observedThrough, periods, operations }) {
   const activationLevel = nullableInteger(season?.activationLevel);
   const base = {
     seasonId: season?.id || null,
@@ -240,25 +252,31 @@ function currentProtocolContext({ season, receipt, periods, operations }) {
     };
   }
 
-  const expectedPeriods = periods
-    .filter((period) => ACTIONABLE_GOVERNANCE_PERIOD_KINDS.includes(period.kind) && period.firstLevel >= activationLevel)
-    .map(contextPeriod);
+  const cutoff = isoTime(observedThrough);
+  const seasonPeriods = periods
+    .filter((period) => ACTIONABLE_GOVERNANCE_PERIOD_KINDS.includes(period.kind) && period.firstLevel >= activationLevel);
   const receiptPeriods = (receipt.votingPeriods || [])
     .filter((period) => ACTIONABLE_GOVERNANCE_PERIOD_KINDS.includes(periodKind(period)))
     .map(contextPeriod)
     .sort((left, right) => left.firstLevel - right.firstLevel || left.index - right.index);
-  if (JSON.stringify(receiptPeriods) !== JSON.stringify(expectedPeriods)) {
+  const expectedPeriods = seasonPeriods.slice(0, receiptPeriods.length).map(contextPeriod);
+  if (JSON.stringify(receiptPeriods) !== JSON.stringify(expectedPeriods)
+    || !seasonPeriods.slice(receiptPeriods.length).every((period) => openedAfterSeasonRead(period, cutoff))) {
     throw new Error('Protocol-season governance receipt period ledger disagrees with exact career periods after activation');
   }
-  const periodIndexes = new Set(expectedPeriods.map((period) => period.index));
-  const derivedBallots = operations.filter((operation) => operation.kind === 'ballot' && periodIndexes.has(operation.periodIndex)).length;
-  const derivedProposals = operations.filter((operation) => operation.kind === 'proposal' && periodIndexes.has(operation.periodIndex)).length;
+  const periodIndexes = new Set(seasonPeriods.map((period) => period.index));
+  const seasonOperations = operations.filter((operation) => periodIndexes.has(operation.periodIndex));
+  const countBefore = (kind, time) => seasonOperations
+    .filter((operation) => operation.kind === kind && (time == null || Date.parse(operation.timestamp || '') < time)).length;
+  const cutoffTime = cutoff ? Date.parse(cutoff) : null;
   const receiptBallots = integer(receipt.ballots);
   const receiptProposals = integer(receipt.proposals);
-  if (receiptBallots !== derivedBallots || receiptProposals !== derivedProposals) {
-    throw new Error(`Protocol-season governance receipt counts ${receiptBallots}/${receiptProposals} disagree with exact career rows ${derivedBallots}/${derivedProposals}`);
+  const agrees = (kind, counted) => counted <= countBefore(kind, cutoffTime)
+    && counted >= countBefore(kind, cutoffTime == null ? null : cutoffTime - SEASON_INDEX_LAG_MS);
+  if (!agrees('ballot', receiptBallots) || !agrees('proposal', receiptProposals)) {
+    throw new Error(`Protocol-season governance receipt counts ${receiptBallots}/${receiptProposals} disagree with exact career rows ${countBefore('ballot', cutoffTime)}/${countBefore('proposal', cutoffTime)} at the season cutoff ${cutoff || '(none recorded)'}`);
   }
-  const actions = derivedBallots + derivedProposals;
+  const actions = receiptBallots + receiptProposals;
   const state = !expectedPeriods.length
     ? 'no-actionable-period-observed'
     : actions === 0 ? 'no-actionable-governance-occurred' : 'activity-observed';
@@ -270,9 +288,14 @@ function currentProtocolContext({ season, receipt, periods, operations }) {
       : state === 'no-actionable-governance-occurred'
         ? 'No applied ballot or proposal operation has occurred in an actionable period during this protocol season.'
         : null,
-    ballots: derivedBallots,
-    proposals: derivedProposals,
+    ballots: receiptBallots,
+    proposals: receiptProposals,
     actions,
+    observedThrough: cutoff,
+    sinceReceipt: {
+      ballots: countBefore('ballot', null) - receiptBallots,
+      proposals: countBefore('proposal', null) - receiptProposals
+    },
     actionablePeriods: expectedPeriods,
     receipt: {
       complete: true,
@@ -295,7 +318,8 @@ export function buildGovernanceCareerArtifact({
   activeDelegates,
   head,
   season = null,
-  seasonGovernanceReceipt = null
+  seasonGovernanceReceipt = null,
+  seasonObservedThrough = null
 }) {
   if (!Number.isFinite(Date.parse(generatedAt || ''))) throw new Error('Governance career generatedAt must be an ISO timestamp');
   const sourceResults = { ballots, proposals, votingPeriods, activeDelegates };
@@ -471,6 +495,7 @@ export function buildGovernanceCareerArtifact({
     currentProtocolContext: currentProtocolContext({
       season,
       receipt: seasonGovernanceReceipt,
+      observedThrough: seasonObservedThrough,
       periods: periodLedger.periods,
       operations: allOperations
     }),
@@ -639,13 +664,19 @@ export function validateGovernanceCareerArtifact(artifact) {
     const context = artifact?.currentProtocolContext;
     if (context?.complete === true) {
       const activationLevel = nullableInteger(context.activationLevel);
-      const expectedPeriods = activationLevel == null ? [] : (periods || [])
-        .filter((period) => ACTIONABLE_GOVERNANCE_PERIOD_KINDS.includes(periodKind(period)) && Number(period.firstLevel) >= activationLevel)
-        .map(contextPeriod);
+      const seasonPeriods = activationLevel == null ? [] : (periods || [])
+        .filter((period) => ACTIONABLE_GOVERNANCE_PERIOD_KINDS.includes(periodKind(period)) && Number(period.firstLevel) >= activationLevel);
+      const contextCount = Array.isArray(context.actionablePeriods) ? context.actionablePeriods.length : 0;
+      const expectedPeriods = seasonPeriods.slice(0, contextCount).map(contextPeriod);
       const expectedIndexes = expectedPeriods.map((period) => period.index);
-      const expectedBallots = expectedIndexes.reduce((total, index) => total + integer(activityTotalsByPeriod.get(index)?.ballots), 0);
-      const expectedProposals = expectedIndexes.reduce((total, index) => total + integer(activityTotalsByPeriod.get(index)?.proposals), 0);
-      if (JSON.stringify(context.actionablePeriods) !== JSON.stringify(expectedPeriods)) errors.push('current protocol periods do not reconstruct from activation boundary');
+      // Votes after the season's cutoff are listed apart; both parts must add up.
+      const later = context.sinceReceipt || { ballots: 0, proposals: 0 };
+      if (![later.ballots, later.proposals].every((value) => Number.isSafeInteger(value) && value >= 0)) errors.push('current protocol votes since the season cutoff are invalid');
+      const total = (kind) => seasonPeriods.reduce((sum, period) => sum + integer(activityTotalsByPeriod.get(Number(period.index))?.[kind]), 0);
+      const expectedBallots = total('ballots') - Number(later.ballots);
+      const expectedProposals = total('proposals') - Number(later.proposals);
+      if (JSON.stringify(context.actionablePeriods) !== JSON.stringify(expectedPeriods)
+        || !seasonPeriods.slice(contextCount).every((period) => openedAfterSeasonRead(period, context.observedThrough))) errors.push('current protocol periods do not reconstruct from activation boundary');
       if (Number(context.ballots) !== expectedBallots || Number(context.proposals) !== expectedProposals || Number(context.actions) !== expectedBallots + expectedProposals) {
         errors.push('current protocol governance counts do not reconstruct from periodActivity');
       }

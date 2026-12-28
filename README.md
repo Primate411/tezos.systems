@@ -1897,7 +1897,11 @@ backoff outside the frozen evaluator implementation, so a short OBJKT indexer
 incident does not discard an otherwise complete scheduled refresh.
 `npm run refresh:maxis-careers` refreshes the separate exact all-history L1
 Governance career artifact; `npm run check:maxis-careers` validates its source
-receipts and content hash without a network scan.
+receipts and content hash without a network scan. Votes can land while it runs, so
+every vote is read up to one block and the whole read repeats, at most four times,
+when a newer vote appears. The season is counted minutes earlier, so the two are
+compared at the season's own cutoff and later votes are listed in `sinceReceipt`;
+a difference that timing cannot explain still fails.
 `npm run refresh:baker-governance-signals` derives the compact active-baker
 governance badge projection from that career ledger and the accepted-proposal
 history; `npm run check:baker-governance-signals` verifies its exact source
