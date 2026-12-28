@@ -311,7 +311,7 @@ const OVERDELEGATED_ADDRESS = 'tz1bA9zZpouVgtMRLijvw5safwDKSxg62r1x';
 const ETHERLINK_ROLLUP_ADDRESS = 'sr1Ghq66tYK9y3r8CC1Tf8i8m5nxh8nTvZEf';
 const ETHERLINK_FAST_CONTRACT = 'KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo';
 const ETHERLINK_SLOW_CONTRACT = 'KT1AXRU3wLc87WNhLhVGrgqDGubLACUMUgPb';
-const ETHERLINK_SEQUENCER_CONTRACT = 'KT1KiVz8ZpHo3HpE1GCP5HLgywPDRwVUkCFh';
+const ETHERLINK_SEQUENCER_CONTRACT = 'KT1DkQFmACvsUtnx8B4jirnp2CRi1cWSiELw';
 const TEZOS_DOMAINS_CONTRACT = 'KT1F7JKNqwaoLzRsMio1MQC7zv3jG9dHcDdJ';
 const ETHERLINK_FAST_PROPOSAL = '00625d22abf10a520cae5489b7e19df70219a150d336ee6dc0a8eb4c21eca43c1b';
 const ETHERLINK_FAST_OLDER_PROPOSAL = '0056aea7f98b2bc4d18edb450b2f098f6e95e5356f30a1fac2b50080f3e482bad1';
@@ -3446,7 +3446,7 @@ async function installFeatureMocks(context, options = {}) {
             status: 'applied',
             sender: { address: SAMPLE_ADDRESS, alias: 'QA Baker' },
             target: { address: ETHERLINK_SEQUENCER_CONTRACT, alias: 'Etherlink Sequencer governance' },
-            targetCodeHash: 368151125,
+            targetCodeHash: -1770436743,
             parameter: { entrypoint: 'new_proposal', value: ETHERLINK_SEQUENCER_PROPOSAL }
           }
         ]);

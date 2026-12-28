@@ -958,7 +958,7 @@ export function createShellStaticChecks({
       ['Tezos X Governance chamber wiring', 'openEtherlinkGovernanceChamber', etherlinkGovernance],
       ['Tezos X Governance TzKT discovery', 'discoverGovernanceTracks', etherlinkGovernance],
       ['Tezos X Governance shared reviewed registry', 'ETHERLINK_GOVERNANCE_PRODUCTION_CONTRACTS', etherlinkGovernance],
-      ['Tezos X Governance official current Sequencer contract', 'KT1KiVz8ZpHo3HpE1GCP5HLgywPDRwVUkCFh', etherlinkGovernanceContracts],
+      ['Tezos X Governance official current Sequencer contract', 'KT1DkQFmACvsUtnx8B4jirnp2CRi1cWSiELw', etherlinkGovernanceContracts],
       ['Tezos X Governance current registry', 'ETHERLINK_GOVERNANCE_CURRENT_CONTRACTS', etherlinkGovernanceContracts],
       ['Tezos X Governance shared configuration classifier', 'classifyEtherlinkGovernanceTrack', etherlinkGovernanceContracts],
       ['Tezos X Governance discovery failure copy', 'contract discovery unavailable', etherlinkGovernance],

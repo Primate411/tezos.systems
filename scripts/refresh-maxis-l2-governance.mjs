@@ -288,7 +288,8 @@ async function fetchCurrentContracts() {
   const rows = [];
   for (const [track, address] of Object.entries(ETHERLINK_GOVERNANCE_CURRENT_CONTRACTS)) {
     const storage = await fetchJson(`${TZKT}/contracts/${address}/storage`);
-    rows.push({ track, address, storage });
+    const official = await fetchJson(`${ETHERLINK_GOVERNANCE}/${track}/currentPeriod`);
+    rows.push({ track, address, storage, officialAddress: official?.currentPeriod?.contract || '' });
   }
   return {
     rows,

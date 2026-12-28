@@ -278,6 +278,9 @@ function currentContractValidation(rows = []) {
       errors.push(`current ${track} contract ${address} is missing`);
       continue;
     }
+    if (row.officialAddress !== address) {
+      errors.push(`the official service names ${row.officialAddress || 'no contract'} as the current ${track} contract, not the reviewed ${address}`);
+    }
     if (classifyEtherlinkGovernanceTrack(row?.storage?.config || {}) !== track) {
       errors.push(`current ${track} contract ${address} no longer matches the reviewed track configuration`);
     }

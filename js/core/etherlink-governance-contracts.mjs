@@ -9,11 +9,14 @@ export const ETHERLINK_GOVERNANCE_CONTRACT_CREATOR = 'tz1VGpuq8GkCwf4x6MupTz6QAc
 
 // Mainnet addresses published by the Etherlink governance documentation. Do
 // not infer the current set from one creator account: the sequencer contract
-// moved to a different, corrected deployment in Etherlink 6.4.
+// moved to a different, corrected deployment in Etherlink 6.4. A near-identical
+// deployment made a day earlier was never adopted by the kernel, so matching
+// code or config is not proof either. The L2 Governance refresh compares this
+// set with the official service and stops when they differ.
 export const ETHERLINK_GOVERNANCE_CURRENT_CONTRACTS = Object.freeze({
     fast: 'KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo',
     slow: 'KT1AXRU3wLc87WNhLhVGrgqDGubLACUMUgPb',
-    sequencer: 'KT1KiVz8ZpHo3HpE1GCP5HLgywPDRwVUkCFh'
+    sequencer: 'KT1DkQFmACvsUtnx8B4jirnp2CRi1cWSiELw'
 });
 
 // Reviewed production lineage. The official governance service supplies the
@@ -33,18 +36,12 @@ export const ETHERLINK_GOVERNANCE_PRODUCTION_CONTRACTS = Object.freeze([
     Object.freeze({ address: ETHERLINK_GOVERNANCE_CURRENT_CONTRACTS.sequencer, track: 'sequencer', current: true })
 ]);
 
-export const ETHERLINK_GOVERNANCE_HISTORY_CODE_HASHES = Object.freeze([
-    1029816579,
-    2062495254,
-    -322739163,
-    368151125
-]);
-
 export const ETHERLINK_GOVERNANCE_HISTORY_CODE_HASH_TRACKS = new Map([
     ['1029816579', ['fast']],
     ['2062495254', ['fast', 'slow']],
     ['-322739163', ['fast', 'slow']],
-    ['368151125', ['sequencer']]
+    ['368151125', ['sequencer']],
+    ['-1770436743', ['sequencer']]
 ]);
 
 export const ETHERLINK_GOVERNANCE_TRACKS = Object.freeze([

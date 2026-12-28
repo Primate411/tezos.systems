@@ -5,6 +5,12 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-28',
+        entries: [
+            { type: '🔧', text: 'Tezos X Governance follows the sequencer voting contract that Tezos X itself uses. The site had listed an unused copy, so it could have missed the next sequencer vote. No past votes were affected.' }
+        ]
+    },
+    {
         date: '2026-12-27',
         entries: [
             { type: '✨', text: 'Not getting rewards? Paste an address in the Staking Chamber and get one plain reason: no baker, an inactive or full baker, an exchange, an unstake in progress, or rewards already added inside your stake.' },

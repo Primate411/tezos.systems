@@ -190,7 +190,9 @@ Shared building blocks, by job. Paths are checked by `checkReuseMap` in
   Sequencer mainnet lineage plus current-address/config classification used by
   both the live L2 Chamber and generated L2 Governance Maxi careers. Do not
   revert to creator-only discovery; the corrected current Sequencer deployment
-  has a different origin.
+  has a different origin. The current set must match the governance addresses in
+  the Etherlink kernel and `governance.etherlink.com/api/<track>/currentPeriod`;
+  the L2 Governance refresh stops when the official service names another one.
 - `js/core/utils.js`: formatters, debounce/throttle, sanitization helpers.
 - `js/ui/pulse-ticker.js`: Live Pulse ticker presentation, phase-preserving CSS
   drift, pause/hold interaction, detail shelf, and reduced-motion fallback.

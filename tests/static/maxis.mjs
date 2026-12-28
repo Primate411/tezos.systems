@@ -102,7 +102,7 @@ export function createMaxisStaticChecks({
       || JSON.stringify(l2GovernanceArtifact?.coverage?.tracks) !== JSON.stringify(L2_GOVERNANCE_TRACKS)) {
       fail('maxis L2 Governance coverage must be complete across the reviewed FAST, SLOW, and Sequencer tracks');
     }
-    if (l2GovernanceArtifact?.contracts?.current?.sequencer !== 'KT1KiVz8ZpHo3HpE1GCP5HLgywPDRwVUkCFh') {
+    if (l2GovernanceArtifact?.contracts?.current?.sequencer !== 'KT1DkQFmACvsUtnx8B4jirnp2CRi1cWSiELw') {
       fail('maxis L2 Governance must use the official current Etherlink Sequencer governance contract');
     }
     const l2GovernanceRows = l2GovernanceArtifact?.rankings || [];
@@ -349,7 +349,7 @@ export function createMaxisStaticChecks({
     const l2VotingKey = 'tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb';
     const l2FastContract = 'KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo';
     const l2SlowContract = 'KT1AXRU3wLc87WNhLhVGrgqDGubLACUMUgPb';
-    const l2SequencerContract = 'KT1KiVz8ZpHo3HpE1GCP5HLgywPDRwVUkCFh';
+    const l2SequencerContract = 'KT1DkQFmACvsUtnx8B4jirnp2CRi1cWSiELw';
     const completeL2Source = (rows, extra = {}) => ({
       rows,
       receipt: { complete: true, truncated: false, rows: rows.length, expectedRows: rows.length, ...extra }
@@ -395,9 +395,9 @@ export function createMaxisStaticChecks({
       truncated: false
     }));
     const l2CurrentContracts = [
-      { address: l2FastContract, storage: { config: { proposal_quorum: 5, promotion_quorum: 15, promotion_supermajority: 80 } } },
-      { address: l2SlowContract, storage: { config: { proposal_quorum: 1, promotion_quorum: 5, promotion_supermajority: 75 } } },
-      { address: l2SequencerContract, storage: { config: { proposal_quorum: 1, promotion_quorum: 8, promotion_supermajority: 75 } } }
+      { address: l2FastContract, officialAddress: l2FastContract, storage: { config: { proposal_quorum: 5, promotion_quorum: 15, promotion_supermajority: 80 } } },
+      { address: l2SlowContract, officialAddress: l2SlowContract, storage: { config: { proposal_quorum: 1, promotion_quorum: 5, promotion_supermajority: 75 } } },
+      { address: l2SequencerContract, officialAddress: l2SequencerContract, storage: { config: { proposal_quorum: 1, promotion_quorum: 8, promotion_supermajority: 75 } } }
     ];
     const l2FixtureInput = {
       generatedAt: '2026-07-10T00:00:00Z',
@@ -460,6 +460,20 @@ export function createMaxisStaticChecks({
     });
     if (l2Fixture.integrity.contentHash !== shuffledL2Fixture.integrity.contentHash) {
       fail('maxis L2 Governance artifact must be deterministic under source-row reordering');
+    }
+    let supersededL2ContractRejection = '';
+    try {
+      buildL2GovernanceCareerArtifact({
+        ...l2FixtureInput,
+        currentContracts: completeL2Source(l2CurrentContracts.map((row) => row.address === l2SequencerContract
+          ? { ...row, officialAddress: 'KT1KiVz8ZpHo3HpE1GCP5HLgywPDRwVUkCFh' }
+          : row))
+      });
+    } catch (error) {
+      supersededL2ContractRejection = error.message;
+    }
+    if (!supersededL2ContractRejection.includes('as the current sequencer contract')) {
+      fail('maxis L2 Governance must stop when the official service names a different current contract');
     }
     let unknownL2ContractRejected = false;
     try {

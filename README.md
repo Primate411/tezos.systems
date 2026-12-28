@@ -1907,6 +1907,8 @@ full source artifact.
 all-time-active crown from official canonical period ledgers plus complete TzKT
 big-map receipts; `npm run check:maxis-l2-governance` validates its coverage,
 reconstructed standings, and stable content hash without a network scan.
+The refresh stops if the official service names a different current contract for
+any track than the reviewed registry does.
 L2 governance source reads have a 30-second deadline and four bounded attempts
 for temporary HTTP/network failures, respecting short Retry-After values. An
 exhausted temporary outage qualifies for one deferred lane retry and the existing
