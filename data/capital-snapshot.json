@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T22:35:27.155Z",
-  "contentHash": "81919b7c10caae0f2b9ce38761a0d6788b5e62083f274a1da71ac88363e9ccec",
+  "generatedAt": "2026-12-29T07:14:09.133Z",
+  "contentHash": "604e12997972c3cc2f81f986abad76528ca1346a1db7db494d944a48587a3589",
   "sources": {
     "defillama": {
       "label": "DefiLlama",
@@ -12,22 +12,22 @@
         "https://api.llama.fi/protocols",
         "https://stablecoins.llama.fi/stablecoincharts/{chain}"
       ],
-      "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
+      "retrievedAt": "2026-12-29T07:14:09.133Z",
+      "checkedAt": "2026-12-29T07:14:09.133Z",
       "status": "ok",
       "error": null,
       "coverage": {
         "chains": [
           {
             "id": "tezos",
-            "tvlDays": 2281,
-            "stablecoinDays": 1597,
+            "tvlDays": 2282,
+            "stablecoinDays": 1598,
             "protocols": 28
           },
           {
             "id": "etherlink",
-            "tvlDays": 915,
-            "stablecoinDays": 380,
+            "tvlDays": 916,
+            "stablecoinDays": 381,
             "protocols": 20
           }
         ],
@@ -44,12 +44,12 @@
         "https://api.tzkt.io/v1/operations/transactions/count",
         "https://api.tzkt.io/v1/blocks"
       ],
-      "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
+      "retrievedAt": "2026-12-29T07:14:09.133Z",
+      "checkedAt": "2026-12-29T07:14:09.133Z",
       "status": "ok",
       "error": null,
       "coverage": {
-        "statisticsLevel": 16443027,
+        "statisticsLevel": 16448145,
         "transactionDays": 30,
         "feeDays": 30,
         "transactionDefinition": "status=applied; TzKT transaction operations; includes indexed internal calls",
@@ -64,8 +64,8 @@
       "endpoints": [
         "https://explorer.etherlink.com/api/v2/stats"
       ],
-      "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
+      "retrievedAt": "2026-12-29T07:14:09.133Z",
+      "checkedAt": "2026-12-29T07:14:09.133Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -81,13 +81,13 @@
       "endpoints": [
         "https://explorer.etherlink.com/stats-service/api/v1/lines/{metric}"
       ],
-      "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
+      "retrievedAt": "2026-12-29T07:14:09.133Z",
+      "checkedAt": "2026-12-29T07:14:09.133Z",
       "status": "ok",
       "error": null,
       "coverage": {
-        "requestedFrom": "2024-12-28",
-        "requestedTo": "2026-12-28",
+        "requestedFrom": "2024-12-29",
+        "requestedTo": "2026-12-29",
         "resolution": "DAY",
         "accountsGrowthDefinition": "Cumulative indexed-account series from Blockscout; newAccounts is its non-negative adjacent daily delta.",
         "returnedDays": {
@@ -112,9 +112,9 @@
         "https://api.coingecko.com/api/v3/coins/tezos/tickers"
       ],
       "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
-      "status": "ok",
-      "error": null,
+      "checkedAt": "2026-12-29T07:14:09.133Z",
+      "status": "stale",
+      "error": "https://api.coingecko.com/api/v3/coins/tezos/tickers failed after 4 attempts: https://api.coingecko.com/api/v3/coins/tezos/tickers returned HTTP 429",
       "coverage": {
         "tickerDepth": "unavailable; basic ticker catalog only",
         "priceDays": {
@@ -139,8 +139,8 @@
         "https://help.uranium.io/en/articles/10222923-what-is-the-contract-address",
         "https://help.uranium.io/en/articles/11604935-token-not-appearing-in-wallet-usdc-xu3o8"
       ],
-      "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
+      "retrievedAt": "2026-12-29T07:14:09.133Z",
+      "checkedAt": "2026-12-29T07:14:09.133Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -159,14 +159,14 @@
         "https://explorer.etherlink.com/api/v2/tokens/0x79052Ab3C166D4899a1e0DD033aC3b379AF0B1fD/counters",
         "https://explorer.etherlink.com/api/v2/tokens/0x79052Ab3C166D4899a1e0DD033aC3b379AF0B1fD/transfers"
       ],
-      "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
+      "retrievedAt": "2026-12-29T07:14:09.133Z",
+      "checkedAt": "2026-12-29T07:14:09.133Z",
       "status": "ok",
       "error": null,
       "coverage": {
         "contract": "0x79052Ab3C166D4899a1e0DD033aC3b379AF0B1fD",
-        "holderCounter": 3185,
-        "transferCounter": 103313,
+        "holderCounter": 3186,
+        "transferCounter": 103413,
         "latestTransferRows": 1,
         "truncated": true
       }
@@ -178,8 +178,8 @@
       "endpoints": [
         "https://api.llama.fi/protocols"
       ],
-      "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
+      "retrievedAt": "2026-12-29T07:14:09.133Z",
+      "checkedAt": "2026-12-29T07:14:09.133Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -199,8 +199,8 @@
       "endpoints": [
         "https://api.coingecko.com/api/v3/coins/list?include_platform=true"
       ],
-      "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
+      "retrievedAt": "2026-12-29T07:14:09.133Z",
+      "checkedAt": "2026-12-29T07:14:09.133Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -228,8 +228,8 @@
       "endpoints": [
         "https://data.objkt.com/v3/graphql"
       ],
-      "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
+      "retrievedAt": "2026-12-29T07:14:09.133Z",
+      "checkedAt": "2026-12-29T07:14:09.133Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -255,8 +255,8 @@
       "endpoints": [
         "https://gitlab.com/api/v4/projects/tezos%2Ftezos/repository/commits"
       ],
-      "retrievedAt": "2026-12-28T22:35:27.155Z",
-      "checkedAt": "2026-12-28T22:35:27.155Z",
+      "retrievedAt": "2026-12-29T07:14:09.133Z",
+      "checkedAt": "2026-12-29T07:14:09.133Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -274,7 +274,7 @@
         "id": "tezos",
         "label": "Tezos",
         "tvl": {
-          "currentUsd": 3931324,
+          "currentUsd": 4003180,
           "history": [
             {
               "date": "2020-09-30",
@@ -9398,12 +9398,16 @@
             },
             {
               "date": "2026-12-28",
-              "valueUsd": 3931324
+              "valueUsd": 4012031
+            },
+            {
+              "date": "2026-12-29",
+              "valueUsd": 4003180
             }
           ]
         },
         "stablecoins": {
-          "currentUsd": 28611746.09,
+          "currentUsd": 28618693.77,
           "history": [
             {
               "date": "2022-08-15",
@@ -18983,8 +18987,14 @@
             },
             {
               "date": "2026-12-28",
-              "valueUsd": 28611746.09,
-              "canonicalUsd": 28611746.09,
+              "valueUsd": 28624439,
+              "canonicalUsd": 28624439,
+              "bridgedUsd": 0
+            },
+            {
+              "date": "2026-12-29",
+              "valueUsd": 28618693.77,
+              "canonicalUsd": 28618693.77,
               "bridgedUsd": 0
             }
           ]
@@ -18995,162 +19005,162 @@
             "name": "Binance CEX",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 8448709.46,
+            "tvlUsd": 8591400.11,
             "url": "https://www.binance.com",
-            "sharePct": 46.1452
+            "sharePct": 46.3251
           },
           {
             "slug": "kucoin",
             "name": "KuCoin",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 3297443.47,
+            "tvlUsd": 3297310.67,
             "url": "https://www.kucoin.com",
-            "sharePct": 18.01
+            "sharePct": 17.7792
           },
           {
             "slug": "youves",
             "name": "Youves",
             "category": "Synthetics",
             "parentProtocol": null,
-            "tvlUsd": 2739350.63,
+            "tvlUsd": 2784137.94,
             "url": "https://app.youves.com",
-            "sharePct": 14.9618
+            "sharePct": 15.0121
           },
           {
             "slug": "bitfinex",
             "name": "Bitfinex",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 1662556.21,
+            "tvlUsd": 1663511.87,
             "url": "https://www.bitfinex.com",
-            "sharePct": 9.0806
+            "sharePct": 8.9697
           },
           {
             "slug": "sirius",
             "name": "Sirius",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 733166.45,
+            "tvlUsd": 750101.14,
             "url": "https://siriustoken.io/",
-            "sharePct": 4.0044
+            "sharePct": 4.0446
           },
           {
             "slug": "gate",
             "name": "Gate",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 571136.39,
+            "tvlUsd": 582656.05,
             "url": "https://www.gate.com",
-            "sharePct": 3.1194
+            "sharePct": 3.1417
           },
           {
             "slug": "quipuswap-v1",
             "name": "QuipuSwap V1",
             "category": "Dexs",
             "parentProtocol": "parent#quipuswap",
-            "tvlUsd": 233204.67,
+            "tvlUsd": 238929.91,
             "url": "https://quipuswap.com",
-            "sharePct": 1.2737
+            "sharePct": 1.2883
           },
           {
             "slug": "bitstamp",
             "name": "Bitstamp",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 201666.3,
+            "tvlUsd": 207489.25,
             "url": "https://www.bitstamp.net",
-            "sharePct": 1.1015
+            "sharePct": 1.1188
           },
           {
             "slug": "bitget",
             "name": "Bitget",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 85357.65,
+            "tvlUsd": 87321.36,
             "url": "https://www.bitget.com",
-            "sharePct": 0.4662
+            "sharePct": 0.4708
           },
           {
             "slug": "crunchy",
             "name": "Crunchy",
             "category": "Yield Aggregator",
             "parentProtocol": "parent#crunchy-network",
-            "tvlUsd": 50306.64,
+            "tvlUsd": 51576.3,
             "url": null,
-            "sharePct": 0.2748
+            "sharePct": 0.2781
           },
           {
             "slug": "quipuswap-v2",
             "name": "QuipuSwap V2",
             "category": "Dexs",
             "parentProtocol": "parent#quipuswap",
-            "tvlUsd": 49313.23,
+            "tvlUsd": 50063.54,
             "url": "https://quipuswap.com",
-            "sharePct": 0.2693
+            "sharePct": 0.2699
           },
           {
             "slug": "ctez",
             "name": "ctez",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 39459.25,
+            "tvlUsd": 40504.28,
             "url": null,
-            "sharePct": 0.2155
+            "sharePct": 0.2184
           },
           {
             "slug": "gate-us",
             "name": "Gate US",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 29682.39,
+            "tvlUsd": 30512.19,
             "url": "https://www.gate.com/en-us",
-            "sharePct": 0.1621
+            "sharePct": 0.1645
           },
           {
             "slug": "quipuswap-stableswap",
             "name": "QuipuSwap Stableswap",
             "category": "Dexs",
             "parentProtocol": "parent#quipuswap",
-            "tvlUsd": 28579.09,
+            "tvlUsd": 28899.26,
             "url": "https://quipuswap.com",
-            "sharePct": 0.1561
+            "sharePct": 0.1558
           },
           {
             "slug": "plenty",
             "name": "Plenty",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 25796.76,
+            "tvlUsd": 26407.58,
             "url": null,
-            "sharePct": 0.1409
+            "sharePct": 0.1424
           },
           {
             "slug": "quipuswap-v3",
             "name": "QuipuSwap V3",
             "category": "Dexs",
             "parentProtocol": "parent#quipuswap",
-            "tvlUsd": 20471.99,
+            "tvlUsd": 20879,
             "url": "https://quipuswap.com",
-            "sharePct": 0.1118
+            "sharePct": 0.1126
           },
           {
             "slug": "spicyswap",
             "name": "SpicySwap",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 19536.64,
+            "tvlUsd": 19938.77,
             "url": "https://spicyswap.xyz/#/app",
-            "sharePct": 0.1067
+            "sharePct": 0.1075
           },
           {
             "slug": "kordfi",
             "name": "KordFi",
             "category": "Yield",
             "parentProtocol": null,
-            "tvlUsd": 15223.73,
+            "tvlUsd": 15367.23,
             "url": "https://kord.fi/",
-            "sharePct": 0.0831
+            "sharePct": 0.0829
           },
           {
             "slug": "matter-defi",
@@ -19159,59 +19169,59 @@
             "parentProtocol": null,
             "tvlUsd": 14636.51,
             "url": "https://matterdefi.xyz",
-            "sharePct": 0.0799
+            "sharePct": 0.0789
           },
           {
             "slug": "yupana",
             "name": "Yupana",
             "category": "Lending",
             "parentProtocol": null,
-            "tvlUsd": 10754.93,
+            "tvlUsd": 10949.49,
             "url": "https://yupana.finance/",
-            "sharePct": 0.0587
+            "sharePct": 0.059
           },
           {
             "slug": "dexter-exchange",
             "name": "Dexter Exchange",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 9691.36,
+            "tvlUsd": 9966.32,
             "url": null,
-            "sharePct": 0.0529
+            "sharePct": 0.0537
           },
           {
             "slug": "tezex",
             "name": "TEZEX",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 8462.06,
+            "tvlUsd": 8533.71,
             "url": null,
-            "sharePct": 0.0462
+            "sharePct": 0.046
           },
           {
             "slug": "vortex-protocol",
             "name": "Vortex Protocol",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 6408.93,
+            "tvlUsd": 6583.39,
             "url": null,
-            "sharePct": 0.035
+            "sharePct": 0.0355
           },
           {
             "slug": "kolibri",
             "name": "Kolibri",
             "category": "CDP",
             "parentProtocol": null,
-            "tvlUsd": 4416.39,
+            "tvlUsd": 4536.25,
             "url": "https://kolibri.finance",
-            "sharePct": 0.0241
+            "sharePct": 0.0245
           },
           {
             "slug": "aliensfarm",
             "name": "AliensFarm",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 1525.62,
+            "tvlUsd": 1548.06,
             "url": null,
             "sharePct": 0.0083
           },
@@ -19220,7 +19230,7 @@
             "name": "TezFin",
             "category": "Lending",
             "parentProtocol": null,
-            "tvlUsd": 1185.97,
+            "tvlUsd": 1201.38,
             "url": "https://app.tezos.finance/dashboard",
             "sharePct": 0.0065
           },
@@ -19229,16 +19239,16 @@
             "name": "Flame DeFi",
             "category": "Yield",
             "parentProtocol": null,
-            "tvlUsd": 920.56,
+            "tvlUsd": 942.13,
             "url": null,
-            "sharePct": 0.005
+            "sharePct": 0.0051
           },
           {
             "slug": "latoken",
             "name": "Latoken",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 1.09,
+            "tvlUsd": 1.12,
             "url": "https://latoken.com",
             "sharePct": 0
           }
@@ -19248,7 +19258,7 @@
         "id": "etherlink",
         "label": "Etherlink",
         "tvl": {
-          "currentUsd": 12831586,
+          "currentUsd": 12838689,
           "history": [
             {
               "date": "2024-06-27",
@@ -22908,12 +22918,16 @@
             },
             {
               "date": "2026-12-28",
-              "valueUsd": 12831586
+              "valueUsd": 12834441
+            },
+            {
+              "date": "2026-12-29",
+              "valueUsd": 12838689
             }
           ]
         },
         "stablecoins": {
-          "currentUsd": 25182690.37,
+          "currentUsd": 25179612.25,
           "history": [
             {
               "date": "2025-12-14",
@@ -25191,9 +25205,15 @@
             },
             {
               "date": "2026-12-28",
-              "valueUsd": 25182690.37,
-              "canonicalUsd": 16101752,
-              "bridgedUsd": 9080938.37
+              "valueUsd": 25183213,
+              "canonicalUsd": 16102016,
+              "bridgedUsd": 9081197
+            },
+            {
+              "date": "2026-12-29",
+              "valueUsd": 25179612.25,
+              "canonicalUsd": 16100927.86,
+              "bridgedUsd": 9078684.38
             }
           ]
         },
@@ -25203,9 +25223,9 @@
             "name": "Curve DEX",
             "category": "Dexs",
             "parentProtocol": "parent#curve-finance",
-            "tvlUsd": 6795156.2,
+            "tvlUsd": 6795039.64,
             "url": "https://curve.finance",
-            "sharePct": 35.9076
+            "sharePct": 35.8753
           },
           {
             "slug": "ultrayield-curator",
@@ -25214,79 +25234,79 @@
             "parentProtocol": "parent#ultrayield",
             "tvlUsd": 4552108.77,
             "url": "https://ultrayield.app/",
-            "sharePct": 24.0547
+            "sharePct": 24.0335
           },
           {
             "slug": "morpho-blue",
             "name": "Morpho Blue",
             "category": "Lending",
             "parentProtocol": "parent#morpho",
-            "tvlUsd": 4528749.07,
+            "tvlUsd": 4528466.99,
             "url": "https://app.morpho.org",
-            "sharePct": 23.9312
+            "sharePct": 23.9086
           },
           {
             "slug": "re7-labs",
             "name": "Re7 Labs",
             "category": "Risk Curators",
             "parentProtocol": null,
-            "tvlUsd": 1129708.15,
+            "tvlUsd": 1129697.57,
             "url": "https://www.re7labs.xyz",
-            "sharePct": 5.9697
+            "sharePct": 5.9644
           },
           {
             "slug": "gearbox",
             "name": "Gearbox",
             "category": "Lending",
             "parentProtocol": null,
-            "tvlUsd": 773924.28,
+            "tvlUsd": 773916.42,
             "url": "https://gearbox.finance/",
-            "sharePct": 4.0896
+            "sharePct": 4.086
           },
           {
             "slug": "hanji-protocol",
             "name": "Hanji Protocol",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 407632.83,
+            "tvlUsd": 409336.15,
             "url": "https://hanji.io",
-            "sharePct": 2.154
+            "sharePct": 2.1611
           },
           {
             "slug": "kucoin",
             "name": "KuCoin",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 344299.96,
+            "tvlUsd": 352717.04,
             "url": "https://www.kucoin.com",
-            "sharePct": 1.8194
+            "sharePct": 1.8622
           },
           {
             "slug": "uniswap-v3",
             "name": "Uniswap V3",
             "category": "Dexs",
             "parentProtocol": "parent#uniswap",
-            "tvlUsd": 276244.69,
+            "tvlUsd": 281600.75,
             "url": "https://app.uniswap.org/",
-            "sharePct": 1.4598
+            "sharePct": 1.4867
           },
           {
             "slug": "gate",
             "name": "Gate",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 29644.88,
+            "tvlUsd": 30413.09,
             "url": "https://www.gate.com",
-            "sharePct": 0.1567
+            "sharePct": 0.1606
           },
           {
             "slug": "superlend",
             "name": "Superlend",
             "category": "Lending",
             "parentProtocol": "parent#superlend-xyz",
-            "tvlUsd": 21804.44,
+            "tvlUsd": 21837.53,
             "url": null,
-            "sharePct": 0.1152
+            "sharePct": 0.1153
           },
           {
             "slug": "rockawayx",
@@ -25302,25 +25322,25 @@
             "name": "Organic Growth",
             "category": "Launchpad",
             "parentProtocol": null,
-            "tvlUsd": 16062.21,
+            "tvlUsd": 16469.56,
             "url": null,
-            "sharePct": 0.0849
+            "sharePct": 0.087
           },
           {
             "slug": "gate-us",
             "name": "Gate US",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 12405.71,
+            "tvlUsd": 12752.52,
             "url": "https://www.gate.com/en-us",
-            "sharePct": 0.0656
+            "sharePct": 0.0673
           },
           {
             "slug": "iguanadex-v3",
             "name": "IguanaDEX V3",
             "category": "Dexs",
             "parentProtocol": "parent#iguanadex",
-            "tvlUsd": 11528.13,
+            "tvlUsd": 11533.55,
             "url": null,
             "sharePct": 0.0609
           },
@@ -25329,16 +25349,16 @@
             "name": "Superloop",
             "category": "Onchain Capital Allocator",
             "parentProtocol": "parent#superlend-xyz",
-            "tvlUsd": 5565.52,
+            "tvlUsd": 5625.82,
             "url": null,
-            "sharePct": 0.0294
+            "sharePct": 0.0297
           },
           {
             "slug": "tachyswap",
             "name": "TachySwap",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 201.73,
+            "tvlUsd": 203.67,
             "url": null,
             "sharePct": 0.0011
           },
@@ -25347,7 +25367,7 @@
             "name": "Iguana Stableswap",
             "category": "Dexs",
             "parentProtocol": "parent#iguanadex",
-            "tvlUsd": 168.61,
+            "tvlUsd": 168.62,
             "url": null,
             "sharePct": 0.0009
           },
@@ -25356,7 +25376,7 @@
             "name": "IguanaDEX V2",
             "category": "Dexs",
             "parentProtocol": "parent#iguanadex",
-            "tvlUsd": 96.23,
+            "tvlUsd": 97.52,
             "url": null,
             "sharePct": 0.0005
           },
@@ -25365,7 +25385,7 @@
             "name": "Symmetric",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 17.76,
+            "tvlUsd": 17.84,
             "url": null,
             "sharePct": 0.0001
           },
@@ -25391,36 +25411,31 @@
   "network": {
     "tezos": {
       "statistics": {
-        "level": 16443027,
-        "timestamp": "2026-12-28T22:35:22Z",
-        "totalSupplyMutez": 1125060388184562,
-        "circulatingSupplyMutez": 1105118318305746,
-        "totalVotingPowerMutez": 656555382436404,
-        "ownStakedMutez": 131113881218718,
-        "externalStakedMutez": 219338153648361,
-        "delegatedMutez": 306103347569325,
-        "stakingRatioPct": 31.1496,
-        "totalBakers": 186,
+        "level": 16448145,
+        "timestamp": "2026-12-29T07:14:04Z",
+        "totalSupplyMutez": 1125073982332555,
+        "circulatingSupplyMutez": 1105131912453739,
+        "totalVotingPowerMutez": 656632055575059,
+        "ownStakedMutez": 131129297230575,
+        "externalStakedMutez": 219397110438424,
+        "delegatedMutez": 306105647906060,
+        "stakingRatioPct": 31.1559,
+        "totalBakers": 187,
         "totalStakers": 3234,
-        "totalDelegators": 133610
+        "totalDelegators": 133608
       },
       "accounts": {
-        "total": 5875414,
-        "funded": 3101790,
+        "total": 5875597,
+        "funded": 3101945,
         "definition": "All indexed accounts; funded accounts currently have balance greater than zero."
       },
       "transactions": {
         "latestCompletedDay": {
-          "date": "2026-12-27",
-          "count": 94445,
+          "date": "2026-12-28",
+          "count": 118662,
           "complete": true
         },
         "daily": [
-          {
-            "date": "2026-11-28",
-            "count": 95768,
-            "complete": true
-          },
           {
             "date": "2026-11-29",
             "count": 93782,
@@ -25565,6 +25580,11 @@
             "date": "2026-12-27",
             "count": 94445,
             "complete": true
+          },
+          {
+            "date": "2026-12-28",
+            "count": 118662,
+            "complete": true
           }
         ],
         "coverage": {
@@ -25576,25 +25596,18 @@
       },
       "fees": {
         "latestBlock": {
-          "level": 16443027,
-          "timestamp": "2026-12-28T22:35:22Z",
-          "totalMutez": 467
+          "level": 16448145,
+          "timestamp": "2026-12-29T07:14:04Z",
+          "totalMutez": 2342
         },
         "latestCompletedDay": {
-          "date": "2026-12-27",
-          "totalMutez": 85649142,
-          "blockCount": 14303,
-          "averagePerBlockMutez": 5988.19,
+          "date": "2026-12-28",
+          "totalMutez": 174278487,
+          "blockCount": 14221,
+          "averagePerBlockMutez": 12255.01,
           "complete": true
         },
         "daily": [
-          {
-            "date": "2026-11-28",
-            "totalMutez": 101336918,
-            "blockCount": 14284,
-            "averagePerBlockMutez": 7094.44,
-            "complete": true
-          },
           {
             "date": "2026-11-29",
             "totalMutez": 114741706,
@@ -25797,6 +25810,13 @@
             "blockCount": 14303,
             "averagePerBlockMutez": 5988.19,
             "complete": true
+          },
+          {
+            "date": "2026-12-28",
+            "totalMutez": 174278487,
+            "blockCount": 14221,
+            "averagePerBlockMutez": 12255.01,
+            "complete": true
           }
         ],
         "coverage": {
@@ -25814,27 +25834,22 @@
     },
     "etherlink": {
       "counters": {
-        "totalAddresses": 1967550,
-        "totalBlocks": 61381993,
-        "totalTransactions": 124976284,
-        "transactionsToday": 17420,
-        "averageBlockTimeMs": 3212,
-        "networkUtilizationPct": 3.3e-7,
-        "gasUsedToday": "79779069886",
+        "totalAddresses": 1967632,
+        "totalBlocks": 61399223,
+        "totalTransactions": 124998641,
+        "transactionsToday": 89675,
+        "averageBlockTimeMs": 3081,
+        "networkUtilizationPct": 4.1e-7,
+        "gasUsedToday": "142284141919",
         "gasPricesGwei": {
           "slow": 0.88,
           "average": 0.88,
           "fast": 0.88
         },
-        "observedAt": "2026-12-28T22:35:23.608482Z"
+        "observedAt": "2026-12-29T07:14:07.824194Z"
       },
       "series": {
         "newTransactions": [
-          {
-            "date": "2024-12-28",
-            "value": 15668,
-            "approximate": false
-          },
           {
             "date": "2024-12-29",
             "value": 17249,
@@ -29482,16 +29497,16 @@
           },
           {
             "date": "2026-12-28",
-            "value": 74508,
+            "value": 89675,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-29",
+            "value": 3926,
             "approximate": true
           }
         ],
         "activeAccounts": [
-          {
-            "date": "2024-12-28",
-            "value": 851,
-            "approximate": false
-          },
           {
             "date": "2024-12-29",
             "value": 911,
@@ -33139,16 +33154,16 @@
           },
           {
             "date": "2026-12-28",
-            "value": 124,
+            "value": 44692,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-29",
+            "value": 84,
             "approximate": true
           }
         ],
         "accountsGrowth": [
-          {
-            "date": "2024-12-28",
-            "value": 116906,
-            "approximate": false
-          },
           {
             "date": "2024-12-29",
             "value": 117100,
@@ -36796,16 +36811,16 @@
           },
           {
             "date": "2026-12-28",
-            "value": 873440,
+            "value": 895339,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-29",
+            "value": 895350,
             "approximate": true
           }
         ],
         "newAccounts": [
-          {
-            "date": "2024-12-29",
-            "value": 194,
-            "approximate": false
-          },
           {
             "date": "2024-12-30",
             "value": 146,
@@ -40448,16 +40463,16 @@
           },
           {
             "date": "2026-12-28",
-            "value": 18,
+            "value": 21917,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-29",
+            "value": 11,
             "approximate": true
           }
         ],
         "averageTransactionFee": [
-          {
-            "date": "2024-12-28",
-            "value": 0.004493389352,
-            "approximate": false
-          },
           {
             "date": "2024-12-29",
             "value": 0.004391361309,
@@ -44105,16 +44120,16 @@
           },
           {
             "date": "2026-12-28",
-            "value": 0.003594191949,
+            "value": 0.001586661267,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-29",
+            "value": 0.004981578955,
             "approximate": true
           }
         ],
         "transactionFees": [
-          {
-            "date": "2024-12-28",
-            "value": 70.402424361,
-            "approximate": false
-          },
           {
             "date": "2024-12-29",
             "value": 75.746591227,
@@ -47762,16 +47777,16 @@
           },
           {
             "date": "2026-12-28",
-            "value": 26.411451205,
+            "value": 142.283849084,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-29",
+            "value": 22.135815149,
             "approximate": true
           }
         ],
         "averageGasPrice": [
-          {
-            "date": "2024-12-28",
-            "value": 0.99808527,
-            "approximate": false
-          },
           {
             "date": "2024-12-29",
             "value": 0.99860861,
@@ -51419,7 +51434,12 @@
           },
           {
             "date": "2026-12-28",
-            "value": 0.99994967,
+            "value": 0.9999777,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-29",
+            "value": 1,
             "approximate": true
           }
         ]
@@ -57069,26 +57089,26 @@
         "token": {
           "totalSupplyRaw": "2195372628800000000000000",
           "totalSupply": "2195372.6288",
-          "holders": 3185,
+          "holders": 3186,
           "exchangeRateUsd": 5.62
         },
         "counters": {
-          "holders": 3185,
-          "transfers": 103313
+          "holders": 3186,
+          "transfers": 103413
         },
         "latestTransfer": {
-          "timestamp": "2026-12-28T22:00:23.000000Z",
-          "transactionHash": "0x6a10ef8c35cbb56df10250de40dd16839ab5085582b81b728e1f79f2ab23f9dc",
-          "amountRaw": "35659897712643940524293",
-          "amount": "35659.897712643940524293",
+          "timestamp": "2026-12-29T07:14:02.000000Z",
+          "transactionHash": "0x638f5c528d9e17d99b53b2b2f1c2e7ea01b6766925ad4a77a6d7abcd35df9aa7",
+          "amountRaw": "8000000000000000000000",
+          "amount": "8000",
           "from": {
-            "address": "0xed089Fc10FDFEAABd76f6b467921a7665577b408",
+            "address": "0x9348882E9C1Ab8E722F5FE6163279901b9229a67",
             "name": null,
             "isContract": false
           },
           "to": {
-            "address": "0xB387D0A73619791420De4a1e5e710023Cb0f49c0",
-            "name": "PancakeV3Pool",
+            "address": "0xec15d9D316745EbcEDAf37E0137678AA20FD5234",
+            "name": "ERC1967Proxy",
             "isContract": true
           }
         },
@@ -57285,8 +57305,8 @@
   "art": {
     "windowDays": 30,
     "range": {
-      "from": "2026-11-29T00:00:00.000Z",
-      "to": "2026-12-28T22:35:27.155Z"
+      "from": "2026-11-30T00:00:00.000Z",
+      "to": "2026-12-29T07:14:09.133Z"
     },
     "marketplaces": [
       {
@@ -57299,10 +57319,10 @@
           "KT1WvzYHCNBvDSdwafTHv7nJ1dWmZ8GCYuuC",
           "KT1Xjap1TwmDR1d8yEd8ErkraAj2mbdMrPZY"
         ],
-        "salesCount": 27563,
-        "volumeXtz": 456621.252495,
-        "buyers": 1473,
-        "sellers": 3063
+        "salesCount": 27576,
+        "volumeXtz": 458515.521495,
+        "buyers": 1475,
+        "sellers": 3037
       },
       {
         "id": "teia",
@@ -57310,10 +57330,10 @@
         "contracts": [
           "KT1PHubm9HtyQEJ4BBpMTVomq6mhbfNZ9z5w"
         ],
-        "salesCount": 1004,
-        "volumeXtz": 39340.584669,
-        "buyers": 298,
-        "sellers": 310
+        "salesCount": 987,
+        "volumeXtz": 39011.010102,
+        "buyers": 295,
+        "sellers": 309
       },
       {
         "id": "fxhash",
@@ -57322,10 +57342,10 @@
           "KT1GbyoDi7H1sfXmimXpptZJuCdHMh66WS9u",
           "KT1M1NyU9X4usEimt2f3kDaijZnDMNBu42Ja"
         ],
-        "salesCount": 422,
-        "volumeXtz": 9723.924998,
+        "salesCount": 421,
+        "volumeXtz": 9754.074998,
         "buyers": 42,
-        "sellers": 288
+        "sellers": 287
       },
       {
         "id": "hen",
@@ -57333,9 +57353,9 @@
         "contracts": [
           "KT1HbQepzV1nVGg8QVznG7z4RcHseD5kwqBn"
         ],
-        "salesCount": 895,
-        "volumeXtz": 4079.35573,
-        "buyers": 85,
+        "salesCount": 900,
+        "volumeXtz": 4114.00573,
+        "buyers": 84,
         "sellers": 367
       },
       {
@@ -57377,15 +57397,6 @@
     ],
     "dailySales": [
       {
-        "date": "2026-11-29",
-        "salesCount": 0,
-        "volumeXtz": 0,
-        "buyers": 0,
-        "sellers": 0,
-        "complete": false,
-        "coverage": "uncovered"
-      },
-      {
         "date": "2026-11-30",
         "salesCount": 0,
         "volumeXtz": 0,
@@ -57405,21 +57416,21 @@
       },
       {
         "date": "2026-12-02",
-        "salesCount": 1,
-        "volumeXtz": 420,
-        "buyers": 1,
-        "sellers": 1,
+        "salesCount": 0,
+        "volumeXtz": 0,
+        "buyers": 0,
+        "sellers": 0,
         "complete": false,
-        "coverage": "partial"
+        "coverage": "uncovered"
       },
       {
         "date": "2026-12-03",
-        "salesCount": 761,
-        "volumeXtz": 12923.059772,
-        "buyers": 194,
-        "sellers": 357,
-        "complete": true,
-        "coverage": "complete"
+        "salesCount": 502,
+        "volumeXtz": 10226.526205,
+        "buyers": 148,
+        "sellers": 225,
+        "complete": false,
+        "coverage": "partial"
       },
       {
         "date": "2026-12-04",
@@ -57639,28 +57650,29 @@
       },
       {
         "date": "2026-12-28",
-        "salesCount": 842,
-        "volumeXtz": 23084.743021,
-        "buyers": 150,
-        "sellers": 285,
+        "salesCount": 876,
+        "volumeXtz": 24649.313021,
+        "buyers": 157,
+        "sellers": 301,
+        "complete": true,
+        "coverage": "complete"
+      },
+      {
+        "date": "2026-12-29",
+        "salesCount": 226,
+        "volumeXtz": 3181.458,
+        "buyers": 51,
+        "sellers": 111,
         "complete": false,
         "coverage": "partial"
       }
     ],
     "dailyMints": [
       {
-        "date": "2026-11-29",
-        "mintOperations": 0,
-        "mints": 0,
-        "minters": 0,
-        "complete": false,
-        "coverage": "uncovered"
-      },
-      {
         "date": "2026-11-30",
-        "mintOperations": 480,
-        "mints": 7330,
-        "minters": 241,
+        "mintOperations": 325,
+        "mints": 4487,
+        "minters": 168,
         "complete": false,
         "coverage": "partial"
       },
@@ -57882,9 +57894,17 @@
       },
       {
         "date": "2026-12-28",
-        "mintOperations": 662,
-        "mints": 14896,
-        "minters": 241,
+        "mintOperations": 701,
+        "mints": 16265,
+        "minters": 251,
+        "complete": true,
+        "coverage": "complete"
+      },
+      {
+        "date": "2026-12-29",
+        "mintOperations": 116,
+        "mints": 2908,
+        "minters": 60,
         "complete": false,
         "coverage": "partial"
       }
@@ -57893,10 +57913,10 @@
       {
         "contract": "KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton",
         "name": "hic et nunc",
-        "salesCount": 3431,
-        "volumeXtz": 113782.233904,
-        "buyers": 454,
-        "sellers": 1225
+        "salesCount": 3421,
+        "volumeXtz": 113963.645337,
+        "buyers": 452,
+        "sellers": 1220
       },
       {
         "contract": "KT1VQNS6cbJMCkVbUF6amzrxdxiaQtgSQ97b",
@@ -57909,10 +57929,10 @@
       {
         "contract": "KT1XaCf6gkjFnKg3QmPfn6gep53moMvjkj1E",
         "name": "open objkt",
-        "salesCount": 1987,
-        "volumeXtz": 22058.000689,
-        "buyers": 428,
-        "sellers": 338
+        "salesCount": 2018,
+        "volumeXtz": 22466.980689,
+        "buyers": 432,
+        "sellers": 339
       },
       {
         "contract": "KT1KEa8z6vWXDJrVqtMrAeDVzsvxat3kHaCE",
@@ -57949,18 +57969,18 @@
       {
         "contract": "KT18zWN8n7ypg8wEXAnubfJUp1iCziJbDssm",
         "name": "Weird▲Klub Gallery Collection",
-        "salesCount": 155,
-        "volumeXtz": 5611.45,
+        "salesCount": 154,
+        "volumeXtz": 5603.45,
         "buyers": 63,
         "sellers": 5
       },
       {
         "contract": "KT1U6EHmNxJTkvaWJ4ThczG4FSDaHC21ssvi",
         "name": "fx(hash)",
-        "salesCount": 302,
-        "volumeXtz": 5282.874999,
-        "buyers": 34,
-        "sellers": 223
+        "salesCount": 303,
+        "volumeXtz": 5411.624999,
+        "buyers": 35,
+        "sellers": 222
       },
       {
         "contract": "KT1NbHwZ15S6e5pBRNJq4npZdLgwckje4yCM",
@@ -58006,16 +58026,16 @@
         "contract": "KT1VHoxXoYX9LYEKe1AjPHaRq3zPZ4cZd6my",
         "name": "The Happy Valley",
         "salesCount": 224,
-        "volumeXtz": 3049.64,
-        "buyers": 89,
+        "volumeXtz": 3061.65,
+        "buyers": 90,
         "sellers": 61
       },
       {
         "contract": "KT1P3Vz3VaXvThqcFjt4jLLGgzGU6wAhqUWB",
         "name": "DOOMBOT: THE STORE",
-        "salesCount": 564,
-        "volumeXtz": 2909.5,
-        "buyers": 22,
+        "salesCount": 576,
+        "volumeXtz": 2946.5,
+        "buyers": 23,
         "sellers": 1
       },
       {
@@ -58035,14 +58055,6 @@
         "sellers": 1
       },
       {
-        "contract": "KT1LWRcSH7afNaKztzRjkLTGzvYV9pXyC3Me",
-        "name": "Photography I",
-        "salesCount": 15,
-        "volumeXtz": 2394,
-        "buyers": 6,
-        "sellers": 1
-      },
-      {
         "contract": "KT1QqnGEMNz992GZc65nSJHWqYP9RKsjtZtY",
         "name": "_DATALESS_",
         "salesCount": 36,
@@ -58051,12 +58063,20 @@
         "sellers": 1
       },
       {
+        "contract": "KT1LWRcSH7afNaKztzRjkLTGzvYV9pXyC3Me",
+        "name": "Photography I",
+        "salesCount": 14,
+        "volumeXtz": 2283,
+        "buyers": 6,
+        "sellers": 1
+      },
+      {
         "contract": "KT1EfsNuqwLAWDd3o4pvfUx1CAh5GMdTrRvr",
         "name": "fx(params)",
         "salesCount": 100,
-        "volumeXtz": 2049.619999,
-        "buyers": 17,
-        "sellers": 62
+        "volumeXtz": 2054.019999,
+        "buyers": 18,
+        "sellers": 61
       },
       {
         "contract": "KT1FqXMQh9Lvynv6jReGERd56Udsv3qvprwN",
@@ -58245,10 +58265,10 @@
       {
         "contract": "KT1QqTVamPvqEHMCKkzvYN8mxsxCCYjQKsdD",
         "name": "Froggos",
-        "salesCount": 34,
-        "volumeXtz": 1239.617,
-        "buyers": 5,
-        "sellers": 21
+        "salesCount": 27,
+        "volumeXtz": 1211.617,
+        "buyers": 4,
+        "sellers": 18
       },
       {
         "contract": "KT1SzMEKsvHJJYAZSjaLqyCbsHmoHGNBjWgQ",
@@ -58267,6 +58287,14 @@
         "sellers": 1
       },
       {
+        "contract": "KT1XvAbimXy9smEChSCRicwPXVTv9ADzVKoe",
+        "name": "Series Lin",
+        "salesCount": 2,
+        "volumeXtz": 1200,
+        "buyers": 2,
+        "sellers": 1
+      },
+      {
         "contract": "KT1KexwpdfpB17bcT5ySHadiQyR6noaRsJs9",
         "name": "December In Another Dimension",
         "salesCount": 81,
@@ -58275,37 +58303,29 @@
         "sellers": 4
       },
       {
-        "contract": "KT1LAq6tnS7RpYqFsVvZWDeAxd4eYXPqhqZf",
-        "name": "⿻",
-        "salesCount": 22,
-        "volumeXtz": 1142.52,
-        "buyers": 14,
-        "sellers": 1
-      },
-      {
-        "contract": "KT1X9dLpXRsqAxrsqRzoNVXxoYXZXBY92ju1",
-        "name": "Chan Deck",
-        "salesCount": 58,
-        "volumeXtz": 1127.87,
-        "buyers": 29,
-        "sellers": 13
+        "contract": "KT1GbA3bNJXmgn4ozWofmXpJt5sj5o3GD8zr",
+        "name": "Events and Holidays",
+        "salesCount": 92,
+        "volumeXtz": 1146.13,
+        "buyers": 47,
+        "sellers": 3
       }
     ],
     "topCollectionsLifetime": [
       {
         "contract": "KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton",
         "name": "hic et nunc",
-        "volumeXtz": 25728263.33608,
-        "volume24hXtz": 13440.883999,
-        "items": 773469,
+        "volumeXtz": 25729163.32608,
+        "volume24hXtz": 13961.614999,
+        "items": 773474,
         "owners": 146154,
         "collectionType": "open"
       },
       {
         "contract": "KT1U6EHmNxJTkvaWJ4ThczG4FSDaHC21ssvi",
         "name": "fx(hash)",
-        "volumeXtz": 19739472.033011,
-        "volume24hXtz": 424.14,
+        "volumeXtz": 19739601.033011,
+        "volume24hXtz": 542.14,
         "items": 1020611,
         "owners": 35763,
         "collectionType": "open_generative"
@@ -58340,17 +58360,17 @@
       {
         "contract": "KT1EfsNuqwLAWDd3o4pvfUx1CAh5GMdTrRvr",
         "name": "fx(params)",
-        "volumeXtz": 1902063.026074,
-        "volume24hXtz": 247.6,
-        "items": 225386,
-        "owners": 12912,
+        "volumeXtz": 1902178.026074,
+        "volume24hXtz": 357.1,
+        "items": 225387,
+        "owners": 12914,
         "collectionType": "open_generative"
       },
       {
         "contract": "KT1LjmAdYQCLBjwv4S2oFkEzyHVkomAf5MrW",
         "name": "Versum Items",
-        "volumeXtz": 900350.665504,
-        "volume24hXtz": 0.25555,
+        "volumeXtz": 900359.665504,
+        "volume24hXtz": 9,
         "items": 28217,
         "owners": 20268,
         "collectionType": "open"
@@ -58358,10 +58378,10 @@
       {
         "contract": "KT1XaCf6gkjFnKg3QmPfn6gep53moMvjkj1E",
         "name": "open objkt",
-        "volumeXtz": 773486.497396,
-        "volume24hXtz": 906.8675,
-        "items": 42097,
-        "owners": 10626,
+        "volumeXtz": 774068.392396,
+        "volume24hXtz": 1275.5372,
+        "items": 42111,
+        "owners": 10627,
         "collectionType": "open_edition"
       },
       {
@@ -58485,7 +58505,7 @@
         "contract": "KT1MxDwChiDwd6WBVs24g1NjERUoK622ZEFp",
         "name": "8bidou 8x8",
         "volumeXtz": 197529.898903,
-        "volume24hXtz": 5.8,
+        "volume24hXtz": 0.8,
         "items": 19978,
         "owners": 6698,
         "collectionType": "open"
@@ -58574,10 +58594,10 @@
       {
         "contract": "KT1AFq5XorPduoYyWxs5gEyrFK6fVjJVbtCj",
         "name": "akaSwap",
-        "volumeXtz": 122688.782844,
-        "volume24hXtz": 4.8,
+        "volumeXtz": 122698.782844,
+        "volume24hXtz": 10,
         "items": 25767,
-        "owners": 41742,
+        "owners": 41744,
         "collectionType": "open"
       },
       {
@@ -58628,9 +58648,9 @@
       {
         "contract": "KT1VHoxXoYX9LYEKe1AjPHaRq3zPZ4cZd6my",
         "name": "The Happy Valley",
-        "volumeXtz": 107703.817874,
-        "volume24hXtz": 258.27,
-        "items": 9691,
+        "volumeXtz": 107728.817874,
+        "volume24hXtz": 102.26,
+        "items": 9693,
         "owners": 2150,
         "collectionType": "artist"
       },
@@ -58766,7 +58786,7 @@
         "rank": 4,
         "address": "KT19WfBM5NVcD8ZDcabdJYG29v4H9g6gZp3n",
         "name": "KT19WfBM5NVcD8ZDcabdJYG29v4H9g6gZp3n",
-        "volumeXtz": 20069.38
+        "volumeXtz": 20004.38
       },
       {
         "rank": 5,
@@ -58784,7 +58804,7 @@
         "rank": 7,
         "address": "tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
         "name": "Stampfigang",
-        "volumeXtz": 17335.916258
+        "volumeXtz": 17451.974258
       },
       {
         "rank": 8,
@@ -58808,7 +58828,7 @@
         "rank": 11,
         "address": "tz1MtMwpTM5o4uMq2g8EjbVEMprYNRki6AAD",
         "name": "💎🔥",
-        "volumeXtz": 11384.024
+        "volumeXtz": 11319.314
       },
       {
         "rank": 12,
@@ -58820,7 +58840,7 @@
         "rank": 13,
         "address": "tz2M9sX1NesKCZVT8xyBFs7DpX4cxEeyyXdJ",
         "name": "Jt3ss",
-        "volumeXtz": 9445.730886
+        "volumeXtz": 9446.630886
       },
       {
         "rank": 14,
@@ -58838,7 +58858,7 @@
         "rank": 16,
         "address": "tz1corXrfedU71AZFPudxxYZasSSCGHefw2Y",
         "name": "famtez",
-        "volumeXtz": 7594.03
+        "volumeXtz": 7907.36
       },
       {
         "rank": 17,
@@ -58874,25 +58894,25 @@
         "rank": 22,
         "address": "tz1c6dBSndL9oTyH7zVV6RWdg91yGnXZCDZ1",
         "name": "Hito",
-        "volumeXtz": 6358.875555
+        "volumeXtz": 6398.875555
       },
       {
         "rank": 23,
         "address": "tz2FJsq8NAkj56bp94jC7C4uYNDZnuiUVLPS",
         "name": "〽️®️ Ƭᴏᴀ𝙎ᴛʏ​🎭",
-        "volumeXtz": 6275.45909
+        "volumeXtz": 6081.74909
       },
       {
         "rank": 24,
         "address": "tz1X7nLriHxPAc7en8u4czTkDReJQ756Hb5w",
         "name": "SecretariYat",
-        "volumeXtz": 6069.7592
+        "volumeXtz": 5959.2592
       },
       {
         "rank": 25,
         "address": "tz1ZsUoLyVyENwkVsbGi8LU3Xo28AcgD33gd",
         "name": "mRad03",
-        "volumeXtz": 5228.5342
+        "volumeXtz": 5186.5342
       },
       {
         "rank": 26,
@@ -58910,7 +58930,7 @@
         "rank": 28,
         "address": "tz1hQFSCGgjvao7sGySD2oY54eVoSruLPFdp",
         "name": "HuemansoftheUniverse",
-        "volumeXtz": 4685.112129
+        "volumeXtz": 4615.112129
       },
       {
         "rank": 29,
@@ -58926,51 +58946,51 @@
       },
       {
         "rank": 31,
-        "address": "tz1d45L6aaXVU9Ry7oYA2cVePxyBMtcPggt1",
-        "name": "tz1d45L6aaXVU9Ry7oYA2cVePxyBMtcPggt1",
-        "volumeXtz": 4320
+        "address": "tz1Uj3YjahFeDyHkU9JK9kgTD3JjzjXFkmdL",
+        "name": "tz1Uj3YjahFeDyHkU9JK9kgTD3JjzjXFkmdL",
+        "volumeXtz": 4431.31
       },
       {
         "rank": 32,
         "address": "tz1SqMPt9ZAZqFUgMkNDUkHb5yTK9fA7VtUd",
         "name": "ULTRA ☆ ",
-        "volumeXtz": 4312.56
+        "volumeXtz": 4376.11
       },
       {
         "rank": 33,
+        "address": "tz1d45L6aaXVU9Ry7oYA2cVePxyBMtcPggt1",
+        "name": "tz1d45L6aaXVU9Ry7oYA2cVePxyBMtcPggt1",
+        "volumeXtz": 4320
+      },
+      {
+        "rank": 34,
         "address": "tz1Tj2wf5AuxiUea4c7WifcX6BQJuoLQgTWF",
         "name": "TrippyCollector.Tez",
         "volumeXtz": 4260.60999
       },
       {
-        "rank": 34,
+        "rank": 35,
         "address": "tz2MYtxnx1bUeMfAioWk61Pm7ZnjadJYVwqe",
         "name": "tz2MYtxnx1bUeMfAioWk61Pm7ZnjadJYVwqe",
         "volumeXtz": 4131.14
       },
       {
-        "rank": 35,
+        "rank": 36,
         "address": "tz1W7eSvs5f1uZ92e8RYjKanhbJT5wgpwrZM",
         "name": "tz1W7eSvs5f1uZ92e8RYjKanhbJT5wgpwrZM",
         "volumeXtz": 4039.969999
       },
       {
-        "rank": 36,
+        "rank": 37,
         "address": "tz29oSVEeKtXDLt1tZD1pHwBqEYKuk6H2gVC",
         "name": "tz29oSVEeKtXDLt1tZD1pHwBqEYKuk6H2gVC",
         "volumeXtz": 3856
       },
       {
-        "rank": 37,
+        "rank": 38,
         "address": "tz1LYrMpZxUmmFArhgt49UHcLDEDjcvs6gQZ",
         "name": "21BE",
         "volumeXtz": 3834.157
-      },
-      {
-        "rank": 38,
-        "address": "tz1Uj3YjahFeDyHkU9JK9kgTD3JjzjXFkmdL",
-        "name": "tz1Uj3YjahFeDyHkU9JK9kgTD3JjzjXFkmdL",
-        "volumeXtz": 3791.31
       },
       {
         "rank": 39,
@@ -58986,21 +59006,21 @@
       },
       {
         "rank": 41,
-        "address": "tz1eKS6RYrUzHhoktBRUtgv4qPB4rSfJ53mx",
-        "name": "Ethan “EJB” Bradley",
-        "volumeXtz": 3481
+        "address": "tz1QRXxx7R8fAnCESAkDWzShRYkmPJnUztYU",
+        "name": "awHECK",
+        "volumeXtz": 3655.945
       },
       {
         "rank": 42,
-        "address": "tz1QRXxx7R8fAnCESAkDWzShRYkmPJnUztYU",
-        "name": "awHECK",
-        "volumeXtz": 3477.48
-      },
-      {
-        "rank": 43,
         "address": "KT1T7qS6hVo4nFTGgJL23gMTpTGFK221bcJR",
         "name": "KT1T7qS6hVo4nFTGgJL23gMTpTGFK221bcJR",
         "volumeXtz": 3383.997705
+      },
+      {
+        "rank": 43,
+        "address": "tz1eKS6RYrUzHhoktBRUtgv4qPB4rSfJ53mx",
+        "name": "Ethan “EJB” Bradley",
+        "volumeXtz": 3381
       },
       {
         "rank": 44,
@@ -59024,7 +59044,7 @@
         "rank": 47,
         "address": "tz2EZC7yLhS8uf4U66XfNzimP1pdeiSTNGXx",
         "name": "edvvard",
-        "volumeXtz": 3007.644
+        "volumeXtz": 3008.644
       },
       {
         "rank": 48,
@@ -59034,21 +59054,21 @@
       },
       {
         "rank": 49,
+        "address": "tz1QUMmgeZiPqULEiWDzoW6nB3P58HPy5UoH",
+        "name": "Office Noun",
+        "volumeXtz": 2988.703
+      },
+      {
+        "rank": 50,
         "address": "tz1gZBtUQYdwbPyNdbyiJ3arzfb9zjpofeES",
         "name": "chinaski",
         "volumeXtz": 2970
       },
       {
-        "rank": 50,
+        "rank": 51,
         "address": "tz1ioFzpKGdwtncBkGunkUD9Sk16NqB2vML6",
         "name": "Michalis",
         "volumeXtz": 2952.29
-      },
-      {
-        "rank": 51,
-        "address": "tz1QUMmgeZiPqULEiWDzoW6nB3P58HPy5UoH",
-        "name": "Office Noun",
-        "volumeXtz": 2925.153
       },
       {
         "rank": 52,
@@ -59070,51 +59090,51 @@
       },
       {
         "rank": 55,
+        "address": "tz1LpGGTVx9yNZx2yJzT26gyKknuKogBUZ4k",
+        "name": "The5thForce",
+        "volumeXtz": 2776.489
+      },
+      {
+        "rank": 56,
         "address": "tz1YY2w5YNv4iBMgohBgPRshhNanerPnad89",
         "name": "Brain_sss",
         "volumeXtz": 2756.92
       },
       {
-        "rank": 56,
-        "address": "tz1LpGGTVx9yNZx2yJzT26gyKknuKogBUZ4k",
-        "name": "The5thForce",
-        "volumeXtz": 2724.489
-      },
-      {
         "rank": 57,
-        "address": "tz2BtoWNz7ga5FvXMhZVBUmuJos4yxeqNpQv",
-        "name": "Persian Art Admirer",
-        "volumeXtz": 2683.867
-      },
-      {
-        "rank": 58,
         "address": "tz1bAxaZZropPBehZoamfh933zHijUK2qiX6",
         "name": "Bilateral",
         "volumeXtz": 2615.38069
       },
       {
+        "rank": 58,
+        "address": "tz1VwK3ssU8h9ptonjYisQcGYUr2kh1bhue1",
+        "name": "MoDA",
+        "volumeXtz": 2591.75
+      },
+      {
         "rank": 59,
+        "address": "tz2BtoWNz7ga5FvXMhZVBUmuJos4yxeqNpQv",
+        "name": "Persian Art Admirer",
+        "volumeXtz": 2579.867
+      },
+      {
+        "rank": 60,
         "address": "tz1QZvXgDdYDShCQMuALMMnaxq2d8wTqiHU6",
         "name": "motzko",
         "volumeXtz": 2525
       },
       {
-        "rank": 60,
+        "rank": 61,
         "address": "tz1PMKbMMUoc9XVrFy5PAWHLFkxqBELXupaH",
         "name": "P1cky",
         "volumeXtz": 2436.45
       },
       {
-        "rank": 61,
+        "rank": 62,
         "address": "tz1h5xSx15cQTe1n8cCS4zXjQKRfM7CNyGrc",
         "name": "mjdata",
         "volumeXtz": 2297.956
-      },
-      {
-        "rank": 62,
-        "address": "tz1VwK3ssU8h9ptonjYisQcGYUr2kh1bhue1",
-        "name": "MoDA",
-        "volumeXtz": 2291.75
       },
       {
         "rank": 63,
@@ -59126,7 +59146,7 @@
         "rank": 64,
         "address": "tz1VFZJdgCUBB1YAPELmj1bh5nkp1TAr6RRH",
         "name": "Halving Fun ",
-        "volumeXtz": 2224.44
+        "volumeXtz": 2214.44
       },
       {
         "rank": 65,
@@ -59148,21 +59168,21 @@
       },
       {
         "rank": 68,
-        "address": "tz1XeYZKBwb4m764EXDJCW87GgwjRMP2WHVL",
-        "name": "RadrTek",
-        "volumeXtz": 2070
-      },
-      {
-        "rank": 69,
         "address": "tz1NjsZxbLiehJ4KaiLqGCHmUkPEf2X3ryUN",
         "name": "King Romulus",
         "volumeXtz": 2063
       },
       {
-        "rank": 70,
+        "rank": 69,
         "address": "tz1ewaf9hPE2QCAQNpR3GYiXAqbaDutYYYmU",
         "name": "GenJPEG",
         "volumeXtz": 2000
+      },
+      {
+        "rank": 70,
+        "address": "tz1S4V7eUxHvTjfiBovG3RGKHANTUf8sWB47",
+        "name": "tz1S4V7eUxHvTjfiBovG3RGKHANTUf8sWB47",
+        "volumeXtz": 1995.31
       },
       {
         "rank": 71,
@@ -59190,33 +59210,33 @@
       },
       {
         "rank": 75,
+        "address": "tz1XeYZKBwb4m764EXDJCW87GgwjRMP2WHVL",
+        "name": "RadrTek",
+        "volumeXtz": 1841
+      },
+      {
+        "rank": 76,
         "address": "tz1LyEr9ex3grNCQbWpYHyvewrzpFGqW6Hcb",
         "name": "A1131Marts",
         "volumeXtz": 1830
       },
       {
-        "rank": 76,
-        "address": "tz1LGEVqBLDByRPGbb5ExVqiSRgKpzKJW8cc",
-        "name": "jonharry",
-        "volumeXtz": 1783.33
-      },
-      {
         "rank": 77,
         "address": "tz1XEuFRAXi3a9V4XKtyyis4L2kdbV3y9eZh",
         "name": "Bret Jolliffe",
-        "volumeXtz": 1730.673
+        "volumeXtz": 1802.468
       },
       {
         "rank": 78,
-        "address": "tz1LTm8Dh3MQ1qK2GPvYfMXbTux63yAn1v2z",
-        "name": "jobqed.tez",
-        "volumeXtz": 1720.095
+        "address": "tz1aHnquArW2bUjUa3FrutqL77Uu8YXyStwK",
+        "name": "Chazwesley99",
+        "volumeXtz": 1802.06
       },
       {
         "rank": 79,
-        "address": "tz1X568Wdkb1ZUs8qfVYcsZD31YQ4UV3sdY4",
-        "name": "Absurdeity.tez",
-        "volumeXtz": 1708.515582
+        "address": "tz1LGEVqBLDByRPGbb5ExVqiSRgKpzKJW8cc",
+        "name": "jonharry",
+        "volumeXtz": 1783.33
       },
       {
         "rank": 80,
@@ -59238,51 +59258,51 @@
       },
       {
         "rank": 83,
-        "address": "tz1aHnquArW2bUjUa3FrutqL77Uu8YXyStwK",
-        "name": "Chazwesley99",
-        "volumeXtz": 1659.06
+        "address": "tz1LTm8Dh3MQ1qK2GPvYfMXbTux63yAn1v2z",
+        "name": "jobqed.tez",
+        "volumeXtz": 1676.095
       },
       {
         "rank": 84,
+        "address": "tz1X568Wdkb1ZUs8qfVYcsZD31YQ4UV3sdY4",
+        "name": "Absurdeity.tez",
+        "volumeXtz": 1658.395582
+      },
+      {
+        "rank": 85,
         "address": "tz1eYYaVQsf4CgGRSxbfYxCMwrGi9WPMYvLs",
         "name": "@econet.tez",
         "volumeXtz": 1641
       },
       {
-        "rank": 85,
+        "rank": 86,
         "address": "tz1QetU5rtTuLQAW8Y9UF2u718m3mhQHZ7Hd",
         "name": "tz1QetU5rtTuLQAW8Y9UF2u718m3mhQHZ7Hd",
         "volumeXtz": 1616.914193
       },
       {
-        "rank": 86,
+        "rank": 87,
         "address": "tz1Xwa4QkJhg89GWeXP3Z67gDLvYe4DzCK8J",
         "name": "HANS HEINER BUHR",
         "volumeXtz": 1609.3549
       },
       {
-        "rank": 87,
-        "address": "tz1UhgjZ8J5aVGUsvZSqNvhYhtFBpPoJKT5X",
-        "name": "tokioflo",
-        "volumeXtz": 1575.80625
-      },
-      {
         "rank": 88,
-        "address": "tz1S4V7eUxHvTjfiBovG3RGKHANTUf8sWB47",
-        "name": "tz1S4V7eUxHvTjfiBovG3RGKHANTUf8sWB47",
-        "volumeXtz": 1558.31
-      },
-      {
-        "rank": 89,
         "address": "tz1fbm8cxUVRrGHxREypyLzbW9UVHZ838st1",
         "name": "Schlongbrothers69",
         "volumeXtz": 1525
       },
       {
-        "rank": 90,
+        "rank": 89,
         "address": "tz1XNP3DFqhMBef7mbNNwYHrqAjjhDQjhSRF",
         "name": "Saeid.photo",
         "volumeXtz": 1523.36
+      },
+      {
+        "rank": 90,
+        "address": "tz1gmZDfyytdq1wePR6wkTfYjtEpXGTskkyj",
+        "name": "joshy",
+        "volumeXtz": 1515
       },
       {
         "rank": 91,
@@ -59322,27 +59342,27 @@
       },
       {
         "rank": 97,
-        "address": "tz1gRB3wvbFnfsN2YZDeZkfCr5pF8UtJVoZC",
-        "name": "Hofnarr",
-        "volumeXtz": 1386.824
-      },
-      {
-        "rank": 98,
         "address": "tz1LV3187xeCV8c19SbhVBEG3YP5GMtHbG7E",
         "name": "TinyHouseMouse",
         "volumeXtz": 1378.8
       },
       {
-        "rank": 99,
+        "rank": 98,
         "address": "tz1cUv4ntPrRanKy4qZCWG2vaCG69PHrFGMS",
         "name": "Kyle Flemmer",
-        "volumeXtz": 1366.41
+        "volumeXtz": 1369.85
       },
       {
-        "rank": 100,
+        "rank": 99,
         "address": "tz1WxRTpHULFsCGLRwQqWJiJiqmeP5qCnEKY",
         "name": "Brarez",
         "volumeXtz": 1352.1
+      },
+      {
+        "rank": 100,
+        "address": "tz1bffikZ2VBMHQeoX9yTPeExcTy3xCBM6AP",
+        "name": "KesDonk",
+        "volumeXtz": 1347.59
       }
     ],
     "topArtists30d": [
@@ -59350,7 +59370,7 @@
         "rank": 1,
         "address": "tz1dzyRWZQXJSbx2XuZSvjbr3QgyVASvBUA7",
         "name": "Travess",
-        "volumeXtz": 72416.899
+        "volumeXtz": 72716.899
       },
       {
         "rank": 2,
@@ -59452,7 +59472,7 @@
         "rank": 18,
         "address": "tz1LNDLoU3Juoc6sWeKbHRsoCNtP1GTJXvRQ",
         "name": "S",
-        "volumeXtz": 3626.23
+        "volumeXtz": 3663.23
       },
       {
         "rank": 19,
@@ -59516,27 +59536,27 @@
       },
       {
         "rank": 29,
-        "address": "tz1Mh7WrKQP4PTio9NJUZL4iPW8f9tzBSv1U",
-        "name": "Mike Tyka",
-        "volumeXtz": 2728.899
-      },
-      {
-        "rank": 30,
         "address": "tz2BUAkat16Po9RZjeYCt96vEkRgwBikbzBS",
         "name": "tz2BUAkat16Po9RZjeYCt96vEkRgwBikbzBS",
         "volumeXtz": 2728.899
       },
       {
-        "rank": 31,
+        "rank": 30,
         "address": "tz1YBQZqkrgGmXGXeQCej5obgHub562e8RVs",
         "name": "Regan.photography",
         "volumeXtz": 2662.62
       },
       {
-        "rank": 32,
+        "rank": 31,
         "address": "tz1LLPWMyZ7gKsp3WnLfemyAYW6CoZoozku5",
         "name": "Tezzardz ",
         "volumeXtz": 2633.999
+      },
+      {
+        "rank": 32,
+        "address": "tz1Mh7WrKQP4PTio9NJUZL4iPW8f9tzBSv1U",
+        "name": "Mike Tyka",
+        "volumeXtz": 2598.899
       },
       {
         "rank": 33,
@@ -59560,7 +59580,7 @@
         "rank": 36,
         "address": "tz2P67NzuSizsaUW2AHmGMUv9eXp6q8AY1k5",
         "name": "Fer Caggiano",
-        "volumeXtz": 2443.37835
+        "volumeXtz": 2450.37835
       },
       {
         "rank": 37,
@@ -59624,33 +59644,33 @@
       },
       {
         "rank": 47,
-        "address": "tz1fEu4phJuJhqVQfpZj642ps9znYBarJDSf",
-        "name": "Psychofuturist",
-        "volumeXtz": 2041.53
-      },
-      {
-        "rank": 48,
         "address": "tz1PoDdN2oyRyF6DA73zTWAWYhNL4UGr3Egj",
         "name": "ciphrd",
         "volumeXtz": 1991.46
       },
       {
-        "rank": 49,
+        "rank": 48,
         "address": "tz1Wn4Wc6d6jieFpj2DJaNEC7HXcwKexW2By",
         "name": "hAyDiRoKeT",
-        "volumeXtz": 1978.925
+        "volumeXtz": 1981.17
       },
       {
-        "rank": 50,
+        "rank": 49,
         "address": "tz1cDDo2pyZGqqL6WPJKqN2z47uTqK9yjGjf",
         "name": "Iri Kis",
         "volumeXtz": 1933.02
       },
       {
+        "rank": 50,
+        "address": "tz1fEu4phJuJhqVQfpZj642ps9znYBarJDSf",
+        "name": "Psychofuturist",
+        "volumeXtz": 1926.53
+      },
+      {
         "rank": 51,
         "address": "tz1Nh672Ln1KRwVgXVdS6NR3NcSWjUSPaFuB",
         "name": "HP LoveBux",
-        "volumeXtz": 1930.25
+        "volumeXtz": 1915.25
       },
       {
         "rank": 52,
@@ -59672,27 +59692,27 @@
       },
       {
         "rank": 55,
-        "address": "tz1YbJAyfmSwqLbLwCrUTfEMeLgCncM9jj3z",
-        "name": "Empress Trash",
-        "volumeXtz": 1802.45
-      },
-      {
-        "rank": 56,
         "address": "tz1hUkvB8EptE3nv12UUx7foTigem1bMbKnk",
         "name": "manta_timing",
         "volumeXtz": 1802
       },
       {
-        "rank": 57,
+        "rank": 56,
         "address": "tz1Rp9JKe57opKQt4wcUbRiCSctNsbYhqQGB",
         "name": "Edward J",
         "volumeXtz": 1793.16
       },
       {
-        "rank": 58,
+        "rank": 57,
         "address": "tz1SynkuCXZLRGVzJnuEpLbrTztjEfZtg8HL",
         "name": "Roope Rainisto",
         "volumeXtz": 1785
+      },
+      {
+        "rank": 58,
+        "address": "tz2GLYoq3erGG5ajCxrYjk5aNMeHw4kDtzMV",
+        "name": "NeuralBricolage",
+        "volumeXtz": 1759.789
       },
       {
         "rank": 59,
@@ -59702,177 +59722,177 @@
       },
       {
         "rank": 60,
-        "address": "tz1hWgeCVVXDWBPLC9qf4PrXrwLYL2sa4pjt",
-        "name": "Esra Eslen",
-        "volumeXtz": 1704.784
-      },
-      {
-        "rank": 61,
         "address": "tz1cpszUhhk11Aif6Hhhh1ASqfpn23wxfvQT",
         "name": "huwmessie",
         "volumeXtz": 1689.849999
       },
       {
+        "rank": 61,
+        "address": "tz1SsFxtK4DGPmoqoje6eCWasCS5xW4MAyKf",
+        "name": "Muriel Lherm",
+        "volumeXtz": 1665.31
+      },
+      {
         "rank": 62,
-        "address": "tz1QUSJK9yvFvQ6AErXjKoEfxAkq83rUGS9g",
-        "name": "Mahsa_Se",
-        "volumeXtz": 1689
+        "address": "tz1RX9GWY9mUToTdcanKy6rgLc4TsgnqUYUt",
+        "name": "skomra",
+        "volumeXtz": 1662.714
       },
       {
         "rank": 63,
-        "address": "tz1SsFxtK4DGPmoqoje6eCWasCS5xW4MAyKf",
-        "name": "Muriel Lherm",
-        "volumeXtz": 1687.53
+        "address": "tz1hWgeCVVXDWBPLC9qf4PrXrwLYL2sa4pjt",
+        "name": "Esra Eslen",
+        "volumeXtz": 1659.784
       },
       {
         "rank": 64,
-        "address": "tz2GLYoq3erGG5ajCxrYjk5aNMeHw4kDtzMV",
-        "name": "NeuralBricolage",
-        "volumeXtz": 1660.789
+        "address": "tz1QUSJK9yvFvQ6AErXjKoEfxAkq83rUGS9g",
+        "name": "Mahsa_Se",
+        "volumeXtz": 1659
       },
       {
         "rank": 65,
-        "address": "tz1RX9GWY9mUToTdcanKy6rgLc4TsgnqUYUt",
-        "name": "skomra",
-        "volumeXtz": 1658.714
-      },
-      {
-        "rank": 66,
         "address": "tz1NgN7FCrSzs4vfMroKXyKE32WsReYD4WPd",
         "name": "loackme",
         "volumeXtz": 1646.163
       },
       {
-        "rank": 67,
+        "rank": 66,
         "address": "tz1UhgjZ8J5aVGUsvZSqNvhYhtFBpPoJKT5X",
         "name": "tokioflo",
         "volumeXtz": 1643.4993
       },
       {
-        "rank": 68,
-        "address": "tz1LcquAUksD7L2a985H4zF4roQqWetitQbx",
-        "name": "ama_plaka",
-        "volumeXtz": 1626.15
-      },
-      {
-        "rank": 69,
+        "rank": 67,
         "address": "tz1RXX6uAGeSmXgMgVCz9WPsrUaMf9M6jntz",
         "name": "Anna_Malina",
         "volumeXtz": 1624.36
       },
       {
-        "rank": 70,
+        "rank": 68,
         "address": "tz1SNetUgYwLfhsL8g5JzkmhN5HK3fPuj2Yp",
         "name": "The Poet Engineer",
         "volumeXtz": 1616.914193
       },
       {
-        "rank": 71,
+        "rank": 69,
+        "address": "tz1PwqkrfqAgaJ2iSM3SqxwCBs61UoC2H8gA",
+        "name": "santiago",
+        "volumeXtz": 1615.94
+      },
+      {
+        "rank": 70,
         "address": "tz1hhDhPJtJVNPNEETp4JR3E9o1VneQ67HeP",
         "name": "Maryam Hasani",
         "volumeXtz": 1598
       },
       {
-        "rank": 72,
-        "address": "tz1PwqkrfqAgaJ2iSM3SqxwCBs61UoC2H8gA",
-        "name": "santiago",
-        "volumeXtz": 1590.94
-      },
-      {
-        "rank": 73,
+        "rank": 71,
         "address": "tz2MRTzyibSSRnye8rbpcZyDAa9tdHgCCahd",
         "name": "Ken Matsumura",
-        "volumeXtz": 1583.52
+        "volumeXtz": 1595.82
       },
       {
-        "rank": 74,
+        "rank": 72,
         "address": "tz1LPayGkYYEPfZXhtZHdyYMyG9YHJX7JjVr",
         "name": "johngerrard",
         "volumeXtz": 1567
       },
       {
-        "rank": 75,
+        "rank": 73,
         "address": "tz1NkDtLboBk6gYG2jUyLmKcQHxzDDiSU3Kn",
         "name": "Yuri_jjjj",
         "volumeXtz": 1564
       },
       {
-        "rank": 76,
+        "rank": 74,
         "address": "tz2XGrSeqJy59DwHZmUpH82nMQdRjxNcWYhf",
         "name": "Maria Fynsk Norup",
         "volumeXtz": 1555
       },
       {
-        "rank": 77,
+        "rank": 75,
         "address": "tz1WxRTpHULFsCGLRwQqWJiJiqmeP5qCnEKY",
         "name": "Brarez",
-        "volumeXtz": 1513
+        "volumeXtz": 1515
       },
       {
-        "rank": 78,
-        "address": "tz1LTd9oQKEkQzJzL3xJHj8Sr7ESPw21dFo2",
-        "name": "OGD",
-        "volumeXtz": 1511.44
+        "rank": 76,
+        "address": "tz1YbJAyfmSwqLbLwCrUTfEMeLgCncM9jj3z",
+        "name": "Empress Trash",
+        "volumeXtz": 1502.45
       },
       {
-        "rank": 79,
+        "rank": 77,
         "address": "tz1dYDXyTLCjSMuvVzvVmYyXS4bgzB4URzjD",
         "name": "GRAINX",
         "volumeXtz": 1500
       },
       {
-        "rank": 80,
+        "rank": 78,
         "address": "tz1MTJiAUnY3WmkLUHyZufe3zbp2wnvv7w19",
         "name": "Laurence Fuller",
         "volumeXtz": 1500
       },
       {
-        "rank": 81,
-        "address": "tz1cGFNhLmcoMyfwySaMQmoqP9TZh8RHbBU8",
-        "name": "Theo Laurent",
-        "volumeXtz": 1488.33
+        "rank": 79,
+        "address": "tz1PiHDketFFHAPYpMZegnKYZf9DptEfvyRA",
+        "name": "Eli shams",
+        "volumeXtz": 1489.37
       },
       {
-        "rank": 82,
+        "rank": 80,
         "address": "tz1R89APbzkSwFBnsYKwNgrsarmfvkUMVmfg",
         "name": "NESAART",
         "volumeXtz": 1476
       },
       {
+        "rank": 81,
+        "address": "tz1cGFNhLmcoMyfwySaMQmoqP9TZh8RHbBU8",
+        "name": "Theo Laurent",
+        "volumeXtz": 1474.19
+      },
+      {
+        "rank": 82,
+        "address": "tz1LcquAUksD7L2a985H4zF4roQqWetitQbx",
+        "name": "ama_plaka",
+        "volumeXtz": 1471.15
+      },
+      {
         "rank": 83,
         "address": "tz1eVUwEkqdL64cV6edK3vw2aVcm1PqMDwn5",
         "name": "Haniyehrasti",
-        "volumeXtz": 1471.53
+        "volumeXtz": 1456.53
       },
       {
         "rank": 84,
-        "address": "tz1PiHDketFFHAPYpMZegnKYZf9DptEfvyRA",
-        "name": "Eli shams",
-        "volumeXtz": 1471.19
+        "address": "tz1LTd9oQKEkQzJzL3xJHj8Sr7ESPw21dFo2",
+        "name": "OGD",
+        "volumeXtz": 1456.44
       },
       {
         "rank": 85,
         "address": "tz1grXnSht71L1JJiTw8jubqfor72nZCAPnT",
         "name": "DoRnArTz",
-        "volumeXtz": 1456.45
+        "volumeXtz": 1446.56
       },
       {
         "rank": 86,
-        "address": "tz1LpGGTVx9yNZx2yJzT26gyKknuKogBUZ4k",
-        "name": "The5thForce",
-        "volumeXtz": 1436
-      },
-      {
-        "rank": 87,
         "address": "tz1R13Wshuk96GQpxqhsNX1LQT1tUf8ukNr5",
         "name": "Kyle Wiles",
         "volumeXtz": 1400.125
       },
       {
-        "rank": 88,
+        "rank": 87,
         "address": "tz1gDzSR3djNf3fqZQ55Hp6BZUtvijoMfjU1",
         "name": "Janis",
         "volumeXtz": 1398
+      },
+      {
+        "rank": 88,
+        "address": "tz1cQAL3D71Kz5BiXUrVgtvq52rmq3k3Adrm",
+        "name": "PerfectLoop",
+        "volumeXtz": 1382.735
       },
       {
         "rank": 89,
@@ -59896,13 +59916,13 @@
         "rank": 92,
         "address": "tz1TWDMi8Dq3U2mRTfXsmhvYcuGo3by2YSj7",
         "name": "Mira",
-        "volumeXtz": 1348
+        "volumeXtz": 1338
       },
       {
         "rank": 93,
-        "address": "tz1cQAL3D71Kz5BiXUrVgtvq52rmq3k3Adrm",
-        "name": "PerfectLoop",
-        "volumeXtz": 1347.985
+        "address": "tz1KpxvJMLKoPnJGrqzDXjN5corxuJTXk3hY",
+        "name": "nm_arte_",
+        "volumeXtz": 1332
       },
       {
         "rank": 94,
@@ -59924,27 +59944,27 @@
       },
       {
         "rank": 97,
+        "address": "tz1LpGGTVx9yNZx2yJzT26gyKknuKogBUZ4k",
+        "name": "The5thForce",
+        "volumeXtz": 1317
+      },
+      {
+        "rank": 98,
         "address": "tz1SCPvCDWNEZvAxS2RpoaCz4NMesUb9QoUp",
         "name": "Wasteman Goldmineovich",
         "volumeXtz": 1315.96
       },
       {
-        "rank": 98,
+        "rank": 99,
         "address": "tz2XUJhGQCBs6pWT82hHNfHt9yFybYNvu6KL",
         "name": "Yonney",
-        "volumeXtz": 1291.99
-      },
-      {
-        "rank": 99,
-        "address": "tz1SMEhS93oLW6v3Uw154nZ7JqzepqSaYZA4",
-        "name": "Shilly Preston",
-        "volumeXtz": 1265.8
+        "volumeXtz": 1292.59
       },
       {
         "rank": 100,
-        "address": "tz1RwFMMZdrKegakN956xtuvbjtM4L5TrVqD",
-        "name": "tz1RwFMMZdrKegakN956xtuvbjtM4L5TrVqD",
-        "volumeXtz": 1262.167
+        "address": "tz1SMEhS93oLW6v3Uw154nZ7JqzepqSaYZA4",
+        "name": "Shilly Preston",
+        "volumeXtz": 1265.8
       }
     ],
     "coverage": {
@@ -59960,7 +59980,7 @@
           "maxPages": 60,
           "truncated": true,
           "completion": "most-recent-prefix",
-          "coverageStartDate": "2026-12-02"
+          "coverageStartDate": "2026-12-03"
         },
         "mintEvents": {
           "rows": 20000,
@@ -60004,8 +60024,8 @@
       "repository": "https://gitlab.com/tezos/tezos",
       "windowDays": 28,
       "range": {
-        "from": "2026-11-30T22:35:27.155Z",
-        "to": "2026-12-28T22:35:27.155Z"
+        "from": "2026-12-01T07:14:09.133Z",
+        "to": "2026-12-29T07:14:09.133Z"
       },
       "daily": [
         {
