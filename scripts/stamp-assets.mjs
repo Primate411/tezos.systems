@@ -40,7 +40,13 @@ export async function releaseModuleMap(version) {
   const imports = {};
   for (const file of tracked('js/*.js', 'js/*.mjs')) {
     const source = await read(file).catch(() => null);
-    if (source !== null && isModule(source)) imports[`/${file}`] = `/${file}?v=${version}`;
+    if (source === null || !isModule(source)) continue;
+    imports[`/${file}`] = `/${file}?v=${version}`;
+    // An import with its own marker (sha256.js?serialization=1) is a separate address.
+    for (const [, target] of source.matchAll(/\bfrom\s*['"](\.{1,2}\/[^'"]+\?[^'"]+)['"]/g)) {
+      const { pathname, search } = new URL(target, `https://tezos.systems/${file}`);
+      imports[pathname + search] = `${pathname}?v=${version}`;
+    }
   }
   return JSON.stringify({ imports });
 }

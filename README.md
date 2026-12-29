@@ -2236,7 +2236,9 @@ negative probe removes and inspects its visual in one browser task so a live ref
 before the assertion.
 `.github/workflows/refresh-chain-comparison.yml` runs on the first day of each
 month, refreshes and validates the comparison receipt, rebakes the standalone
-pages, and commits only a fully verified snapshot.
+pages, and commits only a fully verified snapshot. The numbers live in a served
+script, so it also stamps a new release with `npm run release:stamp`; otherwise
+returning visitors would keep the old ones.
 `.github/workflows/refresh-tezoscrp.yml` checks the official Tezos Commons
 Medium feed every day. It adds only a newly published
 winner period, rebuilds the full and compact artifacts, validates identity and
@@ -2265,7 +2267,9 @@ temporary Supabase transport, rate-limit, and 5xx failures with bounded backoff
 and confirm the exact timestamp before retrying an ambiguous write. If those
 retries are exhausted, the workflow keeps the last-good ledger and records a
 warning; the shared five-hour freshness audit opens one incident only if the
-delivery budget is actually exceeded. Authentication, schema, and other hard
+delivery budget is actually exceeded. Source reads in the global collector get
+four attempts over about fifteen seconds, and every other Tezos RPC attempt goes
+to the second Tez Capital node. Authentication, schema, and other hard
 write failures still fail immediately.
 After both history jobs finish, the chamber workflow directly calls the shared
 freshness audit, including after recovery dispatches and collection failures.

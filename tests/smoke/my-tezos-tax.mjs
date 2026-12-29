@@ -41,7 +41,7 @@ export function createMyTezosTaxSmokeSuites({ SAMPLE_DELEGATOR_ADDRESS, assert, 
       const page = await context.newPage();
       attachIssueCollectors(page, name, issues);
       let blocked = false;
-      await page.route((url) => url.pathname.endsWith('/tax-rewards.js') && !url.search, (route) => { blocked = true; return route.abort(); });
+      await page.route((url) => url.pathname.endsWith('/tax-rewards.js') && !url.searchParams.has('retry'), (route) => { blocked = true; return route.abort(); });
       await page.goto(`${baseUrl}/my/?view=transactions`, { waitUntil: 'domcontentloaded' });
       const tool = page.locator('#my-tezos-tax');
       await tool.locator('> summary').click();

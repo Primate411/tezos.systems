@@ -1,4 +1,6 @@
 // Browser workflows owned by shell. Shared dependencies remain explicit.
+import { applyModuleMap } from '../../scripts/stamp-assets.mjs';
+
 export function createShellSmokeSuites({
   ARTIFACTS_DIR,
   assert,
@@ -787,7 +789,10 @@ export function createShellSmokeSuites({
         const upstream = await fetch(`${baseUrl}${requestUrl}`);
         let body = Buffer.from(await upstream.arrayBuffer());
         if (/text\/html/i.test(upstream.headers.get('content-type') || '')) {
-          body = Buffer.from(body.toString().replace(/\?v=\d+/g, '?v=' + renderedVersion));
+          let html = body.toString().replace(/\?v=\d+/g, '?v=' + renderedVersion);
+          const moduleMap = html.match(/data-release-modules>([\s\S]*?)<\/script>/)?.[1];
+          if (moduleMap) html = applyModuleMap(html, moduleMap);
+          body = Buffer.from(html);
         }
         response.statusCode = upstream.status;
         for (const header of ['cache-control', 'content-type', 'etag', 'last-modified']) {
