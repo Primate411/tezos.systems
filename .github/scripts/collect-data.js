@@ -6,19 +6,23 @@ const { globalHistoryCollectionDue } = require('./global-history-cadence.js');
 
 const TZKT_API = 'https://api.tzkt.io/v1';
 const OCTEZ_RPC = 'https://eu.rpc.tez.capital'; // Better for GitHub Actions
+const OCTEZ_RPC_FALLBACK = 'https://us.rpc.tez.capital';
 const LB_EMA_DISABLE_THRESHOLD = 1000000000;
 const LB_EMA_DENOMINATOR = 2000000000;
 
-// Fetch with retry logic
-async function fetchWithRetry(url, options = {}, retries = 3) {
+// One provider's brief outage must not cost a sample: wait longer each time, and
+// send every other RPC attempt to the second Tez Capital node.
+const RETRY_DELAYS_MS = [1000, 4000, 10000];
+async function fetchWithRetry(url, options = {}, retries = RETRY_DELAYS_MS.length + 1) {
   for (let i = 0; i < retries; i++) {
+    const target = i % 2 ? url.replace(OCTEZ_RPC, OCTEZ_RPC_FALLBACK) : url;
     try {
-      const response = await fetch(url, options);
+      const response = await fetch(target, options);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return await response.json();
     } catch (error) {
       if (i === retries - 1) throw error;
-      await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1)));
+      await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS_MS[Math.min(i, RETRY_DELAYS_MS.length - 1)]));
     }
   }
 }

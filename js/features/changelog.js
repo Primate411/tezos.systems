@@ -5,6 +5,12 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-29',
+        entries: [
+            { type: '🔧', text: 'Rooms open after an update even if a tab was left open. Some returning visitors were given new files beside old ones, and Governance said it could not open until they cleared their browser cache.' }
+        ]
+    },
+    {
         date: '2026-12-28',
         entries: [
             { type: '🔧', text: 'Tezos X Governance follows the sequencer voting contract that Tezos X itself uses. The site had listed an unused copy, so it could have missed the next sequencer vote. No past votes were affected.' },

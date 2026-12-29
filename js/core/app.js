@@ -1902,7 +1902,13 @@ async function openChamberFeature(entryId, ...args) {
     const openToken = Symbol(entryId);
     _openingChamberModules.set(entryId, openToken);
     try {
-        const module = await loadChamberFeature(entryId);
+        const module = await loadChamberFeature(entryId).catch(async error => {
+            // The reader asked for this room, so a page left behind by a release may
+            // reload into it. Background launcher reads never do.
+            const destination = location.hash.length > 1 ? '' : `/${config.standalone.route}/`;
+            if (openEpoch === _chamberOpenEpoch && await window.tezosRelease?.recover(error, { destination })) return new Promise(() => {});
+            throw error;
+        });
         if (openEpoch !== _chamberOpenEpoch) throw chamberOpenCancelledError(entryId);
         const open = module?.[config?.open];
         if (typeof open !== 'function') throw new Error(`${entryId} Chamber does not export ${config?.open || 'an open function'}`);

@@ -316,8 +316,12 @@ window.addEventListener('popstate', routeChanged, { signal: pilotEvents.signal }
 window.addEventListener('hashchange', routeChanged, { signal: pilotEvents.signal });
 window.addEventListener('tezos:routechange', routeChanged, { signal: pilotEvents.signal });
 
-function showBootError(error) {
+let bootError = null;
+async function showBootError(error) {
     console.warn('Chamber startup unavailable:', error);
+    bootError = error;
+    // Files from two releases never link, however often they are retried here.
+    if (await window.tezosRelease?.recover(error)) return;
     removeFirstPaint();
     const status = document.getElementById('standalone-chamber-status');
     if (status) status.textContent = 'This Chamber could not open. Retry or return to the dashboard.';
@@ -330,6 +334,10 @@ initShellLifecycle();
 initChamberThemeEffects();
 document.getElementById('standalone-chamber-retry')?.addEventListener('click', event => {
     event.currentTarget.hidden = true;
+    if (window.tezosRelease?.isMixed(bootError)) {
+        window.tezosRelease.recover(bootError, { force: true }).then(done => { if (!done) showBootError(bootError); });
+        return;
+    }
     openStandaloneChamber().catch(showBootError);
 });
 if (location.hash && !location.hash.startsWith('#theme=')) requestDashboard({ historyNavigation: true });

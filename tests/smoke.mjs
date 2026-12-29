@@ -30,6 +30,7 @@ import { chooseLiveHeadDepth } from './live-head-depth-smoke.mjs';
 import { smokeThroughputCapacity } from './throughput-smoke.mjs';
 import { smokeTallScreen } from './tall-screen-smoke.mjs';
 import { smokeChamberFirstPaint } from './lib/chamber-first-paint-smoke.mjs';
+import { smokeReleaseMix } from './lib/release-mix-smoke.mjs';
 import { smokeChamberGeometry } from './lib/chamber-geometry-smoke.mjs';
 import { smokeStandaloneChamberExpansion } from './lib/standalone-chamber-expansion-smoke.mjs';
 import { smokeChamberUx } from './lib/chamber-ux-smoke.mjs';
@@ -6089,6 +6090,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'home-layout', description: 'Six device-local Home switches, inline Hide/Undo, persistence, tab sync, deep-link recovery, tour preview, Live Pulse gating, and responsive accessibility', run: () => smokeHomeLayout(browser, baseUrl) },
     { name: 'app-shell', description: 'Version metadata, service worker, manifest, icons, robots, sitemap, and shell assets', run: () => smokeAppShell(browser, baseUrl) },
     { name: 'release-update', description: 'One-click desktop/mobile release dock, Later dismissal, activation recovery, and cross-tab service-worker lifecycle', run: () => smokeReleaseUpdateDock(browser, baseUrl) },
+    { name: 'release-mix', description: 'A returning phone or desktop opens Governance across a release, repairs a page the CDN answered with old files, and never reloads in a loop', run: () => smokeReleaseMix(browser) },
     { name: 'hero-landscape', description: 'Compact network metrics share the mainnet-age row at intermediate widths and stack without clipping on tablets and phones', run: () => smokeHeroIntermediate(browser, baseUrl) },
     { name: 'hero-command-bar-first-paint', description: 'The no-JavaScript Live Head command shell paints with stable geometry and truthful loading state', run: () => smokeHeroCommandBar(browser, baseUrl, 'first-paint') },
     { name: 'hero-command-bar-desktop', description: 'Desktop Index Chamber launches synchronously with its Index Loom, routed full-height results, accessible isolation, and exact reader-state restoration', run: () => smokeHeroCommandBar(browser, baseUrl, 'desktop') },

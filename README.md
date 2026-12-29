@@ -3074,7 +3074,12 @@ metadata:
 - `sw.js` uses `CACHE_NAME = 'tezos-systems-v...'`.
 - Read the current shared stamp from `js/core/asset-version.js`; root and
   generated route shells, the service worker, theme bundles, and shared lazy
-  stylesheet loaders must agree with it.
+  stylesheet loaders must agree with it. `npm run release:stamp` raises it when
+  served code changed, writes the import map that gives every module the same
+  number, and regenerates the room pages; `npm run check:release-stamp` guards it.
+- `js/core/release-guard.js` repairs a page whose files come from two releases: it
+  drops stored code and reloads at most once a minute, then shows the usual
+  message and Retry.
 - Current Tezos Domains lazy CSS stamp: `v321`.
 - `version.json` is stamped by `.githooks/pre-commit`.
 - The pre-commit hook runs the README guard, refreshes commit-relevant generated

@@ -169,6 +169,12 @@ const RULES = [
     risk: 'high'
   },
   {
+    suites: /^release-mix$/,
+    files: ['sw.js', 'js/core/release-guard.js', 'js/core/asset-version.js', 'js/core/standalone-chamber.js', 'js/core/shell-lifecycle.js', 'scripts/stamp-assets.mjs', 'tests/lib/release-mix-smoke.mjs'],
+    tags: ['cache', 'deployment'],
+    risk: 'high'
+  },
+  {
     suites: /^(standalone-chamber-boot|standalone-chamber-expansion|standalone-chamber-completion|standalone-chamber-lifecycle|chamber-first-paint|tezoscrp|release-update|route-search-state|overlay-stack)$/,
     files: ['js/core/standalone-chamber.js', 'js/core/chamber-features.mjs', 'js/core/shell-lifecycle.js', 'js/ui/chamber-theme-effects.js', 'js/ui/chart-loader.js', 'js/ui/history-intent.js', 'scripts/lib/standalone-chamber-shell.mjs', 'scripts/generate-chamber-routes.mjs', 'scripts/generate-anthology-routes.mjs', 'tests/lib/standalone-chamber-*-smoke.mjs', '*/index.html'],
     tags: ['shell', 'navigation', 'tezoscrp'],

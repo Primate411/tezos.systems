@@ -37,6 +37,8 @@ jobs:
           npm run refresh:comparison
           npm run check:comparison
           npm run bake:compare
+          # The numbers live in a served script: a new release number replaces visitors' copies.
+          npm run release:stamp
 
       - name: Validate comparison surfaces
         run: npm run test:static
@@ -53,15 +55,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           ./scripts/stamp-version.sh
-          git add -- \
-            js/core/config.js \
-            data/chain-comparison-verification.json \
-            compare/index.html \
-            compare/tezos-vs-ethereum.html \
-            compare/tezos-vs-solana.html \
-            compare/tezos-vs-cardano.html \
-            compare/tezos-vs-algorand.html \
-            version.json
+          # Tracked files only: stamping rewrites every page and script that carries the release.
+          git add -u -- js css sw.js version.json data/chain-comparison-verification.json ':(glob)**/*.html'
           git commit -m "Refresh monthly chain comparison"
           git push
           gh workflow run ci.yml --ref main

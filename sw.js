@@ -6,7 +6,7 @@
  * so installing an update does not download the whole site.
  */
 
-const CACHE_NAME = 'tezos-systems-v754';
+const CACHE_NAME = 'tezos-systems-v756';
 const SW_VERSION = CACHE_NAME.replace('tezos-systems-v', '');
 const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 const CURRENT_CACHES = new Set([CACHE_NAME, RUNTIME_CACHE]);
@@ -116,6 +116,27 @@ async function matchCachedOrShell(request, pathname, version = '') {
     return null;
 }
 
+// A plain-path script may belong to any release, so ask the network first: a copy
+// kept from an older one cannot link with the new files beside it.
+const isCode = (pathname) => /\.m?js$/i.test(pathname);
+
+// The CDN ignores ?v=, so for a few minutes after a deploy it can answer a new
+// number with old bytes. Keep checking a stored file until it has been read well
+// after this release was installed, then trust it for good.
+const RELEASE_SETTLE_MS = 20 * 60_000;
+async function isSettled(response, version) {
+    if (version !== SW_VERSION) return false;
+    const installed = Date.parse((await caches.match('/offline.html'))?.headers.get('date') || '');
+    const stored = Date.parse(response.headers.get('date') || '');
+    return Number.isFinite(installed) && Number.isFinite(stored) && stored >= installed + RELEASE_SETTLE_MS;
+}
+
+async function confirmVersioned(request, cached, version) {
+    if (await isSettled(cached, version)) return;
+    const response = await fetchWithTimeout(request, API_NETWORK_TIMEOUT_MS, { cache: 'no-cache' }).catch(() => null);
+    if (response?.ok) await putBounded(RUNTIME_CACHE, request, response, RUNTIME_CACHE_LIMIT);
+}
+
 async function staleWhileRevalidateRuntime(request, event, pathname) {
     const cached = await matchCachedOrShell(request, pathname);
     const networkPromise = fetchWithTimeout(request, API_NETWORK_TIMEOUT_MS, { cache: 'no-cache' })
@@ -218,7 +239,10 @@ async function networkFirstRuntime(request, event) {
 
 async function cacheFirstRuntime(request, event, pathname = '', version = '') {
     const cached = pathname ? await matchCachedOrShell(request, pathname, version) : await caches.match(request);
-    if (cached) return cached;
+    if (cached) {
+        if (version) event.waitUntil(confirmVersioned(request, cached.clone(), version));
+        return cached;
+    }
     try {
         const response = await fetchWithTimeout(request, API_NETWORK_TIMEOUT_MS);
         if (response.ok) {
@@ -242,7 +266,7 @@ self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME)
             .then((cache) => Promise.allSettled(
-                SHELL_ASSETS.map((url) => cache.add(url).catch(() => console.warn('SW: skip', url)))
+                SHELL_ASSETS.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => console.warn('SW: skip', url)))
             ))
     );
 });
@@ -303,7 +327,9 @@ self.addEventListener('fetch', (event) => {
             return;
         }
         if (isSameOriginStaticAsset(url, request)) {
-            event.respondWith(staleWhileRevalidateRuntime(request, event, url.pathname));
+            event.respondWith(isCode(url.pathname)
+                ? networkFirstRuntime(request, event)
+                : staleWhileRevalidateRuntime(request, event, url.pathname));
             return;
         }
         event.respondWith(networkFirstRuntime(request, event));

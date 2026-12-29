@@ -22,10 +22,16 @@ the highest-risk gotchas.
 
 - Local dev server: `npm run serve`; LAN preview: `npm run serve -- 9998 --bind 0.0.0.0`
 - Deploy: push to `main`
-- Before deploy after JS/CSS changes, review cache busting:
-  - bump the service worker cache name in `sw.js`
-  - update `version.json` or run the stamp script if appropriate
-  - update any explicit asset query params if they exist
+- After any served JS/CSS change run `npm run release:stamp`. It raises the shared
+  release number everywhere when the code changed, writes the import map that
+  gives every module that number, and regenerates the room pages. Never bump
+  stamps by hand; the static gate runs `npm run check:release-stamp`.
+  Modules keep importing each other by plain path. Without the map, a returning
+  visitor could get a new module beside an old copy of its helper, and the room
+  would not open. GitHub's CDN ignores `?v=`, so it can briefly answer a new
+  number with old bytes: `sw.js` rechecks stored files until 20 minutes after an
+  install, and `js/core/release-guard.js` reloads a mixed page once a minute at
+  most. Guarded by the `release-mix` smoke.
 - Generated distribution surfaces can be refreshed together with
   `npm run refresh:generated`. The pre-commit hook runs the same orchestrator in
   commit mode, stages generated governance/feed and root OG output, and refreshes
