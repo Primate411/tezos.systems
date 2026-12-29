@@ -21,6 +21,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          # It can wait behind another data writer: start from what that one published.
+          ref: main
           fetch-depth: 0
 
       - name: Setup Node.js

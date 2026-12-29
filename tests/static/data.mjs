@@ -589,6 +589,7 @@ export function createDataStaticChecks({
         || !comparisonWorkflow.includes('npm run check:comparison')
         || !comparisonWorkflow.includes('npm run bake:compare')
         || !comparisonWorkflow.includes('npm run release:stamp')
+        || !comparisonWorkflow.includes('ref: main')
         || !comparisonWorkflow.includes('npm run test:static')) {
       fail('monthly comparison automation must double-check, fail closed, rebake, and validate before commit');
     }
