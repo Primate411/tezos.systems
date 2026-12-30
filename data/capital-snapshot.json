@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-29T20:03:01.775Z",
-  "contentHash": "41df1f1f0a0c66e3d0d5b50c85bad1c7791c2dffbbca3773bc07bbafd2ae1111",
+  "generatedAt": "2026-12-30T05:28:29.788Z",
+  "contentHash": "c9f3b8d1cf5e14cbe236aa21166582878fd793feca078e6cf54086a767a973ed",
   "sources": {
     "defillama": {
       "label": "DefiLlama",
@@ -12,22 +12,22 @@
         "https://api.llama.fi/protocols",
         "https://stablecoins.llama.fi/stablecoincharts/{chain}"
       ],
-      "retrievedAt": "2026-12-29T20:03:01.775Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
       "status": "ok",
       "error": null,
       "coverage": {
         "chains": [
           {
             "id": "tezos",
-            "tvlDays": 2282,
-            "stablecoinDays": 1598,
+            "tvlDays": 2283,
+            "stablecoinDays": 1599,
             "protocols": 28
           },
           {
             "id": "etherlink",
-            "tvlDays": 916,
-            "stablecoinDays": 381,
+            "tvlDays": 917,
+            "stablecoinDays": 382,
             "protocols": 20
           }
         ],
@@ -44,12 +44,12 @@
         "https://api.tzkt.io/v1/operations/transactions/count",
         "https://api.tzkt.io/v1/blocks"
       ],
-      "retrievedAt": "2026-12-29T20:03:01.775Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
       "status": "ok",
       "error": null,
       "coverage": {
-        "statisticsLevel": 16455693,
+        "statisticsLevel": 16461223,
         "transactionDays": 30,
         "feeDays": 30,
         "transactionDefinition": "status=applied; TzKT transaction operations; includes indexed internal calls",
@@ -64,8 +64,8 @@
       "endpoints": [
         "https://explorer.etherlink.com/api/v2/stats"
       ],
-      "retrievedAt": "2026-12-29T20:03:01.775Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -81,21 +81,21 @@
       "endpoints": [
         "https://explorer.etherlink.com/stats-service/api/v1/lines/{metric}"
       ],
-      "retrievedAt": "2026-12-29T20:03:01.775Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
       "status": "ok",
       "error": null,
       "coverage": {
-        "requestedFrom": "2024-12-29",
-        "requestedTo": "2026-12-29",
+        "requestedFrom": "2024-12-30",
+        "requestedTo": "2026-12-30",
         "resolution": "DAY",
         "accountsGrowthDefinition": "Cumulative indexed-account series from Blockscout; newAccounts is its non-negative adjacent daily delta.",
         "returnedDays": {
           "newTransactions": 731,
           "activeAccounts": 731,
           "accountsGrowth": 731,
-          "averageTransactionFee": 731,
-          "transactionFees": 731,
+          "averageTransactionFee": 730,
+          "transactionFees": 730,
           "averageGasPrice": 731,
           "newAccounts": 730
         },
@@ -111,12 +111,12 @@
         "https://api.coingecko.com/api/v3/coins/tezos/market_chart",
         "https://api.coingecko.com/api/v3/coins/tezos/tickers"
       ],
-      "retrievedAt": "2026-12-29T16:17:21.951Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
-      "status": "stale",
-      "error": "https://api.coingecko.com/api/v3/coins/tezos/tickers failed after 4 attempts: https://api.coingecko.com/api/v3/coins/tezos/tickers returned HTTP 429",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
+      "status": "ok",
+      "error": null,
       "coverage": {
-        "tickerDepth": "requested; missing values remain unavailable",
+        "tickerDepth": "unavailable; basic ticker catalog only",
         "priceDays": {
           "usd": 365,
           "btc": 365,
@@ -124,10 +124,11 @@
         },
         "tickerPage": 1,
         "tickerHardCap": 100,
-        "tickerRows": 84,
+        "tickerRows": 82,
         "tickerTruncated": false,
         "tickerNextPageChecked": 2,
-        "tickerNextPageRows": 0
+        "tickerNextPageRows": 0,
+        "tickerDepthError": "https://api.coingecko.com/api/v3/coins/tezos/tickers failed after 4 attempts: https://api.coingecko.com/api/v3/coins/tezos/tickers returned HTTP 429"
       }
     },
     "uraniumIssuer": {
@@ -138,8 +139,8 @@
         "https://help.uranium.io/en/articles/10222923-what-is-the-contract-address",
         "https://help.uranium.io/en/articles/11604935-token-not-appearing-in-wallet-usdc-xu3o8"
       ],
-      "retrievedAt": "2026-12-29T20:03:01.775Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -158,14 +159,14 @@
         "https://explorer.etherlink.com/api/v2/tokens/0x79052Ab3C166D4899a1e0DD033aC3b379AF0B1fD/counters",
         "https://explorer.etherlink.com/api/v2/tokens/0x79052Ab3C166D4899a1e0DD033aC3b379AF0B1fD/transfers"
       ],
-      "retrievedAt": "2026-12-29T20:03:01.775Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
       "status": "ok",
       "error": null,
       "coverage": {
         "contract": "0x79052Ab3C166D4899a1e0DD033aC3b379AF0B1fD",
         "holderCounter": 3191,
-        "transferCounter": 103926,
+        "transferCounter": 104807,
         "latestTransferRows": 1,
         "truncated": true
       }
@@ -177,8 +178,8 @@
       "endpoints": [
         "https://api.llama.fi/protocols"
       ],
-      "retrievedAt": "2026-12-29T20:03:01.775Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -198,8 +199,8 @@
       "endpoints": [
         "https://api.coingecko.com/api/v3/coins/list?include_platform=true"
       ],
-      "retrievedAt": "2026-12-29T20:03:01.775Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -227,8 +228,8 @@
       "endpoints": [
         "https://data.objkt.com/v3/graphql"
       ],
-      "retrievedAt": "2026-12-29T20:03:01.775Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
       "status": "ok",
       "error": null,
       "coverage": {
@@ -254,13 +255,13 @@
       "endpoints": [
         "https://gitlab.com/api/v4/projects/tezos%2Ftezos/repository/commits"
       ],
-      "retrievedAt": "2026-12-29T20:03:01.775Z",
-      "checkedAt": "2026-12-29T20:03:01.775Z",
+      "retrievedAt": "2026-12-30T05:28:29.788Z",
+      "checkedAt": "2026-12-30T05:28:29.788Z",
       "status": "ok",
       "error": null,
       "coverage": {
         "windowDays": 28,
-        "commits": 819,
+        "commits": 815,
         "authors": 26,
         "pages": 9,
         "truncated": false
@@ -273,7 +274,7 @@
         "id": "tezos",
         "label": "Tezos",
         "tvl": {
-          "currentUsd": 3827306,
+          "currentUsd": 3818638,
           "history": [
             {
               "date": "2020-09-30",
@@ -9401,12 +9402,16 @@
             },
             {
               "date": "2026-12-29",
-              "valueUsd": 3827306
+              "valueUsd": 3972304
+            },
+            {
+              "date": "2026-12-30",
+              "valueUsd": 3818638
             }
           ]
         },
         "stablecoins": {
-          "currentUsd": 28602523.94,
+          "currentUsd": 28606245.74,
           "history": [
             {
               "date": "2022-08-15",
@@ -18992,8 +18997,14 @@
             },
             {
               "date": "2026-12-29",
-              "valueUsd": 28602523.94,
-              "canonicalUsd": 28602523.94,
+              "valueUsd": 28611858,
+              "canonicalUsd": 28611858,
+              "bridgedUsd": 0
+            },
+            {
+              "date": "2026-12-30",
+              "valueUsd": 28606245.74,
+              "canonicalUsd": 28606245.74,
               "bridgedUsd": 0
             }
           ]
@@ -19004,97 +19015,97 @@
             "name": "Binance CEX",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 12987083.38,
+            "tvlUsd": 12986818.56,
             "url": "https://www.binance.com",
-            "sharePct": 57.1109
+            "sharePct": 57.1483
           },
           {
             "slug": "kucoin",
             "name": "KuCoin",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 3297377.79,
+            "tvlUsd": 3297759.96,
             "url": "https://www.kucoin.com",
-            "sharePct": 14.5003
+            "sharePct": 14.5118
           },
           {
             "slug": "youves",
             "name": "Youves",
             "category": "Synthetics",
             "parentProtocol": null,
-            "tvlUsd": 2688120.48,
+            "tvlUsd": 2677772.48,
             "url": "https://app.youves.com",
-            "sharePct": 11.8211
+            "sharePct": 11.7835
           },
           {
             "slug": "bitfinex",
             "name": "Bitfinex",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 1662364.07,
+            "tvlUsd": 1662362.54,
             "url": "https://www.bitfinex.com",
-            "sharePct": 7.3103
+            "sharePct": 7.3152
           },
           {
             "slug": "sirius",
             "name": "Sirius",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 682276.37,
+            "tvlUsd": 682306.92,
             "url": "https://siriustoken.io/",
-            "sharePct": 3.0003
+            "sharePct": 3.0025
           },
           {
             "slug": "gate",
             "name": "Gate",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 572377.04,
+            "tvlUsd": 571532.83,
             "url": "https://www.gate.com",
-            "sharePct": 2.517
+            "sharePct": 2.515
           },
           {
             "slug": "quipuswap-v1",
             "name": "QuipuSwap V1",
             "category": "Dexs",
             "parentProtocol": "parent#quipuswap",
-            "tvlUsd": 231844.25,
+            "tvlUsd": 231163.44,
             "url": "https://quipuswap.com",
-            "sharePct": 1.0195
+            "sharePct": 1.0172
           },
           {
             "slug": "bitstamp",
             "name": "Bitstamp",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 200807.08,
+            "tvlUsd": 200797.27,
             "url": "https://www.bitstamp.net",
-            "sharePct": 0.8831
+            "sharePct": 0.8836
           },
           {
             "slug": "bitget",
             "name": "Bitget",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 82382.21,
+            "tvlUsd": 80027.98,
             "url": "https://www.bitget.com",
-            "sharePct": 0.3623
+            "sharePct": 0.3522
           },
           {
             "slug": "crunchy",
             "name": "Crunchy",
             "category": "Yield Aggregator",
             "parentProtocol": "parent#crunchy-network",
-            "tvlUsd": 50027.33,
+            "tvlUsd": 49910.32,
             "url": null,
-            "sharePct": 0.22
+            "sharePct": 0.2196
           },
           {
             "slug": "quipuswap-v2",
             "name": "QuipuSwap V2",
             "category": "Dexs",
             "parentProtocol": "parent#quipuswap",
-            "tvlUsd": 49068.82,
+            "tvlUsd": 49041.96,
             "url": "https://quipuswap.com",
             "sharePct": 0.2158
           },
@@ -19103,63 +19114,63 @@
             "name": "ctez",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 39311.62,
+            "tvlUsd": 39173.85,
             "url": null,
-            "sharePct": 0.1729
+            "sharePct": 0.1724
           },
           {
             "slug": "gate-us",
             "name": "Gate US",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 29613.12,
+            "tvlUsd": 29402.98,
             "url": "https://www.gate.com/en-us",
-            "sharePct": 0.1302
+            "sharePct": 0.1294
           },
           {
             "slug": "quipuswap-stableswap",
             "name": "QuipuSwap Stableswap",
             "category": "Dexs",
             "parentProtocol": "parent#quipuswap",
-            "tvlUsd": 28526.06,
+            "tvlUsd": 28358.49,
             "url": "https://quipuswap.com",
-            "sharePct": 0.1254
+            "sharePct": 0.1248
           },
           {
             "slug": "plenty",
             "name": "Plenty",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 25819.14,
+            "tvlUsd": 25774.8,
             "url": null,
-            "sharePct": 0.1135
+            "sharePct": 0.1134
           },
           {
             "slug": "quipuswap-v3",
             "name": "QuipuSwap V3",
             "category": "Dexs",
             "parentProtocol": "parent#quipuswap",
-            "tvlUsd": 20475.49,
+            "tvlUsd": 20314.77,
             "url": "https://quipuswap.com",
-            "sharePct": 0.09
+            "sharePct": 0.0894
           },
           {
             "slug": "spicyswap",
             "name": "SpicySwap",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 19500.77,
+            "tvlUsd": 19388.45,
             "url": "https://spicyswap.xyz/#/app",
-            "sharePct": 0.0858
+            "sharePct": 0.0853
           },
           {
             "slug": "kordfi",
             "name": "KordFi",
             "category": "Yield",
             "parentProtocol": null,
-            "tvlUsd": 15203.57,
+            "tvlUsd": 15067.96,
             "url": "https://kord.fi/",
-            "sharePct": 0.0669
+            "sharePct": 0.0663
           },
           {
             "slug": "matter-defi",
@@ -19175,25 +19186,25 @@
             "name": "Yupana",
             "category": "Lending",
             "parentProtocol": null,
-            "tvlUsd": 10699.36,
+            "tvlUsd": 10687.55,
             "url": "https://yupana.finance/",
-            "sharePct": 0.0471
+            "sharePct": 0.047
           },
           {
             "slug": "dexter-exchange",
             "name": "Dexter Exchange",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 9696.25,
+            "tvlUsd": 9622.52,
             "url": null,
-            "sharePct": 0.0426
+            "sharePct": 0.0423
           },
           {
             "slug": "tezex",
             "name": "TEZEX",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 8463.93,
+            "tvlUsd": 8448.49,
             "url": null,
             "sharePct": 0.0372
           },
@@ -19202,7 +19213,7 @@
             "name": "Vortex Protocol",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 6411.28,
+            "tvlUsd": 6398.83,
             "url": null,
             "sharePct": 0.0282
           },
@@ -19211,7 +19222,7 @@
             "name": "Kolibri",
             "category": "CDP",
             "parentProtocol": null,
-            "tvlUsd": 4397.14,
+            "tvlUsd": 4385.15,
             "url": "https://kolibri.finance",
             "sharePct": 0.0193
           },
@@ -19220,16 +19231,16 @@
             "name": "AliensFarm",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 1520.37,
+            "tvlUsd": 1511.01,
             "url": null,
-            "sharePct": 0.0067
+            "sharePct": 0.0066
           },
           {
             "slug": "tezfin",
             "name": "TezFin",
             "category": "Lending",
             "parentProtocol": null,
-            "tvlUsd": 1174.12,
+            "tvlUsd": 1173.14,
             "url": "https://app.tezos.finance/dashboard",
             "sharePct": 0.0052
           },
@@ -19238,7 +19249,7 @@
             "name": "Flame DeFi",
             "category": "Yield",
             "parentProtocol": null,
-            "tvlUsd": 919.64,
+            "tvlUsd": 912.65,
             "url": null,
             "sharePct": 0.004
           },
@@ -19257,7 +19268,7 @@
         "id": "etherlink",
         "label": "Etherlink",
         "tvl": {
-          "currentUsd": 12828505,
+          "currentUsd": 12840070,
           "history": [
             {
               "date": "2024-06-27",
@@ -22921,12 +22932,16 @@
             },
             {
               "date": "2026-12-29",
-              "valueUsd": 12828505
+              "valueUsd": 12839330
+            },
+            {
+              "date": "2026-12-30",
+              "valueUsd": 12840070
             }
           ]
         },
         "stablecoins": {
-          "currentUsd": 25180131.01,
+          "currentUsd": 25380847.62,
           "history": [
             {
               "date": "2025-12-14",
@@ -25210,9 +25225,15 @@
             },
             {
               "date": "2026-12-29",
-              "valueUsd": 25180131.01,
-              "canonicalUsd": 16101730.52,
-              "bridgedUsd": 9078400.49
+              "valueUsd": 25184134,
+              "canonicalUsd": 16105347,
+              "bridgedUsd": 9078787
+            },
+            {
+              "date": "2026-12-30",
+              "valueUsd": 25380847.62,
+              "canonicalUsd": 16124786.05,
+              "bridgedUsd": 9256061.57
             }
           ]
         },
@@ -25222,9 +25243,9 @@
             "name": "Curve DEX",
             "category": "Dexs",
             "parentProtocol": "parent#curve-finance",
-            "tvlUsd": 6795199.12,
+            "tvlUsd": 6795386.01,
             "url": "https://curve.finance",
-            "sharePct": 35.9184
+            "sharePct": 35.9019
           },
           {
             "slug": "ultrayield-curator",
@@ -25233,68 +25254,68 @@
             "parentProtocol": "parent#ultrayield",
             "tvlUsd": 4552108.77,
             "url": "https://ultrayield.app/",
-            "sharePct": 24.0617
+            "sharePct": 24.05
           },
           {
             "slug": "morpho-blue",
             "name": "Morpho Blue",
             "category": "Lending",
             "parentProtocol": "parent#morpho",
-            "tvlUsd": 4527285.42,
+            "tvlUsd": 4526567.53,
             "url": "https://app.morpho.org",
-            "sharePct": 23.9305
+            "sharePct": 23.9151
           },
           {
             "slug": "re7-labs",
             "name": "Re7 Labs",
             "category": "Risk Curators",
             "parentProtocol": null,
-            "tvlUsd": 1129703.73,
+            "tvlUsd": 1129772.01,
             "url": "https://www.re7labs.xyz",
-            "sharePct": 5.9714
+            "sharePct": 5.9689
           },
           {
             "slug": "gearbox",
             "name": "Gearbox",
             "category": "Lending",
             "parentProtocol": null,
-            "tvlUsd": 773925.79,
+            "tvlUsd": 773923.35,
             "url": "https://gearbox.finance/",
-            "sharePct": 4.0909
+            "sharePct": 4.0889
           },
           {
             "slug": "hanji-protocol",
             "name": "Hanji Protocol",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 403844.62,
+            "tvlUsd": 404686.04,
             "url": "https://hanji.io",
-            "sharePct": 2.1347
+            "sharePct": 2.1381
           },
           {
             "slug": "kucoin",
             "name": "KuCoin",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 342158.98,
+            "tvlUsd": 340317.79,
             "url": "https://www.kucoin.com",
-            "sharePct": 1.8086
+            "sharePct": 1.798
           },
           {
             "slug": "uniswap-v3",
             "name": "Uniswap V3",
             "category": "Dexs",
             "parentProtocol": "parent#uniswap",
-            "tvlUsd": 278504.84,
+            "tvlUsd": 289358.06,
             "url": "https://app.uniswap.org/",
-            "sharePct": 1.4721
+            "sharePct": 1.5288
           },
           {
             "slug": "gate",
             "name": "Gate",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 29408.41,
+            "tvlUsd": 29408.21,
             "url": "https://www.gate.com",
             "sharePct": 0.1554
           },
@@ -25303,9 +25324,9 @@
             "name": "Superlend",
             "category": "Lending",
             "parentProtocol": "parent#superlend-xyz",
-            "tvlUsd": 21736.09,
+            "tvlUsd": 21647.6,
             "url": null,
-            "sharePct": 0.1149
+            "sharePct": 0.1144
           },
           {
             "slug": "rockawayx",
@@ -25321,43 +25342,43 @@
             "name": "Organic Growth",
             "category": "Launchpad",
             "parentProtocol": null,
-            "tvlUsd": 16015.69,
+            "tvlUsd": 15924.16,
             "url": null,
-            "sharePct": 0.0847
+            "sharePct": 0.0841
           },
           {
             "slug": "gate-us",
             "name": "Gate US",
             "category": "CEX",
             "parentProtocol": null,
-            "tvlUsd": 12348.74,
+            "tvlUsd": 12286.29,
             "url": "https://www.gate.com/en-us",
-            "sharePct": 0.0653
+            "sharePct": 0.0649
           },
           {
             "slug": "iguanadex-v3",
             "name": "IguanaDEX V3",
             "category": "Dexs",
             "parentProtocol": "parent#iguanadex",
-            "tvlUsd": 11511.31,
+            "tvlUsd": 11518.15,
             "url": null,
-            "sharePct": 0.0608
+            "sharePct": 0.0609
           },
           {
             "slug": "superloop",
             "name": "Superloop",
             "category": "Onchain Capital Allocator",
             "parentProtocol": "parent#superlend-xyz",
-            "tvlUsd": 5481.06,
+            "tvlUsd": 5528.85,
             "url": null,
-            "sharePct": 0.029
+            "sharePct": 0.0292
           },
           {
             "slug": "tachyswap",
             "name": "TachySwap",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 200.69,
+            "tvlUsd": 200.82,
             "url": null,
             "sharePct": 0.0011
           },
@@ -25366,7 +25387,7 @@
             "name": "Iguana Stableswap",
             "category": "Dexs",
             "parentProtocol": "parent#iguanadex",
-            "tvlUsd": 168.57,
+            "tvlUsd": 168.59,
             "url": null,
             "sharePct": 0.0009
           },
@@ -25375,7 +25396,7 @@
             "name": "IguanaDEX V2",
             "category": "Dexs",
             "parentProtocol": "parent#iguanadex",
-            "tvlUsd": 95.01,
+            "tvlUsd": 95.95,
             "url": null,
             "sharePct": 0.0005
           },
@@ -25384,7 +25405,7 @@
             "name": "Symmetric",
             "category": "Dexs",
             "parentProtocol": null,
-            "tvlUsd": 17.57,
+            "tvlUsd": 17.65,
             "url": null,
             "sharePct": 0.0001
           },
@@ -25410,36 +25431,31 @@
   "network": {
     "tezos": {
       "statistics": {
-        "level": 16455693,
-        "timestamp": "2026-12-29T20:03:01Z",
-        "totalSupplyMutez": 1125140357497519,
-        "circulatingSupplyMutez": 1105198287618703,
-        "totalVotingPowerMutez": 656644778968079,
-        "ownStakedMutez": 131163666811330,
-        "externalStakedMutez": 219431234658396,
-        "delegatedMutez": 306049877498353,
-        "stakingRatioPct": 31.1601,
-        "totalBakers": 187,
-        "totalStakers": 3237,
-        "totalDelegators": 133614
+        "level": 16461223,
+        "timestamp": "2026-12-30T05:28:28Z",
+        "totalSupplyMutez": 1125155102359189,
+        "circulatingSupplyMutez": 1105213032480373,
+        "totalVotingPowerMutez": 656625690379693,
+        "ownStakedMutez": 131223733878984,
+        "externalStakedMutez": 219422796646105,
+        "delegatedMutez": 305982679993541,
+        "stakingRatioPct": 31.1643,
+        "totalBakers": 188,
+        "totalStakers": 3238,
+        "totalDelegators": 133609
       },
       "accounts": {
-        "total": 5875863,
-        "funded": 3102170,
+        "total": 5876053,
+        "funded": 3102343,
         "definition": "All indexed accounts; funded accounts currently have balance greater than zero."
       },
       "transactions": {
         "latestCompletedDay": {
-          "date": "2026-12-28",
-          "count": 118662,
+          "date": "2026-12-29",
+          "count": 97366,
           "complete": true
         },
         "daily": [
-          {
-            "date": "2026-11-29",
-            "count": 93782,
-            "complete": true
-          },
           {
             "date": "2026-11-30",
             "count": 101192,
@@ -25584,6 +25600,11 @@
             "date": "2026-12-28",
             "count": 118662,
             "complete": true
+          },
+          {
+            "date": "2026-12-29",
+            "count": 97366,
+            "complete": true
           }
         ],
         "coverage": {
@@ -25595,25 +25616,18 @@
       },
       "fees": {
         "latestBlock": {
-          "level": 16455693,
-          "timestamp": "2026-12-29T20:03:01Z",
-          "totalMutez": 2121
+          "level": 16461223,
+          "timestamp": "2026-12-30T05:28:28Z",
+          "totalMutez": 81723
         },
         "latestCompletedDay": {
-          "date": "2026-12-28",
-          "totalMutez": 174278487,
-          "blockCount": 14221,
-          "averagePerBlockMutez": 12255.01,
+          "date": "2026-12-29",
+          "totalMutez": 97652477,
+          "blockCount": 14134,
+          "averagePerBlockMutez": 6909.05,
           "complete": true
         },
         "daily": [
-          {
-            "date": "2026-11-29",
-            "totalMutez": 114741706,
-            "blockCount": 14267,
-            "averagePerBlockMutez": 8042.46,
-            "complete": true
-          },
           {
             "date": "2026-11-30",
             "totalMutez": 138171229,
@@ -25816,6 +25830,13 @@
             "blockCount": 14221,
             "averagePerBlockMutez": 12255.01,
             "complete": true
+          },
+          {
+            "date": "2026-12-29",
+            "totalMutez": 97652477,
+            "blockCount": 14134,
+            "averagePerBlockMutez": 6909.05,
+            "complete": true
           }
         ],
         "coverage": {
@@ -25833,27 +25854,22 @@
     },
     "etherlink": {
       "counters": {
-        "totalAddresses": 1968186,
-        "totalBlocks": 61420954,
-        "totalTransactions": 125032921,
-        "transactionsToday": 89675,
-        "averageBlockTimeMs": 2909,
-        "networkUtilizationPct": 2.6e-7,
-        "gasUsedToday": "142284141919",
+        "totalAddresses": 1968256,
+        "totalBlocks": 61445535,
+        "totalTransactions": 125083654,
+        "transactionsToday": 47722,
+        "averageBlockTimeMs": 556,
+        "networkUtilizationPct": 3.2e-7,
+        "gasUsedToday": "108851074585",
         "gasPricesGwei": {
-          "slow": 0.88,
-          "average": 0.88,
-          "fast": 0.88
+          "slow": 1.75,
+          "average": 1.79,
+          "fast": 1.82
         },
-        "observedAt": "2026-12-29T20:02:40.021315Z"
+        "observedAt": "2026-12-30T05:28:20.443967Z"
       },
       "series": {
         "newTransactions": [
-          {
-            "date": "2024-12-29",
-            "value": 17249,
-            "approximate": false
-          },
           {
             "date": "2024-12-30",
             "value": 17287,
@@ -29501,16 +29517,16 @@
           },
           {
             "date": "2026-12-29",
-            "value": 38845,
+            "value": 47722,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-30",
+            "value": 26216,
             "approximate": true
           }
         ],
         "activeAccounts": [
-          {
-            "date": "2024-12-29",
-            "value": 911,
-            "approximate": false
-          },
           {
             "date": "2024-12-30",
             "value": 695,
@@ -33158,16 +33174,16 @@
           },
           {
             "date": "2026-12-29",
-            "value": 84,
+            "value": 8723,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-30",
+            "value": 157,
             "approximate": true
           }
         ],
         "accountsGrowth": [
-          {
-            "date": "2024-12-29",
-            "value": 117100,
-            "approximate": false
-          },
           {
             "date": "2024-12-30",
             "value": 117246,
@@ -36815,16 +36831,16 @@
           },
           {
             "date": "2026-12-29",
-            "value": 895350,
+            "value": 901625,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-30",
+            "value": 901636,
             "approximate": true
           }
         ],
         "newAccounts": [
-          {
-            "date": "2024-12-30",
-            "value": 146,
-            "approximate": false
-          },
           {
             "date": "2024-12-31",
             "value": 97,
@@ -40467,16 +40483,16 @@
           },
           {
             "date": "2026-12-29",
+            "value": 6286,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-30",
             "value": 11,
             "approximate": true
           }
         ],
         "averageTransactionFee": [
-          {
-            "date": "2024-12-29",
-            "value": 0.004391361309,
-            "approximate": false
-          },
           {
             "date": "2024-12-30",
             "value": 0.004603202644,
@@ -44130,11 +44146,6 @@
         ],
         "transactionFees": [
           {
-            "date": "2024-12-29",
-            "value": 75.746591227,
-            "approximate": false
-          },
-          {
             "date": "2024-12-30",
             "value": 79.57556411,
             "approximate": false
@@ -47787,11 +47798,6 @@
         ],
         "averageGasPrice": [
           {
-            "date": "2024-12-29",
-            "value": 0.99860861,
-            "approximate": false
-          },
-          {
             "date": "2024-12-30",
             "value": 0.99843813,
             "approximate": false
@@ -51438,7 +51444,12 @@
           },
           {
             "date": "2026-12-29",
-            "value": 0.99992095,
+            "value": 0.99993714,
+            "approximate": false
+          },
+          {
+            "date": "2026-12-30",
+            "value": 1,
             "approximate": true
           }
         ]
@@ -51456,22 +51467,18 @@
         "id": "tezos",
         "symbol": "xtz",
         "name": "Tezos",
-        "currentPriceUsd": 0.176285,
-        "currentPriceBtc": 0.00000367,
-        "currentPriceEth": 0.00011473,
-        "marketCapUsd": 194829208,
-        "volume24hUsd": 2989434,
-        "change24hPct": -0.51172,
-        "circulatingSupply": 1105191967.718876,
-        "totalSupply": 1125134056.449563,
-        "lastUpdated": "2026-12-29T16:16:58.000Z"
+        "currentPriceUsd": 0.179109,
+        "currentPriceBtc": 0.00000368,
+        "currentPriceEth": 0.00011389,
+        "marketCapUsd": 197953311,
+        "volume24hUsd": 3189097,
+        "change24hPct": -1.48798,
+        "circulatingSupply": 1105212302.886286,
+        "totalSupply": 1125154375.456975,
+        "lastUpdated": "2026-12-30T05:27:51.000Z"
       },
       "priceHistory": {
         "usd": [
-          {
-            "date": "2025-12-30",
-            "value": 0.49156057
-          },
           {
             "date": "2025-12-31",
             "value": 0.51906866
@@ -52926,14 +52933,14 @@
           },
           {
             "date": "2026-12-29",
-            "value": 0.17660363
+            "value": 0.18042578
+          },
+          {
+            "date": "2026-12-30",
+            "value": 0.17909211
           }
         ],
         "btc": [
-          {
-            "date": "2025-12-30",
-            "value": 0.00000555972
-          },
           {
             "date": "2025-12-31",
             "value": 0.000005930845
@@ -54388,14 +54395,14 @@
           },
           {
             "date": "2026-12-29",
-            "value": 0.000003600112
+            "value": 0.000003684667
+          },
+          {
+            "date": "2026-12-30",
+            "value": 0.000003727822
           }
         ],
         "eth": [
-          {
-            "date": "2025-12-30",
-            "value": 0.000165509393
-          },
           {
             "date": "2025-12-31",
             "value": 0.000174926983
@@ -55850,7 +55857,11 @@
           },
           {
             "date": "2026-12-29",
-            "value": 0.000112383973
+            "value": 0.000114816248
+          },
+          {
+            "date": "2026-12-30",
+            "value": 0.000116729877
           }
         ]
       },
@@ -55859,27 +55870,42 @@
           "market": "HTX",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1763,
-          "convertedVolumeUsd": 648875,
-          "bidAskSpreadPct": 0.621118,
-          "costToMoveUpUsd": 660.34,
-          "costToMoveDownUsd": 1483.96,
-          "lastTradedAt": "2026-12-29T16:14:55+00:00",
+          "last": 0.1787,
+          "convertedVolumeUsd": 778864,
+          "bidAskSpreadPct": 0.557724,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:47+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.huobi.com/en-us/exchange/xtz_usdt"
         },
         {
+          "market": "WhiteBIT",
+          "base": "XTZ",
+          "target": "USDT",
+          "last": 0.17965,
+          "convertedVolumeUsd": 304713,
+          "bidAskSpreadPct": 0.244825,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:47+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://whitebit.com/trade/XTZ_USDT"
+        },
+        {
           "market": "Hotcoin",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1762,
-          "convertedVolumeUsd": 290034,
-          "bidAskSpreadPct": 0.226372,
-          "costToMoveUpUsd": 48204.24,
-          "costToMoveDownUsd": 32678.53,
-          "lastTradedAt": "2026-12-29T16:14:55+00:00",
+          "last": 0.1795,
+          "convertedVolumeUsd": 289268,
+          "bidAskSpreadPct": 0.222346,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:40+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -55889,207 +55915,162 @@
           "market": "Binance",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 254113,
-          "bidAskSpreadPct": 0.11325,
-          "costToMoveUpUsd": 52569.44,
-          "costToMoveDownUsd": 54792.25,
-          "lastTradedAt": "2026-12-29T16:13:37+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 253135,
+          "bidAskSpreadPct": 0.111421,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:48+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.binance.com/en/trade/XTZ_USDT"
         },
         {
-          "market": "WhiteBIT",
-          "base": "XTZ",
-          "target": "USDT",
-          "last": 0.17616,
-          "convertedVolumeUsd": 235209,
-          "bidAskSpreadPct": 0.141547,
-          "costToMoveUpUsd": 21595.08,
-          "costToMoveDownUsd": 57269.16,
-          "lastTradedAt": "2026-12-29T16:14:45+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://whitebit.com/trade/XTZ_USDT"
-        },
-        {
-          "market": "Bybit",
-          "base": "XTZ",
-          "target": "USDT",
-          "last": 0.1766,
-          "convertedVolumeUsd": 133599,
-          "bidAskSpreadPct": 0.11325,
-          "costToMoveUpUsd": 23296.43,
-          "costToMoveDownUsd": 23134.33,
-          "lastTradedAt": "2026-12-29T16:14:43+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://www.bybit.com/trade/spot/XTZ/USDT"
-        },
-        {
           "market": "Paribu",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.176,
-          "convertedVolumeUsd": 123550,
-          "bidAskSpreadPct": 0.564016,
-          "costToMoveUpUsd": 21239.06,
-          "costToMoveDownUsd": 21490.67,
-          "lastTradedAt": "2026-12-29T16:13:46+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 126245,
+          "bidAskSpreadPct": 0.512237,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:38+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.paribu.com/en/markets/xtz_usdt"
         },
         {
+          "market": "Bybit",
+          "base": "XTZ",
+          "target": "USDT",
+          "last": 0.1796,
+          "convertedVolumeUsd": 105865,
+          "bidAskSpreadPct": 0.166852,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:27+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://www.bybit.com/trade/spot/XTZ/USDT"
+        },
+        {
           "market": "WEEX",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 94986,
-          "bidAskSpreadPct": 0.226244,
-          "costToMoveUpUsd": 56522.9,
-          "costToMoveDownUsd": 63662.81,
-          "lastTradedAt": "2026-12-29T16:12:25+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 103073,
+          "bidAskSpreadPct": 0.222593,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:29+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.weex.com/spot/XTZ-USDT"
         },
         {
-          "market": "Coinstore",
-          "base": "XTZ",
-          "target": "USDT",
-          "last": 0.1758,
-          "convertedVolumeUsd": 83305,
-          "bidAskSpreadPct": 0.340136,
-          "costToMoveUpUsd": 23312.63,
-          "costToMoveDownUsd": 16655.74,
-          "lastTradedAt": "2026-12-29T16:14:21+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://www.coinstore.com/#/spot/XTZUSDT"
-        },
-        {
           "market": "Toobit",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 83021,
-          "bidAskSpreadPct": 0.11325,
-          "costToMoveUpUsd": 47501.58,
-          "costToMoveDownUsd": 54773.8,
-          "lastTradedAt": "2026-12-29T16:14:42+00:00",
+          "last": 0.1795,
+          "convertedVolumeUsd": 85169,
+          "bidAskSpreadPct": 0.111235,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:28+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.toobit.com/en-US/spot/XTZ_USDT"
         },
         {
+          "market": "Coinstore",
+          "base": "XTZ",
+          "target": "USDT",
+          "last": 0.179,
+          "convertedVolumeUsd": 80395,
+          "bidAskSpreadPct": 0.556483,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:49+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://www.coinstore.com/#/spot/XTZUSDT"
+        },
+        {
           "market": "Bitunix",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1762,
-          "convertedVolumeUsd": 70875,
-          "bidAskSpreadPct": 0.056625,
-          "costToMoveUpUsd": 44315.38,
-          "costToMoveDownUsd": 41723.45,
-          "lastTradedAt": "2026-12-29T16:14:44+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 72888,
+          "bidAskSpreadPct": 0.055617,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:46+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.bitunix.com/spot-trade/XTZUSDT"
         },
         {
-          "market": "XT.COM",
-          "base": "XTZ",
-          "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 67093,
-          "bidAskSpreadPct": 0.11325,
-          "costToMoveUpUsd": 26515.47,
-          "costToMoveDownUsd": 33554.68,
-          "lastTradedAt": "2026-12-29T16:14:31+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://www.xt.com/en/trade/xtz_usdt"
-        },
-        {
           "market": "Kraken",
           "base": "XTZ",
           "target": "USD",
-          "last": 0.17594,
-          "convertedVolumeUsd": 65372,
-          "bidAskSpreadPct": 0.06805,
-          "costToMoveUpUsd": 69055.59,
-          "costToMoveDownUsd": 68951.92,
-          "lastTradedAt": "2026-12-29T16:13:37+00:00",
+          "last": 0.17906,
+          "convertedVolumeUsd": 72047,
+          "bidAskSpreadPct": 0.167429,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:51+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://pro.kraken.com/app/trade/XTZ-USD"
         },
         {
-          "market": "Upbit",
-          "base": "XTZ",
-          "target": "KRW",
-          "last": 238,
-          "convertedVolumeUsd": 59234,
-          "bidAskSpreadPct": 0.420168,
-          "costToMoveUpUsd": 18533.91,
-          "costToMoveDownUsd": 17938.35,
-          "lastTradedAt": "2026-12-29T16:08:54+00:00",
-          "isStale": false,
-          "isAnomaly": true,
-          "trustScore": null,
-          "tradeUrl": "https://upbit.com/exchange?code=CRIX.UPBIT.KRW-XTZ"
-        },
-        {
           "market": "Paribu",
           "base": "XTZ",
           "target": "TRY",
-          "last": 9.1,
-          "convertedVolumeUsd": 53764,
-          "bidAskSpreadPct": 0.43573,
-          "costToMoveUpUsd": 49278.65,
-          "costToMoveDownUsd": 52999.94,
-          "lastTradedAt": "2026-12-29T16:12:57+00:00",
+          "last": 9.26,
+          "convertedVolumeUsd": 69729,
+          "bidAskSpreadPct": 0.328587,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:57+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.paribu.com/en/markets/xtz_tl"
         },
         {
-          "market": "DigiFinex",
+          "market": "XT.COM",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 50444,
-          "bidAskSpreadPct": 0.11325,
-          "costToMoveUpUsd": 53807.57,
-          "costToMoveDownUsd": 13903.57,
-          "lastTradedAt": "2026-12-29T16:14:02+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 65970,
+          "bidAskSpreadPct": 0.111297,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:28+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
-          "tradeUrl": "https://www.digifinex.com/en-ww/trade/usdt/xtz"
+          "tradeUrl": "https://www.xt.com/en/trade/xtz_usdt"
         },
         {
           "market": "Ourbit",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 50032,
-          "bidAskSpreadPct": 0.11325,
-          "costToMoveUpUsd": 67990.78,
-          "costToMoveDownUsd": 66816.73,
-          "lastTradedAt": "2026-12-29T16:14:24+00:00",
+          "last": 0.1793,
+          "convertedVolumeUsd": 52820,
+          "bidAskSpreadPct": 0.111235,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:37+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -56099,42 +56080,87 @@
           "market": "MEXC",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1763,
-          "convertedVolumeUsd": 49896,
-          "bidAskSpreadPct": 0.11325,
-          "costToMoveUpUsd": 21034.08,
-          "costToMoveDownUsd": 20660.93,
-          "lastTradedAt": "2026-12-29T16:14:57+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 51602,
+          "bidAskSpreadPct": 0.112931,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:27+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.mexc.com/exchange/XTZ_USDT"
         },
         {
+          "market": "DigiFinex",
+          "base": "XTZ",
+          "target": "USDT",
+          "last": 0.1793,
+          "convertedVolumeUsd": 49935,
+          "bidAskSpreadPct": 0.166852,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:29+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://www.digifinex.com/en-ww/trade/usdt/xtz"
+        },
+        {
           "market": "BYDFi",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1765,
-          "convertedVolumeUsd": 48874,
-          "bidAskSpreadPct": 0.339367,
-          "costToMoveUpUsd": 17954.9,
-          "costToMoveDownUsd": 17810.68,
-          "lastTradedAt": "2026-12-29T16:14:46+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 49317,
+          "bidAskSpreadPct": 0.388673,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:49+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.bydfi.com/exchange/XTZ_USDT"
         },
         {
+          "market": "Upbit",
+          "base": "XTZ",
+          "target": "KRW",
+          "last": 239,
+          "convertedVolumeUsd": 48086,
+          "bidAskSpreadPct": 0.413223,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:23:21+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://upbit.com/exchange?code=CRIX.UPBIT.KRW-XTZ"
+        },
+        {
+          "market": "WhiteBIT",
+          "base": "XTZ",
+          "target": "USDC",
+          "last": 0.17961,
+          "convertedVolumeUsd": 38863,
+          "bidAskSpreadPct": 0.356248,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:30+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://whitebit.com/trade/XTZ_USDC"
+        },
+        {
           "market": "OKX",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 39685,
-          "bidAskSpreadPct": 0.168445,
-          "costToMoveUpUsd": 15456.27,
-          "costToMoveDownUsd": 14995.8,
-          "lastTradedAt": "2026-12-29T16:14:45+00:00",
+          "last": 0.1796,
+          "convertedVolumeUsd": 37727,
+          "bidAskSpreadPct": 0.169972,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:38+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -56144,72 +56170,57 @@
           "market": "Pionex",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 36921,
-          "bidAskSpreadPct": 0.11325,
-          "costToMoveUpUsd": 61511.22,
-          "costToMoveDownUsd": 64110.78,
-          "lastTradedAt": "2026-12-29T16:14:20+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 37533,
+          "bidAskSpreadPct": 0.111235,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:49+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.pionex.com/en/trade/XTZ_USDT/Bot"
         },
         {
-          "market": "Coinbase Exchange",
-          "base": "XTZ",
-          "target": "USD",
-          "last": 0.1764,
-          "convertedVolumeUsd": 35223,
-          "bidAskSpreadPct": 0.169972,
-          "costToMoveUpUsd": 28859.63,
-          "costToMoveDownUsd": 43314.93,
-          "lastTradedAt": "2026-12-29T16:09:38+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://www.coinbase.com/advanced-trade/spot/XTZ-USD"
-        },
-        {
-          "market": "WhiteBIT",
-          "base": "XTZ",
-          "target": "USDC",
-          "last": 0.17612,
-          "convertedVolumeUsd": 32611,
-          "bidAskSpreadPct": 0.254856,
-          "costToMoveUpUsd": 6446.33,
-          "costToMoveDownUsd": 10921.09,
-          "lastTradedAt": "2026-12-29T16:07:17+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://whitebit.com/trade/XTZ_USDC"
-        },
-        {
           "market": "Bittime",
           "base": "XTZ",
           "target": "IDR",
-          "last": 3260,
-          "convertedVolumeUsd": 29904,
-          "bidAskSpreadPct": 0.183542,
-          "costToMoveUpUsd": 3013.05,
-          "costToMoveDownUsd": 1562.93,
-          "lastTradedAt": "2026-12-29T16:14:47+00:00",
+          "last": 3325,
+          "convertedVolumeUsd": 30807,
+          "bidAskSpreadPct": 0.269946,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:40+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.bittime.com/en/trade/xtz-idr"
         },
         {
+          "market": "Coinbase Exchange",
+          "base": "XTZ",
+          "target": "USD",
+          "last": 0.1795,
+          "convertedVolumeUsd": 30102,
+          "bidAskSpreadPct": 0.167131,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:24:32+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://www.coinbase.com/advanced-trade/spot/XTZ-USD"
+        },
+        {
           "market": "BingX",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 29544,
-          "bidAskSpreadPct": 0.226372,
-          "costToMoveUpUsd": 44682.61,
-          "costToMoveDownUsd": 46365.52,
-          "lastTradedAt": "2026-12-29T16:14:59+00:00",
+          "last": 0.1795,
+          "convertedVolumeUsd": 30071,
+          "bidAskSpreadPct": 0.222469,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:27+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -56219,72 +56230,57 @@
           "market": "BigONE",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.176,
-          "convertedVolumeUsd": 28120,
-          "bidAskSpreadPct": 0.339175,
-          "costToMoveUpUsd": 2688.88,
-          "costToMoveDownUsd": 2611.19,
-          "lastTradedAt": "2026-12-29T16:14:42+00:00",
+          "last": 0.1793,
+          "convertedVolumeUsd": 29719,
+          "bidAskSpreadPct": 0.388889,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:48+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://big.one/trade/XTZ-USDT"
         },
         {
-          "market": "BtcTurk | Kripto",
-          "base": "XTZ",
-          "target": "TRY",
-          "last": 9.147,
-          "convertedVolumeUsd": 25290,
-          "bidAskSpreadPct": 0.208151,
-          "costToMoveUpUsd": 2942.9,
-          "costToMoveDownUsd": 11938.62,
-          "lastTradedAt": "2026-12-29T16:14:55+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://pro.btcturk.com/pro/al-sat/XTZ_TRY"
-        },
-        {
-          "market": "KCEX",
-          "base": "XTZ",
-          "target": "USDT",
-          "last": 0.1763,
-          "convertedVolumeUsd": 24889,
-          "bidAskSpreadPct": 0.452489,
-          "costToMoveUpUsd": 32241.36,
-          "costToMoveDownUsd": 35249.35,
-          "lastTradedAt": "2026-12-29T16:14:57+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://www.kcex.com/exchange/XTZ_USDT"
-        },
-        {
           "market": "WhiteBIT",
           "base": "XTZ",
           "target": "BTC",
-          "last": 0.000003667,
-          "convertedVolumeUsd": 24702,
-          "bidAskSpreadPct": 0.272035,
-          "costToMoveUpUsd": 11791.64,
-          "costToMoveDownUsd": 33548.06,
-          "lastTradedAt": "2026-12-29T16:12:32+00:00",
+          "last": 0.000003679,
+          "convertedVolumeUsd": 29376,
+          "bidAskSpreadPct": 0.405625,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:06+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://whitebit.com/trade/XTZ_BTC"
         },
         {
+          "market": "KCEX",
+          "base": "XTZ",
+          "target": "USDT",
+          "last": 0.1791,
+          "convertedVolumeUsd": 25990,
+          "bidAskSpreadPct": 0.723026,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:37+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://www.kcex.com/exchange/XTZ_USDT"
+        },
+        {
           "market": "bitcastle",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 23047,
-          "bidAskSpreadPct": 0.11325,
-          "costToMoveUpUsd": 2908.83,
-          "costToMoveDownUsd": 2848.07,
-          "lastTradedAt": "2026-12-29T16:14:58+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 24027,
+          "bidAskSpreadPct": 0.111235,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:52+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -56294,102 +56290,72 @@
           "market": "Bitrue",
           "base": "XTZ",
           "target": "USDC",
-          "last": 0.1759,
-          "convertedVolumeUsd": 22354,
-          "bidAskSpreadPct": 0.734463,
-          "costToMoveUpUsd": 214.06,
-          "costToMoveDownUsd": 275.09,
-          "lastTradedAt": "2026-12-29T16:14:58+00:00",
+          "last": 0.1792,
+          "convertedVolumeUsd": 23116,
+          "bidAskSpreadPct": 0.777346,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:49+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.bitrue.com/trade/xtz_usdc"
         },
         {
-          "market": "Kraken",
-          "base": "XTZ",
-          "target": "EUR",
-          "last": 0.16504,
-          "convertedVolumeUsd": 19970.82,
-          "bidAskSpreadPct": 0.138889,
-          "costToMoveUpUsd": 18461.39,
-          "costToMoveDownUsd": 52148.13,
-          "lastTradedAt": "2026-12-29T15:47:49+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://pro.kraken.com/app/trade/XTZ-EUR"
-        },
-        {
-          "market": "Bit2Me",
-          "base": "XTZ",
-          "target": "EUR",
-          "last": 0.16504,
-          "convertedVolumeUsd": 19571.41,
-          "bidAskSpreadPct": 0.144945,
-          "costToMoveUpUsd": 18554.76,
-          "costToMoveDownUsd": 51904.92,
-          "lastTradedAt": "2026-12-29T15:47:50+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://pro.bit2me.com/exchange/XTZ-EUR"
-        },
-        {
           "market": "Bitstamp by Robinhood",
           "base": "XTZ",
           "target": "EUR",
-          "last": 0.16567,
-          "convertedVolumeUsd": 18270.81,
-          "bidAskSpreadPct": 0.150966,
-          "costToMoveUpUsd": 15694.12,
-          "costToMoveDownUsd": 19216.07,
-          "lastTradedAt": "2026-12-29T15:32:21+00:00",
+          "last": 0.16591,
+          "convertedVolumeUsd": 18208.65,
+          "bidAskSpreadPct": 0.130085,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T01:28:25+00:00",
+          "isStale": false,
+          "isAnomaly": true,
+          "trustScore": null,
+          "tradeUrl": "https://www.bitstamp.net/markets/xtz/eur/"
+        },
+        {
+          "market": "BtcTurk | Kripto",
+          "base": "XTZ",
+          "target": "TRY",
+          "last": 9.266,
+          "convertedVolumeUsd": 17661.13,
+          "bidAskSpreadPct": 0.140116,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:36+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
-          "tradeUrl": "https://www.bitstamp.net/markets/xtz/eur/"
+          "tradeUrl": "https://pro.btcturk.com/pro/al-sat/XTZ_TRY"
         },
         {
           "market": "Icrypex",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1812,
-          "convertedVolumeUsd": 18221.84,
-          "bidAskSpreadPct": 4.083885,
-          "costToMoveUpUsd": 0,
-          "costToMoveDownUsd": 0,
-          "lastTradedAt": "2026-12-29T16:14:55+00:00",
+          "last": 0.175,
+          "convertedVolumeUsd": 16828.18,
+          "bidAskSpreadPct": 3.306233,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:58+00:00",
           "isStale": false,
           "isAnomaly": true,
           "trustScore": null,
           "tradeUrl": "https://www.icrypex.com/en/trade/spot/XTZUSDT"
         },
         {
-          "market": "Coinbase Exchange",
-          "base": "XTZ",
-          "target": "EUR",
-          "last": 0.166,
-          "convertedVolumeUsd": 15347.87,
-          "bidAskSpreadPct": 0.181159,
-          "costToMoveUpUsd": 3874.26,
-          "costToMoveDownUsd": 5825.52,
-          "lastTradedAt": "2026-12-29T15:21:12+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://www.coinbase.com/advanced-trade/spot/XTZ-EUR"
-        },
-        {
           "market": "Byte Exchange",
           "base": "XTZ",
           "target": "BTC",
-          "last": 0.000003668825,
-          "convertedVolumeUsd": 15264.62,
-          "bidAskSpreadPct": 0.103683,
-          "costToMoveUpUsd": 1611.96,
-          "costToMoveDownUsd": 1723.01,
-          "lastTradedAt": "2026-12-29T16:14:26+00:00",
+          "last": 0.000003693234,
+          "convertedVolumeUsd": 16637.81,
+          "bidAskSpreadPct": 0.102658,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:29+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -56399,57 +56365,72 @@
           "market": "Binance",
           "base": "XTZ",
           "target": "TRY",
-          "last": 9.15,
-          "convertedVolumeUsd": 15211.7,
-          "bidAskSpreadPct": 0.438116,
-          "costToMoveUpUsd": 3621.73,
-          "costToMoveDownUsd": 3326.23,
-          "lastTradedAt": "2026-12-29T15:57:03+00:00",
+          "last": 9.02,
+          "convertedVolumeUsd": 14903.91,
+          "bidAskSpreadPct": 0.323625,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T04:38:46+00:00",
           "isStale": false,
-          "isAnomaly": false,
+          "isAnomaly": true,
           "trustScore": null,
           "tradeUrl": "https://www.binance.com/en/trade/XTZ_TRY"
         },
         {
-          "market": "PointPay",
+          "market": "Coinbase Exchange",
           "base": "XTZ",
-          "target": "USDT",
-          "last": 0.1766,
-          "convertedVolumeUsd": 13209.34,
-          "bidAskSpreadPct": 0.339367,
-          "costToMoveUpUsd": 1184.07,
-          "costToMoveDownUsd": 6606.61,
-          "lastTradedAt": "2026-12-29T16:00:15+00:00",
+          "target": "EUR",
+          "last": 0.1686,
+          "convertedVolumeUsd": 14228.73,
+          "bidAskSpreadPct": 0.17741,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:49+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
-          "tradeUrl": "https://exchange.pointpay.io/trade-classic/XTZ_USDT"
+          "tradeUrl": "https://www.coinbase.com/advanced-trade/spot/XTZ-EUR"
         },
         {
-          "market": "BtcTurk | Kripto",
+          "market": "Kraken",
+          "base": "XTZ",
+          "target": "EUR",
+          "last": 0.16866,
+          "convertedVolumeUsd": 12695.97,
+          "bidAskSpreadPct": 0.165985,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:25:28+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://pro.kraken.com/app/trade/XTZ-EUR"
+        },
+        {
+          "market": "KuCoin",
           "base": "XTZ",
           "target": "USDT",
           "last": 0.178,
-          "convertedVolumeUsd": 12696.33,
-          "bidAskSpreadPct": 0.169683,
-          "costToMoveUpUsd": 1514.37,
-          "costToMoveDownUsd": 7643.74,
-          "lastTradedAt": "2026-12-29T16:13:46+00:00",
+          "convertedVolumeUsd": 12583.49,
+          "bidAskSpreadPct": 0.391718,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:25:42+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
-          "tradeUrl": "https://pro.btcturk.com/pro/al-sat/XTZ_USDT"
+          "tradeUrl": "https://www.kucoin.com/trade/XTZ-USDT"
         },
         {
           "market": "Byte Exchange",
           "base": "XTZ",
           "target": "USDC",
-          "last": 0.176011830713,
-          "convertedVolumeUsd": 11728.9,
-          "bidAskSpreadPct": 0.073705,
-          "costToMoveUpUsd": 18229.93,
-          "costToMoveDownUsd": 19885.19,
-          "lastTradedAt": "2026-12-29T16:14:26+00:00",
+          "last": 0.179303867348,
+          "convertedVolumeUsd": 12194.38,
+          "bidAskSpreadPct": 0.133356,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:29+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -56459,42 +56440,72 @@
           "market": "Bitbaby",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 11434.11,
-          "bidAskSpreadPct": 0.564972,
-          "costToMoveUpUsd": 117880.56,
-          "costToMoveDownUsd": 126953.91,
-          "lastTradedAt": "2026-12-29T16:14:24+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 12167.12,
+          "bidAskSpreadPct": 0.555556,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:27+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.bitbaby.com/en-us/spot/XTZ_USDT"
         },
         {
-          "market": "KuCoin",
+          "market": "Bit2Me",
           "base": "XTZ",
-          "target": "USDT",
-          "last": 0.1758,
-          "convertedVolumeUsd": 10574.65,
-          "bidAskSpreadPct": 0.454804,
-          "costToMoveUpUsd": 921.25,
-          "costToMoveDownUsd": 2380.27,
-          "lastTradedAt": "2026-12-29T16:03:16+00:00",
+          "target": "EUR",
+          "last": 0.16887,
+          "convertedVolumeUsd": 11688.85,
+          "bidAskSpreadPct": 0.124253,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:25:25+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
-          "tradeUrl": "https://www.kucoin.com/trade/XTZ-USDT"
+          "tradeUrl": "https://pro.bit2me.com/exchange/XTZ-EUR"
+        },
+        {
+          "market": "Binance",
+          "base": "XTZ",
+          "target": "USDC",
+          "last": 0.179,
+          "convertedVolumeUsd": 11127.44,
+          "bidAskSpreadPct": 0.222965,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:48+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://www.binance.com/en/trade/XTZ_USDC"
+        },
+        {
+          "market": "PointPay",
+          "base": "XTZ",
+          "target": "USDT",
+          "last": 0.1796,
+          "convertedVolumeUsd": 10000.93,
+          "bidAskSpreadPct": 0.333148,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:06+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://exchange.pointpay.io/trade-classic/XTZ_USDT"
         },
         {
           "market": "Byte Exchange",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.17615,
-          "convertedVolumeUsd": 9790.54,
-          "bidAskSpreadPct": 0.13026,
-          "costToMoveUpUsd": 26378.49,
-          "costToMoveDownUsd": 23037.8,
-          "lastTradedAt": "2026-12-29T16:14:26+00:00",
+          "last": 0.17945,
+          "convertedVolumeUsd": 8936.87,
+          "bidAskSpreadPct": 0.077748,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:29+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -56504,164 +56515,164 @@
           "market": "Kraken",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.17615,
-          "convertedVolumeUsd": 7788.18,
-          "bidAskSpreadPct": 0.164166,
-          "costToMoveUpUsd": 3091.28,
-          "costToMoveDownUsd": 11739.5,
-          "lastTradedAt": "2026-12-29T16:13:20+00:00",
+          "last": 0.1786,
+          "convertedVolumeUsd": 7980.71,
+          "bidAskSpreadPct": 0.150502,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:15:09+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://pro.kraken.com/app/trade/XTZ-USDT"
         },
         {
-          "market": "Bithumb",
+          "market": "BtcTurk | Kripto",
           "base": "XTZ",
-          "target": "KRW",
-          "last": 237,
-          "convertedVolumeUsd": 7721.41,
-          "bidAskSpreadPct": 0.840336,
-          "costToMoveUpUsd": 9870.98,
-          "costToMoveDownUsd": 8304.41,
-          "lastTradedAt": "2026-12-29T15:46:40+00:00",
-          "isStale": false,
-          "isAnomaly": true,
-          "trustScore": null,
-          "tradeUrl": "https://www.bithumb.com/trade/order/XTZ_KRW"
-        },
-        {
-          "market": "Binance",
-          "base": "XTZ",
-          "target": "USDC",
-          "last": 0.1769,
-          "convertedVolumeUsd": 7466.52,
-          "bidAskSpreadPct": 0.226629,
-          "costToMoveUpUsd": 3082.02,
-          "costToMoveDownUsd": 3848.91,
-          "lastTradedAt": "2026-12-29T16:04:42+00:00",
+          "target": "USDT",
+          "last": 0.1793,
+          "convertedVolumeUsd": 6190.16,
+          "bidAskSpreadPct": 0.222346,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:49+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
-          "tradeUrl": "https://www.binance.com/en/trade/XTZ_USDC"
+          "tradeUrl": "https://pro.btcturk.com/pro/al-sat/XTZ_USDT"
         },
         {
           "market": "XBO.com",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.17625,
-          "convertedVolumeUsd": 6008.54,
-          "bidAskSpreadPct": 0.282885,
-          "costToMoveUpUsd": 42112.89,
-          "costToMoveDownUsd": 44827.93,
-          "lastTradedAt": "2026-12-29T15:58:31+00:00",
+          "last": 0.17885,
+          "convertedVolumeUsd": 5932.86,
+          "bidAskSpreadPct": 0.388781,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:17:55+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.xbo.com/platform/spot/XTZ-USDT"
         },
         {
-          "market": "Crypto.com Exchange",
-          "base": "XTZ",
-          "target": "USD",
-          "last": 0.1761,
-          "convertedVolumeUsd": 5319.72,
-          "bidAskSpreadPct": 0.169972,
-          "costToMoveUpUsd": 6631.52,
-          "costToMoveDownUsd": 5555.41,
-          "lastTradedAt": "2026-12-29T16:08:05+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://crypto.com/exchange/trade/spot/XTZ_USD"
-        },
-        {
-          "market": "Bitstamp by Robinhood",
-          "base": "XTZ",
-          "target": "USD",
-          "last": 0.17649,
-          "convertedVolumeUsd": 4027.74,
-          "bidAskSpreadPct": 0.175757,
-          "costToMoveUpUsd": 5312.5,
-          "costToMoveDownUsd": 8619.3,
-          "lastTradedAt": "2026-12-29T16:11:31+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://www.bitstamp.net/markets/xtz/usd/"
-        },
-        {
-          "market": "Bitvavo",
-          "base": "XTZ",
-          "target": "EUR",
-          "last": 0.16577,
-          "convertedVolumeUsd": 4022.31,
-          "bidAskSpreadPct": 0.163073,
-          "costToMoveUpUsd": 35570.29,
-          "costToMoveDownUsd": 36775.4,
-          "lastTradedAt": "2026-12-29T14:55:01+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://account.bitvavo.com/markets/XTZ-EUR"
-        },
-        {
           "market": "Gate",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1765,
-          "convertedVolumeUsd": 3646.84,
-          "bidAskSpreadPct": 0.226501,
-          "costToMoveUpUsd": 36124.53,
-          "costToMoveDownUsd": 48814.38,
-          "lastTradedAt": "2026-12-29T16:02:53+00:00",
+          "last": 0.1798,
+          "convertedVolumeUsd": 5501.11,
+          "bidAskSpreadPct": 0.556483,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:24:24+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.gate.com/trade/XTZ_USDT"
         },
         {
+          "market": "Coinbase Exchange",
+          "base": "XTZ",
+          "target": "BTC",
+          "last": 0.00000372,
+          "convertedVolumeUsd": 4569,
+          "bidAskSpreadPct": 0.540541,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:25:28+00:00",
+          "isStale": false,
+          "isAnomaly": true,
+          "trustScore": null,
+          "tradeUrl": "https://www.coinbase.com/advanced-trade/spot/XTZ-BTC"
+        },
+        {
+          "market": "Crypto.com Exchange",
+          "base": "XTZ",
+          "target": "USD",
+          "last": 0.18,
+          "convertedVolumeUsd": 4370.43,
+          "bidAskSpreadPct": 0.33389,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:21:13+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://crypto.com/exchange/trade/spot/XTZ_USD"
+        },
+        {
+          "market": "Bithumb",
+          "base": "XTZ",
+          "target": "KRW",
+          "last": 241,
+          "convertedVolumeUsd": 3647.09,
+          "bidAskSpreadPct": 0.414938,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:21:58+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://www.bithumb.com/trade/order/XTZ_KRW"
+        },
+        {
           "market": "Bitget",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1766,
-          "convertedVolumeUsd": 3189.15,
-          "bidAskSpreadPct": 0.113379,
-          "costToMoveUpUsd": 38001.31,
-          "costToMoveDownUsd": 40170.54,
-          "lastTradedAt": "2026-12-29T16:01:19+00:00",
+          "last": 0.1799,
+          "convertedVolumeUsd": 3326.62,
+          "bidAskSpreadPct": 0.167038,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:23:25+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.bitget.com/spot/XTZUSDT"
         },
         {
-          "market": "Crypto.com Exchange",
+          "market": "CEX.IO",
           "base": "XTZ",
-          "target": "USDT",
-          "last": 0.1763,
-          "convertedVolumeUsd": 2891.08,
-          "bidAskSpreadPct": 0.283126,
-          "costToMoveUpUsd": 4194.87,
-          "costToMoveDownUsd": 4947.43,
-          "lastTradedAt": "2026-12-29T15:46:41+00:00",
+          "target": "USDC",
+          "last": 0.17949,
+          "convertedVolumeUsd": 2697.48,
+          "bidAskSpreadPct": 0.433839,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:49+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
-          "tradeUrl": "https://crypto.com/exchange/trade/spot/XTZ_USDT"
+          "tradeUrl": "https://trade.cex.io/spot/XTZ-USDC"
+        },
+        {
+          "market": "Bitvavo",
+          "base": "XTZ",
+          "target": "EUR",
+          "last": 0.16926,
+          "convertedVolumeUsd": 2285.69,
+          "bidAskSpreadPct": 0.230728,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:23:24+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://account.bitvavo.com/markets/XTZ-EUR"
         },
         {
           "market": "XBO.com",
           "base": "XTZ",
           "target": "USD",
-          "last": 0.17804,
-          "convertedVolumeUsd": 1993.96,
-          "bidAskSpreadPct": 1.060529,
-          "costToMoveUpUsd": 30153.25,
-          "costToMoveDownUsd": 29798.95,
-          "lastTradedAt": "2026-12-29T16:09:07+00:00",
+          "last": 0.18053,
+          "convertedVolumeUsd": 1922.99,
+          "bidAskSpreadPct": 1.151972,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:25:38+00:00",
           "isStale": false,
-          "isAnomaly": true,
+          "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.xbo.com/platform/spot/XTZ-USD"
         },
@@ -56669,117 +56680,102 @@
           "market": "Coinbase Exchange",
           "base": "XTZ",
           "target": "GBP",
-          "last": 0.1396,
-          "convertedVolumeUsd": 1945.04,
-          "bidAskSpreadPct": 0.217077,
-          "costToMoveUpUsd": 3941.92,
-          "costToMoveDownUsd": 4842.7,
-          "lastTradedAt": "2026-12-29T14:51:15+00:00",
+          "last": 0.1382,
+          "convertedVolumeUsd": 1681.6,
+          "bidAskSpreadPct": 0.141743,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T01:56:43+00:00",
           "isStale": false,
           "isAnomaly": true,
           "trustScore": null,
           "tradeUrl": "https://www.coinbase.com/advanced-trade/spot/XTZ-GBP"
         },
         {
-          "market": "OKX",
+          "market": "Bitstamp by Robinhood",
           "base": "XTZ",
-          "target": "USDC",
-          "last": 0.1764,
-          "convertedVolumeUsd": 1900.46,
-          "bidAskSpreadPct": 0.896359,
-          "costToMoveUpUsd": 2402.89,
-          "costToMoveDownUsd": 3127.7,
-          "lastTradedAt": "2026-12-29T15:22:56+00:00",
+          "target": "USD",
+          "last": 0.17939,
+          "convertedVolumeUsd": 1652.52,
+          "bidAskSpreadPct": 0.228031,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:16+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
-          "tradeUrl": "https://www.okx.com/trade-spot/xtz-usdc"
+          "tradeUrl": "https://www.bitstamp.net/markets/xtz/usd/"
         },
         {
           "market": "XBO.com",
           "base": "XTZ",
           "target": "EUR",
-          "last": 0.1643,
-          "convertedVolumeUsd": 1581.46,
-          "bidAskSpreadPct": 1.069904,
-          "costToMoveUpUsd": 30165.78,
-          "costToMoveDownUsd": 29809.93,
-          "lastTradedAt": "2026-12-29T15:48:16+00:00",
+          "last": 0.17013,
+          "convertedVolumeUsd": 1605.63,
+          "bidAskSpreadPct": 1.153213,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:18:46+00:00",
           "isStale": false,
-          "isAnomaly": false,
+          "isAnomaly": true,
           "trustScore": null,
           "tradeUrl": "https://www.xbo.com/platform/spot/XTZ-EUR"
         },
         {
-          "market": "Kraken",
+          "market": "OKX",
           "base": "XTZ",
           "target": "USDC",
-          "last": 0.17803,
-          "convertedVolumeUsd": 1294.02,
-          "bidAskSpreadPct": 0.59245,
-          "costToMoveUpUsd": 6652.78,
-          "costToMoveDownUsd": 11176.64,
-          "lastTradedAt": "2026-12-29T15:33:37+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://pro.kraken.com/app/trade/XTZ-USDC"
-        },
-        {
-          "market": "Foxbit",
-          "base": "XTZ",
-          "target": "BRL",
-          "last": 1.0242,
-          "convertedVolumeUsd": 1216.5,
-          "bidAskSpreadPct": 0.129857,
-          "costToMoveUpUsd": 45.49,
-          "costToMoveDownUsd": 11.36,
-          "lastTradedAt": "2026-12-29T15:10:06+00:00",
+          "last": 0.1764,
+          "convertedVolumeUsd": 1332.92,
+          "bidAskSpreadPct": 0.740319,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T01:57:10+00:00",
           "isStale": false,
           "isAnomaly": true,
           "trustScore": null,
-          "tradeUrl": "https://foxbit.com.br/grafico-bitcoin/"
+          "tradeUrl": "https://www.okx.com/trade-spot/xtz-usdc"
         },
         {
           "market": "Indodax",
           "base": "XTZ",
           "target": "IDR",
-          "last": 3370,
-          "convertedVolumeUsd": 1161.87,
+          "last": 3280,
+          "convertedVolumeUsd": 1143.19,
           "bidAskSpreadPct": null,
           "costToMoveUpUsd": null,
           "costToMoveDownUsd": null,
-          "lastTradedAt": "2026-12-29T14:02:22+00:00",
+          "lastTradedAt": "2026-12-30T04:56:13+00:00",
           "isStale": false,
           "isAnomaly": true,
           "trustScore": null,
           "tradeUrl": "https://indodax.com/market/xtzidr"
         },
         {
-          "market": "Coinbase Exchange",
+          "market": "Crypto.com Exchange",
           "base": "XTZ",
-          "target": "BTC",
-          "last": 0.00000369,
-          "convertedVolumeUsd": 1134.95,
-          "bidAskSpreadPct": 0.543478,
-          "costToMoveUpUsd": 15985.71,
-          "costToMoveDownUsd": 15359.58,
-          "lastTradedAt": "2026-12-29T14:38:11+00:00",
+          "target": "USDT",
+          "last": 0.179,
+          "convertedVolumeUsd": 1130.92,
+          "bidAskSpreadPct": 0.277778,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:26:08+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
-          "tradeUrl": "https://www.coinbase.com/advanced-trade/spot/XTZ-BTC"
+          "tradeUrl": "https://crypto.com/exchange/trade/spot/XTZ_USDT"
         },
         {
           "market": "OKX",
           "base": "XTZ",
           "target": "EUR",
-          "last": 0.1657,
-          "convertedVolumeUsd": 928.92,
-          "bidAskSpreadPct": 0.71599,
-          "costToMoveUpUsd": 7575.44,
-          "costToMoveDownUsd": 7613.23,
-          "lastTradedAt": "2026-12-29T15:48:11+00:00",
+          "last": 0.1693,
+          "convertedVolumeUsd": 970.65,
+          "bidAskSpreadPct": 0.78125,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:23:50+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -56789,57 +56785,102 @@
           "market": "Bitlo",
           "base": "XTZ",
           "target": "TRY",
-          "last": 9.05,
-          "convertedVolumeUsd": 845.98,
-          "bidAskSpreadPct": 2.069717,
-          "costToMoveUpUsd": 12024.12,
-          "costToMoveDownUsd": 5679.1,
-          "lastTradedAt": "2026-12-29T16:14:54+00:00",
+          "last": 9.23,
+          "convertedVolumeUsd": 874.98,
+          "bidAskSpreadPct": 2.036442,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:47+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.bitlo.com/kolay-alis-satis/XTZ-TRY"
         },
         {
-          "market": "BTSE",
+          "market": "Gemini",
           "base": "XTZ",
-          "target": "USDT",
-          "last": 0.1758,
-          "convertedVolumeUsd": 449.49,
-          "bidAskSpreadPct": 0.621118,
-          "costToMoveUpUsd": 6683.48,
-          "costToMoveDownUsd": 6600.96,
-          "lastTradedAt": "2026-12-29T16:13:18+00:00",
+          "target": "USD",
+          "last": 0.1722,
+          "convertedVolumeUsd": 813.7,
+          "bidAskSpreadPct": 5.365854,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T00:07:02+00:00",
           "isStale": false,
-          "isAnomaly": false,
+          "isAnomaly": true,
           "trustScore": null,
-          "tradeUrl": "https://www.btse.com/en/trading/XTZ-USDT"
+          "tradeUrl": "https://exchange.gemini.com/trade/XTZUSD"
         },
         {
           "market": "Coinone",
           "base": "XTZ",
           "target": "KRW",
-          "last": 240,
-          "convertedVolumeUsd": 392.14,
-          "bidAskSpreadPct": 0.918964,
-          "costToMoveUpUsd": 200.26,
-          "costToMoveDownUsd": 104.62,
-          "lastTradedAt": "2026-12-29T15:58:05+00:00",
+          "last": 236.3,
+          "convertedVolumeUsd": 656.63,
+          "bidAskSpreadPct": 0.536746,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T02:53:09+00:00",
           "isStale": false,
           "isAnomaly": true,
           "trustScore": null,
           "tradeUrl": "https://coinone.co.kr/exchange/trade/xtz/krw"
         },
         {
+          "market": "OKJ",
+          "base": "XTZ",
+          "target": "JPY",
+          "last": 28.62,
+          "convertedVolumeUsd": 636.73,
+          "bidAskSpreadPct": 0.410537,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-29T23:11:02+00:00",
+          "isStale": false,
+          "isAnomaly": true,
+          "trustScore": null,
+          "tradeUrl": "https://www.okj.com/spot/trade/xtz-jpy"
+        },
+        {
+          "market": "BTSE",
+          "base": "XTZ",
+          "target": "USDT",
+          "last": 0.1792,
+          "convertedVolumeUsd": 466.61,
+          "bidAskSpreadPct": 0.443951,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:26+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://www.btse.com/en/trading/XTZ-USDT"
+        },
+        {
+          "market": "Binance US",
+          "base": "XTZ",
+          "target": "USDT",
+          "last": 0.1781,
+          "convertedVolumeUsd": 298.85,
+          "bidAskSpreadPct": 3.303965,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:15:18+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://www.binance.us/trade/pro/XTZ_USDT"
+        },
+        {
           "market": "Webot",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1762,
-          "convertedVolumeUsd": 253.2,
-          "bidAskSpreadPct": 0.339367,
-          "costToMoveUpUsd": 34561.96,
-          "costToMoveDownUsd": 44825.01,
-          "lastTradedAt": "2026-12-29T16:14:41+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 248.24,
+          "bidAskSpreadPct": 0.333333,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:25+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -56849,121 +56890,61 @@
           "market": "Webot",
           "base": "XTZ",
           "target": "USD",
-          "last": 0.1762,
-          "convertedVolumeUsd": 220.61,
-          "bidAskSpreadPct": 0.339367,
-          "costToMoveUpUsd": 34465.02,
-          "costToMoveDownUsd": 45709.11,
-          "lastTradedAt": "2026-12-29T16:14:24+00:00",
+          "last": 0.1794,
+          "convertedVolumeUsd": 218.67,
+          "bidAskSpreadPct": 0.333333,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:25+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://www.webot.com/us/en/trade/XTZ_USD"
         },
         {
-          "market": "Gemini",
+          "market": "Kraken",
           "base": "XTZ",
-          "target": "USD",
-          "last": 0.1863,
-          "convertedVolumeUsd": 174.6,
-          "bidAskSpreadPct": 4.972376,
-          "costToMoveUpUsd": 0,
-          "costToMoveDownUsd": 0,
-          "lastTradedAt": "2026-12-29T10:03:05+00:00",
+          "target": "USDC",
+          "last": 0.17548,
+          "convertedVolumeUsd": 179.29,
+          "bidAskSpreadPct": 0.87729,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T02:44:57+00:00",
           "isStale": false,
           "isAnomaly": true,
           "trustScore": null,
-          "tradeUrl": "https://exchange.gemini.com/trade/XTZUSD"
-        },
-        {
-          "market": "CEX.IO",
-          "base": "XTZ",
-          "target": "USDT",
-          "last": 0.17638,
-          "convertedVolumeUsd": 128.02,
-          "bidAskSpreadPct": 0.203758,
-          "costToMoveUpUsd": 66774.92,
-          "costToMoveDownUsd": 60938.08,
-          "lastTradedAt": "2026-12-29T16:14:55+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://trade.cex.io/spot/XTZ-USDT"
+          "tradeUrl": "https://pro.kraken.com/app/trade/XTZ-USDC"
         },
         {
           "market": "KuCoin",
           "base": "XTZ",
           "target": "BTC",
-          "last": 0.00000358,
-          "convertedVolumeUsd": 127.46,
-          "bidAskSpreadPct": 2.439024,
-          "costToMoveUpUsd": 545.99,
-          "costToMoveDownUsd": 592.64,
-          "lastTradedAt": "2026-12-29T15:59:15+00:00",
+          "last": 0.00000354,
+          "convertedVolumeUsd": 137.49,
+          "bidAskSpreadPct": 43.631436,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:12:17+00:00",
           "isStale": false,
           "isAnomaly": true,
           "trustScore": null,
           "tradeUrl": "https://www.kucoin.com/trade/XTZ-BTC"
         },
         {
-          "market": "TokoCrypto",
+          "market": "CEX.IO",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1761,
-          "convertedVolumeUsd": 108.41,
-          "bidAskSpreadPct": 0.11325,
-          "costToMoveUpUsd": 52569.44,
-          "costToMoveDownUsd": 54792.29,
-          "lastTradedAt": "2026-12-29T16:12:22+00:00",
+          "last": 0.17948,
+          "convertedVolumeUsd": 130.27,
+          "bidAskSpreadPct": 0.133593,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:27+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
-          "tradeUrl": "https://www.tokocrypto.com/trade/XTZUSDT"
-        },
-        {
-          "market": "Upbit",
-          "base": "XTZ",
-          "target": "BTC",
-          "last": 0.00000366,
-          "convertedVolumeUsd": 104.1,
-          "bidAskSpreadPct": 2.168022,
-          "costToMoveUpUsd": 5.43,
-          "costToMoveDownUsd": 5040.55,
-          "lastTradedAt": "2026-12-29T04:58:25+00:00",
-          "isStale": true,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://upbit.com/exchange?code=CRIX.UPBIT.BTC-XTZ"
-        },
-        {
-          "market": "Upbit Indonesia ",
-          "base": "XTZ",
-          "target": "BTC",
-          "last": 0.00000366,
-          "convertedVolumeUsd": 104.1,
-          "bidAskSpreadPct": null,
-          "costToMoveUpUsd": null,
-          "costToMoveDownUsd": null,
-          "lastTradedAt": "2026-12-29T04:58:52+00:00",
-          "isStale": true,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://id.upbit.com/exchange?code=CRIX.UPBIT.BTC-XTZ"
-        },
-        {
-          "market": "OKJ",
-          "base": "XTZ",
-          "target": "JPY",
-          "last": 29.34,
-          "convertedVolumeUsd": 91.36,
-          "bidAskSpreadPct": 0.243563,
-          "costToMoveUpUsd": 1728.05,
-          "costToMoveDownUsd": 3632.72,
-          "lastTradedAt": "2026-12-29T07:38:54+00:00",
-          "isStale": true,
-          "isAnomaly": true,
-          "trustScore": null,
-          "tradeUrl": "https://www.okj.com/spot/trade/xtz-jpy"
+          "tradeUrl": "https://trade.cex.io/spot/XTZ-USDT"
         },
         {
           "market": "EXMO",
@@ -56972,8 +56953,8 @@
           "last": 0.162,
           "convertedVolumeUsd": 73.78,
           "bidAskSpreadPct": 18.181818,
-          "costToMoveUpUsd": 0,
-          "costToMoveDownUsd": 0,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
           "lastTradedAt": "2026-12-24T19:16:17+00:00",
           "isStale": true,
           "isAnomaly": true,
@@ -56984,12 +56965,12 @@
           "market": "Mudrex",
           "base": "XTZ",
           "target": "USDT",
-          "last": 0.1766,
+          "last": 0.1796,
           "convertedVolumeUsd": 70.94,
           "bidAskSpreadPct": null,
           "costToMoveUpUsd": null,
           "costToMoveDownUsd": null,
-          "lastTradedAt": "2026-12-29T15:57:06+00:00",
+          "lastTradedAt": "2026-12-30T05:26:11+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -56999,12 +56980,12 @@
           "market": "CEX.IO",
           "base": "XTZ",
           "target": "GBP",
-          "last": 0.13844,
-          "convertedVolumeUsd": 51.9,
-          "bidAskSpreadPct": 0.815002,
-          "costToMoveUpUsd": 56803.99,
-          "costToMoveDownUsd": 8400.96,
-          "lastTradedAt": "2026-12-29T16:14:42+00:00",
+          "last": 0.14144,
+          "convertedVolumeUsd": 27.89,
+          "bidAskSpreadPct": 0.826914,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:49+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
@@ -57013,92 +56994,92 @@
         {
           "market": "CEX.IO",
           "base": "XTZ",
-          "target": "USDC",
-          "last": 0.17618,
-          "convertedVolumeUsd": 27.25,
-          "bidAskSpreadPct": 0.317137,
-          "costToMoveUpUsd": 98374.51,
-          "costToMoveDownUsd": 8857.53,
-          "lastTradedAt": "2026-12-29T16:13:37+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://trade.cex.io/spot/XTZ-USDC"
-        },
-        {
-          "market": "CEX.IO",
-          "base": "XTZ",
-          "target": "USD",
-          "last": 0.1762,
-          "convertedVolumeUsd": 25.86,
-          "bidAskSpreadPct": 0.215224,
-          "costToMoveUpUsd": 144608.08,
-          "costToMoveDownUsd": 106726.5,
-          "lastTradedAt": "2026-12-29T16:14:20+00:00",
-          "isStale": false,
-          "isAnomaly": false,
-          "trustScore": null,
-          "tradeUrl": "https://trade.cex.io/spot/XTZ-USD"
-        },
-        {
-          "market": "CEX.IO",
-          "base": "XTZ",
           "target": "EUR",
-          "last": 0.16586,
-          "convertedVolumeUsd": 23.06,
-          "bidAskSpreadPct": 0.758351,
-          "costToMoveUpUsd": 46240.75,
-          "costToMoveDownUsd": 8406.54,
-          "lastTradedAt": "2026-12-29T16:14:42+00:00",
+          "last": 0.16929,
+          "convertedVolumeUsd": 27.86,
+          "bidAskSpreadPct": 0.626255,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:49+00:00",
           "isStale": false,
           "isAnomaly": false,
           "trustScore": null,
           "tradeUrl": "https://trade.cex.io/spot/XTZ-EUR"
         },
         {
-          "market": "Binance US",
+          "market": "CEX.IO",
           "base": "XTZ",
-          "target": "USDT",
-          "last": 0.1814,
-          "convertedVolumeUsd": 16.35,
-          "bidAskSpreadPct": 2.028169,
-          "costToMoveUpUsd": 1.24,
-          "costToMoveDownUsd": 24.73,
-          "lastTradedAt": "2026-12-29T15:25:58+00:00",
+          "target": "USD",
+          "last": 0.17934,
+          "convertedVolumeUsd": 26.32,
+          "bidAskSpreadPct": 0.233853,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:49+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://trade.cex.io/spot/XTZ-USD"
+        },
+        {
+          "market": "Bitkub",
+          "base": "XTZ",
+          "target": "THB",
+          "last": 6.014,
+          "convertedVolumeUsd": 26.01,
+          "bidAskSpreadPct": 4.584342,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T01:29:43+00:00",
           "isStale": false,
           "isAnomaly": true,
           "trustScore": null,
-          "tradeUrl": "https://www.binance.us/trade/pro/XTZ_USDT"
+          "tradeUrl": "https://www.bitkub.com/th/market/XTZ_THB"
         },
         {
           "market": "Max Maicoin",
           "base": "XTZ",
           "target": "TWD",
-          "last": 6.787,
-          "convertedVolumeUsd": 10.13,
-          "bidAskSpreadPct": 0.59952,
-          "costToMoveUpUsd": 329.48,
-          "costToMoveDownUsd": 75.6,
-          "lastTradedAt": "2026-12-29T13:34:03+00:00",
+          "last": 6.788,
+          "convertedVolumeUsd": 20.22,
+          "bidAskSpreadPct": 0.521886,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-29T21:31:54+00:00",
           "isStale": false,
           "isAnomaly": true,
           "trustScore": null,
           "tradeUrl": "https://max.maicoin.com/trades/xtztwd"
         },
         {
-          "market": "Bitkub",
+          "market": "TokoCrypto",
           "base": "XTZ",
-          "target": "THB",
-          "last": 6.07,
-          "convertedVolumeUsd": 7.46,
-          "bidAskSpreadPct": 4.644628,
-          "costToMoveUpUsd": 0,
-          "costToMoveDownUsd": 0,
-          "lastTradedAt": "2026-12-29T14:30:04+00:00",
+          "target": "USDT",
+          "last": 0.1794,
+          "convertedVolumeUsd": 19.29,
+          "bidAskSpreadPct": 0.111235,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T05:27:26+00:00",
+          "isStale": false,
+          "isAnomaly": false,
+          "trustScore": null,
+          "tradeUrl": "https://www.tokocrypto.com/trade/XTZUSDT"
+        },
+        {
+          "market": "Foxbit",
+          "base": "XTZ",
+          "target": "BRL",
+          "last": 0.9878,
+          "convertedVolumeUsd": 6.52,
+          "bidAskSpreadPct": 0.623467,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
+          "lastTradedAt": "2026-12-30T04:58:10+00:00",
           "isStale": false,
           "isAnomaly": true,
           "trustScore": null,
-          "tradeUrl": "https://www.bitkub.com/th/market/XTZ_THB"
+          "tradeUrl": "https://foxbit.com.br/grafico-bitcoin/"
         },
         {
           "market": "Poloniex",
@@ -57106,11 +57087,11 @@
           "target": "USDT",
           "last": 0.17,
           "convertedVolumeUsd": 4.25,
-          "bidAskSpreadPct": 3.789593,
-          "costToMoveUpUsd": 17.27,
-          "costToMoveDownUsd": 20.72,
+          "bidAskSpreadPct": 1.412429,
+          "costToMoveUpUsd": null,
+          "costToMoveDownUsd": null,
           "lastTradedAt": "2026-12-29T13:05:42+00:00",
-          "isStale": false,
+          "isStale": true,
           "isAnomaly": true,
           "trustScore": null,
           "tradeUrl": "https://poloniex.com/trade/XTZ_USDT/?type=spot"
@@ -57118,14 +57099,15 @@
       ],
       "coverage": {
         "historyDays": 365,
-        "tickerDepth": "requested; missing values remain unavailable",
+        "tickerDepth": "unavailable; basic ticker catalog only",
         "tickerPage": 1,
         "tickerHardCap": 100,
-        "tickerRows": 84,
+        "tickerRows": 82,
         "tickerTruncated": false,
         "tickerNextPageChecked": 2,
         "tickerNextPageRows": 0,
-        "depthDefinition": "CoinGecko-reported USD cost to move the order book by plus or minus 2%.",
+        "tickerDepthError": "https://api.coingecko.com/api/v3/coins/tezos/tickers failed after 4 attempts: https://api.coingecko.com/api/v3/coins/tezos/tickers returned HTTP 429",
+        "depthDefinition": "Order-book depth was unavailable in this refresh. No prior depth values are carried forward.",
         "filtersApplied": "None; stale, anomaly, and trust fields are retained for client-side quality controls."
       }
     }
@@ -57152,13 +57134,13 @@
         },
         "counters": {
           "holders": 3191,
-          "transfers": 103926
+          "transfers": 104807
         },
         "latestTransfer": {
-          "timestamp": "2026-12-29T20:02:49.000000Z",
-          "transactionHash": "0x99d16c33dcc00c50e2d2495da51852e8d5751e5f732203484069e012e407f7d3",
-          "amountRaw": "2440000000000000000",
-          "amount": "2.44",
+          "timestamp": "2026-12-30T05:28:16.000000Z",
+          "transactionHash": "0x20f6af509dd89d77a8d9d088e42351dbce7dc7cc9735894ad902349971c11b92",
+          "amountRaw": "2930000000000000000",
+          "amount": "2.93",
           "from": {
             "address": "0x37FfC20232bCD116c61B6e2828Cd733649BE9b4b",
             "name": null,
@@ -57363,8 +57345,8 @@
   "art": {
     "windowDays": 30,
     "range": {
-      "from": "2026-11-30T00:00:00.000Z",
-      "to": "2026-12-29T20:03:01.775Z"
+      "from": "2026-12-01T00:00:00.000Z",
+      "to": "2026-12-30T05:28:29.788Z"
     },
     "marketplaces": [
       {
@@ -57377,10 +57359,10 @@
           "KT1WvzYHCNBvDSdwafTHv7nJ1dWmZ8GCYuuC",
           "KT1Xjap1TwmDR1d8yEd8ErkraAj2mbdMrPZY"
         ],
-        "salesCount": 27641,
-        "volumeXtz": 446842.522526,
-        "buyers": 1458,
-        "sellers": 3022
+        "salesCount": 27652,
+        "volumeXtz": 428775.770014,
+        "buyers": 1450,
+        "sellers": 2984
       },
       {
         "id": "teia",
@@ -57388,10 +57370,10 @@
         "contracts": [
           "KT1PHubm9HtyQEJ4BBpMTVomq6mhbfNZ9z5w"
         ],
-        "salesCount": 962,
-        "volumeXtz": 39299.690102,
-        "buyers": 291,
-        "sellers": 306
+        "salesCount": 946,
+        "volumeXtz": 39563.399102,
+        "buyers": 284,
+        "sellers": 296
       },
       {
         "id": "fxhash",
@@ -57401,7 +57383,7 @@
           "KT1M1NyU9X4usEimt2f3kDaijZnDMNBu42Ja"
         ],
         "salesCount": 396,
-        "volumeXtz": 9487.294998,
+        "volumeXtz": 5320.284998,
         "buyers": 40,
         "sellers": 274
       },
@@ -57411,10 +57393,10 @@
         "contracts": [
           "KT1HbQepzV1nVGg8QVznG7z4RcHseD5kwqBn"
         ],
-        "salesCount": 886,
-        "volumeXtz": 3532.68303,
-        "buyers": 82,
-        "sellers": 362
+        "salesCount": 893,
+        "volumeXtz": 3503.82133,
+        "buyers": 80,
+        "sellers": 355
       },
       {
         "id": "typed",
@@ -57447,22 +57429,13 @@
           "KT1BvWGFENd4CXW5F3u4n31xKfJhmBGipoqF",
           "KT1QtnHR8p2hBjUhPRy9BCWgy7s7L578PA7N"
         ],
-        "salesCount": 28,
-        "volumeXtz": 85.678,
-        "buyers": 12,
-        "sellers": 15
+        "salesCount": 26,
+        "volumeXtz": 84.828,
+        "buyers": 10,
+        "sellers": 13
       }
     ],
     "dailySales": [
-      {
-        "date": "2026-11-30",
-        "salesCount": 0,
-        "volumeXtz": 0,
-        "buyers": 0,
-        "sellers": 0,
-        "complete": false,
-        "coverage": "uncovered"
-      },
       {
         "date": "2026-12-01",
         "salesCount": 0,
@@ -57492,21 +57465,21 @@
       },
       {
         "date": "2026-12-04",
-        "salesCount": 312,
-        "volumeXtz": 10299.401,
-        "buyers": 87,
-        "sellers": 155,
+        "salesCount": 0,
+        "volumeXtz": 0,
+        "buyers": 0,
+        "sellers": 0,
         "complete": false,
-        "coverage": "partial"
+        "coverage": "uncovered"
       },
       {
         "date": "2026-12-05",
-        "salesCount": 730,
-        "volumeXtz": 25898.385082,
-        "buyers": 163,
-        "sellers": 387,
-        "complete": true,
-        "coverage": "complete"
+        "salesCount": 463,
+        "volumeXtz": 8938.2489,
+        "buyers": 110,
+        "sellers": 265,
+        "complete": false,
+        "coverage": "partial"
       },
       {
         "date": "2026-12-06",
@@ -57717,28 +57690,29 @@
       },
       {
         "date": "2026-12-29",
-        "salesCount": 1166,
-        "volumeXtz": 13125.283936,
-        "buyers": 199,
-        "sellers": 391,
+        "salesCount": 1535,
+        "volumeXtz": 15531.236606,
+        "buyers": 239,
+        "sellers": 470,
+        "complete": true,
+        "coverage": "complete"
+      },
+      {
+        "date": "2026-12-30",
+        "salesCount": 210,
+        "volumeXtz": 2853.8193,
+        "buyers": 55,
+        "sellers": 94,
         "complete": false,
         "coverage": "partial"
       }
     ],
     "dailyMints": [
       {
-        "date": "2026-11-30",
-        "mintOperations": 0,
-        "mints": 0,
-        "minters": 0,
-        "complete": false,
-        "coverage": "uncovered"
-      },
-      {
         "date": "2026-12-01",
-        "mintOperations": 563,
-        "mints": 15430,
-        "minters": 241,
+        "mintOperations": 364,
+        "mints": 13770,
+        "minters": 164,
         "complete": false,
         "coverage": "partial"
       },
@@ -57960,9 +57934,17 @@
       },
       {
         "date": "2026-12-29",
-        "mintOperations": 508,
-        "mints": 9902,
-        "minters": 242,
+        "mintOperations": 616,
+        "mints": 21215,
+        "minters": 280,
+        "complete": true,
+        "coverage": "complete"
+      },
+      {
+        "date": "2026-12-30",
+        "mintOperations": 91,
+        "mints": 3269,
+        "minters": 41,
         "complete": false,
         "coverage": "partial"
       }
@@ -57971,10 +57953,10 @@
       {
         "contract": "KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton",
         "name": "hic et nunc",
-        "salesCount": 3320,
-        "volumeXtz": 107165.452237,
-        "buyers": 440,
-        "sellers": 1207
+        "salesCount": 3251,
+        "volumeXtz": 101882.965537,
+        "buyers": 430,
+        "sellers": 1175
       },
       {
         "contract": "KT1VQNS6cbJMCkVbUF6amzrxdxiaQtgSQ97b",
@@ -57987,18 +57969,10 @@
       {
         "contract": "KT1XaCf6gkjFnKg3QmPfn6gep53moMvjkj1E",
         "name": "open objkt",
-        "salesCount": 2036,
-        "volumeXtz": 22727.050689,
-        "buyers": 432,
-        "sellers": 336
-      },
-      {
-        "contract": "KT1KEa8z6vWXDJrVqtMrAeDVzsvxat3kHaCE",
-        "name": "fx(hash): Genesis",
-        "salesCount": 91,
-        "volumeXtz": 18035.81,
-        "buyers": 30,
-        "sellers": 61
+        "salesCount": 2007,
+        "volumeXtz": 20616.9377,
+        "buyers": 431,
+        "sellers": 329
       },
       {
         "contract": "KT1KXgCg2aqnmGGaR6QwVibpxzZk2VcrcrsK",
@@ -58009,11 +57983,19 @@
         "sellers": 1
       },
       {
+        "contract": "KT1KEa8z6vWXDJrVqtMrAeDVzsvxat3kHaCE",
+        "name": "fx(hash): Genesis",
+        "salesCount": 91,
+        "volumeXtz": 13866.8,
+        "buyers": 29,
+        "sellers": 62
+      },
+      {
         "contract": "KT1XrWDhgjyw5ZritLsTd1vQBKZYdF31waBc",
         "name": "Digital Reliquaries: Save As...",
-        "salesCount": 47,
-        "volumeXtz": 8900,
-        "buyers": 20,
+        "salesCount": 48,
+        "volumeXtz": 9020,
+        "buyers": 21,
         "sellers": 1
       },
       {
@@ -58028,33 +58010,25 @@
         "contract": "KT18zWN8n7ypg8wEXAnubfJUp1iCziJbDssm",
         "name": "Weird▲Klub Gallery Collection",
         "salesCount": 153,
-        "volumeXtz": 5598.45,
+        "volumeXtz": 5643.45,
         "buyers": 62,
         "sellers": 5
       },
       {
         "contract": "KT1U6EHmNxJTkvaWJ4ThczG4FSDaHC21ssvi",
         "name": "fx(hash)",
-        "salesCount": 283,
-        "volumeXtz": 5232.844999,
-        "buyers": 35,
-        "sellers": 208
+        "salesCount": 284,
+        "volumeXtz": 5167.844999,
+        "buyers": 37,
+        "sellers": 210
       },
       {
         "contract": "KT1NbHwZ15S6e5pBRNJq4npZdLgwckje4yCM",
         "name": "Urbe Ignota",
-        "salesCount": 54,
-        "volumeXtz": 4994,
-        "buyers": 31,
+        "salesCount": 55,
+        "volumeXtz": 5018,
+        "buyers": 32,
         "sellers": 8
-      },
-      {
-        "contract": "KT1PNcZQkJXMQ2Mg92HG1kyrcu3auFX5pfd8",
-        "name": "ZIGGURATS",
-        "salesCount": 3,
-        "volumeXtz": 4543.995,
-        "buyers": 3,
-        "sellers": 3
       },
       {
         "contract": "KT1KbTT6BHbEyFe1Q2kCNMGo75f2x9ppsrtV",
@@ -58073,20 +58047,20 @@
         "sellers": 1
       },
       {
+        "contract": "KT1P3Vz3VaXvThqcFjt4jLLGgzGU6wAhqUWB",
+        "name": "DOOMBOT: THE STORE",
+        "salesCount": 638,
+        "volumeXtz": 3140,
+        "buyers": 25,
+        "sellers": 1
+      },
+      {
         "contract": "KT1VHoxXoYX9LYEKe1AjPHaRq3zPZ4cZd6my",
         "name": "The Happy Valley",
         "salesCount": 225,
         "volumeXtz": 3070.56,
         "buyers": 87,
         "sellers": 62
-      },
-      {
-        "contract": "KT1P3Vz3VaXvThqcFjt4jLLGgzGU6wAhqUWB",
-        "name": "DOOMBOT: THE STORE",
-        "salesCount": 594,
-        "volumeXtz": 3026.5,
-        "buyers": 23,
-        "sellers": 1
       },
       {
         "contract": "KT1GJE9p1RzXKLiDyZSixvqRRLtwtywEyKDj",
@@ -58113,20 +58087,20 @@
         "sellers": 1
       },
       {
-        "contract": "KT1QqnGEMNz992GZc65nSJHWqYP9RKsjtZtY",
-        "name": "_DATALESS_",
-        "salesCount": 31,
-        "volumeXtz": 2046,
-        "buyers": 17,
-        "sellers": 1
-      },
-      {
         "contract": "KT1FqXMQh9Lvynv6jReGERd56Udsv3qvprwN",
         "name": "Iranian culture",
         "salesCount": 11,
         "volumeXtz": 2042.99,
         "buyers": 4,
         "sellers": 4
+      },
+      {
+        "contract": "KT1Q1ZtDEW87VfZMs3QFnYX5Lbh8wN2B5ypV",
+        "name": "The Snail Event",
+        "salesCount": 396,
+        "volumeXtz": 1961.62,
+        "buyers": 87,
+        "sellers": 57
       },
       {
         "contract": "KT1EfsNuqwLAWDd3o4pvfUx1CAh5GMdTrRvr",
@@ -58169,14 +58143,6 @@
         "sellers": 1
       },
       {
-        "contract": "KT1Q1ZtDEW87VfZMs3QFnYX5Lbh8wN2B5ypV",
-        "name": "The Snail Event",
-        "salesCount": 349,
-        "volumeXtz": 1681.92,
-        "buyers": 84,
-        "sellers": 54
-      },
-      {
         "contract": "KT1RwxwmStWkfMPKYUx9kTVhpXJMQRyCK1f4",
         "name": "Probably IriSistible",
         "salesCount": 3,
@@ -58193,14 +58159,6 @@
         "sellers": 3
       },
       {
-        "contract": "KT19ze4FProhV7rbWYogWMXBSdDb8Gx7f3DY",
-        "name": "Hypomnemata: Forgetting as a Way of Inventing",
-        "salesCount": 1,
-        "volumeXtz": 1616.914193,
-        "buyers": 1,
-        "sellers": 1
-      },
-      {
         "contract": "KT1LrLVVyiuaSbgLiHTB4Cqz4TNF66ipPBFg",
         "name": "Photography",
         "salesCount": 1,
@@ -58209,11 +58167,19 @@
         "sellers": 1
       },
       {
-        "contract": "KT1EkarR46vN5dFRdDw5bThhaCWQEVyRFJbf",
-        "name": "Pain",
-        "salesCount": 2,
-        "volumeXtz": 1510,
-        "buyers": 2,
+        "contract": "KT1QqnGEMNz992GZc65nSJHWqYP9RKsjtZtY",
+        "name": "_DATALESS_",
+        "salesCount": 23,
+        "volumeXtz": 1518,
+        "buyers": 14,
+        "sellers": 1
+      },
+      {
+        "contract": "KT1Ev6aqDyvtkHoUXE4tuN1cDVMyjAEE3aQj",
+        "name": "Unveiled",
+        "salesCount": 13,
+        "volumeXtz": 1508.9,
+        "buyers": 11,
         "sellers": 1
       },
       {
@@ -58289,20 +58255,28 @@
         "sellers": 1
       },
       {
-        "contract": "KT1VrZj6DM9adt92hbDskeXLLoYN9WcEWmms",
-        "name": "Kassi's Art",
-        "salesCount": 20,
-        "volumeXtz": 1292,
-        "buyers": 16,
-        "sellers": 2
+        "contract": "KT1EkarR46vN5dFRdDw5bThhaCWQEVyRFJbf",
+        "name": "Pain",
+        "salesCount": 1,
+        "volumeXtz": 1333,
+        "buyers": 1,
+        "sellers": 1
       },
       {
-        "contract": "KT1Ev6aqDyvtkHoUXE4tuN1cDVMyjAEE3aQj",
-        "name": "Unveiled",
-        "salesCount": 12,
-        "volumeXtz": 1286.9,
-        "buyers": 10,
+        "contract": "KT1DdavpjXPFR6TsnWT9fW6zL8j9nKuAGSdR",
+        "name": "World of Love",
+        "salesCount": 4,
+        "volumeXtz": 1332,
+        "buyers": 4,
         "sellers": 1
+      },
+      {
+        "contract": "KT1VrZj6DM9adt92hbDskeXLLoYN9WcEWmms",
+        "name": "Kassi's Art",
+        "salesCount": 19,
+        "volumeXtz": 1289,
+        "buyers": 15,
+        "sellers": 2
       },
       {
         "contract": "KT1Q4SBM941oAeu69v8LsrfwSiEkhMWJiVrp",
@@ -58353,6 +58327,14 @@
         "sellers": 4
       },
       {
+        "contract": "KT1KNg58FFu6bLtX2A9aKZuFqUHVqK11TMDc",
+        "name": "The Flo",
+        "salesCount": 30,
+        "volumeXtz": 1148.39,
+        "buyers": 24,
+        "sellers": 3
+      },
+      {
         "contract": "KT1GbA3bNJXmgn4ozWofmXpJt5sj5o3GD8zr",
         "name": "Events and Holidays",
         "salesCount": 92,
@@ -58373,26 +58355,26 @@
       {
         "contract": "KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton",
         "name": "hic et nunc",
-        "volumeXtz": 25730691.41538,
-        "volume24hXtz": 2446.8093,
-        "items": 773499,
+        "volumeXtz": 25731953.072677,
+        "volume24hXtz": 2790.746597,
+        "items": 773513,
         "owners": 146153,
         "collectionType": "open"
       },
       {
         "contract": "KT1U6EHmNxJTkvaWJ4ThczG4FSDaHC21ssvi",
         "name": "fx(hash)",
-        "volumeXtz": 19739603.033011,
-        "volume24hXtz": 131,
+        "volumeXtz": 19739607.033011,
+        "volume24hXtz": 6,
         "items": 1020611,
-        "owners": 35763,
+        "owners": 35764,
         "collectionType": "open_generative"
       },
       {
         "contract": "KT1KEa8z6vWXDJrVqtMrAeDVzsvxat3kHaCE",
         "name": "fx(hash): Genesis",
-        "volumeXtz": 7327374.043695,
-        "volume24hXtz": 0,
+        "volumeXtz": 7327415.033695,
+        "volume24hXtz": 40.99,
         "items": 584732,
         "owners": 20942,
         "collectionType": "open_generative"
@@ -58419,7 +58401,7 @@
         "contract": "KT1EfsNuqwLAWDd3o4pvfUx1CAh5GMdTrRvr",
         "name": "fx(params)",
         "volumeXtz": 1902186.026074,
-        "volume24hXtz": 323,
+        "volume24hXtz": 18,
         "items": 225388,
         "owners": 12914,
         "collectionType": "open_generative"
@@ -58428,7 +58410,7 @@
         "contract": "KT1LjmAdYQCLBjwv4S2oFkEzyHVkomAf5MrW",
         "name": "Versum Items",
         "volumeXtz": 900359.665504,
-        "volume24hXtz": 9,
+        "volume24hXtz": 3,
         "items": 28217,
         "owners": 20268,
         "collectionType": "open"
@@ -58436,10 +58418,10 @@
       {
         "contract": "KT1XaCf6gkjFnKg3QmPfn6gep53moMvjkj1E",
         "name": "open objkt",
-        "volumeXtz": 774826.142896,
-        "volume24hXtz": 1720.1255,
-        "items": 42162,
-        "owners": 10636,
+        "volumeXtz": 775185.552896,
+        "volume24hXtz": 1171.7105,
+        "items": 42190,
+        "owners": 10640,
         "collectionType": "open_edition"
       },
       {
@@ -58562,10 +58544,10 @@
       {
         "contract": "KT1MxDwChiDwd6WBVs24g1NjERUoK622ZEFp",
         "name": "8bidou 8x8",
-        "volumeXtz": 197529.898903,
-        "volume24hXtz": 0,
+        "volumeXtz": 197530.898903,
+        "volume24hXtz": 1,
         "items": 19978,
-        "owners": 6698,
+        "owners": 6699,
         "collectionType": "open"
       },
       {
@@ -58653,9 +58635,9 @@
         "contract": "KT1AFq5XorPduoYyWxs5gEyrFK6fVjJVbtCj",
         "name": "akaSwap",
         "volumeXtz": 122698.782844,
-        "volume24hXtz": 10,
-        "items": 25767,
-        "owners": 41744,
+        "volume24hXtz": 0,
+        "items": 25770,
+        "owners": 41745,
         "collectionType": "open"
       },
       {
@@ -58707,8 +58689,8 @@
         "contract": "KT1VHoxXoYX9LYEKe1AjPHaRq3zPZ4cZd6my",
         "name": "The Happy Valley",
         "volumeXtz": 107763.727874,
-        "volume24hXtz": 64.91,
-        "items": 9698,
+        "volume24hXtz": 34.91,
+        "items": 9701,
         "owners": 2152,
         "collectionType": "artist"
       },
@@ -58805,8 +58787,8 @@
       {
         "contract": "KT18zWN8n7ypg8wEXAnubfJUp1iCziJbDssm",
         "name": "Weird▲Klub Gallery Collection",
-        "volumeXtz": 75435.01,
-        "volume24hXtz": 0,
+        "volumeXtz": 75510.01,
+        "volume24hXtz": 75,
         "items": 298,
         "owners": 845,
         "collectionType": "custom"
@@ -58842,15 +58824,15 @@
       },
       {
         "rank": 4,
-        "address": "tz1Ksao3FQKMJphWVSWKcd6MJGPmqobXvBPj",
-        "name": "hotart.tez",
-        "volumeXtz": 20009
-      },
-      {
-        "rank": 5,
         "address": "tz1cKfERYdEfRi1MeRk4fSVzRorTkBWGFrVj",
         "name": "𝖲𝗇𝖾𝗄 🐍",
         "volumeXtz": 19927.111
+      },
+      {
+        "rank": 5,
+        "address": "tz1Ksao3FQKMJphWVSWKcd6MJGPmqobXvBPj",
+        "name": "hotart.tez",
+        "volumeXtz": 19409
       },
       {
         "rank": 6,
@@ -58862,7 +58844,7 @@
         "rank": 7,
         "address": "tz2HVjeefNcwarykgchJcf296DSsUyBCApHD",
         "name": "Stampfigang",
-        "volumeXtz": 17443.974258
+        "volumeXtz": 17753.414258
       },
       {
         "rank": 8,
@@ -58886,7 +58868,7 @@
         "rank": 11,
         "address": "tz1MtMwpTM5o4uMq2g8EjbVEMprYNRki6AAD",
         "name": "💎🔥",
-        "volumeXtz": 11574.736
+        "volumeXtz": 10879.048
       },
       {
         "rank": 12,
@@ -58898,7 +58880,7 @@
         "rank": 13,
         "address": "tz2M9sX1NesKCZVT8xyBFs7DpX4cxEeyyXdJ",
         "name": "Jt3ss",
-        "volumeXtz": 9444.530886
+        "volumeXtz": 9482.030886
       },
       {
         "rank": 14,
@@ -58916,13 +58898,13 @@
         "rank": 16,
         "address": "tz1corXrfedU71AZFPudxxYZasSSCGHefw2Y",
         "name": "famtez",
-        "volumeXtz": 7907.36
+        "volumeXtz": 7782.03
       },
       {
         "rank": 17,
         "address": "tz1X7nLriHxPAc7en8u4czTkDReJQ756Hb5w",
         "name": "SecretariYat",
-        "volumeXtz": 7239.3092
+        "volumeXtz": 7277.8592
       },
       {
         "rank": 18,
@@ -58952,7 +58934,7 @@
         "rank": 22,
         "address": "tz1c6dBSndL9oTyH7zVV6RWdg91yGnXZCDZ1",
         "name": "Hito",
-        "volumeXtz": 6577.775555
+        "volumeXtz": 6610.775555
       },
       {
         "rank": 23,
@@ -58964,25 +58946,25 @@
         "rank": 24,
         "address": "tz2FJsq8NAkj56bp94jC7C4uYNDZnuiUVLPS",
         "name": "〽️®️ Ƭᴏᴀ𝙎ᴛʏ​🎭",
-        "volumeXtz": 6059.74909
+        "volumeXtz": 6056.75909
       },
       {
         "rank": 25,
-        "address": "tz1ZsUoLyVyENwkVsbGi8LU3Xo28AcgD33gd",
-        "name": "mRad03",
-        "volumeXtz": 5102.3042
+        "address": "tz1isdFmiMtEq25ffFDnKCYekc8Wu7FkM8bu",
+        "name": "tz1isdFmiMtEq25ffFDnKCYekc8Wu7FkM8bu",
+        "volumeXtz": 5200.94
       },
       {
         "rank": 26,
-        "address": "tz2FYokuyWXYHPL4WQQfDrwFJrHGuobJdXj4",
-        "name": "tz2FYokuyWXYHPL4WQQfDrwFJrHGuobJdXj4",
-        "volumeXtz": 4962.2769
+        "address": "tz1ZsUoLyVyENwkVsbGi8LU3Xo28AcgD33gd",
+        "name": "mRad03",
+        "volumeXtz": 5072.3042
       },
       {
         "rank": 27,
-        "address": "tz1isdFmiMtEq25ffFDnKCYekc8Wu7FkM8bu",
-        "name": "tz1isdFmiMtEq25ffFDnKCYekc8Wu7FkM8bu",
-        "volumeXtz": 4818.14
+        "address": "tz2FYokuyWXYHPL4WQQfDrwFJrHGuobJdXj4",
+        "name": "tz2FYokuyWXYHPL4WQQfDrwFJrHGuobJdXj4",
+        "volumeXtz": 4962.2769
       },
       {
         "rank": 28,
@@ -58992,45 +58974,45 @@
       },
       {
         "rank": 29,
-        "address": "tz1Uj3YjahFeDyHkU9JK9kgTD3JjzjXFkmdL",
-        "name": "tz1Uj3YjahFeDyHkU9JK9kgTD3JjzjXFkmdL",
-        "volumeXtz": 4519.31
+        "address": "tz1Tj2wf5AuxiUea4c7WifcX6BQJuoLQgTWF",
+        "name": "TrippyCollector.Tez",
+        "volumeXtz": 4663.60999
       },
       {
         "rank": 30,
+        "address": "tz1Uj3YjahFeDyHkU9JK9kgTD3JjzjXFkmdL",
+        "name": "tz1Uj3YjahFeDyHkU9JK9kgTD3JjzjXFkmdL",
+        "volumeXtz": 4521.81
+      },
+      {
+        "rank": 31,
+        "address": "tz1XaKQ8MU5t778LYNcWgS53dKw76bVaPcuk",
+        "name": "Diarthouse",
+        "volumeXtz": 4518.72
+      },
+      {
+        "rank": 32,
         "address": "tz1Yrk2CSxBD9HqhPfuCUg9tAbMAJTZubbqr",
         "name": "Boust",
         "volumeXtz": 4500
       },
       {
-        "rank": 31,
+        "rank": 33,
         "address": "tz1XsfthDLkQZA8baMSf7S22eSnfL4bWD4af",
         "name": "excellerate",
         "volumeXtz": 4497.54
       },
       {
-        "rank": 32,
-        "address": "tz1XaKQ8MU5t778LYNcWgS53dKw76bVaPcuk",
-        "name": "Diarthouse",
-        "volumeXtz": 4347.87
-      },
-      {
-        "rank": 33,
+        "rank": 34,
         "address": "tz1SqMPt9ZAZqFUgMkNDUkHb5yTK9fA7VtUd",
         "name": "ULTRA ☆ ",
         "volumeXtz": 4336.77
       },
       {
-        "rank": 34,
+        "rank": 35,
         "address": "tz1d45L6aaXVU9Ry7oYA2cVePxyBMtcPggt1",
         "name": "tz1d45L6aaXVU9Ry7oYA2cVePxyBMtcPggt1",
         "volumeXtz": 4320
-      },
-      {
-        "rank": 35,
-        "address": "tz1Tj2wf5AuxiUea4c7WifcX6BQJuoLQgTWF",
-        "name": "TrippyCollector.Tez",
-        "volumeXtz": 4260.60999
       },
       {
         "rank": 36,
@@ -59052,15 +59034,15 @@
       },
       {
         "rank": 39,
-        "address": "tz1VQvULTDnyx9C62yDv4UtsJH62QbwCxXiD",
-        "name": "keef",
-        "volumeXtz": 3713
+        "address": "tz1QRXxx7R8fAnCESAkDWzShRYkmPJnUztYU",
+        "name": "awHECK",
+        "volumeXtz": 3762.895
       },
       {
         "rank": 40,
-        "address": "tz1QRXxx7R8fAnCESAkDWzShRYkmPJnUztYU",
-        "name": "awHECK",
-        "volumeXtz": 3711.795
+        "address": "tz1VQvULTDnyx9C62yDv4UtsJH62QbwCxXiD",
+        "name": "keef",
+        "volumeXtz": 3713
       },
       {
         "rank": 41,
@@ -59100,63 +59082,63 @@
       },
       {
         "rank": 47,
+        "address": "tz1LpGGTVx9yNZx2yJzT26gyKknuKogBUZ4k",
+        "name": "The5thForce",
+        "volumeXtz": 3118.369
+      },
+      {
+        "rank": 48,
         "address": "tz2E3w7NALD2EPvNc8cr75oEQnNa8P5zE6x2",
         "name": "alsothefunnyguys.tez",
         "volumeXtz": 3116.15
       },
       {
-        "rank": 48,
+        "rank": 49,
+        "address": "tz1QUMmgeZiPqULEiWDzoW6nB3P58HPy5UoH",
+        "name": "Office Noun",
+        "volumeXtz": 3115.453
+      },
+      {
+        "rank": 50,
         "address": "tz1ioFzpKGdwtncBkGunkUD9Sk16NqB2vML6",
         "name": "Michalis",
         "volumeXtz": 3072.29
       },
       {
-        "rank": 49,
-        "address": "tz1QUMmgeZiPqULEiWDzoW6nB3P58HPy5UoH",
-        "name": "Office Noun",
-        "volumeXtz": 3063.453
-      },
-      {
-        "rank": 50,
+        "rank": 51,
         "address": "tz2EZC7yLhS8uf4U66XfNzimP1pdeiSTNGXx",
         "name": "edvvard",
-        "volumeXtz": 3008.644
+        "volumeXtz": 3003.144
       },
       {
-        "rank": 51,
+        "rank": 52,
         "address": "tz1gZBtUQYdwbPyNdbyiJ3arzfb9zjpofeES",
         "name": "chinaski",
         "volumeXtz": 2970
       },
       {
-        "rank": 52,
+        "rank": 53,
+        "address": "tz1a8PYGc2Z4tQCJHCYr7tWxMwnAAiifGkxr",
+        "name": "Neuromech",
+        "volumeXtz": 2924.482777
+      },
+      {
+        "rank": 54,
         "address": "tz1iB8Ayco6yPe2nBUJ8kbcF7CitAW8Aid74",
         "name": "shortcut",
         "volumeXtz": 2859.82
       },
       {
-        "rank": 53,
+        "rank": 55,
         "address": "tz1XoSyiGxbqbXpUubzYDQDHgramijcqvnUs",
         "name": "The Clone Of Gonzo",
-        "volumeXtz": 2823.50502
-      },
-      {
-        "rank": 54,
-        "address": "tz1a8PYGc2Z4tQCJHCYr7tWxMwnAAiifGkxr",
-        "name": "Neuromech",
-        "volumeXtz": 2815.762777
-      },
-      {
-        "rank": 55,
-        "address": "tz1bAxaZZropPBehZoamfh933zHijUK2qiX6",
-        "name": "Bilateral",
-        "volumeXtz": 2782.67569
+        "volumeXtz": 2798.50502
       },
       {
         "rank": 56,
-        "address": "tz1LpGGTVx9yNZx2yJzT26gyKknuKogBUZ4k",
-        "name": "The5thForce",
-        "volumeXtz": 2771.369
+        "address": "tz1bAxaZZropPBehZoamfh933zHijUK2qiX6",
+        "name": "Bilateral",
+        "volumeXtz": 2782.67569
       },
       {
         "rank": 57,
@@ -59216,7 +59198,7 @@
         "rank": 66,
         "address": "tz1VFZJdgCUBB1YAPELmj1bh5nkp1TAr6RRH",
         "name": "Halving Fun ",
-        "volumeXtz": 2214.44
+        "volumeXtz": 2227.44
       },
       {
         "rank": 67,
@@ -59234,49 +59216,49 @@
         "rank": 69,
         "address": "tz1NjsZxbLiehJ4KaiLqGCHmUkPEf2X3ryUN",
         "name": "King Romulus",
-        "volumeXtz": 2063
+        "volumeXtz": 2080
       },
       {
         "rank": 70,
+        "address": "tz1XeYZKBwb4m764EXDJCW87GgwjRMP2WHVL",
+        "name": "RadrTek",
+        "volumeXtz": 2041
+      },
+      {
+        "rank": 71,
         "address": "tz1ewaf9hPE2QCAQNpR3GYiXAqbaDutYYYmU",
         "name": "GenJPEG",
         "volumeXtz": 2000
       },
       {
-        "rank": 71,
+        "rank": 72,
         "address": "tz1MJcGPaERzAEiQDGu97D4ozhqC2T21HSxK",
         "name": "SafeDave",
         "volumeXtz": 1980
       },
       {
-        "rank": 72,
+        "rank": 73,
         "address": "tz1UcXyKMh5CB561T7KVVW5HsSfrRGj1DQmT",
         "name": "Caesuras",
         "volumeXtz": 1950
       },
       {
-        "rank": 73,
+        "rank": 74,
         "address": "tz1XEuFRAXi3a9V4XKtyyis4L2kdbV3y9eZh",
         "name": "Bret Jolliffe",
         "volumeXtz": 1922.648
       },
       {
-        "rank": 74,
+        "rank": 75,
         "address": "tz1MD1G34XvbFTa4L6BDiw9XRuaAyxrGaHjT",
         "name": "greekdx",
         "volumeXtz": 1920
       },
       {
-        "rank": 75,
+        "rank": 76,
         "address": "tz1WF9U5X7q5nN5pN1Cjt8cQK3uNsQ9ztS8N",
         "name": "DDO__xyz",
         "volumeXtz": 1871.7
-      },
-      {
-        "rank": 76,
-        "address": "tz1XeYZKBwb4m764EXDJCW87GgwjRMP2WHVL",
-        "name": "RadrTek",
-        "volumeXtz": 1841
       },
       {
         "rank": 77,
@@ -59286,15 +59268,15 @@
       },
       {
         "rank": 78,
-        "address": "tz1aHnquArW2bUjUa3FrutqL77Uu8YXyStwK",
-        "name": "Chazwesley99",
-        "volumeXtz": 1818.06
-      },
-      {
-        "rank": 79,
         "address": "tz1cCeoZzM5RwukQ5PWDiBjQ1fKgCisp5SD3",
         "name": "Forvalkilmer01",
         "volumeXtz": 1811.23
+      },
+      {
+        "rank": 79,
+        "address": "tz1aHnquArW2bUjUa3FrutqL77Uu8YXyStwK",
+        "name": "Chazwesley99",
+        "volumeXtz": 1808.56
       },
       {
         "rank": 80,
@@ -59306,7 +59288,7 @@
         "rank": 81,
         "address": "tz1X568Wdkb1ZUs8qfVYcsZD31YQ4UV3sdY4",
         "name": "Absurdeity.tez",
-        "volumeXtz": 1739.395582
+        "volumeXtz": 1761.195582
       },
       {
         "rank": 82,
@@ -59316,9 +59298,9 @@
       },
       {
         "rank": 83,
-        "address": "tz1X95uJRaZkK4VDoPpf2UuSzX4T24E8eCrb",
-        "name": "applied.tez",
-        "volumeXtz": 1704.429
+        "address": "tz1gRB3wvbFnfsN2YZDeZkfCr5pF8UtJVoZC",
+        "name": "Hofnarr",
+        "volumeXtz": 1690.414
       },
       {
         "rank": 84,
@@ -59334,93 +59316,93 @@
       },
       {
         "rank": 86,
+        "address": "tz1X95uJRaZkK4VDoPpf2UuSzX4T24E8eCrb",
+        "name": "applied.tez",
+        "volumeXtz": 1635.429
+      },
+      {
+        "rank": 87,
         "address": "tz1QetU5rtTuLQAW8Y9UF2u718m3mhQHZ7Hd",
         "name": "tz1QetU5rtTuLQAW8Y9UF2u718m3mhQHZ7Hd",
         "volumeXtz": 1616.914193
       },
       {
-        "rank": 87,
+        "rank": 88,
         "address": "tz1LTm8Dh3MQ1qK2GPvYfMXbTux63yAn1v2z",
         "name": "jobqed.tez",
-        "volumeXtz": 1601.095
+        "volumeXtz": 1546.095
       },
       {
-        "rank": 88,
+        "rank": 89,
         "address": "tz1fbm8cxUVRrGHxREypyLzbW9UVHZ838st1",
         "name": "Schlongbrothers69",
         "volumeXtz": 1525
       },
       {
-        "rank": 89,
+        "rank": 90,
+        "address": "tz1TCUNpUriiyoUH3BxCSZWL99qCDfbU4ZaV",
+        "name": "ZaV",
+        "volumeXtz": 1523.9452
+      },
+      {
+        "rank": 91,
         "address": "tz1XNP3DFqhMBef7mbNNwYHrqAjjhDQjhSRF",
         "name": "Saeid.photo",
         "volumeXtz": 1523.36
       },
       {
-        "rank": 90,
+        "rank": 92,
         "address": "tz1gmZDfyytdq1wePR6wkTfYjtEpXGTskkyj",
         "name": "joshy",
         "volumeXtz": 1515
       },
       {
-        "rank": 91,
+        "rank": 93,
         "address": "tz1fyXibzW2g3Xd17YtV4RsV7hnJTDpZsxyn",
         "name": "zaphodok",
         "volumeXtz": 1515
       },
       {
-        "rank": 92,
-        "address": "tz1TCUNpUriiyoUH3BxCSZWL99qCDfbU4ZaV",
-        "name": "ZaV",
-        "volumeXtz": 1484.5152
-      },
-      {
-        "rank": 93,
+        "rank": 94,
         "address": "tz1Xwa4QkJhg89GWeXP3Z67gDLvYe4DzCK8J",
         "name": "HANS HEINER BUHR",
         "volumeXtz": 1484.1549
       },
       {
-        "rank": 94,
+        "rank": 95,
+        "address": "tz1QHMvBqLTKrjdqkwaudQk7wH21Ae6R3ix9",
+        "name": "Deadreckoning",
+        "volumeXtz": 1450.2036
+      },
+      {
+        "rank": 96,
         "address": "tz2MW9LV3fRqdsdKTqCcVLpotQ3j6Rei4ebD",
         "name": "tz2MW9LV3fRqdsdKTqCcVLpotQ3j6Rei4ebD",
         "volumeXtz": 1444
       },
       {
-        "rank": 95,
+        "rank": 97,
         "address": "tz1cgZ6PWKoER3gvW3jGKPHgBkRnpj8XzLm2",
         "name": "Paulwhoisaghost",
         "volumeXtz": 1421.2
       },
       {
-        "rank": 96,
-        "address": "tz1cUv4ntPrRanKy4qZCWG2vaCG69PHrFGMS",
-        "name": "Kyle Flemmer",
-        "volumeXtz": 1394.85
+        "rank": 98,
+        "address": "tz1god9nGvWBB3Qmb3Fb6NP8SkWyphNXVpBB",
+        "name": "RockinFREEWorld ",
+        "volumeXtz": 1389.76
       },
       {
-        "rank": 97,
+        "rank": 99,
         "address": "tz1YDugUdCc7s8w7jG8z75pLLDvgjTyE4tQa",
         "name": "Baroque Nose",
         "volumeXtz": 1385
       },
       {
-        "rank": 98,
+        "rank": 100,
         "address": "tz1LV3187xeCV8c19SbhVBEG3YP5GMtHbG7E",
         "name": "TinyHouseMouse",
         "volumeXtz": 1378.8
-      },
-      {
-        "rank": 99,
-        "address": "tz1d4RufMLqQ3bUwyVnNSidnNtTzP9Fz7npz",
-        "name": "Alex VA",
-        "volumeXtz": 1371
-      },
-      {
-        "rank": 100,
-        "address": "tz1WxRTpHULFsCGLRwQqWJiJiqmeP5qCnEKY",
-        "name": "Brarez",
-        "volumeXtz": 1352.1
       }
     ],
     "topArtists30d": [
@@ -59428,7 +59410,7 @@
         "rank": 1,
         "address": "tz1dzyRWZQXJSbx2XuZSvjbr3QgyVASvBUA7",
         "name": "Travess",
-        "volumeXtz": 73616.899
+        "volumeXtz": 73606.899
       },
       {
         "rank": 2,
@@ -59494,7 +59476,7 @@
         "rank": 12,
         "address": "tz1i9k6QoeCwqXKzGXM4vZ9fcRH9QkBrYoqx",
         "name": "Lesya Shevchenko ",
-        "volumeXtz": 5716.272989
+        "volumeXtz": 5751.272989
       },
       {
         "rank": 13,
@@ -59504,15 +59486,15 @@
       },
       {
         "rank": 14,
-        "address": "tz1hqXAC9Avj3jQtHD1Wh9WL7YF9mRSD3qsq",
-        "name": "Lorna Mills",
-        "volumeXtz": 4825
+        "address": "tz1KnV2zdFPtgRNdrDkAPaguDwXmvDpS2yKF",
+        "name": "Elna Frederick",
+        "volumeXtz": 4679.326
       },
       {
         "rank": 15,
-        "address": "tz1KnV2zdFPtgRNdrDkAPaguDwXmvDpS2yKF",
-        "name": "Elna Frederick",
-        "volumeXtz": 4702.326
+        "address": "tz1hqXAC9Avj3jQtHD1Wh9WL7YF9mRSD3qsq",
+        "name": "Lorna Mills",
+        "volumeXtz": 4600
       },
       {
         "rank": 16,
@@ -59530,7 +59512,7 @@
         "rank": 18,
         "address": "tz1LNDLoU3Juoc6sWeKbHRsoCNtP1GTJXvRQ",
         "name": "S",
-        "volumeXtz": 3743.23
+        "volumeXtz": 3881.73
       },
       {
         "rank": 19,
@@ -59578,7 +59560,7 @@
         "rank": 26,
         "address": "tz1MjyPLFxqxrPk6HY1xSj35AAt8kBe51zZE",
         "name": "martnbruc",
-        "volumeXtz": 3074
+        "volumeXtz": 3194
       },
       {
         "rank": 27,
@@ -59642,9 +59624,9 @@
       },
       {
         "rank": 37,
-        "address": "tz1Mh7WrKQP4PTio9NJUZL4iPW8f9tzBSv1U",
-        "name": "Mike Tyka",
-        "volumeXtz": 2408.899
+        "address": "tz1bMw3zua89f7Vv7ooX2r1NGxgv38HJM5gQ",
+        "name": "Sine",
+        "volumeXtz": 2387.174
       },
       {
         "rank": 38,
@@ -59654,81 +59636,81 @@
       },
       {
         "rank": 39,
-        "address": "tz1QaY2HyCLHf7UWUzEQyjb6HUwT2V2kXFae",
-        "name": "canvaŝ",
-        "volumeXtz": 2374.86
-      },
-      {
-        "rank": 40,
         "address": "tz1hGGhfCvHya1aehdFe8mDbXdogwz8BrwN9",
         "name": "FEELS",
         "volumeXtz": 2355
       },
       {
+        "rank": 40,
+        "address": "tz1QaY2HyCLHf7UWUzEQyjb6HUwT2V2kXFae",
+        "name": "canvaŝ",
+        "volumeXtz": 2330.23
+      },
+      {
         "rank": 41,
-        "address": "tz2QrdpoDnE9epLMfGCsDGYH8rfNJ7zyxpjy",
-        "name": "nuv1914",
-        "volumeXtz": 2271.74
+        "address": "tz1Wn4Wc6d6jieFpj2DJaNEC7HXcwKexW2By",
+        "name": "hAyDiRoKeT",
+        "volumeXtz": 2282.424999
       },
       {
         "rank": 42,
+        "address": "tz2QrdpoDnE9epLMfGCsDGYH8rfNJ7zyxpjy",
+        "name": "nuv1914",
+        "volumeXtz": 2246.84
+      },
+      {
+        "rank": 43,
         "address": "tz1byixeFtb4niqBwzHaPbkGqtCKFhW6h6rK",
         "name": "KristinaArt",
         "volumeXtz": 2230
       },
       {
-        "rank": 43,
+        "rank": 44,
         "address": "tz1dbtisMzFm9GTqPofzugDLk89u5WgkVCu7",
         "name": "Ozge Gulbakan",
         "volumeXtz": 2195
       },
       {
-        "rank": 44,
-        "address": "tz1bMw3zua89f7Vv7ooX2r1NGxgv38HJM5gQ",
-        "name": "Sine",
-        "volumeXtz": 2188.174
+        "rank": 45,
+        "address": "tz1UhgjZ8J5aVGUsvZSqNvhYhtFBpPoJKT5X",
+        "name": "tokioflo",
+        "volumeXtz": 2168.4993
       },
       {
-        "rank": 45,
+        "rank": 46,
+        "address": "tz1TJvvNE8gEjuRGkyaTJWcswDFxTDG1RnWC",
+        "name": "Nayra",
+        "volumeXtz": 2134.15
+      },
+      {
+        "rank": 47,
         "address": "tz1NsgAkyWkiKAuoYmH3CHXQFjGKuQzbxBLj",
         "name": "Rosaline",
         "volumeXtz": 2123.22
       },
       {
-        "rank": 46,
+        "rank": 48,
         "address": "tz1biKU3xnysM6WXAYN9Qsp9siv8Ttz5f7UY",
         "name": "OMGiDRAWEDit",
         "volumeXtz": 2054.389999
       },
       {
-        "rank": 47,
+        "rank": 49,
         "address": "tz1PoDdN2oyRyF6DA73zTWAWYhNL4UGr3Egj",
         "name": "ciphrd",
         "volumeXtz": 1991.46
       },
       {
-        "rank": 48,
+        "rank": 50,
         "address": "tz1gTJMTPJj9DMU8w7vqffSbXvLAikSR2NKP",
         "name": "Triz",
         "volumeXtz": 1931.66
       },
       {
-        "rank": 49,
+        "rank": 51,
         "address": "tz1cDDo2pyZGqqL6WPJKqN2z47uTqK9yjGjf",
         "name": "Iri Kis",
         "volumeXtz": 1916.02
-      },
-      {
-        "rank": 50,
-        "address": "tz1Wn4Wc6d6jieFpj2DJaNEC7HXcwKexW2By",
-        "name": "hAyDiRoKeT",
-        "volumeXtz": 1912.17
-      },
-      {
-        "rank": 51,
-        "address": "tz1TJvvNE8gEjuRGkyaTJWcswDFxTDG1RnWC",
-        "name": "Nayra",
-        "volumeXtz": 1912.15
       },
       {
         "rank": 52,
@@ -59750,219 +59732,219 @@
       },
       {
         "rank": 55,
-        "address": "tz1UhgjZ8J5aVGUsvZSqNvhYhtFBpPoJKT5X",
-        "name": "tokioflo",
-        "volumeXtz": 1818.4993
+        "address": "tz1R89APbzkSwFBnsYKwNgrsarmfvkUMVmfg",
+        "name": "NESAART",
+        "volumeXtz": 1809
       },
       {
         "rank": 56,
+        "address": "tz1Mh7WrKQP4PTio9NJUZL4iPW8f9tzBSv1U",
+        "name": "Mike Tyka",
+        "volumeXtz": 1808.899
+      },
+      {
+        "rank": 57,
         "address": "tz1hUkvB8EptE3nv12UUx7foTigem1bMbKnk",
         "name": "manta_timing",
         "volumeXtz": 1802
       },
       {
-        "rank": 57,
+        "rank": 58,
         "address": "tz1MTJiAUnY3WmkLUHyZufe3zbp2wnvv7w19",
         "name": "Laurence Fuller",
         "volumeXtz": 1800
       },
       {
-        "rank": 58,
+        "rank": 59,
         "address": "tz1SynkuCXZLRGVzJnuEpLbrTztjEfZtg8HL",
         "name": "Roope Rainisto",
         "volumeXtz": 1785
       },
       {
-        "rank": 59,
+        "rank": 60,
         "address": "tz2GLYoq3erGG5ajCxrYjk5aNMeHw4kDtzMV",
         "name": "NeuralBricolage",
         "volumeXtz": 1759.789
       },
       {
-        "rank": 60,
+        "rank": 61,
+        "address": "tz1SsFxtK4DGPmoqoje6eCWasCS5xW4MAyKf",
+        "name": "Muriel Lherm",
+        "volumeXtz": 1715.31
+      },
+      {
+        "rank": 62,
         "address": "tz1Kv61qYtajAr5jkXcbuYJ3Rv87k3523DKX",
         "name": "ValyaNarts",
         "volumeXtz": 1707
       },
       {
-        "rank": 61,
-        "address": "tz1SsFxtK4DGPmoqoje6eCWasCS5xW4MAyKf",
-        "name": "Muriel Lherm",
-        "volumeXtz": 1700.31
+        "rank": 63,
+        "address": "tz1cGFNhLmcoMyfwySaMQmoqP9TZh8RHbBU8",
+        "name": "Theo Laurent",
+        "volumeXtz": 1697
       },
       {
-        "rank": 62,
+        "rank": 64,
         "address": "tz1cpszUhhk11Aif6Hhhh1ASqfpn23wxfvQT",
         "name": "huwmessie",
         "volumeXtz": 1689.849999
       },
       {
-        "rank": 63,
+        "rank": 65,
         "address": "tz1fEu4phJuJhqVQfpZj642ps9znYBarJDSf",
         "name": "Psychofuturist",
         "volumeXtz": 1684.88
       },
       {
-        "rank": 64,
+        "rank": 66,
+        "address": "tz1hWgeCVVXDWBPLC9qf4PrXrwLYL2sa4pjt",
+        "name": "Esra Eslen",
+        "volumeXtz": 1674.784
+      },
+      {
+        "rank": 67,
         "address": "tz1RX9GWY9mUToTdcanKy6rgLc4TsgnqUYUt",
         "name": "skomra",
         "volumeXtz": 1666.714
       },
       {
-        "rank": 65,
-        "address": "tz1hWgeCVVXDWBPLC9qf4PrXrwLYL2sa4pjt",
-        "name": "Esra Eslen",
-        "volumeXtz": 1659.784
-      },
-      {
-        "rank": 66,
+        "rank": 68,
         "address": "tz1QUSJK9yvFvQ6AErXjKoEfxAkq83rUGS9g",
         "name": "Mahsa_Se",
         "volumeXtz": 1659
       },
       {
-        "rank": 67,
+        "rank": 69,
         "address": "tz1NgN7FCrSzs4vfMroKXyKE32WsReYD4WPd",
         "name": "loackme",
         "volumeXtz": 1646.163
       },
       {
-        "rank": 68,
-        "address": "tz2MRTzyibSSRnye8rbpcZyDAa9tdHgCCahd",
-        "name": "Ken Matsumura",
-        "volumeXtz": 1625.82
-      },
-      {
-        "rank": 69,
+        "rank": 70,
         "address": "tz1RXX6uAGeSmXgMgVCz9WPsrUaMf9M6jntz",
         "name": "Anna_Malina",
         "volumeXtz": 1624.36
       },
       {
-        "rank": 70,
+        "rank": 71,
+        "address": "tz1PwqkrfqAgaJ2iSM3SqxwCBs61UoC2H8gA",
+        "name": "santiago",
+        "volumeXtz": 1618.94
+      },
+      {
+        "rank": 72,
         "address": "tz1SNetUgYwLfhsL8g5JzkmhN5HK3fPuj2Yp",
         "name": "The Poet Engineer",
         "volumeXtz": 1616.914193
       },
       {
-        "rank": 71,
-        "address": "tz1PwqkrfqAgaJ2iSM3SqxwCBs61UoC2H8gA",
-        "name": "santiago",
-        "volumeXtz": 1615.94
+        "rank": 73,
+        "address": "tz2MRTzyibSSRnye8rbpcZyDAa9tdHgCCahd",
+        "name": "Ken Matsumura",
+        "volumeXtz": 1600.82
       },
       {
-        "rank": 72,
+        "rank": 74,
         "address": "tz1hhDhPJtJVNPNEETp4JR3E9o1VneQ67HeP",
         "name": "Maryam Hasani",
         "volumeXtz": 1598
       },
       {
-        "rank": 73,
+        "rank": 75,
         "address": "tz1LPayGkYYEPfZXhtZHdyYMyG9YHJX7JjVr",
         "name": "johngerrard",
         "volumeXtz": 1567
       },
       {
-        "rank": 74,
+        "rank": 76,
         "address": "tz1NkDtLboBk6gYG2jUyLmKcQHxzDDiSU3Kn",
         "name": "Yuri_jjjj",
         "volumeXtz": 1564
       },
       {
-        "rank": 75,
+        "rank": 77,
         "address": "tz2XGrSeqJy59DwHZmUpH82nMQdRjxNcWYhf",
         "name": "Maria Fynsk Norup",
         "volumeXtz": 1555
       },
       {
-        "rank": 76,
+        "rank": 78,
         "address": "tz1PiHDketFFHAPYpMZegnKYZf9DptEfvyRA",
         "name": "Eli shams",
-        "volumeXtz": 1543.97
+        "volumeXtz": 1543.82
       },
       {
-        "rank": 77,
+        "rank": 79,
         "address": "tz1WxRTpHULFsCGLRwQqWJiJiqmeP5qCnEKY",
         "name": "Brarez",
-        "volumeXtz": 1515
+        "volumeXtz": 1513
       },
       {
-        "rank": 78,
+        "rank": 80,
         "address": "tz1YbJAyfmSwqLbLwCrUTfEMeLgCncM9jj3z",
         "name": "Empress Trash",
         "volumeXtz": 1502.45
       },
       {
-        "rank": 79,
+        "rank": 81,
         "address": "tz1dYDXyTLCjSMuvVzvVmYyXS4bgzB4URzjD",
         "name": "GRAINX",
         "volumeXtz": 1500
       },
       {
-        "rank": 80,
+        "rank": 82,
         "address": "tz1grXnSht71L1JJiTw8jubqfor72nZCAPnT",
         "name": "DoRnArTz",
         "volumeXtz": 1486.34
       },
       {
-        "rank": 81,
-        "address": "tz1R89APbzkSwFBnsYKwNgrsarmfvkUMVmfg",
-        "name": "NESAART",
-        "volumeXtz": 1476
-      },
-      {
-        "rank": 82,
-        "address": "tz1cGFNhLmcoMyfwySaMQmoqP9TZh8RHbBU8",
-        "name": "Theo Laurent",
-        "volumeXtz": 1474.19
-      },
-      {
         "rank": 83,
-        "address": "tz1LcquAUksD7L2a985H4zF4roQqWetitQbx",
-        "name": "ama_plaka",
-        "volumeXtz": 1471.15
-      },
-      {
-        "rank": 84,
         "address": "tz1bQnteV8wdEEbuxj2uvoNgM8qGaQswiFKb",
         "name": "Drexxmadeit ",
         "volumeXtz": 1460
       },
       {
-        "rank": 85,
+        "rank": 84,
         "address": "tz1eVUwEkqdL64cV6edK3vw2aVcm1PqMDwn5",
         "name": "Haniyehrasti",
         "volumeXtz": 1456.53
       },
       {
+        "rank": 85,
+        "address": "tz1LpGGTVx9yNZx2yJzT26gyKknuKogBUZ4k",
+        "name": "The5thForce",
+        "volumeXtz": 1422
+      },
+      {
         "rank": 86,
         "address": "tz1LTd9oQKEkQzJzL3xJHj8Sr7ESPw21dFo2",
         "name": "OGD",
-        "volumeXtz": 1426.44
+        "volumeXtz": 1411.44
       },
       {
         "rank": 87,
+        "address": "tz1apQbF1yZYZeLAuroH87vagcLQMcyZCNQs",
+        "name": "Kassi 🖤🎨",
+        "volumeXtz": 1402
+      },
+      {
+        "rank": 88,
         "address": "tz1R13Wshuk96GQpxqhsNX1LQT1tUf8ukNr5",
         "name": "Kyle Wiles",
         "volumeXtz": 1400.125
       },
       {
-        "rank": 88,
+        "rank": 89,
         "address": "tz1gDzSR3djNf3fqZQ55Hp6BZUtvijoMfjU1",
         "name": "Janis",
-        "volumeXtz": 1398
-      },
-      {
-        "rank": 89,
-        "address": "tz1apQbF1yZYZeLAuroH87vagcLQMcyZCNQs",
-        "name": "Kassi 🖤🎨",
         "volumeXtz": 1398
       },
       {
         "rank": 90,
         "address": "tz1iTMDW516cQWhQK5wvqirXuJ9u8XUQUUqZ",
         "name": "pantea.AEW",
-        "volumeXtz": 1396.06
+        "volumeXtz": 1389.06
       },
       {
         "rank": 91,
@@ -59974,55 +59956,55 @@
         "rank": 92,
         "address": "tz1KpxvJMLKoPnJGrqzDXjN5corxuJTXk3hY",
         "name": "nm_arte_",
-        "volumeXtz": 1365
+        "volumeXtz": 1377
       },
       {
         "rank": 93,
-        "address": "tz1PDn3qfJCj5NB7x53c4dwSYc6bAA5DtnA8",
-        "name": "minwjr",
-        "volumeXtz": 1349
+        "address": "tz1TWDMi8Dq3U2mRTfXsmhvYcuGo3by2YSj7",
+        "name": "Mira",
+        "volumeXtz": 1348
       },
       {
         "rank": 94,
-        "address": "tz1Tq6QmgaUqo6PFWz1NWDdtJ5Qf8UQsBbBG",
-        "name": "Firoozeh solati",
-        "volumeXtz": 1348.44
-      },
-      {
-        "rank": 95,
-        "address": "tz1TWDMi8Dq3U2mRTfXsmhvYcuGo3by2YSj7",
-        "name": "Mira",
-        "volumeXtz": 1338
-      },
-      {
-        "rank": 96,
         "address": "tz1i8aZ4J3Uc5KdSPWre51mvq1sPaJR2eqtK",
         "name": "Sean Luke",
         "volumeXtz": 1332
       },
       {
-        "rank": 97,
-        "address": "tz1LpGGTVx9yNZx2yJzT26gyKknuKogBUZ4k",
-        "name": "The5thForce",
-        "volumeXtz": 1322
+        "rank": 95,
+        "address": "tz1Shupg3DnmisSNh3ohimrnYLi2nzNmybcM",
+        "name": "YAMARI ",
+        "volumeXtz": 1330
       },
       {
-        "rank": 98,
+        "rank": 96,
         "address": "tz1hmSuBjurjrPtkWgvq6aQfep3KKUe4KnWh",
         "name": "ryab",
         "volumeXtz": 1321.06
       },
       {
-        "rank": 99,
+        "rank": 97,
         "address": "tz1SCPvCDWNEZvAxS2RpoaCz4NMesUb9QoUp",
         "name": "Wasteman Goldmineovich",
         "volumeXtz": 1315.96
       },
       {
-        "rank": 100,
+        "rank": 98,
         "address": "tz2XUJhGQCBs6pWT82hHNfHt9yFybYNvu6KL",
         "name": "Yonney",
-        "volumeXtz": 1300.51
+        "volumeXtz": 1313.05
+      },
+      {
+        "rank": 99,
+        "address": "tz1LcquAUksD7L2a985H4zF4roQqWetitQbx",
+        "name": "ama_plaka",
+        "volumeXtz": 1292.91
+      },
+      {
+        "rank": 100,
+        "address": "tz1SMEhS93oLW6v3Uw154nZ7JqzepqSaYZA4",
+        "name": "Shilly Preston",
+        "volumeXtz": 1265.8
       }
     ],
     "coverage": {
@@ -60038,7 +60020,7 @@
           "maxPages": 60,
           "truncated": true,
           "completion": "most-recent-prefix",
-          "coverageStartDate": "2026-12-04"
+          "coverageStartDate": "2026-12-05"
         },
         "mintEvents": {
           "rows": 20000,
@@ -60082,19 +60064,14 @@
       "repository": "https://gitlab.com/tezos/tezos",
       "windowDays": 28,
       "range": {
-        "from": "2026-12-01T20:03:01.775Z",
-        "to": "2026-12-29T20:03:01.775Z"
+        "from": "2026-12-02T05:28:29.788Z",
+        "to": "2026-12-30T05:28:29.788Z"
       },
       "daily": [
         {
-          "date": "2026-12-01",
-          "commits": 1,
-          "authors": 1
-        },
-        {
           "date": "2026-12-02",
-          "commits": 24,
-          "authors": 6
+          "commits": 21,
+          "authors": 5
         },
         {
           "date": "2026-12-03",
@@ -60188,7 +60165,7 @@
         }
       ],
       "totals": {
-        "commits": 819,
+        "commits": 815,
         "authors": 26
       },
       "coverage": {
