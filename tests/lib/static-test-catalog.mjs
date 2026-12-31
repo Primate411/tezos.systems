@@ -41,6 +41,7 @@ export const STATIC_CHECKS = Object.freeze([
   { "script": "tests/market-history-check.mjs", "args": [] },
   { "script": "tests/price-cycle-check.mjs", "args": [] },
   { "script": "tests/tax-rewards-check.mjs", "args": [] },
+  { "script": "tests/year-card-check.mjs", "args": [] },
   { "script": "tests/stake-check-model-check.mjs", "args": [] },
   { "script": "tests/stake-earn-model-check.mjs", "args": [] },
   { "script": "tests/upgrade-readiness-check.mjs", "args": [] },

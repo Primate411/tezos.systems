@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STAMP_FILE = 'js/core/asset-version.js';
+// Hand-written pages that load modules without going through a generated room page.
+const OWN_PAGES = ['index.html', '2026/index.html'];
 const MAP_TAG = /<script type="importmap" data-release-modules>([\s\S]*?)<\/script>/;
 const read = file => fs.readFile(path.join(ROOT, file), 'utf8');
 const tracked = (...patterns) => execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', ...patterns], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8 })
@@ -54,7 +56,7 @@ export async function releaseModuleMap(version) {
 export const mapHash = map => `'sha256-${crypto.createHash('sha256').update(map).digest('base64')}'`;
 
 export function applyModuleMap(html, map) {
-  if (!MAP_TAG.test(html)) throw new Error('index.html is missing its release module map');
+  if (!MAP_TAG.test(html)) throw new Error('A page is missing its release module map');
   return html
     .replace(MAP_TAG, () => `<script type="importmap" data-release-modules>${map}</script>`)
     .replace(/(script-src 'self')(?: 'sha256-[^']+')?/, (_, start) => `${start} ${mapHash(map)}`);
@@ -68,11 +70,14 @@ async function main() {
   if (!version || !recorded) throw new Error(`${STAMP_FILE} must record the release and its served code`);
   const digest = await servedCodeDigest();
   const changed = digest !== recorded;
-  const index = await read('index.html');
 
   if (check) {
     if (changed) throw new Error(`Served code changed since release ${version}. Visitors keep files by release number: run npm run release:stamp`);
-    if (applyModuleMap(index, await releaseModuleMap(version)) !== index) throw new Error('The release module map is out of date: run npm run release:stamp');
+    const map = await releaseModuleMap(version);
+    for (const page of OWN_PAGES) {
+      const html = await read(page);
+      if (applyModuleMap(html, map) !== html) throw new Error(`The release module map in ${page} is out of date: run npm run release:stamp`);
+    }
     console.log(`Release ${version} matches its served code and module map`);
     return;
   }
@@ -90,7 +95,8 @@ async function main() {
     }
   }
   await fs.writeFile(path.join(ROOT, STAMP_FILE), (await read(STAMP_FILE)).replace(/served code: [0-9a-f]{16}/, `served code: ${digest}`));
-  await fs.writeFile(path.join(ROOT, 'index.html'), applyModuleMap(await read('index.html'), await releaseModuleMap(next)));
+  const map = await releaseModuleMap(next);
+  for (const page of OWN_PAGES) await fs.writeFile(path.join(ROOT, page), applyModuleMap(await read(page), map));
   for (const script of ['generate-chamber-routes.mjs', 'generate-anthology-routes.mjs']) {
     execFileSync(process.execPath, [path.join(ROOT, 'scripts', script)], { cwd: ROOT, stdio: 'inherit' });
   }

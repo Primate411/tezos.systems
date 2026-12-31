@@ -157,6 +157,10 @@ const RULES = [
     risk: 'high'
   },
   {
+    suites: /^year-card$/,
+    files: ['2026/index.html', 'css/year-card.css', 'js/features/year-card.js', 'js/features/year-card-model.mjs', 'tests/lib/year-card-smoke.mjs']
+  },
+  {
     suites: /^(quiet-lead|chamber-ux|chamber-reading|standalone-chamber-completion|chamber-first-paint|quiet-refresh)$/,
     files: ['js/ui/chamber-reading.js', 'js/ui/chamber-accessibility.js', 'css/shell-extras.css', 'tests/lib/chamber-reading-smoke.mjs', 'tests/lib/chamber-ux-smoke.mjs', 'tests/lib/quiet-lead-smoke.mjs'],
     tags: ['chamber', 'quiet-refresh', 'accessibility'],

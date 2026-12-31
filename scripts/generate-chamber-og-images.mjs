@@ -55,11 +55,12 @@ async function inspectCard(page) {
   if (problems.length) throw new Error(`Preview card is not fit to publish: ${problems.join('; ')}`);
 }
 
-/** One card for each protocol story and widget. They change only with their words. */
+/** One card for each protocol story, widget and the year card. They change only with their words. */
 async function storyCards() {
   const { protocols } = JSON.parse(await fs.readFile(path.join(ROOT, 'data', 'protocol-data.json'), 'utf8'));
   const activated = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
   return [
+    { slug: 'year-2026', accent: '#ffcf6b', shortTitle: 'Tezos Systems', card: { big: 'Your Tezos 2026', line: 'Paste an address. Get a card of your year.' } },
     ...protocols.map((protocol) => ({
       slug: `protocols/${protocolSlug(protocol.name)}`, accent: '#45e0c8', shortTitle: `Tezos protocol ${protocol.number}`,
       card: { big: protocol.name, line: protocol.headline, note: `Went live ${activated(protocol.date)}`, picture: storyElement(protocol.number, shortName(protocol.name), protocol.name) }
@@ -70,17 +71,17 @@ async function storyCards() {
   ];
 }
 
-function selectedRoutes() {
+function selectedRoutes(all = CHAMBER_ROUTES) {
   const inline = process.argv.find((arg) => arg.startsWith('--only='));
   const flagIndex = process.argv.indexOf('--only');
-  if (!inline && flagIndex < 0) return CHAMBER_ROUTES;
+  if (!inline && flagIndex < 0) return all;
 
   const raw = inline?.slice('--only='.length)
     || (flagIndex >= 0 ? process.argv[flagIndex + 1] : '');
   if (!raw || raw.startsWith('--')) throw new Error('--only requires at least one chamber route slug');
 
   const requested = new Set(raw.split(',').map((slug) => slug.trim()).filter(Boolean));
-  const routes = CHAMBER_ROUTES.filter((route) => requested.has(route.slug));
+  const routes = all.filter((route) => requested.has(route.slug));
   const found = new Set(routes.map((route) => route.slug));
   const missing = [...requested].filter((slug) => !found.has(slug));
   if (missing.length) throw new Error(`Unknown chamber route slug(s): ${missing.join(', ')}`);
@@ -95,7 +96,7 @@ async function main() {
   const stories = process.argv.includes('--stories'), onlyChanged = process.argv.includes('--changed');
   const facts = stories ? {} : await readPreviewFacts({ history: stakedHistory });
   const ledger = await readLedger();
-  const routes = (stories ? await storyCards() : selectedRoutes()).filter((route) => {
+  const routes = selectedRoutes(stories ? await storyCards() : CHAMBER_ROUTES).filter((route) => {
     if (!onlyChanged) return true;
     const last = ledger[route.slug];
     return !last || (last.words !== cardWords(route, facts) && Date.now() - Date.parse(last.drawnAt) >= (REDRAW_AFTER_MS[route.slug] ?? REDRAW_AFTER_MS.default));

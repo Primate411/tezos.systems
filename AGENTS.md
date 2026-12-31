@@ -586,6 +586,10 @@ Stamping gotchas:
   `tax-rewards-model.mjs`, opened from My Tezos Transactions. Suggest payout
   senders but never tick one, keep the reasons visible instead of a score, leave
   a missing price blank, and never export a partial or failed read.
+- Your Tezos 2026: `/2026/` with `js/features/year-card.js` and the DOM-free
+  `year-card-model.mjs`. It reuses the tax readers, their payout-sender rules and the
+  share window, counts a payout sender only once ticked, and draws no card from a failed
+  rewards read. The address stays after `#` in the link. It always uses the Valley look.
 - Market tools: `price.js`, `price-intelligence.js`, `calculator.js`,
   `comparison.js`
 - Critical Minerals Chamber: `js/features/minerals-chamber.js`; `/minerals/`

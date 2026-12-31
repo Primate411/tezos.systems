@@ -7,6 +7,7 @@ export const CHANGELOG = [
     {
         date: '2026-12-31',
         entries: [
+            { type: '✨', text: 'Your Tezos 2026: paste an address at /2026/ and get a card of your year, with what you earned, the cycles you baked or delegated, the votes cast and your best month. Share it as a picture.' },
             { type: '🎨', text: 'Every preview picture is redrawn in the style of the front page, with one large answer for each room, protocol and widget. A shared link now shows something you can read at a glance.' },
             { type: '🎨', text: 'Every room is rebuilt to be calm and quick to read. Each one opens with a plain answer and a few large figures, then one main view. Repeated numbers are gone, long lists start short, and the detail is still there in rows you can open. Most rooms are less than half as long on a phone.' },
             { type: '🎨', text: 'My Tezos follows the same layout, with your balance, baker and rewards first and the rest folded away.' },

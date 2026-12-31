@@ -1318,6 +1318,7 @@ function renderTezosStoryBody(data) {
             </div>
             <div class="tezos-story-actions">
                 <button class="tezos-era-share-btn glass-button" type="button">Share your era</button>
+                <a href="/2026/#${encodeURIComponent(data.fullAddress || '')}">Your 2026 card →</a>
                 <a href="/anthology/">Every upgrade →</a>
             </div>
         </div>

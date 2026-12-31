@@ -459,6 +459,16 @@ export const SITE_MAP = [
         sitemap: { changefreq: 'daily', priority: '0.8' }
     },
     {
+        id: 'year-2026',
+        question: 'What did my year on Tezos look like?',
+        title: 'Your Tezos 2026',
+        href: '/2026/',
+        group: 'Tools',
+        detail: 'Paste an address and get a card of its year: rewards, cycles, votes and best month',
+        keywords: ['your tezos 2026', 'year in review', 'year card', 'wrapped', 'tezos wrapped', '2026 recap', '/2026'],
+        sitemap: { changefreq: 'daily', priority: '0.8' }
+    },
+    {
         id: 'calculator',
         title: 'Rewards Calculator',
         href: '/#calculator',
@@ -622,7 +632,7 @@ export const SITE_MAP_NAV_GROUPS = [
 export const SITE_MAP_RELATIONS = {
     home: ['chambers', 'pulse', 'ecosystem', 'my-tezos'],
     chambers: ['pulse', 'ecosystem', 'staking-chamber', 'leaderboard'],
-    'my-tezos': ['domains', 'ledger-flow', 'maxis', 'calculator'],
+    'my-tezos': ['year-2026', 'domains', 'ledger-flow', 'maxis'],
     anthology: ['chamber', 'governance-guide', 'health', 'pulse'],
     chamber: ['anthology', 'liquidity-baking', 'l2-governance', 'governance-guide'],
     pulse: ['ecosystem', 'capital', 'health', 'hot-today'],
@@ -649,6 +659,7 @@ export const SITE_MAP_RELATIONS = {
     'governance-guide': ['chamber', 'anthology', 'feed', 'my-tezos'],
     'bakers-guide': ['leaderboard', 'health', 'tz4', 'staking-chamber'],
     compare: ['pulse', 'health', 'anthology', 'staking-chamber'],
+    'year-2026': ['my-tezos', 'ledger-flow', 'staking-chamber', 'leaderboard'],
     calculator: ['staking-chamber', 'bakers-guide', 'leaderboard', 'my-tezos'],
     leaderboard: ['my-tezos', 'staking-chamber', 'health', 'tz4'],
     history: ['pulse', 'anthology', 'health', 'price'],

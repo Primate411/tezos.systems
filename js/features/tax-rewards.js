@@ -34,7 +34,7 @@ let root = null;
 let reading = null;
 let result = null;
 
-class TooManyTransfers extends Error {}
+export class TooManyTransfers extends Error {}
 
 function savedCurrency() {
     try { return taxCurrency(localStorage.getItem(CURRENCY_KEY)).id; } catch { return TAX_CURRENCIES[0].id; }
@@ -64,7 +64,7 @@ async function readList(path) {
     return list;
 }
 
-async function readTransfers(address, period, currency, { isCurrent, onPage }) {
+export async function readTransfers(address, period, currency, { isCurrent, onPage }) {
     const base = `/operations/transactions?target=${encodeURIComponent(address)}&status=applied&amount.gt=0`
         + `&timestamp.ge=${new Date(period.start).toISOString()}&timestamp.lt=${new Date(period.end).toISOString()}`
         + `&sort.asc=id&limit=${PAGE}&select=id,level,timestamp,sender,amount,hash,quote&quote=${currency}`;
@@ -80,17 +80,25 @@ async function readTransfers(address, period, currency, { isCurrent, onPage }) {
     throw new TooManyTransfers();
 }
 
-async function readRewards(request, controls) {
-    const { address, period, currency } = request;
+/** Rewards per cycle as the chain paid them. Also read by the Your Tezos year card. */
+export async function readProtocolRewards({ address, period, currency }) {
     const account = encodeURIComponent(address);
     // Cycles last a day or longer, so the days since the start always cover them.
     const limit = Math.min(10_000, Math.ceil((Date.now() - period.start) / DAY_MS) + 10);
     const list = `sort.desc=cycle&limit=${limit}`;
-    const [cycles, staking, baking, delegating, transfers] = await Promise.all([
+    const [cycles, staking, baking, delegating] = await Promise.all([
         readList(`/cycles?sort.desc=index&limit=${limit}&select=index,firstLevel,lastLevel,endTime,quote&quote=${currency}`),
         readList(`/rewards/stakers/${account}?${list}&select=cycle,baker,rewards`),
         readList(`/rewards/bakers/${account}?${list}`),
-        readList(`/rewards/delegators/${account}?${list}&select=cycle,baker`),
+        readList(`/rewards/delegators/${account}?${list}&select=cycle,baker`)
+    ]);
+    return { cycles, staking, baking, delegating };
+}
+
+async function readRewards(request, controls) {
+    const { address, period, currency } = request;
+    const [{ cycles, staking, baking, delegating }, transfers] = await Promise.all([
+        readProtocolRewards(request),
         readTransfers(address, period, currency, controls)
     ]);
     const shared = { cycles, period, currency };

@@ -34,6 +34,7 @@ import { smokeReleaseMix } from './lib/release-mix-smoke.mjs';
 import { smokeChamberGeometry } from './lib/chamber-geometry-smoke.mjs';
 import { smokeStandaloneChamberExpansion } from './lib/standalone-chamber-expansion-smoke.mjs';
 import { smokeChamberUx } from './lib/chamber-ux-smoke.mjs';
+import { smokeYearCard } from './lib/year-card-smoke.mjs';
 import { smokeQuietLead } from './lib/quiet-lead-smoke.mjs';
 import { smokeSelectAffordances } from './lib/select-affordances-smoke.mjs';
 import { fundingFixtures } from './fixtures/community-funding.mjs';
@@ -6112,6 +6113,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'launcher-projections', description: 'Capital, Ecosystem Activity, and Maxis hydrate from compact summaries, defer reviewed full artifacts until room open, preserve parity, and fall back safely', run: () => smokeLauncherProjections(browser, baseUrl) },
     { name: 'chamber-first-paint', description: 'Six snapshot rooms finish hidden first render, paint verified saved receipts before network, and revalidate without moving desktop or mobile readers', run: () => smokeChamberFirstPaint(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'chamber-geometry', description: 'Every Chamber paints its finished shape before its sources answer, keeps its header still when they do, and launcher cards never outgrow their reserved height', run: () => smokeChamberGeometry(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'year-card', description: 'Your Tezos 2026 draws a card only from a complete read, counts a payout sender only once ticked, and shares the whole picture', run: () => smokeYearCard(browser, baseUrl, { installFeatureMocks }) },
     { name: 'quiet-lead', description: 'Every room opens with one headline, folded detail and clear tabs; figure notes open on hover, focus and tap and survive a refresh', run: () => smokeQuietLead(browser, baseUrl, { installFeatureMocks }) },
     { name: 'chamber-ux', description: 'Chambers keep one scroller, a reachable exit, retained disclosures and view positions, and primary controls near the entrance', run: () => smokeChamberUx(browser, baseUrl, { installFeatureMocks }) },
     { name: 'select-affordances', description: 'Every Chamber dropdown draws the shared inset chevron and every room keeps a round exit, a title clear of it, a cut sigil and readable verdict type on desktop and phone themes', run: () => smokeSelectAffordances(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
