@@ -217,11 +217,11 @@ export function createQuietRefreshSmokeSuites({
     await page.locator('#chambers-grid > .chamber-category[data-chamber-category="network"] .chamber-category-toggle').click();
     await page.locator('#tezlink-entry-card .chamber-expand-cue').click();
     await page.locator('#tezlink-modal.active .tezlink-content').waitFor({ state: 'visible', timeout: 10000 });
-    await page.locator('#tezlink-chamber-body .panel-direct-link').waitFor({ state: 'attached', timeout: 10000 });
+    await page.locator('#tezlink-chamber-body [data-chamber-disclosure] > summary').first().waitFor({ state: 'attached', timeout: 10000 });
     const tezlinkBefore = await page.evaluate(() => {
       const content = document.querySelector('#tezlink-modal.active .tezlink-content');
       const body = document.querySelector('#tezlink-chamber-body');
-      const focus = body.querySelector('.panel-direct-link');
+      const focus = body.querySelector('[data-chamber-disclosure] > summary');
       content.scrollTop = Math.min(220, Math.max(0, content.scrollHeight - content.clientHeight));
       focus.focus({ preventScroll: true });
       window.__quietTezlinkHeader = body.querySelector('.tezlink-header');
@@ -1503,18 +1503,6 @@ export function createQuietRefreshSmokeSuites({
           markup: '<div class="td-entry-metric"><span>Label</span><strong>Old</strong><em>Note</em></div>'
         },
         {
-          key: 'domains-pulse',
-          markup: '<div class="td-pulse-metric"><span>Label</span><strong>Old</strong><em>Note</em></div>'
-        },
-        {
-          key: 'ctez-console',
-          markup: '<div class="ctez-console-metric"><span>Label</span><strong>Old</strong></div>'
-        },
-        {
-          key: 'governance-now',
-          markup: '<div class="chamber-now-card"><span>Label</span><strong>Old</strong><small>Note</small></div>'
-        },
-        {
           key: 'ledger-flow-entry',
           markup: '<div class="ledger-flow-entry-metrics"><div class="chamber-entry-metric"><span>Label</span><strong>Old</strong><small>Note</small></div></div>'
         }
@@ -1936,7 +1924,7 @@ export function createQuietRefreshSmokeSuites({
     }
     for (const [theme, result] of Object.entries(motion.characterGeometry)) {
       assert(
-        result.active.length === 8
+        result.active.length === 5
           && result.active.every((family) => (
             family.started
               && family.charCount > 0

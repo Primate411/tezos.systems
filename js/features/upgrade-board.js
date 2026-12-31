@@ -2,6 +2,7 @@
  * Baker Directory view: is each baker ready for the next protocol activation?
  * The directory owns the baker rows and the refresh; this owns the schedule.
  */
+import { renderChamberRows } from '../ui/chamber-reading.js';
 import { API_URLS } from '../core/config.js';
 import { fetchCurrentVotingPeriod, fetchWithRetry } from '../core/api.js';
 import { normalizeBakerSoftware } from '../core/octez-versions.js';
@@ -61,36 +62,34 @@ function headline(upgrade, board, total) {
     };
 }
 
-export function renderUpgradeBoard({ upgrade, bakers, matches, detail }) {
+export function renderUpgradeBoard({ upgrade, bakers, matches, detail, search }) {
     const shell = (body) => `<section class="baker-directory-view baker-upgrade-view" aria-labelledby="baker-upgrade-title">${body}</section>`;
-    if (upgrade.stage === 'none') return shell('<div class="baker-directory-section-heading"><div><span class="feature-kicker">Next activation</span><h2 id="baker-upgrade-title">No upgrade is proposed right now</h2><p>When bakers propose one, this board shows who already runs the Octez version it needs.</p></div></div>');
+    if (upgrade.stage === 'none') return shell('<div class="room-lead"><h2 id="baker-upgrade-title">No upgrade is proposed right now</h2><p>When bakers propose one, this shows who already runs the Octez version it needs.</p></div>');
     const rows = bakers.map((baker) => ({ address: baker.address, name: baker.name, power: Number(baker.bakingPower) || 0, software: normalizeBakerSoftware(baker) }));
     const board = readinessBoard(rows, upgrade);
     const { title, text } = headline(upgrade, board, rows.length);
     const shown = board.rows.filter(({ address }) => matches.has(address));
     const label = STATUS[upgrade.stage];
+    const list = renderChamberRows('baker-upgrade', shown.map((row) => `
+        <tr data-address="${escapeHtml(row.address)}" data-readiness="${row.state}">
+            <td><button type="button" class="baker-directory-name-button" data-bdc-select="${escapeHtml(row.address)}">${escapeHtml(row.name)}</button></td>
+            <td>${row.software.known ? `<span class="baker-upgrade-version">${escapeHtml(row.software.version)} </span>` : ''}<span class="baker-upgrade-state" data-stage="${upgrade.stage}" data-state="${row.state}">${label[row.state]}</span></td>
+            <td class="is-number is-extra">${formatMutez(row.power)}</td>
+        </tr>`), { limit: 10, noun: 'bakers', tag: 'tbody' });
     return shell(`
-        <div class="baker-directory-section-heading">
-            <div>
-                <span class="feature-kicker">Next activation</span>
-                <h2 id="baker-upgrade-title">${escapeHtml(title)}</h2>
-                <p>${escapeHtml(text)}</p>
-                <p>Each version is the last one TzKT saw that baker use in a block.</p>
-                ${upgrade.source ? `<p><a href="${escapeHtml(upgrade.source)}" target="_blank" rel="noopener noreferrer">Where the version is announced ↗</a> · <a href="/governance/">Follow the vote</a></p>` : ''}
-            </div>
+        <div class="room-lead">
+            <h2 id="baker-upgrade-title">${escapeHtml(title)}</h2>
+            <p>${escapeHtml(text)}</p>
+            <p>${upgrade.source ? `<a href="${escapeHtml(upgrade.source)}" target="_blank" rel="noopener noreferrer">Where the version is announced ↗</a> · ` : ''}<a href="/governance/">Follow the vote</a></p>
         </div>
         ${detail}
-        <div class="baker-directory-table-wrap">
-            <table class="chamber-table baker-directory-table baker-upgrade-table">
-                <caption>${shown.length} funded active ${pluralize(shown.length, 'baker')}${upgrade.stage === 'scheduled' ? ', those not ready first' : ''}, largest first.</caption>
-                <thead><tr><th scope="col">Baker</th><th scope="col">Octez version</th><th scope="col" class="numeric">Baking power</th></tr></thead>
-                <tbody>${shown.map((row) => `
-                    <tr data-address="${escapeHtml(row.address)}" data-readiness="${row.state}">
-                        <td><button type="button" class="baker-directory-name-button" data-bdc-select="${escapeHtml(row.address)}"><strong>${escapeHtml(row.name)}</strong></button></td>
-                        <td>${row.software.known ? `<span class="baker-upgrade-version">${escapeHtml(row.software.version)} </span>` : ''}<span class="baker-upgrade-state" data-stage="${upgrade.stage}" data-state="${row.state}">${label[row.state]}</span></td>
-                        <td class="numeric">${formatMutez(row.power)}</td>
-                    </tr>`).join('')}
-                </tbody>
+        <section class="room-panel"><h3>What each baker runs</h3>
+        <p class="room-note">The last version TzKT saw in one of their blocks${upgrade.stage === 'scheduled' ? '. Those not ready come first' : ''}.</p>
+        ${search}
+        <div class="room-table-wrap">
+            <table class="room-table chamber-table baker-directory-table baker-upgrade-table">
+                <thead><tr><th scope="col">Baker</th><th scope="col">Octez version</th><th scope="col" class="is-number is-extra">Baking power</th></tr></thead>
+                <tbody>${list.rows}</tbody>
             </table>
-        </div>`);
+        </div>${list.more}</section>`);
 }

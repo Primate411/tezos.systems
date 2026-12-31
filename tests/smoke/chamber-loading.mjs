@@ -41,7 +41,7 @@ export function createChamberLoadingSmokeSuites({
       page.on('request', request => requests.push(request.url()));
       attachIssueCollectors(page, `standalone ${width}`, issues);
       await page.goto(`${baseUrl}/tezoscrp/?view=archive&period=2026-06&q=Baking+Benjamins`, { waitUntil: 'domcontentloaded' });
-      await page.locator('#tezoscrp-archive-results .tezoscrp-archive-list article').waitFor();
+      await page.locator('#tezoscrp-archive-results .tezoscrp-archive-list .chamber-row').waitFor();
       if (width === 1440) await waitForIntentionalRealTime(page, 'standalone-chamber-no-idle-dashboard');
       const cold = await page.evaluate(() => ({
         ready: document.documentElement.dataset.dashboardReady,
@@ -367,7 +367,7 @@ export function createChamberLoadingSmokeSuites({
     assert(/CoinGecko/.test(beforeOpen.capital) && /6h schedule/.test(beforeOpen.capital), `Capital launcher freshness truth missing: ${beforeOpen.capital}`);
     assert(/All active/.test(beforeOpen.ecosystem) && /Tracked-dapp activity/.test(beforeOpen.ecosystem),
       `Ecosystem launcher must separate network-wide and reviewed-dapp activity: ${beforeOpen.ecosystem}`);
-    assert(/6h schedule/.test(beforeOpen.ecosystemUpdated), `Ecosystem launcher schedule disclosure missing: ${beforeOpen.ecosystemUpdated}`);
+    assert(/^Updated \d+[smhd] ago/.test(beforeOpen.ecosystemUpdated), `Ecosystem launcher schedule disclosure missing: ${beforeOpen.ecosystemUpdated}`);
     assert(/6h schedule/.test(beforeOpen.maxisUpdated), `Maxis launcher schedule disclosure missing: ${beforeOpen.maxisUpdated}`);
     await page.locator('#capital-entry-front').click();
     await page.locator('#capital-modal.active .capital-content').waitFor({ state: 'visible', timeout: 20000 });
@@ -504,7 +504,7 @@ export function createChamberLoadingSmokeSuites({
     await noSubtlePage.waitForFunction(() => {
       const body = document.querySelector('#capital-modal.active #capital-chamber-body');
       return body?.dataset.capitalRendered === '1'
-        && !/Capital snapshot unavailable/i.test(body.textContent || '');
+        && !/The figures did not load/i.test(body.textContent || '');
     }, null, { timeout: 30000 });
     await noSubtlePage.locator('#capital-modal.active .chamber-close').click();
     await noSubtlePage.waitForFunction(() => !document.querySelector('#capital-modal')?.classList.contains('active'), null, { timeout: 5000 });
@@ -513,7 +513,7 @@ export function createChamberLoadingSmokeSuites({
     await noSubtlePage.waitForFunction(() => {
       const body = document.querySelector('#ecosystem-activity-modal.active #ecosystem-chamber-body');
       return body?.dataset.ecosystemRendered === '1'
-        && !/Ecosystem history unavailable/i.test(body.textContent || '');
+        && !/The app figures did not load/i.test(body.textContent || '');
     }, null, { timeout: 30000 });
     await noSubtlePage.locator('#ecosystem-activity-modal.active .chamber-close').click();
     await noSubtlePage.waitForFunction(() => !document.querySelector('#ecosystem-activity-modal')?.classList.contains('active'), null, { timeout: 5000 });
@@ -833,8 +833,8 @@ export function createChamberLoadingSmokeSuites({
     await deploySkewPage.locator('#capital-modal.active .capital-error').waitFor({ state: 'visible', timeout: 20000 });
     const rejectedSkewText = await deploySkewPage.locator('#capital-modal.active .capital-error').innerText();
     assert(
-      /Capital snapshot unavailable/.test(rejectedSkewText)
-        && /does not match the launcher projection content receipt/.test(rejectedSkewText),
+      /The figures did not load/.test(rejectedSkewText)
+        && !/receipt|projection|HTTP/.test(rejectedSkewText),
       `Capital deploy-skew snapshot was not rejected against its validated launcher receipt: ${rejectedSkewText}`
     );
     assert(
@@ -846,7 +846,7 @@ export function createChamberLoadingSmokeSuites({
     await deploySkewPage.locator('#capital-entry-front').click();
     await deploySkewPage.waitForFunction(() => {
       const body = document.querySelector('#capital-modal.active #capital-chamber-body');
-      return Boolean(body?.querySelector('.capital-tabs')) && !/Capital snapshot unavailable/i.test(body?.textContent || '');
+      return Boolean(body?.querySelector('.capital-tabs')) && !/The figures did not load/i.test(body?.textContent || '');
     }, null, { timeout: 20000 });
     assert(
       deploySkewSummaryRequests >= 2

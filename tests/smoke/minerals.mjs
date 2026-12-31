@@ -183,7 +183,7 @@ export function createMineralsSmokeSuites({
     assert(shell.role === 'dialog' && shell.modal === 'true' && shell.labelledBy === 'minerals-title'
       && shell.focusInside && shell.tablist === 'tablist'
       && JSON.stringify(shell.ids) === JSON.stringify(['atlas', 'supply', 'markets', 'etherlink', 'proofbook'])
-      && JSON.stringify(shell.labels) === JSON.stringify(['Atlas', 'Supply', 'Markets', 'Etherlink', 'Proofbook'])
+      && JSON.stringify(shell.labels) === JSON.stringify(['List', 'Supply', 'Prices', 'Tokens', 'Limits'])
       && JSON.stringify(shell.selected) === JSON.stringify(['atlas'])
       && JSON.stringify(shell.tabbable) === JSON.stringify(['atlas'])
       && shell.panelRole === 'tabpanel' && shell.panelLabelledBy === 'minerals-tab-atlas'
@@ -215,15 +215,13 @@ export function createMineralsSmokeSuites({
           labelledBy: panel?.getAttribute('aria-labelledby') || '',
           text: panel?.textContent?.replace(/\s+/g, ' ').trim() || '',
           atlasCards: panel?.querySelectorAll('.minerals-atlas-card').length || 0,
-          supplyRows: panel?.querySelectorAll('.minerals-supply-table tbody tr').length || 0,
-          coverageNotes: panel?.querySelectorAll('.minerals-coverage-card').length || 0,
-          groupContexts: panel?.querySelectorAll('.minerals-group-context-card').length || 0,
+          supplyRows: panel?.querySelectorAll('.minerals-supply-panel tbody tr').length || 0,
+          folds: Object.fromEntries([...panel.querySelectorAll('.chamber-disclosure')].map(node => [node.querySelector('summary').childNodes[0].textContent.trim(), node.querySelector('.chamber-disclosure-content').children.length])),
+          familyRows: panel?.querySelectorAll('.chamber-disclosure tbody tr').length || 0,
           marketSeries: panel?.querySelectorAll('[data-minerals-series] option').length || 0,
           tokenProducts: panel?.querySelectorAll('.minerals-token-product').length || 0,
-          reviews: [...panel.querySelectorAll('.minerals-token-product .minerals-issuer-review')].map(node => node.innerText),
-          basketComponents: panel?.querySelectorAll('.minerals-basket-grid > article').length || 0,
-          proofRows: panel?.querySelectorAll('.minerals-source-table tbody tr').length || 0,
-          unavailableCards: panel?.querySelectorAll('.minerals-unavailable-grid > article').length || 0,
+          reviews: [...panel.querySelectorAll('.minerals-token-product .chamber-disclosure-content')].map(node => node.textContent).filter(text => /own statements/.test(text)),
+          sources: document.querySelector('#minerals-modal')?.textContent?.replace(/\s+/g, ' ') || '',
           interactive
         };
       }, view);
@@ -232,19 +230,18 @@ export function createMineralsSmokeSuites({
       )));
     }
     // Metals.io refuses automated requests, so its claims carry the day they were last read.
-    assert(viewCoverage.etherlink.reviews.length === 3 && viewCoverage.etherlink.reviews.every(text => /last read Aug 1, 2026 · no longer checked/i.test(text)),
+    assert(viewCoverage.etherlink.reviews.length === 3 && viewCoverage.etherlink.reviews.every(text => /last read Aug 1, 2026 and no longer checked/i.test(text)),
       `minerals chamber: issuer claims do not say when they were last read ${JSON.stringify(viewCoverage.etherlink.reviews)}`);
-    assert(viewCoverage.atlas.atlasCards === 60 && /Sixty materials/i.test(viewCoverage.atlas.text)
-      && viewCoverage.supply.supplyRows === 60 && viewCoverage.supply.coverageNotes === 5
-      && viewCoverage.supply.groupContexts === 3 && /Reliance and production ledger/i.test(viewCoverage.supply.text)
-      && /Group-only MCS context/i.test(viewCoverage.supply.text)
+    assert(viewCoverage.atlas.atlasCards === 60
+      && viewCoverage.supply.supplyRows === 60 && viewCoverage.supply.folds['Minerals with missing figures'] === 5
+      && viewCoverage.supply.folds['Figures for whole families'] > 0 && viewCoverage.supply.familyRows === 3
+      && /cover the family, not any one member/i.test(viewCoverage.supply.text)
       && /Thulium.*No exact commodity rows/i.test(viewCoverage.supply.text)
-      && viewCoverage.markets.marketSeries === 10 && /source-native unit/i.test(viewCoverage.markets.text)
-      && viewCoverage.etherlink.tokenProducts === 3 && viewCoverage.etherlink.basketComponents === 5
-      && /addresses, not people/i.test(viewCoverage.etherlink.text)
-      && viewCoverage.proofbook.proofRows >= 8 && viewCoverage.proofbook.unavailableCards >= 13
-      && /Unavailable evidence/i.test(viewCoverage.proofbook.text)
-      && /Thulium annual coverage.*No exact commodity rows/i.test(viewCoverage.proofbook.text),
+      && viewCoverage.markets.marketSeries === 10 && /cannot be ranked against each other/i.test(viewCoverage.markets.text)
+      && viewCoverage.etherlink.tokenProducts === 3 && /What is in one token.*Hafnium.*Rhenium.*Indium.*Neodymium.*Praseodymium/.test(viewCoverage.etherlink.text)
+      && /Tokens prove nothing about metal/i.test(viewCoverage.proofbook.text)
+      && viewCoverage.proofbook.folds['What is missing'] === 8
+      && /counts addresses.*does not infer people/i.test(viewCoverage.proofbook.text),
     `minerals chamber: one or more complete view surfaces are missing ${JSON.stringify(viewCoverage)}`);
     assert(forbiddenInteractive.length === 0,
       `minerals chamber: an execution or wallet CTA leaked into an interactive control ${JSON.stringify(forbiddenInteractive)}`);
@@ -298,12 +295,12 @@ export function createMineralsSmokeSuites({
       `minerals chamber: unchanged summary should not redownload the full snapshot ${JSON.stringify({ entriesBeforeUnchangedTick, entryRequests, snapshotsBeforeUnchangedTick, snapshotRequests })}`);
     const quietBefore = await page.evaluate(() => {
       const body = document.querySelector('#minerals-chamber-body');
-      const header = body?.querySelector('.minerals-header');
+      const header = body?.querySelector('[data-chamber-header]');
       const panel = body?.querySelector('#minerals-view-panel');
       const content = body?.querySelector('#minerals-view-content');
       const focus = body?.querySelector('#minerals-tab-markets');
-      const value = content?.querySelector('.minerals-market-clock > div:first-child strong');
-      const textNode = content?.querySelector('.minerals-market-panel .minerals-panel-head p')?.firstChild;
+      const value = document.querySelector('#minerals-modal .chamber-reading-verdict .chamber-reading-copy > p');
+      const textNode = content?.querySelector('.minerals-market-panel .room-note')?.firstChild;
       if (!body || !header || !panel || !content || !focus || !value || !textNode) throw new Error('minerals quiet-refresh fixture is incomplete');
       const maxTop = Math.max(0, body.closest('.chamber-room-scroll').scrollHeight - body.closest('.chamber-room-scroll').clientHeight);
       body.closest('.chamber-room-scroll').scrollTop = Math.min(280, Math.max(1, Math.floor(maxTop / 3)));
@@ -354,11 +351,11 @@ export function createMineralsSmokeSuites({
     const quietAfter = await page.evaluate(() => {
       const saved = window.__mineralsQuietFixture;
       const body = document.querySelector('#minerals-chamber-body');
-      const header = body?.querySelector('.minerals-header');
+      const header = body?.querySelector('[data-chamber-header]');
       const panel = body?.querySelector('#minerals-view-panel');
       const content = body?.querySelector('#minerals-view-content');
       const focus = body?.querySelector('#minerals-tab-markets');
-      const value = content?.querySelector('.minerals-market-clock > div:first-child strong');
+      const value = document.querySelector('#minerals-modal .chamber-reading-verdict .chamber-reading-copy > p');
       const style = header ? getComputedStyle(header) : null;
       return {
         sameBody: body === saved?.body,
@@ -405,16 +402,16 @@ export function createMineralsSmokeSuites({
     await page.evaluate(() => window.__mineralsSmokeTimerTick());
     const failureDeadline = Date.now() + 6000;
     while (snapshotRequests <= requestsBeforeFailure && Date.now() < failureDeadline) await page.waitForTimeout(25);
-    await page.waitForFunction(() => /Last good .* refresh failed/i.test(document.querySelector('#minerals-freshness')?.textContent || ''), null, { timeout: 6000 });
+    await page.waitForFunction(() => document.querySelector('#minerals-modal [data-room-delayed], #minerals-modal [data-refresh-delayed]') || /could not update|not updated|delayed|last good/i.test(document.querySelector('#minerals-modal .chamber-room-shell')?.innerText || ''), null, { timeout: 6000 });
     const failureState = await page.evaluate(() => {
       const saved = window.__mineralsQuietFixture;
       const body = document.querySelector('#minerals-chamber-body');
       return {
         sameBody: body === saved?.body,
-        sameHeader: body?.querySelector('.minerals-header') === saved?.header,
+        sameHeader: body?.querySelector('[data-chamber-header]') === saved?.header,
         focused: document.activeElement === saved?.focus,
         view: document.querySelector('[data-minerals-view][aria-selected="true"]')?.dataset.mineralsView || '',
-        value: document.querySelector('#minerals-view-content .minerals-market-clock > div:first-child strong')?.textContent?.trim() || '',
+        value: document.querySelector('#minerals-modal .chamber-reading-verdict .chamber-reading-copy > p')?.textContent?.trim() || '',
         freshness: document.querySelector('#minerals-freshness')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         errorSurface: Boolean(document.querySelector('#minerals-chamber-body .minerals-error')),
         rendered: body?.dataset.mineralsRendered || ''
@@ -422,7 +419,7 @@ export function createMineralsSmokeSuites({
     });
     assert(snapshotRequests === requestsBeforeFailure + 1 && failureState.sameBody && failureState.sameHeader
       && failureState.focused && failureState.view === 'markets' && failureState.value === lastGoodValue
-      && /Last good .* refresh failed/i.test(failureState.freshness)
+      && /Delayed, /i.test(failureState.freshness)
       && !failureState.errorSurface && failureState.rendered === '1',
     `minerals chamber: failed refresh did not retain and label the complete last-good room ${JSON.stringify({ requestsBeforeFailure, snapshotRequests, failureState })}`);
 
@@ -540,7 +537,7 @@ export function createMineralsSmokeSuites({
         geometryByView[view] = await mobilePage.evaluate((selectedView) => {
           const content = document.querySelector('#minerals-modal .minerals-content');
           const body = document.querySelector('#minerals-chamber-body');
-          const header = document.querySelector('#minerals-modal .minerals-header');
+          const header = document.querySelector('#minerals-modal [data-chamber-header]');
           const tabs = document.querySelector('#minerals-modal .minerals-tabs');
           const selected = document.querySelector(`[data-minerals-view="${selectedView}"]`);
           const shell = document.querySelector('#minerals-view-panel');
@@ -549,7 +546,7 @@ export function createMineralsSmokeSuites({
             return bounds ? { left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom, width: bounds.width } : null;
           };
           const bodyRect = body?.closest('.chamber-room-scroll')?.getBoundingClientRect();
-          const containers = Array.from(shell?.querySelectorAll('.minerals-atlas-card, .minerals-panel, .minerals-token-product, .minerals-proof-hero, .minerals-boundary, .minerals-coverage-card, .minerals-group-context-card') || []);
+          const containers = Array.from(shell?.querySelectorAll('.minerals-atlas-card, .room-panel, .chamber-disclosure') || []);
           const escapedContainers = containers.filter((node) => {
             const bounds = node.getBoundingClientRect();
             return bodyRect && (bounds.left < bodyRect.left - 1 || bounds.right > bodyRect.right + 1);
@@ -565,7 +562,7 @@ export function createMineralsSmokeSuites({
             selectedVisible: Boolean(selectedRect && tabsRect && selectedRect.right > tabsRect.left && selectedRect.left < tabsRect.right),
             tabsScrollable: Boolean(tabs && tabs.scrollWidth >= tabs.clientWidth),
             escapedContainers,
-            tableWrapContained: Array.from(shell?.querySelectorAll('.minerals-table-wrap') || []).every((node) => {
+            tableWrapContained: Array.from(shell?.querySelectorAll('.room-table-wrap') || []).every((node) => {
               const bounds = node.getBoundingClientRect();
               return bodyRect && bounds.left >= bodyRect.left - 1 && bounds.right <= bodyRect.right + 1;
             })

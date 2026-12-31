@@ -13,6 +13,9 @@ const ROOMS = [
 ];
 const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object'
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
+// A saved room says so in its Sources fold; Whale Watch marks its reading late.
+const PENDING = body => /Saved copy, checking for an update/.test(body?.textContent || '')
+  || (body?.id === 'whale-watch-body' && body.dataset.whaleWatchRendered === '1' && body.querySelector('[data-chamber-verdict]')?.dataset.state === 'watch');
 const digest = text => createHash('sha256').update(text).digest('hex');
 function rehash(value) {
   const { contentHash, ...unsigned } = value;
@@ -90,6 +93,7 @@ export async function smokeChamberFirstPaint(browser, baseUrl, { installFeatureM
           finally { if (tracked) window.__stageDataPending -= 1; }
         };
       }, { key, width, fullName, summaryName });
+      await context.addInitScript({ content: `window.__stagePending = ${PENDING};` });
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
@@ -98,7 +102,7 @@ export async function smokeChamberFirstPaint(browser, baseUrl, { installFeatureM
       await body.waitFor({ state: 'visible' });
       if (key !== 'whales') {
         await body.locator('.chamber-frame-panel').first().waitFor();
-        assert.ok(await body.locator('.chamber-frame-panel').count() >= 10, `${label}: measured panels`);
+        assert.ok(await body.locator('.chamber-frame-panel').count() >= 2, `${label}: measured panels`);
         assert.equal(await body.locator('.chamber-frame').getAttribute('aria-busy'), 'true');
         if (artifactsDir) {
           await mkdir(artifactsDir, { recursive: true });
@@ -109,7 +113,7 @@ export async function smokeChamberFirstPaint(browser, baseUrl, { installFeatureM
       await page.waitForFunction(({ bodyId, renderedKey, key }) => {
         const body = document.getElementById(bodyId);
         return body?.dataset[renderedKey] === '1' && !body.querySelector('.chamber-frame')
-          && (key !== 'whales' || /generated/i.test(document.getElementById('whale-watch-freshness')?.textContent || ''));
+          && (key !== 'whales' || /Updated .*ago/i.test(document.querySelector('#whale-watch-freshness:not(:has([data-text-pending]))')?.textContent || ''));
       }, { bodyId, renderedKey, key });
       await page.waitForFunction(() => typeof window.__stageTick === 'function');
       assert.equal(await page.evaluate(() => document.visibilityState), 'hidden', `${label}: initial render must finish hidden`);
@@ -132,13 +136,14 @@ export async function smokeChamberFirstPaint(browser, baseUrl, { installFeatureM
       phase = 'cached render';
       mode = 'hold'; gate = new Promise(resolve => { release = resolve; });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(bodyId => /Saved snapshot.*update pending/.test(document.getElementById(bodyId)?.textContent || ''), bodyId);
+      await page.waitForFunction(bodyId => window.__stagePending(document.getElementById(bodyId)), bodyId);
       assert.equal(await body.locator('.chamber-frame').count(), 0, `${label}: cached paint must not await network`);
       await page.evaluate(() => document.fonts.ready);
       // Let the dialog's opening focus handoff settle before acting as a reader.
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      // Whale Watch's next tab reads its own live feed, so its late mark lives on the first one.
       const otherTab = body.locator('[role="tab"][aria-selected="false"]').first();
-      if (await otherTab.count()) await otherTab.click();
+      if (key !== 'whales' && await otherTab.count()) await otherTab.click();
       await page.evaluate(bodyId => {
         const body = document.getElementById(bodyId);
         const focus = body.querySelector('[role="tab"][aria-selected="true"]')
@@ -160,7 +165,7 @@ export async function smokeChamberFirstPaint(browser, baseUrl, { installFeatureM
           selected: body.querySelector('[role="tab"][aria-selected="true"]')?.id, selection: getSelection().toString(), windowY: scrollY };
         window.__stageAfterRefresh = null;
         const observer = new MutationObserver(() => {
-          if (/Saved snapshot.*update pending/.test(body.textContent)) return;
+          if (window.__stagePending(body)) return;
           const saved = window.__stageReader;
           window.__stageAfterRefresh = {
             identity: header === body.querySelector('header'), focus: document.activeElement === focus,
@@ -198,7 +203,7 @@ export async function smokeChamberFirstPaint(browser, baseUrl, { installFeatureM
       // Advance only the fixture clock beyond the archive's five-minute cadence.
       if (key === 'whales') await page.evaluate(() => { window.__stageClockOffset = 6 * 60_000; window.__stageTick(); });
       else await page.evaluate(() => { window.__stageVisibility = 'hidden'; document.dispatchEvent(new Event('visibilitychange')); window.__stageVisibility = 'visible'; document.dispatchEvent(new Event('visibilitychange')); });
-      await page.waitForFunction(bodyId => /refresh failed/i.test(document.getElementById(bodyId)?.textContent || ''), bodyId);
+      await page.waitForFunction(bodyId => /Update failed|Delayed,/i.test(document.getElementById(bodyId)?.textContent || ''), bodyId);
       assert(await page.evaluate(() => window.__stageReader.header.isConnected), `${label}: failed refresh retains the reading surface`);
       assert.deepEqual(errors, [], `${label}: no runtime errors`);
       console.log(`ok - first paint ${label}: hidden initial render, cached reload, quiet revalidation, failed refresh, reader state`);

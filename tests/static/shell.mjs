@@ -615,9 +615,9 @@ export function createShellStaticChecks({
     const summarizeSoftware = vm.runInNewContext(`${myTezos.slice(
       myTezos.indexOf('function summarizeOctezSoftware('), myTezos.indexOf('async function fetchBakerOctezSoftware(')
     )}; summarizeOctezSoftware`, { ...softwareModel, relativeTime: (date) => date });
-    assert(summarizeSoftware(bakerSoftwareReceipt, 'v25.2').detail.includes(bakerVersionTime));
+    assert.match(summarizeSoftware(bakerSoftwareReceipt, 'v25.2').detail, /behind the latest, v25\.2/i);
     assert(!summarizeSoftware(bakerSoftwareReceipt, 'v25.2').detail.includes(oldSoftwareDate));
-    assert(summarizeSoftware({ ...bakerSoftwareReceipt, softwareUpdateTime: null }, 'v25.2').detail.includes('time unavailable'));
+    assert(!/since|null|undefined/.test(summarizeSoftware({ ...bakerSoftwareReceipt, softwareUpdateTime: null }, 'v25.2').detail), 'An unknown version-change time must be left out, never guessed');
     const softwareTooltip = vm.runInNewContext(`${myBaker.slice(
       myBaker.indexOf('function octezVersionTooltip('), myBaker.indexOf('async function getStakingAPY(')
     )}; octezVersionTooltip`, softwareModel);
@@ -696,10 +696,10 @@ export function createShellStaticChecks({
       ['Protocol Anthology searchable index', 'protocol-anthology-search', app],
       ['Protocol Anthology filter controls', 'data-anthology-filter', app],
       ['Protocol Anthology chapter list styles', '.protocol-anthology-chapter', await readText('css/protocol-anthology.css')],
-      ['Protocol Anthology reader styles', '.protocol-story-article', await readText('css/protocol-anthology.css')],
+      ['Protocol Anthology reader styles', '.protocol-story-brief', await readText('css/protocol-anthology.css')],
       ['Protocol Anthology timeline crowd styles', '.contention-crowd', heroSearchCss],
       ['Protocol History Chamber modal', "overlay.id = 'protocol-history-chamber-modal'", app],
-      ['Protocol History Chamber technical disclosure', 'protocol-anthology-tools', app],
+      ['Protocol History Chamber technical disclosure', 'anthology-tools', app],
       ['Protocol History chapter pretty route', '/anthology/${encodeURIComponent(slug)}/', app],
       ['Protocol search opens canonical Anthology chapter URLs', '/anthology/${encodeURIComponent(slug)}/', search],
       ['Protocol History stable read button', 'history-expand-btn', app],
@@ -756,7 +756,6 @@ export function createShellStaticChecks({
       ['Maxis launcher protocol-season leaders', 'maxis-entry-season-crowns', maxis],
       ['Maxis launcher protocol-season leader styles', '.maxis-entry-season-crowns', maxisCss],
       ['Protocol History Chamber timeline toggle target', 'protocol-timeline-toggle-btn', app],
-      ['Protocol History Chamber action styles', '.protocol-history-chamber-action', heroSearchCss],
       ['Hero search mode body class', "document.body.classList.toggle('hero-search-mode'", search],
       ['Hero search attaches the composed index room to Live Head', '.live-head-panel .hero-search-panel', heroSearchCss],
       ['Hero search uses a bounded empty starter menu', 'MISSION_STARTERS', search],
@@ -860,9 +859,6 @@ export function createShellStaticChecks({
       ['Network Pulse Market source cards', "source: 'market'", networkPulse],
       ['Network Pulse sourced freshness label', 'network-pulse-source-age', networkPulse],
       ['Network Pulse card history modal', 'openCardHistoryModal', networkPulse],
-      ['Network Pulse semantic room source', "siteMapJourneyLinks('pulse', { limit: 4 })", networkPulse],
-      ['Network Pulse nav buttons avoid hash pollution', 'data-pulse-target', networkPulse],
-      ['Network Pulse scrollspy wiring', 'IntersectionObserver', networkPulse],
       ['Network Pulse delta chip markup', 'network-pulse-delta', networkPulse],
       ['Network Pulse entry delta chip', 'network-pulse-entry-delta', networkPulse],
       ['Network Pulse entry cell jumps', 'data-pulse-jump', networkPulse],
@@ -876,7 +872,7 @@ export function createShellStaticChecks({
       ['Network Pulse USD delta prefix', "deltaPrefix: '$'", networkPulse],
       ['Network Pulse sparkline markup', 'network-pulse-sparkline', networkPulse],
       ['Network Pulse history button markup', 'data-pulse-history', networkPulse],
-      ['Network Pulse card grid CSS', '.network-pulse-card-grid', networkPulseCss],
+      ['Network Pulse metric rows CSS', '.network-pulse-rows', networkPulseCss],
       ['Network Pulse dense entry cells CSS', '.network-pulse-entry-metric', networkPulseCss],
       ['Network Pulse flex entry header CSS', '.network-pulse-entry-head', networkPulseCss],
       ['Network Pulse hover headline transform guard', 'network-pulse-entry-card:hover .network-pulse-entry-value', networkPulseCss],
@@ -885,9 +881,7 @@ export function createShellStaticChecks({
       ['Network Pulse entry sparkline CSS', '.network-pulse-entry-sparkline', networkPulseCss],
       ['Network Pulse loading state CSS', '.network-pulse-field.is-loading', networkPulseCss],
       ['Network Pulse scroll-margin CSS', 'scroll-margin-top', networkPulseCss],
-      ['Network Pulse active nav CSS', '.network-pulse-nav button.active', networkPulseCss],
       ['Network Pulse mobile nav wraps on phones', 'flex-wrap: wrap', networkPulseCss],
-      ['Network Pulse direct footer link', 'Direct: /pulse/', networkPulse],
       ['Network Pulse pretty route', "slug: 'pulse'", chamberRoutes],
       ['Network Pulse hero stats spread', '...heroStats', app],
       ['Network Pulse hero stats fallback event', "source: 'hero'", app],
@@ -917,12 +911,10 @@ export function createShellStaticChecks({
       ['Staking Chamber cursor archive scan', "params.set('offset.cr', String(cursor))", stakingChamber],
       ['Staking Chamber compact archive select', "'id,timestamp,amount'", stakingChamber],
       ['Staking Chamber visible receipt hydration', "params.set('id.in', ids.join(','))", stakingChamber],
-      ['Staking Chamber 24-hour gross and net flow', 'data-staking-flow="net"', stakingChamber],
       ['Staking Chamber mover trail', 'id="staking-mover-panel"', stakingChamber],
       ['Staking Chamber Ledger Flow drilldown', 'href="#ledger-flow=${encodeURIComponent(moverTrail.address)}"', stakingChamber],
-      ['Staking Chamber complete-history disclosure', 'All applied moves over 10,000 ꜩ', stakingChamber],
-      ['Staking Chamber exact-10K exclusion disclosure', 'Exactly 10,000 ꜩ is excluded.', stakingChamber],
-      ['Staking Chamber direct footer link', 'Direct: /stake/', stakingChamber],
+      ['Staking Chamber complete-history disclosure', 'Every stake and unstake over 10,000 ꜩ', stakingChamber],
+      ['Staking Chamber exact-10K exclusion disclosure', 'strictly over 10,000 ꜩ', stakingChamber],
       ['Staking Chamber crawlable route source', "slug: 'stake'", chamberRoutes],
       ['Staking Chamber site-map route', "href: '/stake/'", siteMap],
       ['Staking Chamber hero-search manifest source', 'siteMapSearchChips()', search],
@@ -936,11 +928,11 @@ export function createShellStaticChecks({
       ['Tezos L1 Governance quiet headline', "setEntryHero(heroEl, isQuietProposalPeriod ? 'No Proposal' : '')", chamber],
       ['Tezos L1 Governance quiet period metrics', "label: 'Candidates',\n                        value: 'None'", chamber],
       ['Tezos L1 Governance quiet status', 'No active L1 proposal · refresh 60s', chamber],
-      ['Chamber current state panel', 'id="chamber-now-panel"', chamber],
-      ['Chamber current state watch list', 'chamber-now-watch', chamber],
-      ['Chamber current state styles', '.chamber-now-panel', styles],
-      ['Chamber proposal intel panel', 'id="chamber-proposal-intel"', chamber],
-      ['Chamber gap analysis panel', 'id="chamber-gap-analysis"', chamber],
+      ['Chamber vote bars', 'function renderVoteBars', chamber],
+      ['Chamber vote timeline', 'function renderVoteTimeline', chamber],
+      ['Chamber vote rules fold', "'chamber-rules'", chamber],
+      ['Chamber proposal changes fold', "'chamber-changes'", chamber],
+      ['Chamber past votes fold', "'l1-history'", chamber],
       ['Chamber branded share capture helper', 'captureBrandedChamberShare', share],
       ['Chamber share direct link baked into image', 'tezos.systems/chamber/', chamber],
       ['Governance alerts reuse voting status', 'fetchVotingStatus', governanceAlerts],
@@ -951,10 +943,9 @@ export function createShellStaticChecks({
       ['Governance alerts expose RSS action', 'href="/feed.xml"', governanceAlerts],
       ['Governance alerts browser reminder opt-in', 'Notification.requestPermission', governanceAlerts],
       ['My Tezos exports baker vote check', 'export async function fetchBakerVoteStatus', myTezos],
-      ['My Tezos Morning Brief vote card', "title: 'Vote Check'", myTezos],
+      ['My Tezos Morning Brief vote card', "title: 'Voting'", myTezos],
       ['Tezos X Governance card copy link', 'data-copy-hash="#l2chamber"', etherlinkGovernance],
       ['Tezos X Governance L2 dashboard note', 'L2 Governance · FAST', etherlinkGovernance],
-      ['Tezos X Governance direct footer link', 'Direct: /l2chamber/', etherlinkGovernance],
       ['Tezos X Governance chamber wiring', 'openEtherlinkGovernanceChamber', etherlinkGovernance],
       ['Tezos X Governance TzKT discovery', 'discoverGovernanceTracks', etherlinkGovernance],
       ['Tezos X Governance shared reviewed registry', 'ETHERLINK_GOVERNANCE_PRODUCTION_CONTRACTS', etherlinkGovernance],
@@ -963,10 +954,10 @@ export function createShellStaticChecks({
       ['Tezos X Governance shared configuration classifier', 'classifyEtherlinkGovernanceTrack', etherlinkGovernanceContracts],
       ['Tezos X Governance discovery failure copy', 'contract discovery unavailable', etherlinkGovernance],
       ['Tezos X Governance track rules panel', 'id="etherlink-gov-rules"', etherlinkGovernance],
-      ['Tezos X Governance track memory panel', 'id="etherlink-gov-memory"', etherlinkGovernance],
+      ['Tezos X Governance track actions fold', "'l2-actions'", etherlinkGovernance],
       ['Tezos X Governance merged timeline panel', 'id="etherlink-gov-timeline"', etherlinkGovernance],
       ['Tezos X Governance phase hero', 'id="etherlink-governance-phase-hero"', etherlinkGovernance],
-      ['Tezos X Governance current-state panel', 'id="etherlink-governance-now"', etherlinkGovernance],
+      ['Tezos X Governance track rules fold', "'l2-rules'", etherlinkGovernance],
       ['Tezos X Governance recent baker quorum panel', 'id="etherlink-governance-recent-bakers"', etherlinkGovernance],
       ['Tezos X Governance complete L1 voting-power snapshot', 'fetchAllRows(`${TZKT}/voting/periods/current/voters?select=delegate,votingPower`)', etherlinkGovernance],
       ['Tezos X Governance complete baker receipt ledger', 'fetchAllBigmapKeys(track.promotion.votersPtr', etherlinkGovernance],
@@ -981,25 +972,22 @@ export function createShellStaticChecks({
       ['Tezos X Governance maximum possible supermajority', 'maximumPromotionSupermajority', etherlinkGovernance],
       ['Tezos X Governance visible quorum and Yea gates', 'class="etherlink-gov-entry-gates"', etherlinkGovernance],
       ['Tezos X Governance hydrates its launcher class', "card.classList.add('etherlink-governance-entry-card')", etherlinkGovernance],
-      ['Tezos X Governance official docs path', 'How L2 governance works', etherlinkGovernance],
+      ['Tezos X Governance official docs path', 'How it works →', etherlinkGovernance],
       ['Tezos X card copy link', 'data-copy-hash="#tezosx"', tezlink],
-      ['Tezos X direct footer link', 'Direct: /tezosx/', tezlink],
       ['Tezos X 30d trend panel', 'id="tezlink-trend-panel"', tezlink],
       ['Tezos X 30d trend fallback copy', 'formatDirectionDelta', tezlink],
-      ['Tezos X 30d trend metric helper', 'renderTrendMetric', tezlink],
+      ['Tezos X 30d trend panel', 'renderTrendPanel(data)', tezlink],
       ['Tezos X L1 anchor panel', 'id="tezlink-anchor-panel"', tezlink],
       ['Tezos X gas oracle panel', 'id="tezlink-gas-oracle"', tezlink],
       ['Tezos X top tokens panel', 'id="tezlink-token-panel"', tezlink],
       ['LB chamber copy link', 'data-copy-hash="#lb"', lb],
       ['LB entry vote tape rows', 'id="lb-entry-vote-rows"', lb],
       ['LB entry vote tape limit', 'LB_ENTRY_VOTE_LIMIT', lb],
-      ['LB EMA forecast panel', 'id="lb-ema-forecast"', lb],
       ['LB EMA history panel', 'id="lb-ema-history"', lb],
       ['LB vote change feed', 'id="lb-vote-change-feed"', lb],
       ['Ledger Flow feature import', 'initLedgerFlowChamber', await readText('js/core/chamber-features.mjs')],
       ['Ledger Flow card copy link', 'data-copy-hash="#ledger-flow"', ledgerFlow],
       ['Ledger Flow card info copy', 'ledger-flow-entry-card', app],
-      ['Ledger Flow direct footer link', 'Direct: /ledger-flow/', ledgerFlow],
       ['Ledger Flow pretty route', "slug: 'ledger-flow'", chamberRoutes],
       ['Ledger Flow lazy CSS loader', 'ledger-flow-css', ledgerFlow],
       ['Ledger Flow sent color class', '.ledger-flow-edge-sent', ledgerFlowCss],
@@ -1025,19 +1013,17 @@ export function createShellStaticChecks({
       ['Ledger Flow close cancellation', "abortActiveLoad('closed')", ledgerFlow],
       ['Ledger Flow close invalidates pending seed work', 'openGeneration !== chamberOpenGeneration', ledgerFlow],
       ['Ledger Flow close clears delayed threshold work', 'window.clearTimeout(thresholdReloadTimer)', ledgerFlow],
-      ['Ledger Flow last-good failure copy', 'still showing the last-good', ledgerFlow],
+      ['Ledger Flow last-good failure copy', 'still showing the last good reading', ledgerFlow],
       ['Ledger Flow rejects missing indexed accounts', 'TzKT does not recognize this account.', ledgerFlow],
-      ['Ledger Flow discloses excluded self transfers', 'Account-to-itself rows are excluded from path totals.', ledgerFlow],
+      ['Ledger Flow discloses excluded self transfers', 'Transfers to itself, tokens, delegations and staking are left out.', ledgerFlow],
       ['Ledger Flow contract origination fetch', 'async function fetchOrigination', ledgerFlow],
       ['Ledger Flow funded origination receipt', 'origination?.contractBalance', ledgerFlow],
-      ['Ledger Flow honest scope disclosure', 'applied tez transaction rows only', ledgerFlow],
+      ['Ledger Flow honest scope disclosure', 'Only tez transfers that went through are counted.', ledgerFlow],
       ['Ledger Flow quiet body reconciliation', 'quietlySyncHtml(container, markup)', ledgerFlow],
-      ['Ledger Flow mobile flow list', 'ledger-flow-mobile-map', ledgerFlow],
       ['Ledger Flow subject-first mobile ratio', 'ledger-flow-direction-ratio', ledgerFlow],
       ['Ledger Flow complete counterparty query', 'id="ledger-flow-counterparty-query"', ledgerFlow],
       ['Ledger Flow complete counterparty sort', 'id="ledger-flow-counterparty-sort"', ledgerFlow],
       ['Ledger Flow passive exact time profile', 'function renderTimeline(model)', ledgerFlow],
-      ['Ledger Flow receipt-proven composition', 'Categories use only contract address form and aliases returned with TzKT transfer rows', ledgerFlow],
       ['Ledger Flow projected transfer fields', 'select: TRANSFER_FIELDS', ledgerFlow],
       ['Ledger Flow My Tezos counterparty links', '#my-baker=${encodeURIComponent(address)}', ledgerFlow],
       ['Ledger Flow compact TzKT pills', 'ledger-flow-tzkt-pill', ledgerFlow],
@@ -1050,7 +1036,6 @@ export function createShellStaticChecks({
       ['Ledger Flow directional cohort key', '`cohort:${direction}`', ledgerFlowModel],
       ['Tezos Domains feature import', 'initTezosDomainsChamber', await readText('js/core/chamber-features.mjs')],
       ['Tezos Domains card copy link', 'data-copy-hash="#domains"', tezosDomains],
-      ['Tezos Domains direct footer link', 'Direct: /domains/', tezosDomains],
       ['Tezos Domains pretty route', "slug: 'domains'", chamberRoutes],
       ['Tezos Domains lazy CSS loader', 'tezos-domains-css', tezosDomains],
       ['Tezos Domains live GraphQL endpoint', 'https://api.tezos.domains/graphql', tezosDomains],
@@ -1209,12 +1194,10 @@ export function createShellStaticChecks({
       ['ctez end of life chamber copy', 'ctez End of Life', ctez],
       ['ctez chamber wiring', 'openCtezChamber', ctez],
       ['ctez launcher wiring', 'wireCtezLauncher', ctez],
-      ['ctez direct footer link', 'Direct: /ctez/', ctez],
       ['ctez contract address', 'KT1GWnsoFZVHGh7roXEER3qeCcgJgrXT3de2', ctez],
-      ['ctez official-style console shell', 'ctez-console-shell', ctez],
-      ['ctez sunset banner', 'ctez-sunset-banner', ctez],
+      ['ctez console shell', 'ctez-console-shell', ctez],
       ['ctez oven summary strip', 'ctez-summary-strip', ctez],
-      ['ctez oven detail cards', 'ctez-detail-card', ctez],
+      ['ctez exact wallet values', "'ctez-exact'", ctez],
       ['ctez detected oven list', 'ctez-oven-list', ctez],
       ['ctez automatic oven lookup', 'fetchCtezOvens', ctez],
       ['ctez TzKT big-map lookup', '/bigmaps/${ovensPtr}/keys', ctez],
@@ -1225,7 +1208,7 @@ export function createShellStaticChecks({
       ['ctez batch close operation builder', 'buildCtezCloseOvenOperations', ctez],
       ['ctez community tool reference', 'https://purplematter.com/ctez-tool/', ctez],
       ['ctez community builder reference', 'https://x.com/webidente', ctez],
-      ['ctez no manual raw fields copy', 'No manual contract pages or raw recovery fields are required', ctez],
+      ['ctez says what the room is for', 'Get your tez out of ctez.', ctez],
       ['ctez mint_or_burn operation builder', 'buildCtezMintOrBurnOperation', ctez],
       ['ctez withdraw operation builder', 'buildCtezWithdrawOperation', ctez],
       ['ctez wallet request path', 'requestWalletOperation(operations)', ctez],
@@ -1262,7 +1245,6 @@ export function createShellStaticChecks({
       ['My Tezos Ledger Flow link control', 'id="my-tezos-ledger-flow-link"', index],
       ['My Tezos Ledger Flow explain card', 'drawer-ledger-flow-card', index],
       ['My Tezos Ledger Flow explain copy', 'Trace bounded sent and received tez paths with all-time receipt context.', index],
-      ['My Tezos unified account journeys', 'Explore this account', index],
       ['My Tezos shared account journey card', '.drawer-account-journey-card', styles],
       ['My Tezos contextual journey builder', 'buildMyTezosJourneyLinks', myTezos],
       ['My Tezos active-address scoped journey routes', '/#ledger-flow=${encodeURIComponent(address)}', siteJourney],
@@ -1270,15 +1252,12 @@ export function createShellStaticChecks({
       ['My Tezos Chamber handoff closes drawer without stale focus restore', 'setMyTezosDrawerOpenState?.(false, { restoreFocus: false })', app],
       ['My Tezos Octez operator fetch', '/delegates/${encodeURIComponent(bakerAddr)}', myTezos],
       ['My Tezos Octez version classifier', 'classifyOctezVersion', myTezos],
-      ['My Tezos Octez operator tile', "renderOperatorTile(\n        'Octez'", myTezos],
-      ['My Baker Octez version stat', 'Octez Version', myBaker],
-      ['My Baker delegate Octez version stat', 'Bkr Octez', myBaker],
+      ['My Tezos Octez operator tile', "renderOperatorTile(\n        'Software'", myTezos],
+      ['My Baker software stat', 'Baker’s software', myBaker],
       ['My Baker Octez status class factory', 'my-baker-octez-${status.className}', myBaker],
       ['tz4 tile card copy link', 'data-copy-hash="#tz4"', index],
       ['tz4 tile expand cue', 'data-stat="tz4-adoption"', index],
       ['tz4 tile chamber wiring', 'openTz4AdoptionChamber', tz4],
-      ['tz4 direct footer link', 'Direct: /tz4/', tz4],
-      ['tz4 projection panel', 'id="tz4-projection-panel"', tz4],
       ['tz4 holdouts panel', 'id="tz4-holdouts-panel"', tz4],
       ['tz4 holdout baker-name wrapping', '.tz4-holdout-table .lb-baker-name-link', styles],
       ['tz4 monthly switch panel', 'id="tz4-switch-momentum"', tz4],
@@ -1291,8 +1270,6 @@ export function createShellStaticChecks({
       ['health tile card copy link', 'data-copy-hash="#health"', index],
       ['health tile expand cue', 'data-stat="network-health"', index],
       ['health tile chamber wiring', 'openNetworkHealthChamber', health],
-      ['health direct footer link', 'Direct: /health/', health],
-      ['health incident memory panel', 'id="health-incident-memory"', health],
       ['health cycle timing panel', 'id="health-cycle-timing"', health],
       ['health current cycle progress value', 'id="health-cycle-progress"', health],
       ['health current cycle progressbar', 'role="progressbar"', health],
@@ -1334,7 +1311,6 @@ export function createShellStaticChecks({
       ['shared Octez versions TzKT source', '/delegates?active=true', octezVersions],
       ['shared Octez versions cache TTL', 'OCTEZ_VERSIONS_TTL', octezVersions],
       ['health period telemetry panel', 'id="health-period-telemetry"', health],
-      ['health network load panel', 'id="health-network-load"', health],
       ['health chain proof panel', 'id="health-chain-proof"', health],
       ['health chain-age methodology label', 'chain age · upgrade history', health],
       ['health chain uptime counter', 'id="chain-uptime-counter"', health],
@@ -1743,20 +1719,18 @@ export function createShellStaticChecks({
     if (/amountMutez\(row\)\s*>=\s*LARGE_MOVE_THRESHOLD_MUTEZ/.test(stakingChamber)) {
       fail('Staking Chamber threshold must stay strictly greater than 10,000 tez');
     }
-    if (!/@media\s*\(max-width:\s*759px\)[\s\S]*?\.staking-chamber-content\s*\{[\s\S]*?width:\s*calc\(100vw\s*-\s*0\.875rem\)/.test(stakingChamberCss)) {
+    if (!/\.staking-chamber-content \{[^}]*width: min\(94vw, 900px\)/.test(stakingChamberCss)) {
       fail('Staking Chamber mobile modal must remain viewport-contained');
     }
     pass('Staking Chamber strict amount, archive, route, and responsive contracts checked');
     if (!/\.health-consensus-panel[^\{]*\{[^}]*grid-column:\s*1\s*\/\s*-1\s*;/s.test(healthStyles)) {
       fail('Network Health Consensus Lens must span the full dashboard width');
     }
-    const continuityPanelIndex = health.indexOf('${renderContinuityProofPanel(data)}');
-    const promotedCyclePanelIndex = health.indexOf('${renderCycleTimingPanel(data)}', continuityPanelIndex);
-    const healthDashboardIndex = health.indexOf('<div class="lb-dashboard-grid health-dashboard-grid">', continuityPanelIndex);
-    if (!(continuityPanelIndex >= 0
-        && promotedCyclePanelIndex > continuityPanelIndex
-        && promotedCyclePanelIndex < healthDashboardIndex)) {
-      fail('Network Health cycle progress must sit directly below Mainnet Continuity and above the detailed health grid');
+    // The room opens on the answer and the block table; every deeper reading folds below.
+    const healthFolds = ['misses', 'cycle', 'periods', 'power', 'octez', 'teztale', 'activity', 'age', 'guide'].map(id => health.indexOf(`renderChamberDisclosure('health-${id}'`));
+    const passingBlocks = health.lastIndexOf('renderChamberVerdict(', healthFolds[0]);
+    if (healthFolds.some(at => at < 0) || healthFolds.some((at, i) => i && at < healthFolds[i - 1]) || passingBlocks < 0) {
+      fail('Network Health must lead with its answer and keep each deeper reading in its own fold');
     }
     if (!/\.health-continuity-runtime\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*2\.5vw,\s*1\.9rem\);/s.test(styles)
         || !/@media\s*\(max-width:\s*760px\)[\s\S]*?\.health-continuity-runtime\s*\{[^}]*font-size:\s*clamp\(1rem,\s*4\.5vw,\s*1\.35rem\);/s.test(styles)) {
@@ -1789,26 +1763,6 @@ export function createShellStaticChecks({
       if (!index.includes(snippet)) fail(`header popup semantics missing: ${snippet}`);
     }
     pass('header action priority and responsive labels checked');
-    const networkPulseMobileNavBlock = networkPulseCss.match(/@media\s*\(max-width:\s*759px\)\s*\{[\s\S]*?\.network-pulse-nav\s*\{([\s\S]*?)\n\s*\}/)?.[1] || '';
-    if (!networkPulseMobileNavBlock.includes('position: static') || !networkPulseMobileNavBlock.includes('flex-wrap: wrap')) {
-      fail('Network Pulse mobile nav must wrap in normal flow instead of using an off-viewport scroll strip');
-    }
-    if (networkPulseMobileNavBlock.includes('overflow-x: auto') || networkPulseMobileNavBlock.includes('flex-wrap: nowrap')) {
-      fail('Network Pulse mobile nav must not use horizontal overflow or nowrap pills');
-    }
-    const roomSelectorBlock = networkPulse.match(/const ROOM_VALUE_SELECTORS\s*=\s*\{([\s\S]*?)\n\};/)?.[1] || '';
-    if (!roomSelectorBlock) {
-      fail('Network Pulse room value selectors must stay explicit and checkable');
-    } else {
-      const selectorIds = Array.from(roomSelectorBlock.matchAll(/:\s*['"]#([^'"]+)['"]/g), (match) => match[1]);
-      const selectorSurfaceFiles = await walk('.', (file) => /\.(?:html|js|mjs)$/.test(file) && !file.startsWith('node_modules/'));
-      const selectorSurfaceText = (await Promise.all(selectorSurfaceFiles.map((file) => readText(file)))).join('\n');
-      for (const id of selectorIds) {
-        const hasId = selectorSurfaceText.includes(`id="${id}"`) || selectorSurfaceText.includes(`id='${id}'`);
-        if (!hasId) fail(`Network Pulse room selector references missing DOM id: #${id}`);
-      }
-      pass(`Network Pulse room selectors checked: ${selectorIds.length}`);
-    }
     const protocolEntryRailBlock = app.match(/function buildProtocolEntryRail[\s\S]*?function protocolDate/)?.[0] || '';
     if (!protocolEntryRailBlock.includes('PROTOCOL_ENTRY_RECENT_FALLBACK') || !protocolEntryRailBlock.includes('getProtocolEntryOrdinal(protocol, list)')) {
       fail('Protocol Anthology rail must use shared upgrade ordinals so Paris C stays a follow-up');
@@ -2402,13 +2356,9 @@ export function createShellStaticChecks({
       ['tz4 monthly bar visible count style', '.tz4-month-count', styles],
       ['tz4 monthly bar fill style', '.tz4-month-fill', styles],
       ['tz4 first movers top 10 cap', '.slice(0, 10)', tz4],
-      ['ctez console shell style', '.ctez-console-shell', styles],
       ['ctez summary strip style', '.ctez-summary-strip', styles],
       ['ctez oven panel style', '.ctez-oven-panel', styles],
       ['ctez oven card style', '.ctez-oven-card', styles],
-      ['ctez utilization bar style', '.ctez-utilization-bar', styles],
-      ['ctez detail card style', '.ctez-detail-card', styles],
-      ['ctez action button grid style', '.ctez-action-buttons', styles]
     ];
     for (const [label, snippet, text] of chamberRendererStyleContracts) {
       if (!text.includes(snippet)) fail(`missing chamber renderer style contract: ${label}`);

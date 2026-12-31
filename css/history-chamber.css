@@ -2,347 +2,86 @@
  * Loaded lazily by js/features/history.js so the dashboard shell stays lean.
  */
 
-#history-modal.cycle-history-chamber {
-    --history-accent: var(--accent-cyan, #00d4ff);
-    --history-accent-alt: var(--accent-purple, #b794f6);
-    --history-panel: rgba(8, 13, 24, 0.86);
-}
+#history-modal .cycle-history-content { width: min(94vw, 1100px); max-width: 1100px; overscroll-behavior: contain; }
 
-#history-modal .cycle-history-content {
-    width: min(94vw, 1280px);
-    max-width: 1280px;
-    padding: clamp(22px, 3vw, 38px);
-    border-color: color-mix(in srgb, var(--history-accent) 30%, transparent);
-    background:
-        radial-gradient(circle at 8% 0%, color-mix(in srgb, var(--history-accent) 13%, transparent), transparent 33%),
-        radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--history-accent-alt) 11%, transparent), transparent 30%),
-        linear-gradient(180deg, rgba(15, 15, 26, 0.985), rgba(7, 10, 19, 0.995));
-    overscroll-behavior: contain;
-}
+.cycle-history-lead { margin: 46px 0 20px; }
+.cycle-history-lead h3 { margin: 0; font: 800 clamp(26px, 4vw, 40px)/1.15 var(--font-ui, system-ui, sans-serif); letter-spacing: -.02em; color: var(--text-primary); }
+.cycle-history-lead p { min-height: 24px; margin: 10px 0 0; color: var(--text-secondary); font-size: 16px; line-height: 1.5; }
 
-#history-modal.active {
-    animation: cycle-history-overlay-entry 0.2s ease both;
-}
+/* Share and copy-link sit quietly at the end of the name line. */
+.cycle-history-header-actions { display: inline-flex; gap: 8px; margin: 0 48px 0 auto; }
 
-@keyframes cycle-history-overlay-entry {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
+/* The range stays in reach while the charts scroll under it. */
+#history-modal .history-controls { position: sticky; top: 0; z-index: 20; display: flex; justify-content: flex-start; gap: 4px; margin: 0 0 12px; padding: 8px 54px 8px 0; background: var(--bg-primary); }
+#history-modal .history-controls .time-range-btn { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; box-shadow: none; color: var(--text-secondary); font: 600 14px/1 var(--font-ui, system-ui, sans-serif); letter-spacing: 0; text-transform: none; transform: none; }
+#history-modal .history-controls .time-range-btn:hover { color: var(--text-primary); }
+#history-modal .history-controls .time-range-btn.active { background: var(--bg-secondary); color: var(--text-primary); }
 
-#history-modal.active .cycle-history-content {
-    transform: none;
-    animation: cycle-history-entry 0.2s ease both;
-}
-
-@keyframes cycle-history-entry {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-
-.cycle-history-intro {
-    position: relative;
-    margin: 0 0 18px;
-    padding: clamp(16px, 2.2vw, 24px);
-    overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--history-accent) 20%, rgba(255, 255, 255, 0.06));
-    border-radius: 14px;
-    background:
-        linear-gradient(135deg, color-mix(in srgb, var(--history-accent) 7%, transparent), color-mix(in srgb, var(--history-accent-alt) 6%, transparent)),
-        rgba(255, 255, 255, 0.025);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
-}
-
-.cycle-history-intro::after {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, var(--history-accent), var(--history-accent-alt), transparent);
-    opacity: 0.62;
-    pointer-events: none;
-}
-
-.cycle-history-system-strip {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 7px;
-    margin-bottom: 14px;
-}
-
-.cycle-history-system-strip span {
-    min-width: 0;
-    padding: 6px 8px;
-    border: 1px solid rgba(255, 255, 255, 0.075);
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.18);
-    color: var(--text-secondary);
-    font-family: var(--font-data, "JetBrains Mono"), 'SF Mono', monospace;
-    font-size: 0.64rem;
-    font-weight: 700;
-    letter-spacing: 0.055em;
-    line-height: 1;
-    text-align: center;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-    overflow: hidden;
-}
-
-/* Share and copy-link actions live in the shared header's action row. */
-.cycle-history-header-actions {
-    position: static;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-}
-
-#history-modal .cycle-history-header-actions .info-button {
-    position: static;
-    display: inline-flex;
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
-    min-height: 44px;
-    align-items: center;
-    justify-content: center;
-    margin: 0;
-}
-
-.cycle-history-provenance {
-    margin-top: 16px;
-    padding-top: 14px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.cycle-history-provenance-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 9px;
-}
-
-.cycle-history-provenance-head strong {
-    color: var(--text-primary);
-    font-size: 0.7rem;
-    font-weight: 800;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-}
-
-.cycle-history-provenance-head span,
-.cycle-history-provenance-note {
-    color: var(--text-muted);
-    font-size: 0.65rem;
-    line-height: 1.4;
-}
-
-.cycle-history-provenance-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 8px;
-}
-
-.cycle-history-source {
-    display: flex;
-    min-width: 0;
-    min-height: 156px;
-    flex-direction: column;
-    padding: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.075);
-    border-radius: 9px;
-    background: rgba(0, 0, 0, 0.14);
-}
-
-.cycle-history-source-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.cycle-history-source-head strong {
-    color: var(--text-primary);
-    font-size: 0.7rem;
-    line-height: 1.25;
-}
-
-.cycle-history-source-head > span {
-    flex: 0 0 auto;
-    padding: 3px 5px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--history-accent) 9%, transparent);
-    color: var(--history-accent);
-    font-family: var(--font-data, "JetBrains Mono"), 'SF Mono', monospace;
-    font-size: 0.625rem;
-    font-weight: 750;
-    line-height: 1;
-    text-transform: uppercase;
-}
-
-.cycle-history-source p {
-    margin: 7px 0;
-    color: var(--text-secondary);
-    font-size: 0.65rem;
-    line-height: 1.4;
-}
-
-.cycle-history-source-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-    margin-bottom: 9px;
-}
-
-.cycle-history-source-links a {
-    color: var(--history-accent);
-    font-size: 0.625rem;
-    font-weight: 750;
-    line-height: 1.35;
-    text-decoration: none;
-}
-
-.cycle-history-source-links a span {
-    margin-left: 2px;
-    font-size: 0.625rem;
-}
-
-.cycle-history-source-links a:hover,
-.cycle-history-source-links a:focus-visible {
-    color: var(--text-primary);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-}
-
-.cycle-history-source-links a:focus-visible {
-    outline: 2px solid var(--history-accent);
-    outline-offset: 3px;
-}
-
-.cycle-history-source-coverage {
-    display: block;
-    margin-top: auto;
-    padding-top: 8px;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-    color: var(--text-tertiary, var(--text-secondary));
-    font-family: var(--font-data, "JetBrains Mono"), 'SF Mono', monospace;
-    font-size: 0.625rem;
-    line-height: 1.45;
-}
-
-.cycle-history-source-coverage.is-empty {
-    color: #fbbf24;
-}
-
-.cycle-history-source-coverage.is-unavailable {
-    color: #fca5a5;
-}
-
-.cycle-history-provenance-note {
-    margin: 8px 0 0;
-}
-
-.cycle-history-route-controls {
-    display: grid;
-    grid-template-columns: auto minmax(190px, 310px) minmax(220px, 1fr);
-    align-items: center;
-    gap: 10px 12px;
-    margin-top: 18px;
-    padding-top: 16px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.cycle-history-route-controls label {
-    color: var(--text-primary);
-    font-size: 0.7rem;
-    font-weight: 800;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-}
-
-.cycle-history-route-controls select {
-    width: 100%;
-    min-height: 42px;
-    padding-block: 9px;
-    padding-left: 12px;
-    border: 1px solid color-mix(in srgb, var(--history-accent) 34%, rgba(255, 255, 255, 0.08));
-    border-radius: 8px;
-    background-color: var(--bg-secondary, #0b1020);
-    color: var(--text-primary);
-    font: 700 0.78rem/1.2 var(--font-data, "JetBrains Mono"), 'SF Mono', monospace;
-    cursor: pointer;
-}
-
-.cycle-history-route-controls select:focus-visible {
-    outline: 2px solid var(--history-accent);
-    outline-offset: 2px;
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--history-accent) 13%, transparent);
-}
-
-#cycle-history-route-status {
-    color: var(--text-muted);
-    font-size: 0.72rem;
-    line-height: 1.45;
-}
-
-#history-modal .history-controls {
-    position: relative;
-    gap: 8px;
-    margin: 18px 0;
-    padding: 7px;
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.17);
-}
-
-#history-modal .history-controls .time-range-btn {
-    min-height: 38px;
-    padding: 8px clamp(14px, 2vw, 24px);
-    border-radius: 999px;
-}
-
-#history-modal .history-freshness-strip {
-    margin-top: 4px;
-}
+/* Fifteen small charts; the chosen one opens across the row. */
+#history-modal .charts-container { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; gap: 12px; margin: 0 0 32px; }
 
 #history-modal .chart-section {
-    scroll-margin-top: 22px;
-    transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+    --history-chart-height: 84px;
+    padding: 16px 18px;
+    overflow: hidden;
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    background: var(--bg-secondary);
+    opacity: 1;
+    transform: none;
+    animation: none;
+    scroll-margin-top: 70px;
+}
+#history-modal .chart-section::before { content: none; }
+#history-modal .chart-section:hover { border-color: color-mix(in srgb, var(--chamber-room-accent) 45%, var(--glass-border)); }
+
+#history-modal .chart-header { display: block; margin: 0 0 10px; }
+#history-modal .chart-section h4 { color: var(--text-secondary); font: 500 14px/1.4 var(--font-ui, system-ui, sans-serif); letter-spacing: 0; text-shadow: none; text-transform: none; }
+#history-modal .chart-section h4 button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#history-modal .chart-section:not(.is-route-focus) h4 button::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+
+#history-modal .chart-stats { display: flex; flex-wrap: nowrap; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 2px; }
+#history-modal .chart-stats .stat-item { display: block; }
+#history-modal .chart-stats .stat-label { color: var(--text-secondary); font: 400 13px/1.4 var(--font-ui, system-ui, sans-serif); letter-spacing: 0; text-transform: none; }
+#history-modal .chart-stats .stat-value { font: 600 14px/1.4 var(--font-ui, system-ui, sans-serif); font-variant-numeric: tabular-nums; text-shadow: none; white-space: nowrap; }
+#history-modal .chart-stats .stat-value.positive { color: var(--chamber-good-color); }
+#history-modal .chart-stats .stat-value.negative { color: var(--chamber-risk-color); }
+#history-modal .chart-stats .is-now .stat-value { font-size: 24px; font-weight: 700; line-height: 1.3; }
+#history-modal .chart-section:not(.is-route-focus) :is(.stat-label, .is-extra, .history-metric-coverage) { display: none; }
+
+#history-modal .chart-section canvas { height: var(--history-chart-height) !important; max-height: var(--history-chart-height); filter: none; }
+
+#history-modal .chart-section.is-route-focus { --history-chart-height: 320px; grid-column: 1 / -1; padding: 24px; }
+#history-modal .is-route-focus h4 { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+#history-modal .is-route-focus .chart-stats { flex-wrap: wrap; justify-content: flex-start; align-items: flex-end; gap: 10px 36px; margin-top: 10px; }
+#history-modal .is-route-focus .chart-stats .stat-value { display: block; font-size: 18px; }
+#history-modal .is-route-focus .chart-stats .is-now .stat-value { font-size: 24px; }
+
+.history-metric-coverage { display: block; margin-top: 10px; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
+
+#history-modal .history-chart-empty { min-height: 0; padding: 0; border: 0; background: none; }
+#history-modal .history-chart-empty-kicker { display: none; }
+#history-modal .history-chart-empty-title { font: 600 14px/1.4 var(--font-ui, system-ui, sans-serif); }
+#history-modal .chart-section:not(.is-route-focus) .history-chart-empty p { display: none; }
+
+.cycle-history-source { padding: 14px 0; border-top: 1px solid var(--glass-border); }
+.cycle-history-source h4 { margin: 0; font-size: 15px; }
+.cycle-history-source :is(small) { color: var(--text-secondary); font-size: 13px; font-weight: 400; }
+.cycle-history-source p { margin: 4px 0; }
+.cycle-history-source-coverage.is-empty { color: var(--chamber-watch-color); }
+.cycle-history-source-coverage.is-unavailable { color: var(--chamber-risk-color); }
+
+@media (max-width: 759px) {
+    #history-modal .charts-container { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    #history-modal .chart-section { --history-chart-height: 56px; padding: 12px 14px; }
+    #history-modal .chart-section:not(.is-route-focus) .chart-stats { display: block; }
+    #history-modal .chart-stats .is-now .stat-value { font-size: 20px; }
+    #history-modal .chart-section.is-route-focus { --history-chart-height: 230px; padding: 18px 14px; }
+    #history-modal .is-route-focus .chart-stats { gap: 8px 24px; }
 }
 
-.history-metric-coverage {
-    display: block;
-    margin-top: 0.6rem;
-    color: var(--text-secondary);
-    font-size: 0.78rem;
-    line-height: 1.45;
-}
-
-#history-modal .chart-section.is-route-focus {
-    border-color: color-mix(in srgb, var(--history-accent) 62%, transparent);
-    background:
-        linear-gradient(180deg, color-mix(in srgb, var(--history-accent) 8%, transparent), rgba(255, 255, 255, 0.012));
-    box-shadow:
-        0 0 0 1px color-mix(in srgb, var(--history-accent) 16%, transparent),
-        0 16px 44px rgba(0, 0, 0, 0.22);
-}
-
-#history-modal .chart-section.is-route-focus::after {
-    content: 'ROUTE FOCUS';
-    position: absolute;
-    top: 10px;
-    right: 12px;
-    padding: 4px 7px;
-    border: 1px solid color-mix(in srgb, var(--history-accent) 35%, transparent);
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.42);
-    color: var(--history-accent);
-    font-family: var(--font-data, "JetBrains Mono"), 'SF Mono', monospace;
-    font-size: 0.625rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
+@media (max-width: 340px) {
+    #history-modal .charts-container { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Compact Chamber shelf companion to Protocol Anthology. */
@@ -533,95 +272,6 @@
         height: auto;
         min-height: 358px;
     }
-
-    #history-modal .cycle-history-content {
-        width: 96vw;
-        max-height: 96vh;
-        padding: 18px 14px 24px;
-    }
-
-
-    .cycle-history-intro {
-        padding: 14px;
-        border-radius: 11px;
-    }
-
-    .cycle-history-system-strip {
-        display: flex;
-        flex-wrap: wrap;
-    }
-
-    .cycle-history-system-strip span {
-        flex: 1 1 82px;
-    }
-
-    .cycle-history-route-controls {
-        grid-template-columns: 1fr;
-    }
-
-    .cycle-history-provenance-head {
-        display: grid;
-        gap: 3px;
-    }
-
-    .cycle-history-provenance-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .cycle-history-source {
-        min-height: 0;
-    }
-
-    .cycle-history-route-controls select {
-        font-size: 16px;
-    }
-
-    /* Four ranges share one row so the first chart reaches the first screen. */
-    #history-modal .history-controls {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 4px;
-        border-radius: 12px;
-    }
-
-    #history-modal .history-controls .time-range-btn {
-        width: 100%;
-        padding-inline: 2px;
-        font-size: 11px;
-        letter-spacing: 0.02em;
-    }
-
-    #history-modal .chart-section.is-route-focus::after {
-        position: static;
-        display: inline-block;
-        margin: 0 0 10px;
-    }
 }
-
-@media (prefers-reduced-motion: reduce) {
-    #history-modal .chart-section {
-        scroll-behavior: auto;
-        transition: none;
-    }
-}
-
-/* The picker and range lead directly into the charts. Full receipts expand on demand. */
-.cycle-history-content .cycle-history-intro { padding: 12px 14px; margin-bottom: 12px; }
-/* The controls now open the panel (the lede moved into the shared header), so they carry no separator. */
-.cycle-history-content .cycle-history-route-controls { margin-top: 0; padding-top: 0; border-top: 0; }
-.cycle-history-content .history-controls { position: sticky; top: 0; z-index: 20; background: var(--bg-primary, #10151e); padding-right: 54px; }
-.cycle-history-content .history-controls .time-range-btn { min-height: 44px; }
-
-/* Suppressing an entrance animation must never leave a chart transparent. */
-.cycle-history-content .chart-section { opacity: 1; transform: none; }
-@media (max-width: 759px) {
-
-}
-
-/* Narrow phones: the first chart must reach the first screen. */
-@media (max-width: 480px) {
-    #history-modal .cycle-history-intro { padding-top: 12px; }
-}
-@media (max-width: 360px) {
-    #history-modal .history-controls .time-range-btn { font-size: 10px; white-space: nowrap; }
-}
+.chamber-content.chamber-room-shell .chamber-header.cycle-history-header .chamber-title-row { height: 30px; align-items: center; }
+@media (max-width: 759px) { .chamber-content.chamber-room-shell .chamber-header.cycle-history-header .chamber-title-row { height: 26px; } }

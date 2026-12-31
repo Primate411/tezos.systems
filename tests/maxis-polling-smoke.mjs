@@ -51,7 +51,7 @@ export async function smokeMaxisPolling(browser, baseUrl, { installFeatureMocks,
       await page.evaluate(() => {
         const room = document.querySelector('.maxis-content');
         const tab = document.querySelector('#maxis-tab-maxis');
-        const disclosure = document.querySelector('.maxis-methodology');
+        const disclosure = document.querySelector('details[data-quiet-key="maxis-methodology"]');
         disclosure.open = true;
         tab.focus({ preventScroll: true });
         room.scrollTop = 200;
@@ -69,7 +69,7 @@ export async function smokeMaxisPolling(browser, baseUrl, { installFeatureMocks,
           focus: tab === document.activeElement && tab.getAttribute('aria-selected') === 'true',
           disclosure: disclosure.isConnected && disclosure.open,
           selected: text.isConnected && document.getSelection().toString().toLowerCase() === 'crown',
-          visible: getComputedStyle(document.querySelector('.maxis-maxis-hero')).opacity === '1'
+          visible: getComputedStyle(document.querySelector('.maxis-content [data-chamber-verdict]')).opacity === '1'
         };
         room.scrollTop = 85;
         await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -120,7 +120,7 @@ export async function smokeMaxisPolling(browser, baseUrl, { installFeatureMocks,
       generation++;
       await poll(page);
       const passport = await input.evaluate(el => ({
-        profile: document.querySelector('.maxis-passport-name strong')?.textContent,
+        profile: document.querySelector('.maxis-passport-name')?.textContent,
         draft: el.value, start: el.selectionStart, end: el.selectionEnd, focus: el === document.activeElement,
         scrolled: document.querySelector('.maxis-content').scrollTop
       }));

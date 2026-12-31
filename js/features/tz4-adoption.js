@@ -1,6 +1,7 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/tz4.mjs';
-import { renderChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberDisclosure, renderChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * tz4 Adoption Chamber
@@ -23,7 +24,7 @@ const CONSENSUS_UPDATE_OVERLAP_LEVELS = 64;
 const LATEST_SWITCH_LIMIT = 5;
 const ENTRY_PREVIEW_SWITCH_LIMIT = 3;
 const PENDING_QUEUE_LIMIT = 8;
-const BAKER_STATUS_PREVIEW_LIMIT = 20;
+const BAKER_STATUS_PREVIEW_LIMIT = 8;
 const TZ4_SWITCH_TTL_MS = 48 * 60 * 60 * 1000;
 
 let _tz4Cache = null;
@@ -158,7 +159,7 @@ function bakerLinks(address, name) {
     return `
         <span class="lb-baker-link-wrap" title="${escapeHtml(address)}">
             <a class="lb-baker-name-link" href="#baker=${encoded}" title="Open Tezos.Systems baker profile">${escapeHtml(label)}</a>
-            <a class="lb-baker-source-link" href="https://tzkt.io/${encoded}" target="_blank" rel="noopener" title="Open baker on TzKT">TzKT</a>
+            <a class="lb-baker-source-link" href="https://tzkt.io/${encoded}" target="_blank" rel="noopener" title="Open baker on TzKT" aria-label="Open baker on TzKT">↗</a>
         </span>
     `;
 }
@@ -512,9 +513,9 @@ function statusBadge(baker) {
 function statusDetail(baker) {
     if (baker.status === 'unknown') return 'Pending status needs current cycle';
     if (baker.status === 'active') {
-        const switched = baker.switchedAt ? `${formatDate(baker.switchedAt)} - ${formatAge(baker.switchedAt)}` : 'Active timing unavailable';
-        const cycle = baker.activationCycle ? `cycle ${formatCount(baker.activationCycle)}` : 'active now';
-        return `${switched} - ${cycle}`;
+        const switched = baker.switchedAt ? formatDate(baker.switchedAt) : 'Date unknown';
+        const cycle = baker.activationCycle ? `, cycle ${formatCount(baker.activationCycle)}` : '';
+        return `${switched}${cycle}`;
     }
     if (baker.status === 'pending') {
         return baker.activationCycle
@@ -606,63 +607,9 @@ function wireTz4EntryResize() {
     window.addEventListener('resize', () => syncTz4EntryCardHeight(), { passive: true });
 }
 
-function renderAdoptionBar(data) {
-    const active = Math.max(0, Math.min(100, data.adoptionPct));
-    const pending = Math.max(0, Math.min(100 - active, data.pendingPct));
-    return `
-        <div class="tz4-adoption-meter" aria-label="tz4 baker adoption">
-            <div class="tz4-adoption-fill active" style="width:${active.toFixed(2)}%"></div>
-            <div class="tz4-adoption-fill pending" style="left:${active.toFixed(2)}%;width:${pending.toFixed(2)}%"></div>
-        </div>
-        <div class="tz4-adoption-legend">
-            <span><i class="active"></i>${formatCount(data.activeCount)} active</span>
-            <span><i class="pending"></i>${formatCount(data.pendingCount)} pending</span>
-            <span><i class="not-yet"></i>${formatCount(data.notYetCount)} not yet</span>
-        </div>
-    `;
-}
-
 function renderIntro(data) {
-    return `
-        <section class="lb-explainer tz4-explainer chamber-anim-fade">
-            <div class="lb-explainer-main">
-                <div class="lb-explainer-kicker">BLS rollout</div>
-                <p><strong>tz4 consensus keys</strong> use BLS signatures. This chamber tracks which active bakers already bake with tz4, who has a pending switch, and who has not moved yet.</p>
-                <p>First-mover timing is based on each baker's first applied BLS consensus-key update, with current status checked against the active consensus address.</p>
-                <p><strong>Coverage:</strong> ${formatCount(data.coverage?.blsOperations || 0)} applied BLS updates from explicitly paged TzKT history; current status covers ${formatCount(data.coverage?.activeBakers || data.total)} active funded bakers.</p>
-            </div>
-            <div class="lb-explainer-facts" aria-label="tz4 adoption quick facts">
-                <span><strong>Active</strong> ${formatCount(data.activeCount)} / ${formatCount(data.total)}</span>
-                <span><strong>Pending</strong> ${formatCount(data.pendingCount)} queued</span>
-                <span><strong>Power</strong> ${formatPercent(data.activePowerPct)} tz4</span>
-            </div>
-        </section>
-    `;
-}
-
-function renderGlobalMetrics(data) {
-    return `
-        <section class="lb-panel tz4-panel tz4-global-panel chamber-anim-fade">
-            <div class="lb-panel-title">Network Status</div>
-            <div class="tz4-hero-number">${formatPercent(data.adoptionPct)}</div>
-            <div class="tz4-hero-copy">${formatCount(data.activeCount)} of ${formatCount(data.total)} active bakers have tz4 consensus keys active.</div>
-            ${renderAdoptionBar(data)}
-        </section>
-    `;
-}
-
-function renderPowerMetrics(data) {
-    return `
-        <section class="lb-panel tz4-panel chamber-anim-fade" style="animation-delay:80ms">
-            <div class="lb-panel-title">Baking Power</div>
-            <div class="lb-metric-grid tz4-metric-grid">
-                <div><span>tz4 power</span><strong>${formatPercent(data.activePowerPct)}</strong></div>
-                <div><span>Active</span><strong>${formatMutez(data.activePower)} XTZ</strong></div>
-                <div><span>Total</span><strong>${formatMutez(data.totalPower)} XTZ</strong></div>
-            </div>
-            <div class="lb-panel-subtitle">Baking-power share uses the same active funded-baker set as the dashboard baker count.</div>
-        </section>
-    `;
+    return `<p>A tz4 key signs with BLS, which lets many bakers’ signatures fold into one. Blocks stay small even with thousands of signers.</p>
+        <p>A baker counts here once the switch is active. Timing comes from each baker’s first tz4 update, checked against the key they use now: ${formatCount(data.coverage?.blsOperations || 0)} updates across ${formatCount(data.coverage?.activeBakers || data.total)} active bakers.</p>`;
 }
 
 function projectionToTarget(data, targetPct = 50) {
@@ -682,24 +629,8 @@ function projectionToTarget(data, targetPct = 50) {
     const date = new Date(now + days * 86400000);
     return {
         label: `~${date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`,
-        detail: `${needed} more baker${needed === 1 ? '' : 's'} at the 90-day pace (${(pacePerDay * 30).toFixed(1)}/mo).`
+        detail: `${needed} more would make it half.`
     };
-}
-
-function renderProjectionPanel(data) {
-    const projection = projectionToTarget(data);
-    return `
-        <section class="lb-panel tz4-panel tz4-projection-panel chamber-anim-fade" id="tz4-projection-panel" style="animation-delay:100ms">
-            <div class="lb-panel-title">Projection to 50%</div>
-            <div class="tz4-hero-number">${escapeHtml(projection.label)}</div>
-            <div class="tz4-hero-copy">${escapeHtml(projection.detail)}</div>
-            <div class="lb-metric-grid tz4-metric-grid">
-                <div><span>Bakers</span><strong>${formatPercent(data.adoptionPct)}</strong></div>
-                <div><span>Power</span><strong>${formatPercent(data.activePowerPct)}</strong></div>
-                <div><span>Pending</span><strong>${formatCount(data.pendingCount)}</strong></div>
-            </div>
-        </section>
-    `;
 }
 
 function renderHoldoutRows(data) {
@@ -722,8 +653,7 @@ function renderHoldoutRows(data) {
 function renderHoldoutsPanel(data) {
     return `
         <section class="lb-panel tz4-panel tz4-holdouts-panel chamber-anim-fade" id="tz4-holdouts-panel" style="animation-delay:180ms">
-            <div class="lb-panel-title">Largest Holdouts</div>
-            <div class="lb-panel-subtitle">Top active funded bakers whose current consensus key is not tz4.</div>
+            <div class="lb-panel-title">Largest bakers still to switch</div>
             <div class="lb-table tz4-holdout-table">
                 <div class="lb-table-head tz4-holdout-row"><span>#</span><span>Baker</span><span>Baking power</span><span>Share</span></div>
                 ${renderHoldoutRows(data)}
@@ -746,23 +676,28 @@ function renderSwitchMomentumPanel(data) {
             const key = monthKey(baker.switchedAt);
             if (key) counts.set(key, (counts.get(key) || 0) + 1);
         });
-    const rows = [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-12);
+    // Every month in the last year, so a quiet one shows as nothing instead of vanishing.
+    const now = new Date();
+    const first = [...counts.keys()].sort()[0];
+    const rows = first ? Array.from({ length: 12 }, (_, index) => monthKey(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + index, 1)))
+        .filter((key) => key >= first).map((key) => [key, counts.get(key) || 0]) : [];
     const max = Math.max(1, ...rows.map(([, count]) => count));
     const bars = rows.length ? rows.map(([key, count]) => {
-        const heightPx = Math.max(12, Math.round((count / max) * 96));
+        const heightPx = count ? Math.max(12, Math.round((count / max) * 96)) : 2;
+        const month = new Date(`${key}-01T00:00:00Z`);
+        const label = `${month.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}: ${formatCount(count)} ${count === 1 ? 'baker' : 'bakers'}`;
         return `
-        <div class="tz4-month-bar" title="${escapeHtml(key)}: ${formatCount(count)} switches" aria-label="${escapeHtml(key)}: ${formatCount(count)} switches">
+        <div class="tz4-month-bar" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">
             <strong class="tz4-month-count">${escapeHtml(formatCount(count))}</strong>
             <span class="tz4-month-fill" style="--tz4-month-height:${heightPx}px"></span>
-            <small>${escapeHtml(key.slice(5))}</small>
+            <small>${month.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}</small>
         </div>
     `;
     }).join('') : '<div class="lb-empty-inline">No monthly switch timing yet.</div>';
     return `
         <section class="lb-panel tz4-panel tz4-momentum-panel chamber-anim-fade" id="tz4-switch-momentum" style="animation-delay:220ms">
-            <div class="lb-panel-title">Switches per Month</div>
+            <div class="lb-panel-title">Bakers switching each month</div>
             <div class="tz4-month-bars">${bars}</div>
-            <div class="lb-panel-subtitle">Momentum from first applied BLS consensus-key updates.</div>
         </section>
     `;
 }
@@ -803,14 +738,7 @@ function renderMilestonesPanel(data) {
 function renderSavedBaker(data) {
     const saved = localStorage.getItem(STORAGE_KEY);
     const baker = saved ? data.bakers.find((item) => item.address === saved) : null;
-    if (!saved) {
-        return `
-            <section class="lb-panel tz4-panel tz4-saved-baker tz4-saved-baker-compact chamber-anim-fade" style="animation-delay:120ms">
-                <div class="lb-panel-title">Your Baker</div>
-                <div class="lb-empty-inline"><a href="/#my-baker">Set your baker</a> to track their tz4 status.</div>
-            </section>
-        `;
-    }
+    if (!saved) return '';
     if (!baker) {
         return `
             <section class="lb-panel tz4-panel tz4-saved-baker tz4-saved-baker-compact chamber-anim-fade" style="animation-delay:120ms">
@@ -897,7 +825,6 @@ function renderLatestSwitches(data) {
     return `
         <section class="lb-panel tz4-panel tz4-latest-panel chamber-anim-fade" style="animation-delay:160ms">
             <div class="lb-panel-title">Latest Switches</div>
-            <div class="lb-panel-subtitle">Most recent active bakers to complete tz4 activation.</div>
             <div class="tz4-focus-list">
                 ${renderLatestSwitchRows(data.latestSwitches)}
             </div>
@@ -927,7 +854,6 @@ function renderPendingQueue(data) {
     return `
         <section class="lb-panel tz4-panel tz4-pending-panel chamber-anim-fade" style="animation-delay:200ms">
             <div class="lb-panel-title">Pending Queue</div>
-            <div class="lb-panel-subtitle">Bakers with applied tz4 consensus-key updates waiting for activation.</div>
             <div class="tz4-focus-list">
                 ${renderPendingQueueRows(data.pendingQueue, data.pendingCount)}
             </div>
@@ -950,15 +876,15 @@ function renderBakerRows(bakers, { showAll = false } = {}) {
         <div class="lb-table-row tz4-table-row" data-tz4-baker="${escapeHtml(baker.address)}" data-tz4-status="${escapeHtml(baker.status)}">
             <div class="lb-baker-cell">${bakerLinks(baker.address, baker.name)}</div>
             <span>${statusBadge(baker)}</span>
-            <span>${escapeHtml(baker.status === 'not-yet' ? 'Awaiting switch' : statusDetail(baker))}</span>
-            <span>${formatMutez(baker.bakingPower)} XTZ - ${formatPercent(baker.bakingPowerShare)}</span>
+            <span>${escapeHtml(baker.status === 'not-yet' ? '' : baker.status === 'active' ? (baker.switchedAt ? `Since ${formatDate(baker.switchedAt)}` : 'Date unknown') : statusDetail(baker))}</span>
+            <span>${formatMutez(baker.bakingPower)} XTZ</span>
         </div>
     `).join('');
 }
 
 function renderBakerStatusActions(bakers, showAll = _tz4ShowAllBakers) {
     if (!bakers.length || bakers.length <= BAKER_STATUS_PREVIEW_LIMIT || showAll) return '';
-    return `<button type="button" class="lb-filter-btn tz4-show-all-btn" data-tz4-show-all>Show all ${formatCount(bakers.length)}</button>`;
+    return `<button type="button" class="chamber-more" data-tz4-show-all>Show all ${formatCount(bakers.length)}</button>`;
 }
 
 function renderBakerStatus(data, activeFilter = _tz4ActiveFilter) {
@@ -967,9 +893,8 @@ function renderBakerStatus(data, activeFilter = _tz4ActiveFilter) {
     const filtered = filterBakers(data.bakers, filter);
     return `
         <section class="lb-panel tz4-panel tz4-bakers-panel chamber-anim-fade" style="animation-delay:300ms">
-            <div class="lb-panel-title">Baker Status</div>
-            <div class="lb-panel-subtitle">One row per active funded baker. Active rows are ordered by first tz4 switch timing, pending rows by activation cycle.</div>
-            <label class="chamber-table-search">Find baker<input type="search" data-tz4-search value="${escapeHtml(_tz4SearchQuery)}" placeholder="Alias or tz address" autocomplete="off"></label>
+            <div class="lb-panel-title">Every baker</div>
+            <label class="chamber-table-search">Find baker<input type="search" data-tz4-search value="${escapeHtml(_tz4SearchQuery)}" placeholder="Name or address" autocomplete="off"></label>
             <div class="lb-filter-row tz4-filter-row">
                 <button class="lb-filter-btn ${filter === 'all' ? 'active' : ''}" data-tz4-filter="all">All ${formatCount(data.total)}</button>
                 <button class="lb-filter-btn ${filter === 'active' ? 'active' : ''}" data-tz4-filter="active">Active ${formatCount(data.activeCount)}</button>
@@ -977,7 +902,7 @@ function renderBakerStatus(data, activeFilter = _tz4ActiveFilter) {
                 <button class="lb-filter-btn ${filter === 'not-yet' ? 'active' : ''}" data-tz4-filter="not-yet">Not yet ${formatCount(data.notYetCount)}</button>
             </div>
             <div class="lb-table tz4-baker-table">
-                <div class="lb-table-head"><span>Baker</span><span>Status</span><span>Timing</span><span>Baking power</span></div>
+                <div class="lb-table-head"><span>Baker</span><span>Status</span><span>When</span><span>Baking power</span></div>
                 <div id="tz4-baker-status-list">${renderBakerRows(filtered, { showAll: _tz4ShowAllBakers })}</div>
             </div>
             <div class="tz4-baker-actions" id="tz4-baker-status-actions">${renderBakerStatusActions(filtered)}</div>
@@ -1030,45 +955,42 @@ function initBakerFilters(activeFilter = _tz4ActiveFilter) {
     });
 }
 
+function tz4Reading(data) {
+    const projection = projectionToTarget(data);
+    const projected = projection.label.startsWith('~');
+    return {
+        key: 'tz4',
+        state: data.pendingCount === null ? 'partial' : 'observed',
+        sentence: `${formatPercent(data.adoptionPct, 0)} of bakers have moved to tz4 keys.`,
+        note: `tz4 keys fold many signatures into one, which keeps blocks small.${projected ? ` ${projection.detail}` : ''}`,
+        receipts: [
+            ['Bakers switched', formatCount(data.activeCount), `of ${formatCount(data.total)}`],
+            ['Baking power on tz4', formatPercent(data.activePowerPct), `${formatMutez(data.activePower)} XTZ`],
+            ['Waiting to activate', data.pendingCount === null ? 'Unknown' : formatCount(data.pendingCount)],
+            ['Halfway point', projected ? projection.label.slice(1) : projection.label, projected ? 'At the pace of the last 90 days' : '']
+        ]
+    };
+}
+
 function renderTz4Adoption(data, container, activeFilter = _tz4ActiveFilter) {
     const html = `
-        <div class="chamber-header lb-header tz4-header chamber-anim-fade">
-            <div class="lb-system-strip">
-                <span class="lb-system-brand">Tezos.Systems</span>
-                <span>tz4 Adoption</span>
-                <span>Consensus keys</span>
-            </div>
-            <div class="chamber-title-row">
-                <h2 class="chamber-title" id="tz4-adoption-title">tz4 Adoption Chamber</h2>
-                <span class="chamber-badge ${data.pendingCount ? 'current' : 'live'}">${formatPercent(data.adoptionPct)} active</span>
-                <span class="lb-live-pill lb-refresh-pill" id="tz4-refresh-state">auto-refresh ${Math.round(MODAL_REFRESH_MS / 1000)}s</span>
-            </div>
-            <div class="chamber-proposal-info">
-                <div class="proposal-name">BLS consensus-key rollout</div>
-                <div class="proposal-hash">Current cycle ${Number.isFinite(data.currentCycle) ? formatCount(data.currentCycle) : 'unknown'} · ${formatCount(data.activeCount)} active · ${formatCount(data.pendingCount)} pending</div>
-            </div>
-        </div>
-        ${renderChamberVerdict({ key: 'tz4', state: data.pendingCount === null ? 'partial' : 'observed', sentence: data.pendingCount === null ? `${formatPercent(data.adoptionPct)} of active bakers use tz4. Pending switches are unknown because the current cycle is unavailable.` : `${formatPercent(data.adoptionPct)} of active bakers use tz4 consensus keys, with ${formatCount(data.pendingCount)} ${Number(data.pendingCount) === 1 ? 'switch' : 'switches'} pending.`, note: 'Pending switches are not active adoption until they activate.', receipts: [['Active tz4', formatCount(data.activeCount)], ['Pending', formatCount(data.pendingCount)]] })}
+        ${renderChamberHeader({ room: 'tz4', glyph: 'BLS', title: 'tz4 Adoption', titleId: 'tz4-adoption-title', className: 'tz4-header', meta: `<span>${Number.isFinite(data.currentCycle) ? `Cycle ${formatCount(data.currentCycle)}` : 'Cycle unavailable'}</span><span id="tz4-refresh-state"></span>` })}
+        ${renderChamberVerdict(tz4Reading(data))}
+        ${renderSavedBaker(data)}
+        ${renderSwitchMomentumPanel(data)}
+        ${renderHoldoutsPanel(data)}
         ${renderBakerStatus(data, activeFilter)}
-        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="tz4-guide"><summary>Consensus keys &amp; adoption context</summary>${renderIntro(data)}</details>
-        <div class="lb-dashboard-grid tz4-dashboard-grid">
-            ${renderGlobalMetrics(data)}
-            ${renderPowerMetrics(data)}
-            ${renderProjectionPanel(data)}
-            ${renderSavedBaker(data)}
-            ${renderLatestSwitches(data)}
-            ${renderHoldoutsPanel(data)}
-            ${renderPendingQueue(data)}
-            ${renderSwitchMomentumPanel(data)}
-            ${renderMilestonesPanel(data)}
-            ${renderFirstMovers(data)}
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('tz4-latest', 'Latest switches', renderLatestSwitches(data))}
+            ${data.pendingCount === 0 ? '' : renderChamberDisclosure('tz4-pending', 'Waiting to activate', renderPendingQueue(data))}
+            ${renderChamberDisclosure('tz4-first', 'Who went first', renderFirstMovers(data))}
+            ${renderChamberDisclosure('tz4-milestones', 'Baking power milestones', renderMilestonesPanel(data))}
+            ${renderChamberDisclosure('tz4-guide', 'What tz4 keys do', renderIntro(data))}
         </div>
-        <div class="chamber-footer chamber-anim-fade" style="animation-delay:340ms">
+        <div class="chamber-footer chamber-anim-fade">
             <a href="https://tzkt.io/bakers" target="_blank" rel="noopener">TzKT Bakers →</a>
             <span class="chamber-footer-sep">&middot;</span>
             <a href="https://octez.tezos.com/docs/user/key-management.html" target="_blank" rel="noopener">Octez Key Docs →</a>
-            <span class="chamber-footer-sep">&middot;</span>
-            <a class="panel-direct-link" href="/tz4/" aria-label="Direct link to tz4 Adoption Chamber">Direct: /tz4/</a>
         </div>
     `;
     if (container.dataset.tz4Rendered === 'true') quietlySyncHtml(container, html);

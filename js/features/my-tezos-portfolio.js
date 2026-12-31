@@ -194,20 +194,20 @@ function includedEntries(entries = currentEntries()) {
     return entries.filter((entry) => entry.included !== false);
 }
 
-function renderEmptySummary(message = 'Add or include an address to calculate a complete portfolio.') {
+function renderEmptySummary(message = 'Add a wallet to see its total.') {
     const summary = document.getElementById('portfolio-summary');
     if (summary) quietlyMutate(summary, () => {
         summary.querySelectorAll('[data-portfolio-total]').forEach((card) => {
             const value = card.querySelector('strong');
             const note = card.querySelector('small');
             if (value) value.textContent = '—';
-            if (note) note.textContent = card.dataset.portfolioTotal === 'total' ? 'Current XTZ' : card.dataset.portfolioTotal;
+            if (note) note.textContent = '';
         });
     });
     const coverage = document.getElementById('portfolio-coverage');
     if (coverage) coverage.textContent = message;
     const rates = document.getElementById('portfolio-rates');
-    if (rates) rates.textContent = 'Current fiat equivalents appear when the shared XTZ price is available.';
+    if (rates) rates.textContent = '';
 }
 
 function renderSummary(model, { stale = false } = {}) {
@@ -227,22 +227,22 @@ function renderSummary(model, { stale = false } = {}) {
             if (note) {
                 const usd = prices?.usd ? formatFiat(totals[key], prices.usd, '$') : '';
                 const eur = prices?.eur ? formatFiat(totals[key], prices.eur, '€') : '';
-                note.textContent = [usd, eur].filter(Boolean).join(' · ') || 'XTZ value';
+                note.textContent = [usd, eur].filter(Boolean).join(' · ');
             }
         }
     });
     const coverage = document.getElementById('portfolio-coverage');
     if (coverage) {
         coverage.textContent = scope === MY_TEZOS_SCOPE_ALL
-            ? `${scopedEntries.length}/${currentEntries().length} saved addresses included · ${stale ? 'last complete read; update unavailable' : 'complete current read'}`
-            : `${scopedEntries[0]?.label || shortAddress(scopedEntries[0]?.address)} selected · ${stale ? 'last complete read; update unavailable' : 'complete current read'}`;
+            ? `${scopedEntries.length} wallet${scopedEntries.length === 1 ? '' : 's'} added together${stale ? '. Could not update, showing the last complete read' : ''}.`
+            : `${scopedEntries[0]?.label || shortAddress(scopedEntries[0]?.address)} only${stale ? '. Could not update, showing the last complete read' : ''}.`;
     }
     const rates = document.getElementById('portfolio-rates');
     if (rates) {
         const priceCopy = prices?.usd && prices?.eur
             ? `1 ꜩ = $${Number(prices.usd).toFixed(4)} · €${Number(prices.eur).toFixed(4)}`
-            : 'XTZ price unavailable; on-chain totals remain current.';
-        rates.textContent = `${priceCopy} · ${formatFreshnessStamp(new Date(timestamp), { source: 'Portfolio' })}`;
+            : 'XTZ price unavailable';
+        rates.textContent = `${priceCopy} · ${formatFreshnessStamp(new Date(timestamp), { source: 'Updated' })}`;
     }
     window.dispatchEvent(new CustomEvent('my-tezos-portfolio-ready', {
         detail: {
@@ -276,8 +276,8 @@ function renderWalletList(entries, model = lastCompletePortfolio) {
     const count = document.getElementById('portfolio-wallet-count');
     if (count) {
         count.textContent = entries.length
-            ? `${includedCount} included · ${entries.length}/${MAX_SAVED_MY_TEZOS_ADDRESSES} saved`
-            : `0/${MAX_SAVED_MY_TEZOS_ADDRESSES} saved`;
+            ? `${entries.length} of ${MAX_SAVED_MY_TEZOS_ADDRESSES} saved`
+            : 'None saved';
     }
     const active = localStorage.getItem(MY_TEZOS_ADDRESS_KEY) || '';
     const rows = model?.composition === portfolioCompositionKey(includedEntries(entries))
@@ -287,8 +287,8 @@ function renderWalletList(entries, model = lastCompletePortfolio) {
     if (!entries.length) {
         quietlySyncHtml(container, `
             <div class="portfolio-wallet-empty">
-                <strong>No saved addresses yet</strong>
-                <span>Add a public Tezos address or .tez name above. No wallet connection is required.</span>
+                <strong>No wallets yet</strong>
+                <span>Add an address or .tez name above.</span>
             </div>
         `);
         return;
@@ -310,17 +310,16 @@ function renderWalletList(entries, model = lastCompletePortfolio) {
                     <span aria-hidden="true"></span>
                 </label>
                 <div class="portfolio-wallet-identity">
-                    <button type="button" class="saved-addr portfolio-wallet-activate" data-portfolio-activate="${escapeHtml(entry.address)}" aria-pressed="${isActive ? 'true' : 'false'}" title="${isActive ? 'Current Overview address' : `Open ${escapeHtml(label)} in Overview`}">
-                        ${isActive ? '<span class="portfolio-active-dot" aria-hidden="true"></span>' : ''}${escapeHtml(label)}
+                    <input type="text" class="portfolio-wallet-label-input" data-portfolio-label="${escapeHtml(entry.address)}" value="${escapeHtml(entry.label || '')}" maxlength="80" aria-label="Name for ${escapeHtml(entry.address)}" title="Rename" placeholder="Name this wallet">
+                    <button type="button" class="saved-addr portfolio-wallet-activate" data-portfolio-activate="${escapeHtml(entry.address)}" aria-pressed="${isActive ? 'true' : 'false'}" aria-label="Open ${escapeHtml(label)} in Overview" title="${isActive ? 'Current Overview address' : `Open ${escapeHtml(label)} in Overview`}">
+                        ${isActive ? '<span class="portfolio-active-dot" aria-hidden="true"></span>' : ''}${escapeHtml(shortAddress(entry.address))}
                     </button>
-                    <span title="${escapeHtml(entry.address)}">${escapeHtml(shortAddress(entry.address))}</span>
-                    <input type="text" class="portfolio-wallet-label-input" data-portfolio-label="${escapeHtml(entry.address)}" value="${escapeHtml(entry.label || '')}" maxlength="80" aria-label="Label for ${escapeHtml(entry.address)}" placeholder="Add label">
                 </div>
                 <div data-label="Baker">${entry.included === false ? '<span class="portfolio-wallet-muted">Excluded</span>' : walletBaker(row)}</div>
                 <div data-label="Total">${entry.included === false ? '—' : walletValue(row, 'total')}</div>
-                <div data-label="Spendable">${entry.included === false ? '—' : walletValue(row, 'spendable')}</div>
-                <div data-label="Staked">${entry.included === false ? '—' : walletValue(row, 'staked')}</div>
-                <div data-label="Unstaking">${entry.included === false ? '—' : walletValue(row, 'unstaking')}</div>
+                <div data-label="Spendable"${entry.included !== false && !(row?.spendable > 0) && row ? ' data-empty' : ''}>${entry.included === false ? '—' : walletValue(row, 'spendable')}</div>
+                <div data-label="Staked"${entry.included !== false && !(row?.staked > 0) && row ? ' data-empty' : ''}>${entry.included === false ? '—' : walletValue(row, 'staked')}</div>
+                <div data-label="Unstaking"${entry.included !== false && !(row?.unstaking > 0) && row ? ' data-empty' : ''}>${entry.included === false ? '—' : walletValue(row, 'unstaking')}</div>
                 <div class="portfolio-wallet-actions">
                     <button type="button" data-portfolio-copy="${escapeHtml(entry.address)}" aria-label="Copy ${escapeHtml(label)} address" title="Copy address">⧉</button>
                     <button type="button" data-portfolio-remove="${escapeHtml(entry.address)}" aria-label="Remove ${escapeHtml(label)}" title="Remove from this browser">✕</button>
@@ -430,12 +429,12 @@ function wireWalletList(entries) {
                     if (connected) connected.style.display = 'none';
                 }
             }
-            schedulePortfolioCompositionRefresh('Account removed. Recalculating the remaining portfolio.');
+            schedulePortfolioCompositionRefresh('Wallet removed. Adding up the rest…');
         };
     });
 }
 
-function reconcilePortfolioComposition(message = 'Portfolio composition changed. Waiting for a complete current read.') {
+function reconcilePortfolioComposition(message = 'Reading your wallets…') {
     const entries = currentEntries();
     const composition = portfolioCompositionKey(includedEntries(entries));
     renderWalletList(entries);
@@ -502,15 +501,9 @@ function renderHistoryStatus(points, coverage) {
     if (!status) return;
     const completed = Number(coverage?.completed) || 0;
     const target = Number(coverage?.target) || 0;
-    const earliest = points[0]?.timestamp
-        ? new Date(points[0].timestamp).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
-        : 'pending';
-    const latestLevel = points.at(-1)?.level || coverage?.latestLevel;
-    const sources = [...new Set(points.flatMap((point) => historySourceLabel(point).split(' + ')))].join(' + ');
     const stage = exactHistoryState.sourceStatus?.stage || 'cached';
-    status.textContent = target
-        ? `${completed}/${target} exact points · earliest ${earliest} · daily latest year, weekly earlier${latestLevel ? ` · block ${Number(latestLevel).toLocaleString()}` : ''}${sources ? ` · ${sources}` : ''}`
-        : 'Preparing the exact one-year schedule…';
+    status.textContent = !target ? 'Preparing your history…'
+        : coverage?.complete ? '' : `${completed} of ${target} days read. The rest fill in while this tab is open.`;
     setTextPending(status, !target && includedEntries().length > 0 && ['cached', 'daily', 'lifetime'].includes(stage));
     status.dataset.state = !target
         ? 'empty'
@@ -552,14 +545,12 @@ async function renderHistory({ retry = false } = {}) {
         empty.hidden = false;
         const first = points[0];
         empty.textContent = first
-            ? `Exact history begins ${new Date(first.timestamp).toLocaleString()}. Another point is needed to draw this range.`
-            : selected.coverage?.target
-                ? 'Loading missing exact points. Saved points remain on this device and resume when My Tezos is visible.'
-                : 'Building the exact daily one-year schedule…';
+            ? `Your history starts ${new Date(first.timestamp).toLocaleDateString()}. The chart needs one more day.`
+            : 'Reading your history…';
         const pending = ['cached', 'daily', 'lifetime'].includes(exactHistoryState.sourceStatus?.stage);
         if (!first && includedEntries().length > 0) {
-            if (pending) empty.innerHTML = loadingText('Reading exact balance history');
-            else empty.textContent = 'Exact balance history is unavailable for this range.';
+            if (pending) empty.innerHTML = loadingText('Reading your balance history');
+            else empty.textContent = 'No balance history for this range.';
         }
         if (portfolioChart) {
             portfolioChart.data.labels = [];
@@ -689,8 +680,8 @@ function setPortfolioRefreshState(loading, count = includedEntries().length) {
     button.setAttribute('aria-busy', String(loading));
     if (label) {
         label.textContent = loading
-            ? `Updating ${count} wallet${count === 1 ? '' : 's'}…`
-            : 'Update portfolio';
+            ? 'Updating…'
+            : 'Update';
     } else {
         button.textContent = loading ? 'Updating portfolio…' : 'Update portfolio';
     }
@@ -720,16 +711,16 @@ export async function refreshMyTezosPortfolio({ force = false, allowHidden = fal
         lastCompletePortfolio = null;
         renderEmptySummary();
         renderHistory();
-        setFreshness('No addresses are currently included.', 'empty');
+        setFreshness('No wallet is ticked.', 'empty');
         return null;
     }
     if (lastCompletePortfolio?.composition !== composition) {
-        renderEmptySummary('Portfolio composition changed. Waiting for a complete current read.');
+        renderEmptySummary('Reading your wallets…');
     }
 
     if (!quiet) {
         setPortfolioRefreshState(true, included.length);
-        setFreshness(`Checking ${included.length} included address${included.length === 1 ? '' : 'es'} through TzKT…`, 'loading');
+        setFreshness(`Checking ${included.length} ${included.length === 1 ? 'wallet' : 'wallets'}…`, 'loading');
     } else if (refreshButton?.disabled) {
         // A manual read may have been interrupted by closing or hiding the drawer.
         setPortfolioRefreshState(false);
@@ -763,7 +754,7 @@ export async function refreshMyTezosPortfolio({ force = false, allowHidden = fal
             renderSummary(model);
             renderWalletList(currentEntries(), model);
             renderHistory();
-            setFreshness(`Complete · ${included.length}/${included.length} included addresses · ${formatFreshnessStamp(new Date(model.timestamp), { source: 'Portfolio' })}`, 'complete');
+            setFreshness(formatFreshnessStamp(new Date(model.timestamp), { source: 'Updated' }), 'complete');
             return model;
         } catch (error) {
             if (error?.name === 'AbortError' || !isCurrent()) return null;
@@ -775,7 +766,7 @@ export async function refreshMyTezosPortfolio({ force = false, allowHidden = fal
             } else {
                 renderEmptySummary('Current portfolio unavailable. No partial total is shown.');
             }
-            setFreshness(`${error.message || 'Portfolio refresh failed'} · ${sameComposition ? 'showing last complete read' : 'try again'}`, 'error');
+            setFreshness(`${error.message || 'Portfolio refresh failed'} · ${sameComposition ? 'showing the last full reading' : 'try again'}`, 'error');
             return null;
         } finally {
             if (portfolioRefreshInFlight === pending) {
@@ -1001,7 +992,7 @@ export function initMyTezosPortfolio() {
     renderHistory();
 
     window.addEventListener('my-tezos-portfolio-changed', () => {
-        schedulePortfolioCompositionRefresh('Portfolio composition changed. Waiting for a complete current read.');
+        schedulePortfolioCompositionRefresh('Reading your wallets…');
     });
     window.addEventListener('my-tezos-scope-changed', () => {
         if (lastCompletePortfolio?.composition === portfolioCompositionKey(includedEntries())) {

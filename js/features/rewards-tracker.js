@@ -308,14 +308,14 @@ function isNotifEnabled() {
 async function toggleNotifications(btn) {
   if (isNotifEnabled()) {
     localStorage.removeItem(LS_KEY_NOTIF);
-    btn.textContent = '🔔';
+    btn.textContent = 'Remind me each cycle';
     btn.title = 'Enable cycle notifications';
     btn.classList.remove('notif-on');
   } else {
     const perm = await Notification.requestPermission();
     if (perm === 'granted') {
       localStorage.setItem(LS_KEY_NOTIF, '1');
-      btn.textContent = '🔕';
+      btn.textContent = 'Reminders on';
       btn.title = 'Disable cycle notifications';
       btn.classList.add('notif-on');
     }
@@ -383,12 +383,17 @@ function cycleColor(r) {
 
 // ─── Share / PNG Export ─────────────────────────────────────────────────────
 
+const SHARE_MARGIN = 28;
+
 async function shareLifetimeCard(card) {
   const { loadHtml2Canvas } = await import('../ui/share.js');
   await loadHtml2Canvas();
   const canvas = await window.html2canvas(card, {
     backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg-primary').trim() || '#0a0a0f',
     scale: 2,
+    // The card has no padding of its own on the page, so the picture adds a margin.
+    x: -SHARE_MARGIN, y: -SHARE_MARGIN,
+    width: card.offsetWidth + 2 * SHARE_MARGIN, height: card.offsetHeight + 2 * SHARE_MARGIN,
     onclone: (_, clonedCard) => {
       clonedCard.querySelector('.rt-card-actions')?.remove();
       // The grid stretches the card to its tallest neighbour.
@@ -404,144 +409,6 @@ async function shareLifetimeCard(card) {
 }
 
 // ─── CSS ────────────────────────────────────────────────────────────────────
-
-function buildCSS() {
-  if (document.getElementById('rewards-tracker-style')) return;
-  const style = document.createElement('style');
-  style.id = 'rewards-tracker-style';
-  style.textContent = `
-    #rewards-tracker-container { margin-bottom: 1.2rem; overflow: hidden; }
-    .rt-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 1rem;
-      margin-bottom: 1rem;
-    }
-    @media (max-width: 768px) { .rt-grid { grid-template-columns: 1fr; } }
-    .rt-card {
-      background: var(--bg-card, rgba(0,0,0,0.4));
-      border: 1px solid var(--border, rgba(255,255,255,0.1));
-      border-radius: 12px;
-      padding: 1.2rem;
-      backdrop-filter: blur(12px);
-      position: relative;
-      overflow: hidden;
-    }
-    .rt-card::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, transparent 60%);
-      pointer-events: none;
-    }
-    .rt-card-title {
-      font-size: 0.7rem;
-      letter-spacing: 0.12em;
-      color: var(--text-secondary, #888);
-      text-transform: uppercase;
-      margin-bottom: 0.5rem;
-      font-family: 'Orbitron', monospace;
-    }
-    .rt-value {
-      font-size: 1.6rem;
-      font-weight: 700;
-      color: var(--accent, #00ff88);
-      font-family: 'Orbitron', monospace;
-      line-height: 1.1;
-    }
-    .rt-sub {
-      font-size: 0.78rem;
-      color: var(--text-secondary, #888);
-      margin-top: 0.3rem;
-    }
-    .rt-accent { color: var(--accent, #00ff88); }
-    .rt-card-actions {
-      position: absolute;
-      top: 0.7rem;
-      right: 0.7rem;
-      display: flex;
-      gap: 0.3rem;
-    }
-    .rt-icon-btn {
-      background: rgba(255,255,255,0.07);
-      border: 1px solid var(--border, rgba(255,255,255,0.1));
-      border-radius: 6px;
-      color: var(--text-secondary, #888);
-      cursor: pointer;
-      font-size: 0.85rem;
-      padding: 0.2rem 0.4rem;
-      transition: all 0.2s;
-    }
-    .rt-icon-btn:hover, .rt-icon-btn.notif-on {
-      background: var(--accent, #00ff88);
-      color: #000;
-      border-color: var(--accent, #00ff88);
-    }
-    .rt-efficiency {
-      display: inline-block;
-      font-size: 0.75rem;
-      padding: 0.15rem 0.4rem;
-      border-radius: 4px;
-      margin-top: 0.4rem;
-      font-family: 'Orbitron', monospace;
-    }
-    .rt-eff-high { background: rgba(0,255,136,0.15); color: var(--accent, #00ff88); }
-    .rt-eff-mid  { background: rgba(240,192,64,0.15); color: var(--rt-partial, #f0c040); }
-    .rt-eff-low  { background: rgba(255,68,68,0.15); color: var(--rt-missed, #ff4444); }
-    .rt-calendar {
-      background: var(--bg-card, rgba(0,0,0,0.4));
-      border: 1px solid var(--border, rgba(255,255,255,0.1));
-      border-radius: 12px;
-      padding: 1rem 1.2rem;
-      backdrop-filter: blur(12px);
-    }
-    .rt-cal-title {
-      font-size: 0.7rem;
-      letter-spacing: 0.12em;
-      color: var(--text-secondary, #888);
-      text-transform: uppercase;
-      margin-bottom: 0.7rem;
-      font-family: 'Orbitron', monospace;
-    }
-    .rt-cal-grid { display: flex; flex-wrap: wrap; gap: 4px; }
-    .rt-cal-block {
-      width: 22px;
-      height: 22px;
-      border-radius: 4px;
-      cursor: default;
-      transition: transform 0.15s;
-      position: relative;
-    }
-    .rt-cal-block:hover { transform: scale(1.35); z-index: 2; }
-    .rt-cal-block[data-tip]:hover::after {
-      content: attr(data-tip);
-      position: absolute;
-      bottom: 130%;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #111;
-      color: #eee;
-      font-size: 0.65rem;
-      white-space: nowrap;
-      padding: 3px 7px;
-      border-radius: 4px;
-      pointer-events: none;
-      z-index: 10;
-    }
-    /* Clean prints dark ink, so these cards sit on its light surface. */
-    [data-theme="clean"] :is(.rt-card, .rt-calendar) {
-      --rt-partial: var(--chamber-watch-color);
-      --rt-missed: var(--chamber-risk-color);
-      background: var(--bg-primary);
-      border-color: var(--surface-control-border);
-    }
-    [data-theme="clean"] .rt-icon-btn {
-      background: var(--bg-secondary);
-      border-color: var(--surface-control-border);
-    }
-  `;
-  document.head.appendChild(style);
-}
 
 // ─── DOM Build ───────────────────────────────────────────────────────────────
 
@@ -591,8 +458,8 @@ function buildCurrentCycleBody(report, cycleData, price) {
       ? 'Current cycle data is unavailable.'
       : noCurrentRecordMessage(report, cycleData.currentCycle);
     const history = latest
-      ? `<div class="rt-sub" style="margin-top:0.5rem">Latest historical record: cycle <span class="rt-accent">${Number(latest.cycle)}</span> · ${fmtXtz(rewardAmountMutez(latest))} XTZ</div>`
-      : '<div class="rt-sub" style="margin-top:0.5rem">No reward history returned.</div>';
+      ? `<div class="rt-sub">Last reward: ${fmtXtz(rewardAmountMutez(latest))} XTZ in cycle ${Number(latest.cycle)}</div>`
+      : '<div class="rt-sub">No rewards yet.</div>';
     return `
       <div class="rt-value">—</div>
       <div class="rt-sub">${message}</div>
@@ -602,7 +469,7 @@ function buildCurrentCycleBody(report, cycleData, price) {
 
   const kind = cycleData.recent?._rewardKind || report.currentRole;
   const earnedXtz = cycleData.estimatedMutez / 1_000_000;
-  const value = `<div class="rt-value">${fmtXtz(cycleData.estimatedMutez)} <span style="font-size:0.9rem">XTZ</span></div>`;
+  const value = `<div class="rt-value">${fmtXtz(cycleData.estimatedMutez)} <span>XTZ</span></div>`;
   const usd = Number.isFinite(price) && price > 0
     ? `<div class="rt-sub rt-current-usd">≈ $${fmt(earnedXtz * price)} USD</div>`
     : '<div class="rt-sub rt-current-usd">USD price unavailable</div>';
@@ -610,17 +477,17 @@ function buildCurrentCycleBody(report, cycleData, price) {
   if (kind === 'baker') {
     const futureRightsXtz = (cycleData.futureRightsMutez || 0) / 1_000_000;
     const estimate = futureRightsXtz > 0
-      ? `<div class="rt-sub rt-future-rights-estimate" style="margin-top:0.3rem">Unsplit future protocol rights: <span class="rt-accent">${fmt(futureRightsXtz, 4)} XTZ</span>${Number.isFinite(price) && price > 0 ? `&nbsp;($${fmt(futureRightsXtz * price)})` : '&nbsp;(USD unavailable)'} · baker/external-staker ownership not yet attributed</div>`
-      : '<div class="rt-sub" style="margin-top:0.3rem">No future reward estimate is available.</div>';
-    return `${value}<div class="rt-sub">Gross on-chain baker receipts before off-chain delegator payouts; external-staker shared rewards excluded</div>${usd}${estimate}`;
+      ? `<div class="rt-sub rt-future-rights-estimate">Still to come: <span class="rt-accent">${fmt(futureRightsXtz, 4)} XTZ</span>${Number.isFinite(price) && price > 0 ? `&nbsp;($${fmt(futureRightsXtz * price)})` : '&nbsp;(USD unavailable)'} · shared with your stakers</div>`
+      : '<div class="rt-sub">Nothing more is expected this cycle.</div>';
+    return `${value}<div class="rt-sub">Before paying your delegators</div>${usd}${estimate}`;
   }
   if (kind === 'staker') {
-    return `${value}<div class="rt-sub">Protocol staking reward recorded for cycle ${cycleData.currentCycle}</div>${usd}<div class="rt-sub" style="margin-top:0.3rem">No baker-efficiency score applies to a staker reward.</div>`;
+    return `${value}${usd}`;
   }
   if (kind === 'delegator-estimate') {
-    return `${value}<div class="rt-sub">${cycleData.recent._stakedRewards ? 'Staking reward plus estimated delegation share' : 'Estimated delegation share'} for cycle ${cycleData.currentCycle}</div>${usd}<div class="rt-sub" style="margin-top:0.3rem">Estimate from baker rewards; payout policies vary. <a class="rt-accent" href="/stake/?view=rewards">Not arriving?</a></div>`;
+    return `${value}${usd}<div class="rt-sub">Estimated. Your baker decides what it pays. <a class="rt-accent" href="/stake/?view=rewards">Not arriving?</a></div>`;
   }
-  return `${value}<div class="rt-sub">Reward record for cycle ${cycleData.currentCycle}</div>${usd}`;
+  return `${value}${usd}`;
 }
 
 function getBlocksRemaining(stats) {
@@ -636,10 +503,9 @@ function getBlocksRemaining(stats) {
 }
 
 export function renderRewardsLoading() {
-  buildCSS();
   return `<div id="${CONTAINER_ID}" aria-busy="true"><div class="rt-grid">
-    ${['⏱ Cycle Clock', '📈 Current Cycle', '🏆 Lifetime Rewards'].map(title => `<div class="rt-card"><div class="rt-card-title">${title}</div><div class="rt-value" data-text-pending="true">—</div><div class="rt-sub" data-text-pending="true">Reading reward data…</div></div>`).join('')}
-  </div></div><div class="drawer-rewards-spark" style="position:relative;width:100%;height:80px;margin-top:12px;"><div class="spark-label" data-text-pending="true" style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px;">Reading earnings trend…</div><div style="position:relative;height:60px;"><canvas id="drawer-rewards-sparkline"></canvas></div></div>`;
+    ${['Cycle ends in', 'Rewards this cycle', 'All rewards so far'].map(title => `<div class="rt-card"><div class="rt-card-title">${title}</div><div class="rt-value" data-text-pending="true">—</div><div class="rt-sub" data-text-pending="true">Reading rewards</div></div>`).join('')}
+  </div></div><div class="drawer-rewards-spark"><div class="spark-label" data-text-pending="true">Reading earnings trend…</div><div><canvas id="drawer-rewards-sparkline"></canvas></div></div>`;
 }
 
 function buildContainer(report, stats, xtzPrice) {
@@ -656,26 +522,19 @@ function buildContainer(report, stats, xtzPrice) {
   const rewardKind = rewards.find((row) => row?._rewardKind)?._rewardKind || 'unknown';
   const hasPastStaking = rewards.some((row) => row?._stakedRewards !== undefined);
   const pastStakingMutez = rewards.reduce((total, row) => total + (row?._stakedRewards || 0), 0);
-  const lifetimeSubtitle = hasPastStaking && rewards.some((row) => row?._rewardKind === 'delegator-estimate')
-    ? `Protocol staking rewards ${fmtXtz(pastStakingMutez)} XTZ + estimated delegation share ${fmtXtz(lifetimeMutez - pastStakingMutez)} XTZ`
+  const estimated = rewards.some((row) => row?._rewardKind === 'delegator-estimate');
+  const lifetimeSubtitle = hasPastStaking && estimated
+    ? `${fmtXtz(pastStakingMutez)} XTZ from staking, and about ${fmtXtz(lifetimeMutez - pastStakingMutez)} XTZ from delegating`
     : rewardKind === 'baker'
-    ? 'Gross on-chain baker receipts before delegator payouts; external-staker shared rewards excluded'
-    : rewardKind === 'staker'
-      ? 'Protocol staking rewards'
-      : rewardKind === 'delegator-estimate'
-        ? 'Estimated delegation share'
-        : 'Personal rewards history';
+      ? 'Before paying your delegators. What your stakers earned is not included.'
+      : estimated ? 'Estimated. Your baker decides what it pays out.' : '';
   const notifEnabled = isNotifEnabled();
   const blocksRemaining = getBlocksRemaining(stats);
   const secsRemaining = blocksRemaining == null ? null : blocksRemaining * 6;
   const currentCycleBody = buildCurrentCycleBody(report, cycleData, price);
   const cycleClock = secsRemaining == null ? '—' : secondsToHms(secsRemaining);
-  const cycleDetail = blocksRemaining == null
-    ? 'Cycle timing unavailable'
-    : `~${fmt(blocksRemaining, 0)} blocks remaining`;
-  const cycleProgress = stats?.cycleProgress != null
-    && stats.cycleProgress !== ''
-    && Number.isFinite(Number(stats.cycleProgress))
+  const cycleDetail = blocksRemaining == null ? 'Cycle timing unavailable' : `~${fmt(blocksRemaining, 0)} blocks remaining`;
+  const cycleProgress = stats?.cycleProgress != null && stats.cycleProgress !== '' && Number.isFinite(Number(stats.cycleProgress))
     ? `${fmt(Number(stats.cycleProgress), 1)}% complete`
     : 'progress unavailable';
 
@@ -686,46 +545,36 @@ function buildContainer(report, stats, xtzPrice) {
   wrap.innerHTML = `
     <div class="rt-grid">
       <div class="rt-card">
-        <div class="rt-card-title">⏱ Cycle Clock</div>
+        <div class="rt-card-title">Cycle ${stats?.cycle ?? '—'} ends in</div>
         <div class="rt-value" id="rt-countdown" data-magic="off">${cycleClock}</div>
         <div class="rt-sub">${cycleDetail}</div>
-        <div class="rt-sub" style="margin-top:0.5rem">
-          Cycle <span class="rt-accent">${stats?.cycle ?? '—'}</span>
-          &nbsp;·&nbsp; ${cycleProgress}
-        </div>
-        <div class="rt-card-actions">
-          <button class="rt-icon-btn ${notifEnabled ? 'notif-on' : ''}" id="rt-notif-btn"
-            title="${notifEnabled ? 'Disable' : 'Enable'} cycle notifications">
-            ${notifEnabled ? '🔕' : '🔔'}
-          </button>
-        </div>
+        <div class="rt-sub">Cycle <span class="rt-accent">${stats?.cycle ?? '—'}</span>&nbsp;·&nbsp; ${cycleProgress}</div>
       </div>
 
       <div class="rt-card">
-        <div class="rt-card-title">📈 Current Cycle</div>
+        <div class="rt-card-title">Rewards this cycle</div>
         ${currentCycleBody}
       </div>
 
       <div class="rt-card" id="rt-lifetime-card">
-        <div class="rt-card-title">🏆 Lifetime Rewards</div>
-        <div class="rt-sub" style="font-size:10px;opacity:0.9;margin-bottom:4px">${lifetimeSubtitle}</div>
-        <div class="rt-value">${fmt(lifetimeXtz, 4)} <span style="font-size:0.9rem">XTZ</span></div>
+        <div class="rt-card-title">All rewards so far</div>
+        <div class="rt-value">${fmt(lifetimeXtz)} <span>XTZ</span></div>
         <div class="rt-sub rt-lifetime-usd">${Number.isFinite(price) && price > 0 ? `≈ $${fmt(lifetimeXtz * price)} USD total` : 'USD price unavailable'}</div>
-        <div class="rt-sub" style="margin-top:0.3rem">
-          Since cycle <span class="rt-accent">${firstCycle ?? '—'}</span>
-          ${firstCycle ? `&nbsp;·&nbsp; ${trackedRewards.length} cycles tracked` : ''}
-        </div>
-        <div class="rt-card-actions">
-          <button class="rt-icon-btn" id="rt-tax-btn" title="Rewards for taxes (CSV)" aria-label="Rewards for taxes, as a CSV">🧾</button>
-          <button class="rt-icon-btn" id="rt-share-btn" title="Export as PNG">📸</button>
-        </div>
+        ${lifetimeSubtitle ? `<div class="rt-sub">${lifetimeSubtitle}</div>` : ''}
+        <div class="rt-sub">Since cycle <span class="rt-accent">${firstCycle ?? '—'}</span></div>
       </div>
+    </div>
+    <div class="rt-card-actions">
+      <button class="rt-icon-btn" id="rt-tax-btn" type="button">For taxes</button>
+      <button class="rt-icon-btn" id="rt-share-btn" type="button">Share</button>
+      <button class="rt-icon-btn ${notifEnabled ? 'notif-on' : ''}" id="rt-notif-btn" type="button"
+        title="${notifEnabled ? 'Disable' : 'Enable'} cycle notifications">${notifEnabled ? 'Reminders on' : 'Remind me each cycle'}</button>
     </div>
 
     <div class="rt-calendar" data-reward-kind="${rewardKind}">
       <div class="rt-cal-title">${rewardKind === 'baker'
-        ? '📅 30-Cycle Baker History &nbsp; <span style="color:var(--accent,#00ff88)">■</span> full &nbsp; <span style="color:var(--rt-partial,#f0c040)">■</span> partial &nbsp; <span style="color:var(--rt-missed,#ff4444)">■</span> missed'
-        : '📅 30-Cycle Reward History &nbsp; <span style="color:var(--accent,#00ff88)">■</span> recorded &nbsp; <span style="color:#555">■</span> zero'}
+        ? '<span class="rt-key-full">All duties done</span> <span class="rt-key-partial">Some missed</span> <span class="rt-key-missed">Mostly missed</span>'
+        : '<span class="rt-key-full">Rewards</span> <span class="rt-key-none">None</span>'}
       </div>
       <div class="rt-cal-grid" id="rt-cal-grid"></div>
     </div>
@@ -747,7 +596,7 @@ function buildContainer(report, stats, xtzPrice) {
       calGrid.appendChild(block);
     }
   } else {
-    calGrid.innerHTML = '<span style="color:var(--text-secondary);font-size:0.8rem">No history yet</span>';
+    calGrid.innerHTML = 'No history yet';
   }
 
   return wrap;
@@ -789,7 +638,6 @@ export async function initRewardsTracker(stats, xtzPrice, options = {}) {
   } else {
     destroyRewardsTracker();
   }
-  buildCSS();
 
   if (!parsePrice(xtzPrice)) {
     try {
@@ -848,11 +696,13 @@ export async function initRewardsTracker(stats, xtzPrice, options = {}) {
   if (!drawerTarget && !fallbackTarget) return;
 
   const container = buildContainer(rewardReport, stats, xtzPrice);
+  // A wallet that earns nothing and never has gets no panel of zeroes.
+  container.toggleAttribute('data-no-rewards', rewardReport.currentRole === 'none' && !rewardReport.rows.length);
   const historyTarget = document.getElementById('drawer-baker-history');
   if (historyTarget) {
     const bakerCalendar = container.querySelector('.rt-calendar');
     quietlySyncHtml(historyTarget, bakerCalendar?.outerHTML || '');
-    historyTarget.hidden = !bakerCalendar;
+    historyTarget.hidden = !bakerCalendar || !rewardReport.rows.length;
     bakerCalendar?.remove();
   }
   if (drawerTarget) {
@@ -937,7 +787,7 @@ export function updateRewardsTracker(stats, xtzPrice) {
         const match = estSub.textContent.match(/([\d,.]+)\s*XTZ/);
         if (match) {
           const fullXtz = parseFloat(match[1].replace(/,/g, '')) || 0;
-          estSub.innerHTML = 'Unsplit future protocol rights: <span class="rt-accent">' + fmt(fullXtz, 4) + ' XTZ</span>&nbsp;($' + fmt(fullXtz * price) + ') · baker/external-staker ownership not yet attributed';
+          estSub.innerHTML = 'Still to come: <span class="rt-accent">' + fmt(fullXtz, 4) + ' XTZ</span>&nbsp;($' + fmt(fullXtz * price) + ') · shared with your stakers';
         }
       }
     }

@@ -41,7 +41,7 @@ assert.equal(
 );
 assert.equal(
     describePersonalSignalRelevance({ category: 'etherlink' }, context),
-    'You have 2 explicitly linked Etherlink accounts.',
+    'You follow 2 Etherlink accounts.',
     'Etherlink relevance should count only explicitly linked accounts'
 );
 assert.equal(

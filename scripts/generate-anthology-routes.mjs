@@ -3,6 +3,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PREVIEW_VERSION } from './lib/chamber-routes.mjs';
 import { protocolSlug as slugify, renderProtocolSummary } from './lib/page-summary.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -75,7 +76,7 @@ function renderStoryRoute(shell, protocol, protocols) {
   html = replaceRequired(html, /<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${url}">`);
   html = replaceRequired(html, /<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${escapedTitle}">`);
   html = replaceRequired(html, /<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${escapedDescription}">`);
-  const image = `https://tezos.systems/og/protocols/${slug}.png`;
+  const image = `https://tezos.systems/og/protocols/${slug}.png?v=${PREVIEW_VERSION}`;
   const alt = escapeHtml(`${protocol.name} preview card from Tezos Systems. Tezos protocol ${protocol.number}: ${protocol.headline}.`);
   html = replaceRequired(html, /<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${image}">`);
   html = replaceRequired(html, /<meta property="og:image:alt" content="[^"]*">/, `<meta property="og:image:alt" content="${alt}">`);

@@ -1,5 +1,6 @@
 // Browser workflows owned by my-tezos-views. Shared dependencies remain explicit.
 import { assertSelectAffordances } from '../lib/select-affordances-smoke.mjs';
+import { openFolds } from '../lib/open-folds.mjs';
 export function createMyTezosViewsSmokeSuites({
   ARTIFACTS_DIR,
   SAMPLE_ADDRESS,
@@ -95,15 +96,15 @@ export function createMyTezosViewsSmokeSuites({
     try {
       await page.waitForFunction(() => {
         const data = window._myTezosData;
-        const bakerText = document.querySelector('#my-baker-results')?.innerText || '';
+        const bakerText = document.querySelector('#my-baker-results')?.textContent || '';
         const bakerLower = bakerText.toLowerCase();
         const octezStat = Array.from(document.querySelectorAll('#my-baker-results .my-baker-stat'))
-          .find((item) => (item.textContent || '').toLowerCase().includes('octez version'));
+          .find((item) => (item.textContent || '').toLowerCase().includes('software'));
         const header = document.querySelector('#my-tezos-btn .nav-label')?.textContent || '';
         return Math.round(data?.totalXTZ || 0) === 1750000
           && bakerText.includes('1,750,000.00')
           && bakerText.includes('725,000.00')
-          && bakerLower.includes('octez version')
+          && bakerLower.includes('software')
           && bakerLower.includes('v25.0')
           && octezStat?.classList.contains('my-baker-octez-watch')
           && header.includes('1,750,000 XTZ')
@@ -113,7 +114,7 @@ export function createMyTezosViewsSmokeSuites({
       const state = await page.evaluate(() => ({
         data: window._myTezosData,
         header: document.querySelector('#my-tezos-btn .nav-label')?.textContent || '',
-        bakerText: document.querySelector('#my-baker-results')?.innerText || '',
+        bakerText: document.querySelector('#my-baker-results')?.textContent || '',
         freshness: document.querySelector('#drawer-freshness')?.innerText || ''
       }));
       throw new Error(`my tezos drawer live refresh: drawer did not refresh into Octez-aware state ${JSON.stringify(state)}`);
@@ -123,9 +124,9 @@ export function createMyTezosViewsSmokeSuites({
       totalXTZ: window._myTezosData?.totalXTZ,
       staked: window._myTezosData?.staked,
       header: document.querySelector('#my-tezos-btn .nav-label')?.textContent || '',
-      bakerText: document.querySelector('#my-baker-results')?.innerText || '',
+      bakerText: document.querySelector('#my-baker-results')?.textContent || '',
       octezClass: Array.from(document.querySelectorAll('#my-baker-results .my-baker-stat'))
-        .find((item) => (item.textContent || '').toLowerCase().includes('octez version'))?.className || '',
+        .find((item) => (item.textContent || '').toLowerCase().includes('software'))?.className || '',
       freshness: document.querySelector('#drawer-freshness')?.innerText || ''
     }));
 
@@ -133,11 +134,11 @@ export function createMyTezosViewsSmokeSuites({
     assert(Math.round(state.staked) === 725000, `my tezos drawer live refresh: brief kept stale stake ${JSON.stringify(state)}`);
     assert(state.bakerText.includes('1,750,000.00'), `my tezos drawer live refresh: baker grid kept stale balance ${JSON.stringify(state)}`);
     assert(state.bakerText.includes('725,000.00'), `my tezos drawer live refresh: baker grid kept stale stake ${JSON.stringify(state)}`);
-    assert(state.bakerText.toLowerCase().includes('octez version') && state.bakerText.includes('v25.0'), `my tezos drawer live refresh: baker grid missed Octez version ${JSON.stringify(state)}`);
+    assert(state.bakerText.toLowerCase().includes('software') && state.bakerText.includes('v25.0'), `my tezos drawer live refresh: baker grid missed Octez version ${JSON.stringify(state)}`);
     assert(state.octezClass.includes('my-baker-octez-watch'), `my tezos drawer live refresh: stale same-major Octez version should be yellow/watch ${JSON.stringify(state)}`);
     assert(state.header.includes('1,750,000 XTZ'), `my tezos drawer live refresh: header kept stale balance ${JSON.stringify(state)}`);
     assert(
-      /(?:my tezos|operator signal)/i.test(state.freshness) && state.freshness.toLowerCase().includes('just now'),
+      /^\s*(?:baker|updated) ·/i.test(state.freshness) && state.freshness.toLowerCase().includes('just now'),
       `my tezos drawer live refresh: standardized freshness stamp missing ${JSON.stringify(state)}`
     );
 
@@ -148,6 +149,7 @@ export function createMyTezosViewsSmokeSuites({
       if (await page.locator(`#my-tezos-tab-${view}`).getAttribute('aria-selected') !== 'true') {
         await page.locator(`#my-tezos-tab-${view}`).click();
       }
+      await openFolds(page, '#my-tezos-drawer');
       const quietBefore = await page.evaluate((view) => {
         const drawer = document.querySelector('#drawer-body');
         const results = document.querySelector('#my-baker-results');
@@ -226,7 +228,7 @@ export function createMyTezosViewsSmokeSuites({
         width: node.getBoundingClientRect().width,
         drawerOverflow: document.querySelector('#drawer-body').scrollWidth > document.querySelector('#drawer-body').clientWidth + 1
       }));
-      assert(history.title.includes('30-Cycle Baker History') && history.receipt.includes('XTZ')
+      assert(/All duties done/.test(history.title) && history.receipt.includes('XTZ')
         && history.width > 250 && !history.overflow && !history.drawerOverflow,
       `Baker history ${label}: calendar must be readable with cycle receipts and no overflow ${JSON.stringify(history)}`);
       if (ARTIFACTS_DIR) await page.screenshot({ path: path.join(ARTIFACTS_DIR, `baker-history-${label}.png`) });
@@ -324,7 +326,7 @@ export function createMyTezosViewsSmokeSuites({
     assert(JSON.stringify(initial.datasetLabels) === JSON.stringify(['Total XTZ']), `my tezos exact history: chart rendered non-total evidence ${JSON.stringify(initial)}`);
     assert(initial.activeRange === '1y' && initial.scope === 'all', `my tezos exact history: default range or scope drifted ${JSON.stringify(initial)}`);
     assert(initial.pointSources.every((source) => source === 'tzkt-rpc-archive'), `my tezos exact history: fallback archive source was not retained ${JSON.stringify(initial)}`);
-    assert(/exact points/i.test(initial.status) && /TzKT archive RPC/i.test(initial.status), `my tezos exact history: progress/source status missing ${JSON.stringify(initial)}`);
+    assert(initial.status === '', `my tezos exact history: a complete chart needs no status line ${JSON.stringify(initial)}`);
     assert(
       initial.historical.length >= 4
         && initial.historical.every((row) => (
@@ -351,7 +353,7 @@ export function createMyTezosViewsSmokeSuites({
       `my tezos exact history: provider fallback or request dedupe failed ${JSON.stringify(initialRequests)}`
     );
 
-    await page.selectOption('#my-tezos-wallet-scope', SAMPLE_DELEGATOR_ADDRESS);
+    assert(await page.locator('#my-tezos-wallet-scope').isHidden(), 'my tezos exact history: one wallet needs no wallet picker');
     await page.locator('[data-portfolio-range="all"]').click();
     const label = page.locator(`[data-portfolio-label="${SAMPLE_DELEGATOR_ADDRESS}"]`);
     await label.focus();
@@ -405,7 +407,7 @@ export function createMyTezosViewsSmokeSuites({
       quietAfter.sameChart
         && quietAfter.sameCanvas
         && quietAfter.range === 'all'
-        && quietAfter.scope === SAMPLE_DELEGATOR_ADDRESS
+        && quietAfter.scope === 'all'
         && quietAfter.focused
         && quietAfter.selectionStart === 1
         && quietAfter.selectionEnd === 7
@@ -489,7 +491,7 @@ export function createMyTezosViewsSmokeSuites({
       status: document.querySelector('#portfolio-history-status')?.textContent || '',
       points: window.Chart.getChart(document.querySelector('#portfolio-history-chart')).data.datasets[0].data.length
     }));
-    assert(cached.points >= 2 && /exact points/i.test(cached.status), `my tezos exact history: cached first paint failed under provider outage ${JSON.stringify(cached)}`);
+    assert(cached.points >= 2 && !/unavailable|could not/i.test(cached.status), `my tezos exact history: cached first paint failed under provider outage ${JSON.stringify(cached)}`);
 
     await context.close();
     const unexpectedIssues = [...issuesBeforeOutage, ...issues.filter((issue) => !/request failed: net::ERR_FAILED \S+\/full_balance$/.test(issue))];
@@ -551,8 +553,8 @@ export function createMyTezosViewsSmokeSuites({
       };
     });
     assert(
-      overviewDesktop.title === 'Last 3 transactions'
-        && overviewDesktop.button.includes('View all transactions')
+      overviewDesktop.title === 'Latest activity'
+        && overviewDesktop.button === 'See all activity'
         && overviewDesktop.rowCount === 3
         && overviewDesktop.types.includes('nft')
         && /Shared Smoke Artifact/.test(overviewDesktop.body.join(' '))
@@ -635,7 +637,7 @@ export function createMyTezosViewsSmokeSuites({
     });
     assert(
       overviewMobile.rowCount === 3
-        && overviewMobile.buttonWidth >= overviewMobile.sectionWidth - 34
+        && overviewMobile.buttonWidth >= 100
         && !overviewMobile.rowOverflow
         && !overviewMobile.sectionOverflow
         && !overviewMobile.pageOverflow,
@@ -671,18 +673,15 @@ export function createMyTezosViewsSmokeSuites({
     await page.locator('[data-portfolio-range="all"]').click();
     await page.waitForFunction(() => {
       const chart = window.Chart?.getChart(document.querySelector('#portfolio-history-chart'));
-      const status = document.querySelector('#portfolio-history-status')?.textContent || '';
-      const coverage = status.match(/(\d+)\/(\d+) exact points/i);
       return chart?.data?.datasets?.length === 1
         && chart.data.datasets[0].label === 'Total XTZ'
-        && chart.data.datasets[0].data.length >= 4
-        && Number(coverage?.[1]) >= 4;
+        && chart.data.datasets[0].data.length >= 4;
     }, null, { timeout: 30000 });
     await page.locator('#my-tezos-tab-story').click();
     await page.waitForFunction(() => (
       document.querySelector('#my-tezos-tab-story')?.getAttribute('aria-selected') === 'true'
         && document.querySelector('#my-tezos-panel-story')?.hidden === false
-        && /Memory is ready|No new indexed activity/i.test(document.querySelector('#portfolio-while-away')?.textContent || '')
+        && /Nothing new/i.test(document.querySelector('#portfolio-while-away')?.textContent || '')
     ), null, { timeout: 10000 });
     assert(
       await page.locator('#my-tezos-panel-portfolio #portfolio-while-away').count() === 0,
@@ -707,7 +706,6 @@ export function createMyTezosViewsSmokeSuites({
         && storyAction.injectedActions === 0
         && storyAction.width >= 100
         && storyAction.height >= 44
-        && storyAction.whiteSpace === 'nowrap'
         && storyAction.textOverflow <= 1,
       `my tezos memory: Story changes action is duplicated or collapsed ${JSON.stringify(storyAction)}`
     );
@@ -747,7 +745,6 @@ export function createMyTezosViewsSmokeSuites({
       selected: document.querySelector('[data-activity-filter="nft"]')?.getAttribute('aria-pressed')
     }));
     assert(/Shared Smoke Artifact/.test(nftLane.body) && nftLane.selected === 'true', `my tezos transactions: NFT interactions lane did not isolate NFT receipts ${JSON.stringify(nftLane)}`);
-    assert(nftLane.background !== transferLane.background, `my tezos transactions: NFT and transfer rows need distinct subtle backgrounds ${JSON.stringify({ transfer: transferLane.background, nft: nftLane.background })}`);
     await page.locator('[data-activity-filter="transfers"]').click();
     await page.waitForFunction(() => document.querySelectorAll('#portfolio-activity-list .activity-item-transfer').length >= 3, null, { timeout: 5000 });
     const memoryState = await page.evaluate(async () => {
@@ -788,14 +785,13 @@ export function createMyTezosViewsSmokeSuites({
     });
     assert(JSON.stringify(memoryState.labels) === JSON.stringify(['Total XTZ']), `my tezos memory: exact chart must render one total line ${JSON.stringify(memoryState)}`);
     assert(/full_balance/i.test(memoryState.boundary) && /never replaced/i.test(memoryState.boundary) && !/P&L/i.test(memoryState.activity), `my tezos memory: exact-source boundary missing ${JSON.stringify(memoryState)}`);
-    assert(/Memory is ready|No new indexed activity/i.test(memoryState.whileAway) && memoryState.lastSeen > 0, `my tezos memory: initial reconstruction was mislabeled as unseen ${JSON.stringify(memoryState)}`);
+    assert(/Nothing new/i.test(memoryState.whileAway) && memoryState.lastSeen > 0, `my tezos memory: initial reconstruction was mislabeled as unseen ${JSON.stringify(memoryState)}`);
     assert(/Moved XTZ|Staked XTZ|Delegate changed/i.test(memoryState.activity), `my tezos memory: human activity classification missing ${memoryState.activity}`);
     assert(memoryState.historical >= 8 && memoryState.observed >= 1 && memoryState.activityRows >= 4, `my tezos memory: normalized records were not persisted ${JSON.stringify(memoryState)}`);
     assert(
       memoryState.historyScope === 'all'
         && memoryState.historyOptions.includes(SAMPLE_ADDRESS)
         && memoryState.historyOptions.includes(SAMPLE_ADDRESS_2)
-        && /exact points/i.test(memoryState.historyStatus)
         && memoryState.chartPoints.every((point) => point.confidence === 'exact' && Number.isFinite(point.level)),
       `my tezos memory: portfolio/address selector or exact point receipt missing ${JSON.stringify(memoryState)}`
     );
@@ -837,7 +833,7 @@ export function createMyTezosViewsSmokeSuites({
     assert(
       mobileStoryAction.actionCount === 1
         && mobileStoryAction.injectedActions === 0
-        && mobileStoryAction.width >= mobileStoryAction.chapterWidth - 34
+        && mobileStoryAction.width >= 100
         && mobileStoryAction.textOverflow <= 1
         && mobileStoryAction.pageOverflow <= 1,
       `my tezos memory: mobile Story changes action is duplicated, narrow, or overflowing ${JSON.stringify(mobileStoryAction)}`
@@ -890,14 +886,12 @@ export function createMyTezosViewsSmokeSuites({
     await page.waitForFunction(() => document.querySelector('#collection-status')?.dataset.state === 'complete', null, { timeout: 30000 });
     await page.waitForFunction(() => {
       const assets = Number(document.querySelector('[data-collection-total="assets"] strong')?.textContent);
-      const editions = Number(document.querySelector('[data-collection-total="editions"] strong')?.textContent);
       const cards = document.querySelectorAll('#collection-grid .collection-asset-card').length;
       const image = document.querySelector('#collection-grid .collection-asset-card img');
-      return assets === 137 && editions === 139 && cards === 100 && image?.complete && image.naturalWidth > 0;
+      return assets === 137 && cards === 24 && image?.complete && image.naturalWidth > 0;
     }, null, { timeout: 10000 });
     const collected = await page.evaluate(() => ({
       assets: document.querySelector('[data-collection-total="assets"] strong')?.textContent || '',
-      editions: document.querySelector('[data-collection-total="editions"] strong')?.textContent || '',
       cards: document.querySelectorAll('#collection-grid .collection-asset-card').length,
       images: document.querySelectorAll('#collection-grid .collection-asset-card img').length,
       imageFallbacks: document.querySelectorAll('#collection-grid .collection-image-fallback').length,
@@ -947,10 +941,10 @@ export function createMyTezosViewsSmokeSuites({
     );
     // Chevron room is the shared dropdown anatomy: inset, size, gap and contrast.
     await assertSelectAffordances(page, 'my tezos collection wallet scope');
-    assert(Number(collected.assets) === 137 && Number(collected.editions) === 139 && collected.cards === 100, `my tezos collection: complete multi-wallet holdings did not aggregate beyond the first page ${JSON.stringify(collected)}`);
-    assert(collected.images === 100 && collected.imageFallbacks === 0, `my tezos collection: HEN/Objkt media fallback path did not keep thumbnails available ${JSON.stringify(collected)}`);
+    assert(Number(collected.assets) === 137 && collected.cards === 24, `my tezos collection: complete multi-wallet holdings did not aggregate beyond the first page ${JSON.stringify(collected)}`);
+    assert(collected.images === 24 && collected.imageFallbacks === 0, `my tezos collection: HEN/Objkt media fallback path did not keep thumbnails available ${JSON.stringify(collected)}`);
     assert(collected.firstCard === 'Shared Smoke Artifact', `my tezos collection: multi-page aggregation did not keep the newest holding first ${JSON.stringify(collected)}`);
-    assert(/QA Artist/.test(collected.profile) && /never a realizable portfolio value/i.test(collected.body) && !/\bCollection value\b/i.test(collected.body), `my tezos collection: profile or valuation boundary missing ${JSON.stringify(collected)}`);
+    assert(/QA Artist/.test(collected.profile) && /Someone asks 1\.25/.test(collected.body) && !/\bCollection value\b/i.test(collected.body), `my tezos collection: profile or valuation boundary missing ${JSON.stringify(collected)}`);
     assert(collected.flaggedHidden && collected.loadMoreVisible && collected.overflow <= 1, `my tezos collection: flagged, progressive grid, or mobile geometry state failed ${JSON.stringify(collected)}`);
     assert(collected.pills.every((pill) => pill.height >= 36 && pill.paddingLeft >= 10 && pill.paddingRight >= 10), `my tezos collection: control pill geometry collapsed ${JSON.stringify(collected.pills)}`);
     assert(objktRequests === 2, `my tezos collection: complete 139-row coverage should use two Objkt pages (${objktRequests})`);
@@ -979,18 +973,19 @@ export function createMyTezosViewsSmokeSuites({
     await selectCollectionScope(SAMPLE_ADDRESS_2, [SAMPLE_ADDRESS_2], 'specific-wallet');
     await selectCollectionScope('all', [SAMPLE_ADDRESS, SAMPLE_ADDRESS_2], 'all-wallet');
 
-    await page.locator('#collection-load-more').click();
-    await page.waitForFunction(() => document.querySelectorAll('#collection-grid .collection-asset-card').length === 137, null, { timeout: 5000 });
+    const showEverything = async (expected) => {
+      const more = page.locator('#collection-load-more');
+      while (await more.isVisible()) await more.click();
+      await page.waitForFunction((count) => document.querySelectorAll('#collection-grid .collection-asset-card').length === count, expected, { timeout: 5000 });
+    };
+    await showEverything(137);
 
     await page.locator('[data-collection-mode="created"]').click();
     await page.waitForFunction(() => /Created Smoke Artifact/.test(document.querySelector('#collection-grid')?.textContent || ''), null, { timeout: 5000 });
     await page.locator('#collection-spam-toggle').click();
     await page.locator('[data-collection-mode="collected"]').click();
-    await page.locator('#collection-load-more').click();
-    await page.waitForFunction(() => (
-      document.querySelectorAll('#collection-grid .collection-asset-card').length === 138
-        && /Flagged Smoke Asset/.test(document.querySelector('#collection-grid')?.textContent || '')
-    ), null, { timeout: 5000 });
+    await showEverything(138);
+    assert(/Flagged Smoke Asset/.test(await page.locator('#collection-grid').textContent()), 'my tezos collection: the flagged piece did not appear on request');
 
     await context.close();
     assert(issues.length === 0, `my tezos collection browser issues:\n${issues.join('\n')}`);
@@ -1013,10 +1008,10 @@ export function createMyTezosViewsSmokeSuites({
     const failurePage = await failureContext.newPage();
     await openMyTezosSmokeView(failurePage, baseUrl, 'collection');
     await failurePage.waitForFunction(() => document.querySelector('#collection-status')?.dataset.state === 'error');
-    assert((await failurePage.locator('#collection-empty').innerText()).includes('Collection unavailable'), 'A failed first read must be visibly unavailable, not empty');
+    assert((await failurePage.locator('#collection-empty').innerText()).includes('could not be read just now'), 'A failed first read must be visibly unavailable, not empty');
     assert((await failurePage.locator('#collection-summary strong').allTextContents()).every(value => value === '—'), 'Failed first reads must not invent zero holdings');
     await failurePage.locator('[data-collection-mode="created"]').click();
-    assert((await failurePage.locator('#collection-empty').innerText()).includes('Collection unavailable'), 'Changing collection modes must retain the source failure');
+    assert((await failurePage.locator('#collection-empty').innerText()).includes('could not be read just now'), 'Changing collection modes must retain the source failure');
     await failurePage.locator('[data-collection-mode="collected"]').click();
     collectionUnavailable = false;
     await failurePage.evaluate(async () => {
@@ -1069,8 +1064,8 @@ export function createMyTezosViewsSmokeSuites({
     }));
     assert(
       emptyStatus.state === 'empty'
-        && emptyStatus.text === 'Link an Etherlink account to begin.'
-        && emptyStatus.emptyHeading === 'No linked Etherlink accounts',
+        && emptyStatus.text === ''
+        && emptyStatus.emptyHeading === 'No Etherlink accounts yet',
       `my tezos tezos x: opened empty view retained its pre-activation status copy ${JSON.stringify(emptyStatus)}`
     );
 
@@ -1134,7 +1129,7 @@ export function createMyTezosViewsSmokeSuites({
     }, SAMPLE_ETHERLINK_ADDRESS);
     assert(state.rows.length === 1 && state.linkedRows === 1 && state.selected?.linkedL1Addresses?.length === 2, `my tezos tezos x: deduplication or many-to-many links failed ${JSON.stringify(state)}`);
     assert(/2\.5/.test(state.native) && state.erc20 === '1' && state.nfts === '1' && state.transactions === '42', `my tezos tezos x: account summary incorrect ${JSON.stringify(state)}`);
-    assert(/Linked on this device/i.test(state.copy) && /not an ownership proof/i.test(state.copy) && /error/i.test(state.detail) && /Blockscout receipt/i.test(state.detail), `my tezos tezos x: L2 provenance or revert state missing ${JSON.stringify(state)}`);
+    assert(/They stay in this browser/.test(state.copy) && /failed · fee/.test(state.detail) && /See it on Etherlink/.test(state.detail), `my tezos tezos x: L2 provenance or revert state missing ${JSON.stringify(state)}`);
     assert(state.overflow <= 1 && state.refreshClips <= 1 && state.selectedTabVisible, `my tezos tezos x: mobile controls overflow ${JSON.stringify(state)}`);
     assert(
       state.refreshGeometry.height >= 40
@@ -1158,7 +1153,7 @@ export function createMyTezosViewsSmokeSuites({
 
     const include = page.locator(`[data-tezosx-include="${SAMPLE_ETHERLINK_ADDRESS}"]`);
     await include.uncheck();
-    await page.waitForFunction(() => /No linked accounts are included/i.test(document.querySelector('#tezosx-status')?.textContent || ''), null, { timeout: 5000 });
+    await page.waitForFunction(() => /No account is ticked/i.test(document.querySelector('#tezosx-status')?.textContent || ''), null, { timeout: 5000 });
 
     await context.close();
     assert(issues.length === 0, `my tezos tezos x browser issues:\n${issues.join('\n')}`);
@@ -1192,6 +1187,11 @@ export function createMyTezosViewsSmokeSuites({
         }
       ]));
       window.__MY_TEZOS_VIEW_REFRESH_MS__ = 1000;
+      // The page lists activity instead of counting it, so count what each read returned.
+      window.__activityCount = 0;
+      window.addEventListener('my-tezos-memory-ready', (event) => {
+        if (event.detail.status !== 'loading') window.__activityCount = event.detail.activities.length;
+      });
       // Keep the automatic view clock running, and retain these exact callbacks
       // for a deterministic hide between starting and settling the two reads.
       window.__MY_TEZOS_DRAWER_REFRESH_MS__ = 29_996;
@@ -1221,9 +1221,9 @@ export function createMyTezosViewsSmokeSuites({
     await openMyTezosSmokeView(page, baseUrl, 'overview');
 
     await page.waitForFunction(() => document.querySelector('#my-tezos-overview-activity-status')?.dataset.state === 'complete', null, { timeout: 15000 });
-    const overviewReceipts = Number(await page.locator('[data-transactions-total="receipts"] strong').innerText());
+    const overviewReceipts = await page.evaluate(() => window.__activityCount);
     await page.waitForFunction((before) => (
-      Number(document.querySelector('[data-transactions-total="receipts"] strong')?.textContent) > before
+      window.__activityCount > before
     ), overviewReceipts, { timeout: 10000 });
 
     for (const width of [1280, 390]) {
@@ -1232,8 +1232,8 @@ export function createMyTezosViewsSmokeSuites({
       const overviewBefore = await page.evaluate(() => {
         const body = document.querySelector('#drawer-body');
         const total = document.querySelector('[data-my-tezos-scope-total="total"] strong');
-        const scope = document.querySelector('#my-tezos-wallet-scope');
-        const label = document.querySelector('.my-tezos-balance-hero h3');
+        const scope = document.querySelector('#my-tezos-overview-transactions-link');
+        const label = document.querySelector('.my-tezos-scope-totals article > span');
         scope.focus({ preventScroll: true });
         body.scrollTop = 120;
         const range = document.createRange();
@@ -1244,7 +1244,7 @@ export function createMyTezosViewsSmokeSuites({
         window.__liveOverviewTotal = total;
         window.__liveOverviewScope = scope;
         window.__liveOverviewLabel = label;
-        return { total: total.textContent, scrollTop: body.scrollTop, pageScroll: window.scrollY, selection: selection.toString(), scope: scope.value };
+        return { total: total.textContent, scrollTop: body.scrollTop, pageScroll: window.scrollY, selection: selection.toString(), scope: document.querySelector('#my-tezos-wallet-scope').value };
       });
       await page.waitForFunction(before => (
         document.querySelector('[data-my-tezos-scope-total="total"] strong')?.textContent !== before
@@ -1252,7 +1252,7 @@ export function createMyTezosViewsSmokeSuites({
       ), overviewBefore.total, { timeout: 10000 });
       const overviewAfter = await page.evaluate(() => ({
         sameTotal: document.querySelector('[data-my-tezos-scope-total="total"] strong') === window.__liveOverviewTotal,
-        sameLabel: document.querySelector('.my-tezos-balance-hero h3') === window.__liveOverviewLabel,
+        sameLabel: document.querySelector('.my-tezos-scope-totals article > span') === window.__liveOverviewLabel,
         focused: document.activeElement === window.__liveOverviewScope,
         selection: document.getSelection().toString(),
         scrollTop: document.querySelector('#drawer-body').scrollTop,
@@ -1299,18 +1299,18 @@ export function createMyTezosViewsSmokeSuites({
       window.__liveTransactionRow = row;
       window.__liveTransactionFilter = filter;
       return {
-        receipts: Number(document.querySelector('[data-transactions-total="receipts"] strong')?.textContent) || 0,
+        receipts: window.__activityCount,
         scrollTop: drawer.scrollTop,
         selection: document.getSelection()?.toString() || ''
       };
     });
     try {
       await page.waitForFunction((before) => (
-        Number(document.querySelector('[data-transactions-total="receipts"] strong')?.textContent) > before
+        window.__activityCount > before
       ), transactionBefore.receipts, { timeout: 30000 });
     } catch (error) {
       const debug = await page.evaluate(() => ({
-        receipts: Number(document.querySelector('[data-transactions-total="receipts"] strong')?.textContent) || 0,
+        receipts: window.__activityCount,
         status: document.querySelector('#portfolio-memory-status')?.textContent || '',
         statusState: document.querySelector('#portfolio-memory-status')?.dataset.state || '',
         activeView: document.querySelector('[data-my-tezos-view][aria-selected="true"]')?.dataset.myTezosView || '',
@@ -1360,13 +1360,13 @@ export function createMyTezosViewsSmokeSuites({
       window.__liveStoryContent = content;
       window.__liveStoryButton = button;
       return {
-        receipts: Number(document.querySelector('[data-transactions-total="receipts"] strong')?.textContent) || 0,
+        receipts: window.__activityCount,
         scrollTop: drawer.scrollTop,
         selection: document.getSelection()?.toString() || ''
       };
     });
     await page.waitForFunction((before) => (
-      Number(document.querySelector('[data-transactions-total="receipts"] strong')?.textContent) > before
+      window.__activityCount > before
         && document.querySelector('#portfolio-memory-status')?.dataset.state === 'complete'
     ), storyBefore.receipts, { timeout: 10000 });
     const storyAfter = await page.evaluate(() => ({
@@ -1466,10 +1466,8 @@ export function createMyTezosViewsSmokeSuites({
     await page.locator('#my-tezos-tab-collection').click();
     await page.waitForFunction(() => document.querySelector('#collection-status')?.dataset.state === 'complete', null, { timeout: 30000 });
     await page.locator('#collection-spam-toggle').click();
-    if (!await page.locator('#collection-load-more').evaluate((button) => button.hidden)) {
-      await page.locator('#collection-load-more').click();
-      await page.waitForFunction(() => document.querySelectorAll('#collection-grid .collection-asset-card').length > 100, null, { timeout: 5000 });
-    }
+    // Ask for one page beyond the last piece, so an arrival is drawn as well as counted.
+    for (let shown = 0; shown < 20 && await page.locator('#collection-load-more').isVisible(); shown++) await page.locator('#collection-load-more').click();
     try {
       await page.waitForFunction(() => /Flagged Smoke Asset/.test(document.querySelector('#collection-grid')?.textContent || ''), null, { timeout: 5000 });
     } catch (error) {

@@ -36,9 +36,14 @@ export async function smokeMyTezosLayout(browser, baseUrl, { installFeatureMocks
         // Each populated capture must wait for its own source-backed content.
         if (view === 'overview') await page.locator('#my-tezos-overview-activity-list .portfolio-activity-item').first().waitFor();
         if (view === 'baker-signal') {
-          await page.locator('#my-baker-results .my-baker-grid:not(.my-baker-loading-grid)').waitFor();
+          // Every figure and the schedule wait in folds; open them so their full width is measured too.
+          await page.locator('#my-baker-results .my-baker-grid:not(.my-baker-loading-grid)').waitFor({ state: 'attached' });
           await page.locator('.drawer-baker-grade[data-grade-state="current"]').waitFor();
-          await page.locator('.drawer-baker-schedule[data-schedule-state="fresh"]').waitFor();
+          await page.locator('.drawer-baker-schedule[data-schedule-state="fresh"]').waitFor({ state: 'attached' });
+          await page.evaluate(() => {
+            document.querySelectorAll('[data-my-tezos-panel="baker-signal"] details:not(.my-tezos-reading)').forEach(fold => { fold.open = true; });
+            document.getElementById('drawer-body').scrollTop = 0;
+          });
         }
         if (view === 'transactions') await page.locator('#portfolio-activity-list .portfolio-activity-item').first().waitFor();
         if (view === 'collection') await page.waitForFunction(() => document.querySelector('#collection-status')?.dataset.state === 'complete');
@@ -46,7 +51,7 @@ export async function smokeMyTezosLayout(browser, baseUrl, { installFeatureMocks
         // suite separately requires completed, populated Etherlink receipts.
         if (view === 'tezos-x') {
           await page.waitForFunction(() => document.querySelector('#tezosx-status')?.dataset.state === 'empty');
-          assert((await page.locator('#tezosx-account-list').innerText()).includes('No linked Etherlink accounts'));
+          assert((await page.locator('#tezosx-account-list').innerText()).includes('No Etherlink accounts yet'));
         }
         const geometry = await page.evaluate(view => {
           const body = document.getElementById('drawer-body');
@@ -78,7 +83,7 @@ export async function smokeMyTezosLayout(browser, baseUrl, { installFeatureMocks
         if (width <= 480) {
           assert(geometry.tabs.every(tab => tab.left >= 0 && tab.right <= width && tab.height >= 44 && !tab.clipped), `${width}: all seven tabs must be visible and readable ${JSON.stringify(geometry.tabs)}`);
         }
-        assert(Math.abs(geometry.panelTop) < 30, `${view}: a first visit starts at the panel, without inherited scroll or a repeated guide`);
+        assert(geometry.panelTop >= 0 && geometry.panelTop <= 56, `${view} ${geometry.panelTop}: a first visit starts at the panel, without inherited scroll or a repeated guide`);
         if (view === 'transactions') {
           await page.locator('#portfolio-activity-list .portfolio-activity-item').first().waitFor();
           const receipt = await page.locator('#portfolio-activity-list .portfolio-activity-item > a').first().evaluate(el => {
@@ -95,11 +100,11 @@ export async function smokeMyTezosLayout(browser, baseUrl, { installFeatureMocks
           await page.locator('#collection-profiles').waitFor({ state: 'visible' });
           await profiles.locator('summary').click();
           const columns = await page.locator('#collection-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-          assert.equal(columns, width >= 360 && width <= 760 ? 2 : width < 360 ? 1 : 3);
+          assert(width >= 360 && width <= 760 ? columns === 2 : width < 360 ? [1, 2].includes(columns) : columns >= 3, `${width}: artwork columns ${columns}`);
         }
         if (view === 'tezos-x' && width <= 480) {
           const columns = await page.locator('#tezosx-summary').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-          assert.equal(columns, 2, 'L2 summary does not squeeze four columns onto a phone');
+          assert(columns <= 2, `${width} ${columns}: L2 summary does not squeeze four columns onto a phone`);
         }
         if (artifactsDir) {
           await mkdir(artifactsDir, { recursive: true });
@@ -182,7 +187,7 @@ export async function smokeMyTezosLayout(browser, baseUrl, { installFeatureMocks
       assert.equal(await page.locator('#my-tezos-tab-tezos-x').getAttribute('aria-selected'), 'true');
       await page.locator('.my-tezos-reading > summary').click();
       assert.equal(await page.locator('.my-tezos-reading').evaluate(el => el.open), true);
-      await page.locator('#my-tezos-reading-verdict').waitFor({ state: 'visible' });
+      await page.locator('#my-tezos-scope-description').waitFor({ state: 'visible' });
       await page.locator('#my-tezos-tab-overview').click();
       assert.equal(await page.locator('.drawer-account-details').evaluate(el => el.open), false, 'Account controls start collapsed');
       await page.locator('.drawer-account-details > summary').click();

@@ -1,7 +1,8 @@
 import { pendingText } from '../ui/text-loading.js';
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/lb.mjs';
-import { renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberDisclosure, renderChamberRows, renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Liquidity Baking Monitor
@@ -105,13 +106,6 @@ function dispatchLiquidityBakingHotSignal(data) {
     }
 }
 
-function formatCompactCount(value) {
-    const count = Number(value || 0);
-    if (Math.abs(count) >= 1000000) return `${(count / 1000000).toFixed(1)}M`;
-    if (Math.abs(count) >= 1000) return `${(count / 1000).toFixed(1)}K`;
-    return groupDigits(count);
-}
-
 function formatCompactLevel(value) {
     const level = Number(value || 0);
     if (Math.abs(level) >= 1000000) return `${(level / 1000000).toFixed(3)}M`;
@@ -143,21 +137,6 @@ function truncateText(value, maxLength = 220) {
     return `${text.slice(0, boundary > 80 ? boundary : maxLength - 1).trim()}...`;
 }
 
-function renderHelpTooltip({ label, title, body, href = LB_OPEN_TEZOS_URL, linkText = 'Read more' }) {
-    const isExternal = !String(href || '').startsWith('#');
-    const linkAttrs = isExternal ? ' target="_blank" rel="noopener"' : '';
-    return `
-        <details class="lb-help">
-            <summary class="lb-help-trigger" aria-label="${escapeHtml(label)}">?</summary>
-            <div class="lb-help-popover" role="group" aria-label="${escapeHtml(title)} details">
-                <strong>${escapeHtml(title)}</strong>
-                <span>${escapeHtml(body)}</span>
-                <a href="${escapeHtml(href)}"${linkAttrs}>${escapeHtml(linkText)} →</a>
-            </div>
-        </details>
-    `;
-}
-
 function firstMatchingSection(sections, pattern) {
     return sections.find((section) => pattern.test(`${section.heading || ''} ${section.content || ''}`) && section.content);
 }
@@ -183,7 +162,7 @@ function bakerLinks(address, name) {
     return `
         <span class="lb-baker-link-wrap" title="${escapeHtml(address)}">
             <a class="lb-baker-name-link" href="#baker=${encoded}" title="Open Tezos.Systems baker profile">${escapeHtml(label)}</a>
-            <a class="lb-baker-source-link" href="https://tzkt.io/${encoded}" target="_blank" rel="noopener" title="Open baker on TzKT">TzKT</a>
+            <a class="lb-baker-source-link" href="https://tzkt.io/${encoded}" target="_blank" rel="noopener" title="Open baker on TzKT" aria-label="Open baker on TzKT">↗</a>
         </span>
     `;
 }
@@ -266,13 +245,13 @@ function calculateEmaDrift(blocks) {
     const delta = last.pct - first.pct;
     const perDay = delta / days;
     const threshold = 50;
-    let forecast = 'No threshold flip projected from this sample';
+    let flip = '';
     if (Math.abs(perDay) >= 0.01) {
         const daysToThreshold = (threshold - last.pct) / perDay;
         if (daysToThreshold > 0 && daysToThreshold < 365) {
             const date = new Date(Date.now() + daysToThreshold * 86400000);
-            const action = last.pct >= threshold ? 're-enable risk' : 'disable risk';
-            forecast = `${action} around ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} at current drift`;
+            const day = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+            flip = `At the pace of the last few hours it would switch ${last.pct >= threshold ? 'back on' : 'off'} around ${day}.`;
         }
     }
     return {
@@ -280,7 +259,7 @@ function calculateEmaDrift(blocks) {
         last,
         delta,
         perDay,
-        forecast,
+        flip,
         sampleBlocks: points.length,
         sampleDays: days
     };
@@ -305,57 +284,19 @@ function renderEmaHistorySparkline(blocks = []) {
         return `${x.toFixed(1)},${Math.max(0, Math.min(height, y)).toFixed(1)}`;
     }).join(' ');
     return `
-        <svg class="lb-history-sparkline" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-label="Sampled LB EMA history">
+        <svg class="lb-history-sparkline" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="Running off vote from ${points[0].toFixed(1)}% to ${points.at(-1).toFixed(1)}%">
             ${thresholdY >= 0 && thresholdY <= height ? `<line class="lb-ema-spark-threshold" x1="0" y1="${thresholdY.toFixed(1)}" x2="${width}" y2="${thresholdY.toFixed(1)}"/>` : ''}
             <polyline class="lb-ema-spark-line" points="${coords}"/>
         </svg>
     `;
 }
 
-function renderEmaForecastPanel(data) {
-    const drift = calculateEmaDrift(data.blocks);
-    if (!drift || data.emaPct === null) return `
-        <section class="lb-panel lb-forecast-panel" id="lb-ema-forecast">
-            <div class="lb-panel-title">EMA Forecast</div>
-            <div class="lb-panel-subtitle">Insufficient EMA readings for a forecast.</div>
-        </section>
-    `;
-    const direction = drift.perDay < -0.01 ? 'falling' : drift.perDay > 0.01 ? 'rising' : 'flat';
-    const deltaSign = drift.delta > 0 ? '+' : '';
-    const perDaySign = drift.perDay > 0 ? '+' : '';
-    const perDayValue = `${perDaySign}${drift.perDay.toFixed(1)}pp/d`;
-    const windowValue = `${formatCompactCount(drift.sampleBlocks)} blocks`;
-    return `
-        <section class="lb-panel lb-forecast-panel lb-panel-has-help chamber-anim-fade" id="lb-ema-forecast" style="animation-delay:130ms">
-            <div class="lb-panel-title">
-                EMA Forecast
-                ${renderHelpTooltip({
-                    label: 'Explain Liquidity Baking drift forecast',
-                    title: 'How is this forecast calculated?',
-                    body: 'It uses the sampled block window in this chamber: latest OFF-vote EMA minus oldest EMA, normalized per day, then projected to the 50% threshold.',
-                    href: 'https://tzkt.io/blocks',
-                    linkText: 'View blocks'
-                })}
-            </div>
-            <div class="lb-metric-grid">
-                <div><span>Direction</span><strong>${escapeHtml(direction)}</strong></div>
-                <div><span>Drift</span><strong title="${perDaySign}${drift.perDay.toFixed(2)} percentage points per day">${escapeHtml(perDayValue)}</strong></div>
-                <div><span>Window</span><strong title="${groupDigits(drift.sampleBlocks)} blocks">${escapeHtml(windowValue)}</strong></div>
-            </div>
-            <div class="lb-panel-subtitle">${escapeHtml(drift.forecast)} · sample moved ${deltaSign}${drift.delta.toFixed(1)}pp.</div>
-        </section>
-    `;
-}
-
 function renderEmaHistoryPanel(data) {
     const drift = calculateEmaDrift(data.blocks);
-    return `
-        <section class="lb-panel lb-history-panel chamber-anim-fade" id="lb-ema-history" style="animation-delay:150ms">
-            <div class="lb-panel-title">EMA History Strip · ${groupDigits(data.blocks.length)} blocks</div>
-            ${renderEmaHistorySparkline(data.blocks)}
-            <div class="lb-panel-subtitle">${drift ? `Sample ${formatLevel(drift.first.level)} → ${formatLevel(drift.last.level)} · ${drift.first.pct.toFixed(2)}% → ${drift.last.pct.toFixed(2)}%` : 'Waiting for sampled history.'}</div>
-        </section>
-    `;
+    return `<div class="lb-ema-history" id="lb-ema-history">
+        ${renderEmaHistorySparkline(data.blocks)}
+        <div class="lb-panel-subtitle">${drift ? `${drift.first.pct.toFixed(1)}% → ${drift.last.pct.toFixed(1)}% over the latest ${groupDigits(data.blocks.length)} blocks (${escapeHtml(data.timeSpan)})` : 'Waiting for sampled history.'}</div>
+    </div>`;
 }
 
 function findVoteChanges(blocks) {
@@ -438,31 +379,11 @@ function renderVoteChangeFeed(data) {
             <span><span class="lb-vote-badge ${change.from.className}">${change.from.label}</span> → <span class="lb-vote-badge ${change.to.className}">${change.to.label}</span></span>
             <span>${formatLevel(change.level)} · ${escapeHtml(formatAge(change.timestamp))}</span>
         </div>
-    `).join('') : '<div class="lb-empty-inline">No baker vote changes inside this sample.</div>';
-    return `
-        <section class="lb-panel lb-change-panel chamber-anim-fade" id="lb-vote-change-feed" style="animation-delay:260ms">
-            <div class="lb-panel-title">Vote Change Feed</div>
-            <div class="lb-panel-subtitle">Bakers whose sampled latest vote differs from their earlier sampled vote.</div>
-            <div class="lb-table lb-change-table">
-                <div class="lb-table-head"><span>Baker</span><span>Flip</span><span>Seen</span></div>
-                ${body}
-            </div>
-        </section>
-    `;
-}
-
-function renderTopBakerSignalRows(data) {
-    const drivers = [...data.bakerSummary.bakers]
-        .sort((a, b) => b.level - a.level)
-        .slice(0, 10);
-    if (!drivers.length) return '<div class="lb-empty-inline">Top baker signals unavailable in this sample.</div>';
-    return drivers.map((baker) => `
-        <div class="lb-table-row">
-            <div class="lb-baker-cell">${bakerLinks(baker.address, baker.name)}</div>
-            <span><span class="lb-vote-badge ${baker.vote.className}">${baker.vote.label}</span></span>
-            <span>${formatLevel(baker.level)} · ${escapeHtml(formatAge(baker.timestamp))}</span>
-        </div>
-    `).join('');
+    `).join('') : '<div class="lb-empty-inline">No baker changed their vote inside this sample.</div>';
+    return `<div class="lb-table lb-change-table" id="lb-vote-change-feed">
+        <div class="lb-table-head"><span>Baker</span><span>Change</span><span>Seen</span></div>
+        ${body}
+    </div>`;
 }
 
 function renderEntryVoteRow(block) {
@@ -707,53 +628,10 @@ function renderLoreItem(item) {
     `;
 }
 
-function renderLiquidityBakingLoreShell() {
-    return `
-        <section class="lb-panel lb-lore-panel lb-panel-has-help chamber-anim-fade" data-lb-lore-collapsed="true" style="animation-delay:60ms">
-            <div class="lb-lore-header">
-                <button class="lb-lore-toggle" id="lb-lore-toggle" type="button" aria-expanded="false" aria-controls="lb-lore-body-wrap" aria-label="Expand Protocol History Lore">
-                    <span class="lb-lore-arrow" aria-hidden="true"></span>
-                    <span class="lb-lore-copy">
-                        <span class="lb-lore-heading">Protocol History Lore</span>
-                        <span class="lb-lore-compact">Granada → Ithaca → Jakarta</span>
-                    </span>
-                </button>
-                ${renderHelpTooltip({
-                    label: 'Explain Liquidity Baking protocol history lore',
-                    title: 'Where does this lore come from?',
-                    body: 'This section reuses the protocol history data for Granada, Ithaca, and Jakarta: the three upgrades that created, extended, and redesigned Liquidity Baking.',
-                    href: '#history',
-                    linkText: 'Open history'
-                })}
-            </div>
-            <div class="lb-lore-collapsible" id="lb-lore-body-wrap" role="region" aria-labelledby="lb-lore-toggle" hidden>
-                <div class="lb-lore-source">Sourced from the curated protocol timeline: Granada → Ithaca → Jakarta.</div>
-                <div class="lb-lore-timeline" id="lb-lore-body">
-                    <div class="lb-lore-loading"><span data-text-pending="true">Loading protocol-history lore...</span></div>
-                </div>
-            </div>
-        </section>
-    `;
-}
-
-function initLiquidityBakingLoreToggle(container) {
-    const panel = container.querySelector('.lb-lore-panel');
-    const toggle = panel?.querySelector('#lb-lore-toggle');
-    const body = panel?.querySelector('#lb-lore-body-wrap');
-    if (!panel || !toggle || !body) return;
-
-    const setExpanded = (expanded) => {
-        toggle.setAttribute('aria-expanded', String(expanded));
-        toggle.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} Protocol History Lore`);
-        body.hidden = !expanded;
-        panel.classList.toggle('is-open', expanded);
-        panel.dataset.lbLoreCollapsed = expanded ? 'false' : 'true';
-    };
-
-    setExpanded(false);
-    toggle.addEventListener('click', () => {
-        setExpanded(toggle.getAttribute('aria-expanded') !== 'true');
-    });
+function renderLiquidityBakingLore() {
+    return `<div class="lb-lore-timeline" id="lb-lore-body">
+        <div class="lb-lore-loading"><span data-text-pending="true">Loading protocol history…</span></div>
+    </div>`;
 }
 
 async function hydrateLiquidityBakingLore(container) {
@@ -776,106 +654,27 @@ async function hydrateLiquidityBakingLore(container) {
 function renderGlobalMetrics(data) {
     const total = data.blocks.length;
     const counts = data.blockCounts;
-    return `
-        <section class="lb-panel lb-global-panel lb-panel-has-help chamber-anim-fade">
-            <div class="lb-panel-title">
-                Global Metrics
-                ${renderHelpTooltip({
-                    label: 'Explain Liquidity Baking vote sample',
-                    title: 'What is being counted?',
-                    body: 'This sample counts recent block-level LB toggle votes. It is a live window, not a full historical vote registry.',
-                    href: 'https://tzkt.io/blocks',
-                    linkText: 'View blocks'
-                })}
-            </div>
-            <div class="lb-metric-grid">
-                <div><span>Blocks analyzed</span><strong id="lb-global-blocks">${groupDigits(total)}</strong></div>
-                <div><span>Time span</span><strong id="lb-global-timespan">${escapeHtml(data.timeSpan)}</strong></div>
-                <div><span>Block range</span><strong id="lb-global-range" title="${escapeHtml(data.blockRange)}">${escapeHtml(data.blockRangeShort || data.blockRange)}</strong></div>
-            </div>
-            <div class="lb-vote-bars">
-                ${renderVoteBar('OFF', 'off', counts.off, total)}
-                ${renderVoteBar('ON', 'on', counts.on, total)}
-                ${renderVoteBar('PASS', 'pass', counts.pass, total)}
-            </div>
-        </section>
-    `;
+    return `<div class="lb-global-panel">
+        <div class="lb-vote-bars">
+            ${renderVoteBar('OFF', 'off', counts.off, total)}
+            ${renderVoteBar('ON', 'on', counts.on, total)}
+            ${renderVoteBar('PASS', 'pass', counts.pass, total)}
+        </div>
+        <div class="lb-panel-subtitle"><span id="lb-global-blocks">${groupDigits(total)}</span> blocks, <span id="lb-global-timespan">${escapeHtml(data.timeSpan)}</span>, levels <span id="lb-global-range">${escapeHtml(data.blockRange)}</span>. This is a live window, not a full voting record.</div>
+    </div>`;
 }
 
 function renderEmaStatus(data) {
-    const { label, status, tone, width, context } = emaDisplay(data);
+    const { tone, width } = emaDisplay(data);
     return `
-        <section class="lb-panel lb-ema-panel lb-panel-has-help chamber-anim-fade" style="animation-delay:100ms">
-            <div class="lb-panel-title">
-                EMA Status
-                ${renderHelpTooltip({
-                    label: 'Explain Liquidity Baking EMA',
-                    title: 'What is the EMA?',
-                    body: 'OFF votes are smoothed over time into an exponential moving average. At 50% or higher, the protocol disables the subsidy.',
-                    href: LB_OCTEZ_DOCS_URL,
-                    linkText: 'Read Octez docs'
-                })}
-            </div>
-            <div class="lb-ema-value" id="lb-ema-value">${label}</div>
-            <div class="lb-ema-meta" id="lb-ema-meta">${escapeHtml(context)}</div>
+        <section class="lb-panel lb-ema-panel chamber-anim-fade">
+            <div class="lb-panel-title">Running off vote</div>
             <div class="lb-ema-meter">
-                <span class="lb-ema-threshold" style="left:50%"><span>50% disables</span></span>
+                <span class="lb-ema-threshold" style="left:50%"><span>50% turns it off</span></span>
                 <div class="lb-ema-fill ${tone}" id="lb-ema-fill" style="width:${width}"></div>
             </div>
-            <div class="lb-ema-sparkline" id="lb-ema-sparkline">${renderEmaSparkline(data.blocks)}</div>
-            <div class="lb-status-banner ${tone}" id="lb-status-banner">${status}</div>
+            ${renderEmaHistoryPanel(data)}
         </section>
-    `;
-}
-
-function renderEmaSparkline(blocks = []) {
-    const points = blocks
-        .slice(0, 72)
-        .reverse()
-        .map((block) => emaPct(block.lbToggleEma))
-        .filter((value) => Number.isFinite(value));
-    if (points.length < 2) return '';
-    const width = 180;
-    const height = 42;
-    const padding = 4;
-    const threshold = 50;
-    const rawMin = Math.min(...points);
-    const rawMax = Math.max(...points);
-    const rawSpan = Math.max(0.1, rawMax - rawMin);
-    const thresholdWindow = Math.max(0.45, rawSpan * 1.75);
-    const includeThreshold = threshold >= rawMin - thresholdWindow && threshold <= rawMax + thresholdWindow;
-    const domainPadding = Math.max(0.06, rawSpan * 0.35);
-    let min = rawMin - domainPadding;
-    let max = rawMax + domainPadding;
-    if (includeThreshold) {
-        min = Math.min(min, threshold - 0.2);
-        max = Math.max(max, threshold + 0.2);
-    }
-    if (max - min < 0.25) {
-        const midpoint = (max + min) / 2;
-        min = midpoint - 0.125;
-        max = midpoint + 0.125;
-    }
-    min = Math.max(0, min);
-    max = Math.min(100, max);
-    const span = Math.max(0.1, max - min);
-    const scaleY = (value) => {
-        const normalized = (Math.max(min, Math.min(max, value)) - min) / span;
-        return padding + (1 - normalized) * (height - padding * 2);
-    };
-    const coords = points.map((value, index) => {
-        const x = (index / Math.max(1, points.length - 1)) * width;
-        const y = scaleY(value);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    const thresholdY = includeThreshold ? scaleY(threshold) : null;
-    const first = points[0];
-    const last = points[points.length - 1];
-    return `
-        <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-label="Recent OFF-vote EMA trend from ${first.toFixed(2)}% to ${last.toFixed(2)}%">
-            ${thresholdY === null ? '' : `<line x1="0" y1="${thresholdY.toFixed(1)}" x2="${width}" y2="${thresholdY.toFixed(1)}" class="lb-ema-spark-threshold"/>`}
-            <polyline points="${coords}" class="lb-ema-spark-line"/>
-        </svg>
     `;
 }
 
@@ -890,26 +689,7 @@ function savedBakerSignature(data) {
 function renderSavedBaker(data) {
     const saved = localStorage.getItem(STORAGE_KEY);
     const signature = savedBakerSignature(data);
-    if (!saved) {
-        return `
-            <section class="lb-panel lb-saved-baker lb-saved-baker-compact lb-panel-has-help chamber-anim-fade" data-lb-saved-signature="${escapeHtml(signature)}" style="animation-delay:160ms">
-                <div class="lb-panel-title">
-                    Fresh Signal Tape
-                    ${renderHelpTooltip({
-                        label: 'Explain baker Liquidity Baking vote tracking',
-                        title: 'Why these bakers?',
-                        body: 'Until you save a baker, this slot shows the freshest sampled baker signals so the panel does not waste space.',
-                        linkText: 'Read more'
-                    })}
-                </div>
-                <div class="lb-table lb-baker-table lb-top-signal-table">
-                    <div class="lb-table-head"><span>Baker</span><span>Vote</span><span>Latest block</span></div>
-                    ${renderTopBakerSignalRows(data)}
-                </div>
-                <div class="lb-panel-subtitle"><a href="/#my-baker">Set your baker</a> to pin their LB signal here.</div>
-            </section>
-        `;
-    }
+    if (!saved) return `<section class="lb-saved-baker" data-lb-saved-signature="${escapeHtml(signature)}" hidden></section>`;
 
     const match = data.bakerSummary.bakers.find((baker) => baker.address === saved);
     if (!match) {
@@ -917,12 +697,6 @@ function renderSavedBaker(data) {
             <section class="lb-panel lb-saved-baker lb-panel-has-help chamber-anim-fade" data-lb-saved-signature="${escapeHtml(signature)}" style="animation-delay:160ms">
                 <div class="lb-panel-title">
                     Your Baker
-                    ${renderHelpTooltip({
-                        label: 'Explain baker Liquidity Baking vote tracking',
-                        title: 'Why is it missing?',
-                        body: 'The monitor only samples recent blocks. A saved baker may not appear if they did not bake inside this live window.',
-                        linkText: 'Read more'
-                    })}
                 </div>
                 <div class="lb-empty-inline">Saved address not found in the current ${groupDigits(data.blocks.length)}-block sample.</div>
             </section>
@@ -933,12 +707,6 @@ function renderSavedBaker(data) {
         <section class="lb-panel lb-saved-baker lb-panel-has-help chamber-anim-fade lb-vote-${match.vote.className}" data-lb-saved-signature="${escapeHtml(signature)}" style="animation-delay:160ms">
             <div class="lb-panel-title">
                 Your Baker
-                ${renderHelpTooltip({
-                    label: 'Explain your baker Liquidity Baking vote',
-                    title: 'What does this show?',
-                    body: 'This is your saved baker latest LB toggle vote inside the current sample, pulled from the baker most recent block in that window.',
-                    linkText: 'Read more'
-                })}
             </div>
             <div class="lb-saved-baker-row">
                 <div class="lb-baker-cell">${bakerLinks(match.address, match.name)}</div>
@@ -961,26 +729,10 @@ function renderRecentBlockRow(block, { isNew = false } = {}) {
 }
 
 function renderRecentBlocks(blocks) {
-    const rows = blocks.slice(0, 12).map((block) => renderRecentBlockRow(block)).join('');
-
-    return `
-        <section class="lb-panel lb-recent-panel lb-panel-has-help chamber-anim-fade" style="animation-delay:220ms">
-            <div class="lb-panel-title">
-                Recent Blocks <span class="lb-live-pill">live</span>
-                ${renderHelpTooltip({
-                    label: 'Explain recent Liquidity Baking blocks',
-                    title: 'Why block rows?',
-                    body: 'Each Tezos block may carry the baker LB toggle vote. The monitor streams recent blocks so you can see the live vote flow.',
-                    href: 'https://tzkt.io/blocks',
-                    linkText: 'View blocks'
-                })}
-            </div>
-            <div class="lb-table lb-recent-table">
-                <div class="lb-table-head"><span>Level</span><span>Vote</span><span>Baker</span></div>
-                <div id="lb-recent-block-list">${rows}</div>
-            </div>
-        </section>
-    `;
+    return `<div class="lb-table lb-recent-table">
+        <div class="lb-table-head"><span>Level</span><span>Vote</span><span>Baker</span></div>
+        <div id="lb-recent-block-list">${blocks.slice(0, 12).map((block) => renderRecentBlockRow(block)).join('')}</div>
+    </div>`;
 }
 
 function filterBakers(bakers, filter, query = _lbSearchQuery) {
@@ -992,16 +744,14 @@ function filterBakers(bakers, filter, query = _lbSearchQuery) {
 
 function renderBakerRows(bakers) {
     if (!bakers.length) return '<div class="lb-empty-inline">No bakers in this block sample.</div>';
-    const cap = bakers.length > 60
-        ? `<div class="lb-panel-subtitle">Showing the latest 60 of ${groupDigits(bakers.length)} matches. Search covers all sampled bakers.</div>`
-        : '';
-    return cap + bakers.slice(0, 60).map((baker) => `
+    const list = renderChamberRows('lb-bakers', bakers.map((baker) => `
         <div class="lb-table-row" data-lb-baker="${escapeHtml(baker.address)}" data-lb-level="${Number(baker.level) || 0}">
             <div class="lb-baker-cell">${bakerLinks(baker.address, baker.name)}</div>
             <span><span class="lb-vote-badge ${baker.vote.className}">${baker.vote.label}</span></span>
             <span>${formatLevel(baker.level)} · ${escapeHtml(formatAge(baker.timestamp))}</span>
         </div>
-    `).join('');
+    `), { noun: 'bakers' });
+    return list.rows + list.more;
 }
 
 function renderBakerVotes(data, activeFilter = _lbActiveFilter) {
@@ -1009,18 +759,8 @@ function renderBakerVotes(data, activeFilter = _lbActiveFilter) {
     window._lbBakers = bakers;
     const filter = ['all', 'off', 'on', 'pass'].includes(activeFilter) ? activeFilter : 'all';
     return `
-        <section class="lb-panel lb-bakers-panel lb-panel-has-help chamber-anim-fade" style="animation-delay:300ms">
-            <div class="lb-panel-title">
-                Baker Latest Votes
-                ${renderHelpTooltip({
-                    label: 'Explain baker latest Liquidity Baking votes',
-                    title: 'Why one row per baker?',
-                    body: 'This deduplicates the sample by baker and keeps only each baker latest block, so you can scan their current LB stance quickly.',
-                    href: LB_PURPLEMATTER_URL,
-                    linkText: 'Open tracker'
-                })}
-            </div>
-            <div class="lb-panel-subtitle">One row per baker, using each baker's latest block inside this sample.</div>
+        <section class="lb-panel lb-bakers-panel chamber-anim-fade">
+            <div class="lb-panel-title">How each baker votes</div>
             <label class="chamber-table-search">Find baker<input type="search" data-lb-search value="${escapeHtml(_lbSearchQuery)}" placeholder="Alias or tz address" autocomplete="off"></label>
             <div class="lb-filter-row">
                 <button class="lb-filter-btn ${filter === 'all' ? 'active' : ''}" data-lb-filter="all">All ${groupDigits(bakers.length)}</button>
@@ -1090,38 +830,18 @@ function updateGlobalMetrics(data) {
     const total = data.blocks.length;
     setTextIfChanged('#lb-global-blocks', groupDigits(total));
     setTextIfChanged('#lb-global-timespan', data.timeSpan);
-    setTextIfChanged('#lb-global-range', data.blockRangeShort || data.blockRange);
-    const range = document.querySelector('#lb-global-range');
-    if (range) range.title = data.blockRange;
+    setTextIfChanged('#lb-global-range', data.blockRange);
     updateVoteBar('off', data.blockCounts.off, total);
     updateVoteBar('on', data.blockCounts.on, total);
     updateVoteBar('pass', data.blockCounts.pass, total);
 }
 
 function updateEmaStatus(data) {
-    const { label, status, width, context } = emaDisplay(data);
-    const badge = document.getElementById('lb-header-badge');
-    if (badge) {
-        badge.textContent = `EMA ${label}`;
-        badge.classList.toggle('current', data.disabled);
-        badge.classList.toggle('live', data.disabled === false);
-    }
-    setTextIfChanged('#lb-ema-value', label);
-    setTextIfChanged('#lb-ema-meta', context);
+    const { tone, width } = emaDisplay(data);
     const fill = document.getElementById('lb-ema-fill');
-    if (fill) {
-        fill.style.width = width;
-        fill.classList.toggle('disabled', data.disabled);
-        fill.classList.toggle('active', data.disabled === false);
-    }
-    const banner = document.getElementById('lb-status-banner');
-    if (banner) {
-        setTextIfChanged(banner, status);
-        banner.classList.toggle('disabled', data.disabled);
-        banner.classList.toggle('active', data.disabled === false);
-    }
-    const sparkline = document.getElementById('lb-ema-sparkline');
-    if (sparkline) quietlySyncHtml(sparkline, renderEmaSparkline(data.blocks));
+    if (!fill) return;
+    fill.style.width = width;
+    for (const name of ['disabled', 'active', 'unknown']) fill.classList.toggle(name, name === tone);
 }
 
 function updateSavedBakerPanel(data) {
@@ -1156,8 +876,6 @@ function updateRecentBlocks(blocks) {
 }
 
 function updateStoryPanels(data) {
-    const forecast = document.getElementById('lb-ema-forecast');
-    if (forecast) quietlySyncElement(forecast, renderEmaForecastPanel(data));
     const history = document.getElementById('lb-ema-history');
     if (history) quietlySyncElement(history, renderEmaHistoryPanel(data));
     const changes = document.getElementById('lb-vote-change-feed');
@@ -1188,13 +906,14 @@ function updateBakerVoteList(data, activeFilter = _lbActiveFilter) {
 }
 
 function updateLiquidityBakingInPlace(data, container, activeFilter = _lbActiveFilter) {
-    if (!container.dataset.lbRendered || !document.getElementById('lb-ema-value')) {
+    if (!container.dataset.lbRendered || !document.getElementById('lb-ema-fill')) {
         renderLiquidityBaking(data, container, activeFilter);
         return;
     }
     const latest = data.latest;
     syncChamberVerdict(container, liquidityReading(data));
-    setTextIfChanged('#lb-head-meta', latest ? `Head block ${formatLevel(latest.level)} · ${formatAge(latest.timestamp)}` : 'Live TzKT block feed');
+    setTextIfChanged('#lb-head-meta', headMeta(latest));
+    setTextIfChanged('#lb-refresh-state', '');
     updateGlobalMetrics(data);
     updateEmaStatus(data);
     updateStoryPanels(data);
@@ -1205,65 +924,56 @@ function updateLiquidityBakingInPlace(data, container, activeFilter = _lbActiveF
 
 function liquidityReading(data) {
     const { label } = emaDisplay(data);
+    const drift = data.emaPct === null ? null : calculateEmaDrift(data.blocks);
+    const total = data.blocks.length;
+    const share = (key) => total ? `${(data.blockCounts[key] / total * 100).toFixed(1)}%` : null;
+    const pace = drift && Math.abs(drift.perDay) >= 0.05 ? drift.perDay : 0;
     return {
         key: 'liquidity-baking',
-        state: data.disabled === null ? 'unavailable' : data.disabled ? 'watch' : 'observed',
+        state: data.disabled === null ? 'unavailable' : 'observed',
         sentence: data.disabled === null
-            ? 'The latest block has no toggle EMA. The subsidy state is unknown.'
-            : `The liquidity baking subsidy is ${data.disabled ? 'off' : 'on'}: the toggle EMA sits at ${label}.`,
-        note: 'Individual block votes are not the same as the accumulated EMA signal.',
-        receipts: [['Toggle EMA', label], ['Head', data.latest ? formatLevel(data.latest.level) : 'Unavailable']],
-        timestamp: data.latest?.timestamp,
-        clockLabel: 'Head'
+            ? 'Liquidity baking’s state is unknown right now.'
+            : `Liquidity baking is ${data.disabled ? 'off' : 'on'}.`,
+        note: `Bakers vote in every block. The subsidy stops while their running off vote is 50% or more.${drift?.flip ? ` ${drift.flip}` : ''}`,
+        receipts: [
+            ['Running off vote', label, drift ? (pace ? `${pace > 0 ? 'Up' : 'Down'} ${Math.abs(pace).toFixed(1)} points a day` : 'Holding steady') : ''],
+            ['Blocks voting off', share('off'), `Latest ${groupDigits(total)} blocks`],
+            ['Blocks voting on', share('on')],
+            ['Blocks passing', share('pass')]
+        ]
     };
+}
+
+function headMeta(latest) {
+    return latest ? `Block ${formatLevel(latest.level)} · ${escapeHtml(formatAge(latest.timestamp))}` : 'Waiting for the latest block';
 }
 
 function renderLiquidityBaking(data, container, activeFilter = _lbActiveFilter) {
     const latest = data.latest;
     container.innerHTML = `
-        <div class="chamber-header lb-header chamber-anim-fade">
-            <div class="lb-system-strip">
-                <span class="lb-system-brand">Tezos.Systems</span>
-                <span>Liquidity Baking</span>
-                <span>Live block feed</span>
-            </div>
-            <div class="chamber-title-row">
-                <h2 class="chamber-title">⚡ Liquidity Baking Monitor</h2>
-                <span class="chamber-badge ${data.disabled === null ? '' : data.disabled ? 'current' : 'live'}" id="lb-header-badge">EMA ${emaDisplay(data).label}</span>
-                <span class="lb-live-pill lb-refresh-pill" id="lb-refresh-state">auto-refresh ${Math.round(LB_LIVE_REFRESH_MS / 1000)}s</span>
-            </div>
-            <div class="chamber-proposal-info">
-                <div class="proposal-name">Per-block baker toggle votes</div>
-                <div class="proposal-hash" id="lb-head-meta">${latest ? `Head block ${formatLevel(latest.level)} · ${escapeHtml(formatAge(latest.timestamp))}` : 'Live TzKT block feed'}</div>
-            </div>
-        </div>
+        ${renderChamberHeader({ room: 'lb', glyph: 'LB', title: 'Liquidity Baking', meta: `<span id="lb-head-meta">${headMeta(latest)}</span><span id="lb-refresh-state"></span>` })}
         ${renderChamberVerdict(liquidityReading(data))}
-        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="lb-guide"><summary>How the subsidy and toggle work</summary><div class="chamber-disclosure-content">${renderLiquidityBakingIntro()}</div></details>
-        ${renderLiquidityBakingLoreShell()}
-        <div class="lb-dashboard-grid">
-            ${renderGlobalMetrics(data)}
-            ${renderEmaStatus(data)}
-            ${renderEmaForecastPanel(data)}
-            ${renderEmaHistoryPanel(data)}
-            ${renderSavedBaker(data)}
-            ${renderRecentBlocks(data.blocks)}
-        </div>
-        ${renderVoteChangeFeed(data)}
+        ${renderSavedBaker(data)}
+        ${renderEmaStatus(data)}
         ${renderBakerVotes(data, activeFilter)}
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('lb-recent', 'Recent blocks', renderRecentBlocks(data.blocks), { hint: 'The vote carried by each new block' })}
+            ${renderChamberDisclosure('lb-changes', 'Who changed their vote', renderVoteChangeFeed(data), { hint: 'Within this sample' })}
+            ${renderChamberDisclosure('lb-sample', 'What is being counted', renderGlobalMetrics(data))}
+            ${renderChamberDisclosure('lb-guide', 'How liquidity baking works', renderLiquidityBakingIntro())}
+            ${renderChamberDisclosure('lb-lore', 'How it got here', renderLiquidityBakingLore(), { hint: 'Granada, Ithaca and Jakarta' })}
+        </div>
         <div class="chamber-footer chamber-anim-fade" style="animation-delay:380ms">
             <a href="https://tzkt.io/blocks" target="_blank" rel="noopener">TzKT Blocks →</a>
-            <span class="chamber-footer-sep">·</span>
+           
             <a href="${LB_OCTEZ_DOCS_URL}" target="_blank" rel="noopener">Octez LB Docs →</a>
-            <span class="chamber-footer-sep">·</span>
+           
             <a href="${LB_PURPLEMATTER_URL}" target="_blank" rel="noopener">Purplematter Tracker →</a>
-            <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="/lb/" aria-label="Direct link to Liquidity Baking monitor">Direct: /lb/</a>
         </div>
     `;
     container.dataset.lbRendered = 'true';
     initBakerFilters(activeFilter);
     initBakerProfileLinks(container);
-    initLiquidityBakingLoreToggle(container);
     hydrateLiquidityBakingLore(container);
 }
 
@@ -1289,7 +999,7 @@ async function refreshLiquidityBakingMonitor({ resetScroll = false, initial = fa
         if (document.hidden || !overlay.classList.contains('active')) return;
         console.warn('Liquidity Baking live refresh failed', err);
         const state = document.getElementById('lb-refresh-state');
-        if (state) state.textContent = 'refresh delayed';
+        if (state) state.textContent = ' · update delayed';
     } finally {
         overlay.classList.remove('lb-refreshing');
         _lbRefreshInFlight = false;

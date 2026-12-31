@@ -165,7 +165,7 @@ function createStatItem(label, value, tooltip, extraClass = '') {
 function formatLiquidityBakingVote(vote) {
     if (!vote) return 'N/A';
     if (!vote.found) return vote.label || 'Unavailable';
-    return `${vote.icon || ''} ${vote.label}`.trim();
+    return String(vote.label || '').charAt(0) + String(vote.label || '').slice(1).toLowerCase();
 }
 
 function liquidityBakingVoteTooltip(vote) {
@@ -332,25 +332,25 @@ async function renderBakerData(address, container, { quiet = false } = {}) {
             const delegateName = delegateDomain
                 || account.delegate.alias
                 || (account.delegate.address.slice(0, 8) + '…');
-            const delegateEl = createStatItem('Delegate', delegateName);
+            const delegateEl = createStatItem('Baker', delegateName);
             delegateEl.querySelector('.my-baker-stat-value').title = account.delegate.address;
             grid.appendChild(delegateEl);
         } else {
-            grid.appendChild(createStatItem('Delegate', 'None'));
+            grid.appendChild(createStatItem('Baker', 'None'));
         }
 
         // Show delegate's baker stats for non-baker addresses
         if (!bakerData && delegateBakerData) {
             const octez = octezVersionDisplay(delegateBakerData, octezVersions?.latestVersion);
-            grid.appendChild(createStatItem('Bkr Octez', octez.value, octez.tooltip, octez.className));
-            grid.appendChild(createStatItem('Bkr Staking Power', fmtXTZ(delegateBakerData.stakingBalance)));
-            grid.appendChild(createStatItem('Bkr Stakers', formatNumber(delegateBakerData.stakersCount || 0, { decimals: 0, useAbbreviation: false })));
-            grid.appendChild(createStatItem('Bkr Delegators', formatNumber(delegateBakerData.numDelegators || 0, { decimals: 0, useAbbreviation: false })));
+            grid.appendChild(createStatItem('Baker’s software', octez.value, octez.tooltip, octez.className));
+            grid.appendChild(createStatItem('Baker’s baking power', fmtXTZ(delegateBakerData.stakingBalance)));
+            grid.appendChild(createStatItem('Baker’s stakers', formatNumber(delegateBakerData.stakersCount || 0, { decimals: 0, useAbbreviation: false })));
+            grid.appendChild(createStatItem('Baker’s delegators', formatNumber(delegateBakerData.numDelegators || 0, { decimals: 0, useAbbreviation: false })));
         }
 
         if (lbVote) {
             grid.appendChild(createStatItem(
-                bakerData ? 'LB Vote' : 'Bkr LB Vote',
+                bakerData ? 'Liquidity Baking vote' : 'Baker’s Liquidity Baking vote',
                 formatLiquidityBakingVote(lbVote),
                 liquidityBakingVoteTooltip(lbVote)
             ));
@@ -359,10 +359,10 @@ async function renderBakerData(address, container, { quiet = false } = {}) {
         // If baker, show baker-specific stats
         if (bakerData) {
             const octez = octezVersionDisplay(bakerData, octezVersions?.latestVersion);
-            grid.appendChild(createStatItem('Octez Version', octez.value, octez.tooltip, octez.className));
-            grid.appendChild(createStatItem('Staking Power', fmtXTZ(bakerData.stakingBalance)));
-            grid.appendChild(createStatItem('Ext. Staked', fmtXTZ(bakerData.externalStakedBalance)));
-            grid.appendChild(createStatItem('Ext. Delegated', fmtXTZ(bakerData.externalDelegatedBalance)));
+            grid.appendChild(createStatItem('Software', octez.value, octez.tooltip, octez.className));
+            grid.appendChild(createStatItem('Baking power', fmtXTZ(bakerData.stakingBalance)));
+            grid.appendChild(createStatItem('Staked by others', fmtXTZ(bakerData.externalStakedBalance)));
+            grid.appendChild(createStatItem('Delegated by others', fmtXTZ(bakerData.externalDelegatedBalance)));
             grid.appendChild(createStatItem('Stakers', formatNumber(bakerData.stakersCount || 0, { decimals: 0, useAbbreviation: false })));
             grid.appendChild(createStatItem('Delegators', formatNumber(bakerData.numDelegators || 0, { decimals: 0, useAbbreviation: false })));
         }
@@ -374,16 +374,15 @@ async function renderBakerData(address, container, { quiet = false } = {}) {
             const attested = expected - missedSlots;
             const pct = expected > 0 ? ((attested / expected) * 100) : 0;
             const ok = pct >= 66.67;
-            const icon = ok ? '✅' : '❌';
-            grid.appendChild(createStatItem('Attestation power (cycle)', `${icon} ${pct.toFixed(2)}%`, 'Octez current-cycle expected activity minus missed attestation slots'));
+            grid.appendChild(createStatItem('Block votes this cycle', `${ok ? '' : 'Too low: '}${pct.toFixed(2)}%`, 'Octez current-cycle expected activity minus missed attestation slots'));
         }
 
         // Missed rights: render placeholder cards, then fill async
         let missedCycleEl = null;
         let missedLifetimeEl = null;
         if (participationAddr && currentCycle) {
-            missedCycleEl = createStatItem('Missed rights (cycle)', 'Checking rights', 'TzKT missed baking rights and missed attestation rights in the current cycle');
-            missedLifetimeEl = createStatItem('Missed rights (10 cycles)', 'Checking rights', 'TzKT missed baking rights and missed attestation rights over the last 10 cycles');
+            missedCycleEl = createStatItem('Missed this cycle', 'Checking rights', 'TzKT missed baking rights and missed attestation rights in the current cycle');
+            missedLifetimeEl = createStatItem('Missed in 10 cycles', 'Checking rights', 'TzKT missed baking rights and missed attestation rights over the last 10 cycles');
             grid.appendChild(missedCycleEl);
             grid.appendChild(missedLifetimeEl);
         }
@@ -392,9 +391,8 @@ async function renderBakerData(address, container, { quiet = false } = {}) {
             const ok = dalParticipation.sufficient_dal_participation;
             const attested = dalParticipation.delegate_attested_dal_slots || 0;
             const attestable = dalParticipation.delegate_attestable_dal_slots || 0;
-            const icon = ok ? '✅' : '❌';
             const ratio = attestable > 0 ? `${attested}/${attestable}` : 'N/A';
-            grid.appendChild(createStatItem('DAL power (cycle)', `${icon} ${ratio} slots`, 'Octez delegate-attested / delegate-attestable DAL slots at the current RPC head'));
+            grid.appendChild(createStatItem('Shared data this cycle', `${ok ? '' : 'Too low: '}${ratio}`, 'Octez delegate-attested / delegate-attestable DAL slots at the current RPC head'));
         }
 
         // Estimated rewards based on staked balance or total balance
@@ -417,43 +415,43 @@ async function renderBakerData(address, container, { quiet = false } = {}) {
         let apyTooltip;
         if (stakedAmt > 0 && bakerData) {
             apyRate = Number.isFinite(apy.stakeAPY) ? apy.stakeAPY : null;
-            apyLabel = 'Baker own stake';
+            apyLabel = 'own stake';
             apyTooltip = 'Gross protocol staking estimate for this baker’s own frozen stake.';
         } else if (stakedAmt > 0) {
             apyRate = getExternalStakerApy(apy.stakeAPY, activeBaker?.edgeOfBakingOverStaking);
-            apyLabel = 'External staker';
+            apyLabel = 'staked';
             apyTooltip = Number.isFinite(bakerEdge)
                 ? `Gross protocol staking estimate after the baker keeps ${(bakerEdge * 100).toFixed(1)}% of externally staked rewards.`
                 : 'The baker’s on-chain staking edge is unavailable, so no personalized estimate is shown.';
         } else {
             apyRate = apy.delegateAPY;
-            apyLabel = 'Delegation gross';
+            apyLabel = 'delegated, before fees';
             apyTooltip = 'Protocol-level delegation estimate only. A baker’s off-chain payout policy and fees can change the amount received.';
         }
 
         if (!hasRewardRole) {
             grid.appendChild(createStatItem(
-                'Reward Status',
+                'Rewards',
                 'Not active',
                 'This address is not currently baking, staking, or delegating.'
             ));
         } else if (!rewardRoleActive) {
             grid.appendChild(createStatItem(
-                'Reward Status',
+                'Rewards',
                 'Baker inactive',
                 'No current reward estimate is shown while the baker or delegate is inactive.'
             ));
         } else if (!Number.isFinite(apyRate) || apyRate < 0) {
             grid.appendChild(createStatItem(
-                `APY (${apyLabel})`,
+                `Yearly rate (${apyLabel})`,
                 'Unavailable',
                 apyTooltip || 'The live issuance or staking inputs could not be verified, so no estimate is shown.'
             ));
-        } else if (apyLabel === 'Delegation gross') {
-            grid.appendChild(createStatItem('Gross APY (Delegation)', `${apyRate}%`, apyTooltip));
+        } else if (apyLabel === 'delegated, before fees') {
+            grid.appendChild(createStatItem('Yearly rate (delegated, before fees)', `${apyRate}%`, apyTooltip));
             grid.appendChild(createStatItem(
-                'Personal Projection',
-                'Policy-dependent',
+                'What you receive',
+                'Set by your baker',
                 'No daily, monthly, or yearly personal estimate is shown without this baker’s off-chain payout percentage and cadence.'
             ));
         } else if (rewardBase > 0) {
@@ -461,10 +459,10 @@ async function renderBakerData(address, container, { quiet = false } = {}) {
             const monthly = yearly / 12;
             const daily = yearly / 365.25;
 
-            grid.appendChild(createStatItem(`APY (${apyLabel})`, `${apyRate}%`, apyTooltip));
-            grid.appendChild(createStatItem('Est. Daily', `${daily.toFixed(2)} ꜩ`));
-            grid.appendChild(createStatItem('Est. Monthly', `${monthly.toFixed(2)} ꜩ`));
-            grid.appendChild(createStatItem('Est. Yearly', `${yearly.toFixed(2)} ꜩ`));
+            grid.appendChild(createStatItem(`Yearly rate (${apyLabel})`, `${apyRate}%`, apyTooltip));
+            grid.appendChild(createStatItem('About per day', `${daily.toFixed(2)} ꜩ`));
+            grid.appendChild(createStatItem('About per month', `${monthly.toFixed(2)} ꜩ`));
+            grid.appendChild(createStatItem('About per year', `${yearly.toFixed(2)} ꜩ`));
         }
 
         // Capacity bars for bakers — shown at top
@@ -610,7 +608,7 @@ export function init() {
 
     // Feature 4: Copy-to-clipboard mode — after save, button becomes Copy
     function showCopyMode(address) {
-        saveBtn.textContent = '📋 Copy';
+        saveBtn.textContent = 'Copy';
         saveBtn.dataset.mode = 'copy';
         saveBtn.dataset.copyAddress = address;
     }
@@ -899,14 +897,14 @@ export function init() {
         try {
             await navigator.clipboard.writeText(addr);
             saveBtn.textContent = '✅ Copied';
-            setTimeout(() => { saveBtn.textContent = '📋 Copy'; }, 1500);
+            setTimeout(() => { saveBtn.textContent = 'Copy'; }, 1500);
         } catch {
             const ta = document.createElement('textarea');
             ta.value = addr; ta.style.cssText = 'position:fixed;opacity:0';
             document.body.appendChild(ta); ta.select();
             document.execCommand('copy'); document.body.removeChild(ta);
             saveBtn.textContent = '✅ Copied';
-            setTimeout(() => { saveBtn.textContent = '📋 Copy'; }, 1500);
+            setTimeout(() => { saveBtn.textContent = 'Copy'; }, 1500);
         }
     }
 

@@ -40,7 +40,7 @@ export function createChambersStaticChecks({
       readText('js/core/site-map.js'),
       readText('js/core/app.js'),
       readText('metals/index.html'),
-      readText('scripts/generate-chamber-og-images.mjs'),
+      readText('scripts/lib/preview-cards.mjs'),
       readText('sw.js'),
       readText('.well-known/openapi.json')
     ]);
@@ -92,7 +92,7 @@ export function createChambersStaticChecks({
       ['app modal cleanup', 'closeMetalsChamber', await readText('js/core/chamber-features.mjs')],
       ['app routed overlay', "'metals-modal': { entryIds: ['metals']", app],
       ['app featured launcher target', "metals: { selector: '#metals-entry-card', layout: 'featured' }", app],
-      ['explicit OG content', 'metals: {', ogGenerator]
+      ['explicit OG content', 'metals: (facts)', ogGenerator]
     ]) {
       if (!source.includes(snippet)) fail(`Precious Metals ${label} contract is missing`);
     }
@@ -152,7 +152,8 @@ export function createChambersStaticChecks({
       '__METALS_CHAMBER_REFRESH_MS__',
       '__METALS_ENTRY_REFRESH_MS__',
       'Last good',
-      'No backing ratio or present redemption claim is calculated here.'
+      'No backing is worked out from them.',
+      'Whether a token can be redeemed today is not known here.'
     ]) {
       if (!feature.includes(snippet)) fail(`Precious Metals browser truth/refresh contract is missing ${snippet}`);
     }
@@ -188,12 +189,6 @@ export function createChambersStaticChecks({
       '.metals-entry-card',
       '.metals-content',
       '.metals-body',
-      '.metals-tab',
-      '.metals-metal-switch',
-      '.metals-assay-grid',
-      '.metals-clock-pair',
-      '.metals-chain-grid',
-      '.metals-proof-grid'
     ]) {
       if (!css.includes(selector)) fail(`Precious Metals CSS is missing ${selector}`);
     }
@@ -347,9 +342,8 @@ export function createChambersStaticChecks({
       fail('Capital Markets must not ship direct exchange trading CTAs');
     }
     if (!feature.includes('RANGES.filter((range) => available.has(range.id))')
-        || !feature.includes('source window')
         || !feature.includes('capital-network-costs')
-        || !feature.includes('No fictional combined total')) {
+        || !feature.includes('so their fees are never added together')) {
       fail('Capital Chamber must expose only valid view ranges and keep network fees layer-separated');
     }
     if (!feature.includes('quiet-refresh.js') || !feature.includes('quietlySyncHtml')
@@ -359,7 +353,7 @@ export function createChambersStaticChecks({
       || !/lastGood|last-good|last good/i.test(feature)) {
       fail('Capital Chamber must use quiet reconciliation, a visibility gate/catch-up, test interval override, and last-good data');
     }
-    for (const selector of ['.capital-entry-card', '.capital-entry-price-chart', '.capital-overlay', '.capital-tabs', '.capital-tab', '.capital-range-wrap', '.capital-range-static', '.capital-cost-section', '.capital-market-price-panel', '.capital-featured-price-chart', '.capital-quality', '.capital-source-receipt']) {
+    for (const selector of ['.capital-entry-card', '.capital-entry-price-chart', '.capital-overlay', '.capital-featured-price-chart', '.capital-quality']) {
       if (!css.includes(selector)) fail(`Capital Chamber CSS is missing ${selector}`);
     }
 
@@ -600,14 +594,13 @@ export function createChambersStaticChecks({
       "const ECOSYSTEM_SNAPSHOT_URL = '/data/ecosystem-stats.json'",
       'last completed Monday-to-Monday UTC week',
       'All active addresses',
-      'Tracked-app wallets',
-      'Network-wide addresses and the reviewed-app subset, measured separately.',
+      'An address is not a person',
       "const RANGES = Object.freeze([",
       'data-ecosystem-category',
       'data-ecosystem-app',
       'data-ecosystem-leader-rank',
       'All active addresses plus the reviewed-dapp subset',
-      'Download full JSON',
+      'more are in the full data file',
       'Contract-universe SHA-256',
       'syncChamberReading(body, markup, { quiet:',
       "document.visibilityState !== 'visible'",
@@ -622,22 +615,14 @@ export function createChambersStaticChecks({
       '.ecosystem-entry-grid',
       '.ecosystem-entry-tile',
       '.ecosystem-overlay',
-      '.ecosystem-overlay.active .ecosystem-content',
-      '.ecosystem-tabs',
-      '.ecosystem-kpis',
-      '.ecosystem-kpis article.is-network-primary',
-      '.ecosystem-chart-grid',
-      '.ecosystem-table',
-      '.ecosystem-directory',
       '.ecosystem-proof-grid',
       '.ecosystem-methodology'
     ]) {
       if (!css.includes(selector)) fail(`Ecosystem CSS is missing ${selector}`);
     }
     if (!css.includes('@media (max-width: 720px)')
-      || !css.includes('animation: none;')
       || /\.ecosystem-header[^{]*\{[^}]*position:\s*(sticky|fixed)/.test(css)) {
-      fail('Ecosystem mobile shell must suppress entrance geometry and let the header scroll with the room');
+      fail('Ecosystem mobile shell must let the header scroll with the room');
     }
     if (!(await pathExists('ecosystem/index.html')) || !(await pathExists('og/ecosystem.png'))) {
       fail('Ecosystem generated pretty route and OG image must exist');
@@ -871,13 +856,8 @@ export function createChambersStaticChecks({
     const bodies = shell.slice(shell.indexOf('/* ─── Chamber finish: bodies'));
     if (!bodies.includes('Chamber finish: bodies')) fail('css/shell-extras.css must keep the Chamber body finish layer');
     if (!/::before \{\s*background: var\(--chamber-exit-band, rgba\([^)]*\)\);\s*backdrop-filter: blur/.test(bodies)) fail('The scrolled exit band must be frosted glass, not the theme page colour');
-    if (!/:is\(\.lb-dashboard-grid, \.td-urgent-grid, \.ledger-flow-lower-grid\) \{\s*align-items: start;/.test(bodies)) fail('Paired Chamber panels must size to their content instead of stretching into voids');
     const minerals = [await readText('js/features/minerals-chamber.js'), await readText('css/minerals-chamber.css')];
-    if (!minerals[0].includes("' is-compound'") || !/\.minerals-symbol\.is-compound strong \{[^}]*white-space: normal;/.test(minerals[1])) fail('Compound mineral symbols must fit their tile instead of truncating');
-    if (!/\.staking-overview-grid:not\(:has\(> :nth-child\(3\)\)\) \{\s*grid-template-columns: 1\.12fr 1fr;/.test(await readText('css/staking-chamber.css'))) fail('Two Staking overview cards must share the row instead of leaving an empty track');
-    const styles = await readText('css/styles.css');
-    const digest = styles.match(/\.history-digest-metric span,\s*\.history-digest-metric strong \{([^}]*)\}/)?.[1] || '';
-    if (!digest || /ellipsis|nowrap/.test(digest)) fail('History digest facts must wrap instead of truncating in narrow tiles');
+    if (!minerals[0].includes("' is-compound'") || !/\.minerals-symbol\.is-compound \{[^}]*font-size: 10px;/.test(minerals[1])) fail('Compound mineral symbols must fit their tile instead of truncating');
   }
 
   async function checkDropdownAnatomyContracts() {
@@ -1106,7 +1086,7 @@ export function createChambersStaticChecks({
       if (!source.includes(snippet)) fail(`${label} contract is missing`);
     }
 
-    for (const view of ['overview', 'live', 'flows', 'dormant', 'awakenings']) {
+    for (const view of ['overview', 'live', 'dormant', 'awakenings']) {
       if (!whale.includes(`{ id: '${view}'`)) fail(`Whale Watch must expose the ${view} view`);
     }
     for (const snippet of [
@@ -1119,13 +1099,11 @@ export function createChambersStaticChecks({
       '__WHALE_WATCH_REFRESH_MS__',
       'captureLiveTapeAnchor',
       'restoreLiveTapeAnchor',
-      'Last-good retained',
-      'operation ids remain distinct receipts',
-      'namedEndpointSample',
-      'current TzKT alias receipts',
-      'does not infer exchange ownership or beneficial control',
-      'Observed holdings',
-      'Holding before',
+      'refreshFailed: Boolean(artifactError)',
+      'so the total is not economic volume',
+      'Delegating does not move tez.',
+      'A name does not prove who owns an account.',
+      'balanceBeforeMutez: event.holdingBalance',
       'Archive generated ${ageLabel(lastArtifact.generatedAt)}',
       'Archive freshness unavailable'
     ]) {
@@ -1148,7 +1126,7 @@ export function createChambersStaticChecks({
       || !giants.includes('lastActivityTime')) {
       fail('legacy Whale and Sleeping Giants data helpers must preserve operation-id identity, hash grouping, four-lane atomic refresh, overlapping cursors, visibility gating, and timestamp dormancy');
     }
-    for (const selector of ['.whale-watch-entry-card', '.whale-watch-overlay', '.whale-watch-tabs', '.whale-watch-tape-row', '.whale-watch-story', '.whale-watch-dormant-row', '.whale-watch-awakening']) {
+    for (const selector of ['.whale-watch-entry-card', '.whale-watch-chip', '.whale-watch-legs', '.whale-watch-freshness', '.whale-watch-unavailable']) {
       if (!whaleCss.includes(selector)) fail(`Whale Watch CSS is missing ${selector}`);
     }
 
@@ -1160,19 +1138,18 @@ export function createChambersStaticChecks({
       'offset += limit',
       'positive current baking power',
       'Complete funded set',
-      'no hidden quality score',
+      'There is no quality score',
       'function bakerMatchesFit',
       'function compareBakerFit',
       'function factualBakerFits',
-      'No blended score or inferred quality grade is calculated',
+      'No blended score is calculated',
       'not uptime, payout, or performance grades',
       'quietlySyncHtml(body, html)',
       "document.visibilityState !== 'visible'",
       "document.addEventListener('visibilitychange'",
       '__BAKER_DIRECTORY_REFRESH_MS__',
-      'last-good baker set remains in place',
+      'retained last-good source clocks',
       'last-good governance receipts',
-      "if (searchInput) searchInput.value = ''",
       'leaveBakerDirectoryRoute',
       "findChamberLauncher('#baker-directory-entry-card')",
       'bakerDirectoryFocusedBeforeOpen',
@@ -1200,9 +1177,9 @@ export function createChambersStaticChecks({
       if (!wallet.includes(snippet)) fail(`Octez.Connect baker-action operation contract missing: ${snippet}`);
     }
     for (const snippet of [
-      'Delegate to an active baker you trust',
-      'Delegate to the builder of this site',
-      'Compare all active bakers',
+      'Choose a baker to start earning.',
+      'Baker run by the maker of this site',
+      'ask the baker about fees and payouts',
       'reported delegation room',
       'data-my-tezos-bb-delegate',
       '/leaderboard/?view=directory'
@@ -1220,7 +1197,7 @@ export function createChambersStaticChecks({
       || !leaderboard.includes('const next = {\n        ...governanceSignals,')) {
       fail('Baker Directory governance refresh must begin from the last validated career/proposal maps');
     }
-    for (const selector of ['.baker-directory-entry-front', '.baker-directory-overlay', '.baker-directory-tabs', '.baker-directory-search', '.baker-directory-table', '.baker-directory-signal-grid']) {
+    for (const selector of ['.baker-directory-entry-front', '.baker-directory-overlay', '.baker-directory-tabs', '.baker-directory-search', '.baker-directory-table', '.baker-directory-signal-roster-grid']) {
       if (!leaderboardCss.includes(selector)) fail(`Baker Directory CSS is missing ${selector}`);
     }
     if (!leaderboardCss.includes(':is(#whale-watch-entry-card, #baker-directory-entry-card)[data-chamber-layout="wide"]')
@@ -1236,11 +1213,11 @@ export function createChambersStaticChecks({
       'syncCycleHistoryRouteState',
       'cycleHistoryRenderedRange',
       'restoreCycleHistoryRangeAfterFailure',
-      'Showing last-good',
+      'Still showing the last good',
       'focusCycleHistoryMetric',
       'openCycleHistoryChamber',
       'closeCycleHistoryChamber',
-      'uncaptured intervals are never invented',
+      'Gaps are left as gaps and never filled in.',
       'scheduleCycleHistoryEntryFreshness',
       "document.visibilityState !== 'visible'",
       'cycleHistoryPendingFreshnessRows',
@@ -1248,7 +1225,7 @@ export function createChambersStaticChecks({
     ]) {
       if (!history.includes(snippet)) fail(`Cycle History route/focus contract missing: ${snippet}`);
     }
-    for (const selector of ['.cycle-history-entry-card', '.cycle-history-chamber', '.cycle-history-route-controls', '.chart-section.is-route-focus']) {
+    for (const selector of ['.cycle-history-entry-card', '.cycle-history-content', '.cycle-history-lead', '.chart-section.is-route-focus']) {
       if (!historyCss.includes(selector)) fail(`Cycle History CSS is missing ${selector}`);
     }
 

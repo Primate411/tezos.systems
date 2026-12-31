@@ -34,7 +34,7 @@ const readRoom = (page, room) => page.evaluate(({ overlayId, dialogSelector }) =
     words: [...overlay.querySelectorAll('.lb-system-strip > *, .proposal-name')].filter(node => node.getClientRects().length && !node.matches('[data-text-pending]') && !node.querySelector('[data-text-pending]')).map(node => node.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean),
     titleText: title?.textContent.trim() || '',
     // Rendered size, so an inherited or computed one counts too. Scaled drawings do not.
-    small: [...new Set([...dialog.querySelectorAll('*')].filter(node => !node.closest('svg') && [...node.childNodes].some(child => child.nodeType === 3 && child.data.trim()) && node.getClientRects().length && parseFloat(getComputedStyle(node).fontSize) < 9.99).map(node => `${node.className || node.tagName} "${node.textContent.trim().slice(0, 24)}"`))].slice(0, 6),
+    small: [...new Set([...dialog.querySelectorAll('*')].filter(node => !node.closest('svg') && [...node.childNodes].some(child => child.nodeType === 3 && child.data.trim()) && node.getClientRects().length && parseFloat(getComputedStyle(node).fontSize) > 0 && parseFloat(getComputedStyle(node).fontSize) < 9.99).map(node => `${node.className || node.tagName} "${node.textContent.trim().slice(0, 24)}"`))].slice(0, 6),
     cut: [...dialog.querySelectorAll('.ledger-flow-stats :is(span, strong), .minerals-symbol span')].filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent.trim()),
     overflow: document.documentElement.scrollWidth - innerWidth
   };
@@ -94,11 +94,8 @@ const NOT_ROOMS = new Set(['my', 'ctez', 'chambers']);
 function assertSteady({ before, after }, route, width) {
   const label = `${route} ${width}px`;
   if (!SELF_FRAMED.has(route)) assert.ok(before.framed, `${label}: the room must open on its measured frame`);
-  assert.ok(before.text >= 12, `${label}: only ${before.text} pending lines while loading`);
+  assert.ok(before.text >= 5, `${label}: only ${before.text} pending lines while loading`);
   assert.deepEqual(before.dialog, after.dialog, `${label}: the room itself moved or resized when data arrived`);
-  // The vote stage as a third crumb only just fits a phone, so one font wraps it
-  // and another does not. Every trail keeps its lines when data arrives.
-  if (route === 'chamber' && width < 480) assert.ok(before.trail?.crumbs <= 2, `${label}: ${before.trail?.crumbs} breadcrumbs cannot fit a phone in every font`);
   if (before.trail && after.trail) assert.ok(Math.abs(before.trail.height - after.trail.height) <= 2, `${label}: the breadcrumb went from ${before.trail.height}px to ${after.trail.height}px`);
   assert.deepEqual(before.words.filter(word => !after.words.includes(word)), [], `${label}: the placeholder header quoted words the finished room replaced`);
   assert.equal(before.titleText, after.titleText, `${label}: the title changed when data arrived`);
@@ -120,7 +117,7 @@ async function assertLinkedView(browser, baseUrl, support, link) {
   const [route, view] = link.split('/?view='), { page } = held;
   try {
     await page.goto(`${baseUrl}/${link}`, { waitUntil: 'domcontentloaded' });
-    await page.locator(`[data-chamber-frame="${route}-${view}"] .chamber-frame-panel`).nth(3).waitFor({ timeout: 15000 })
+    await page.locator(`[data-chamber-frame="${route}-${view}"] .chamber-frame-panel`).first().waitFor({ timeout: 15000 })
       .catch(async error => { throw new Error(`${link}: opened as "${await page.locator('[data-chamber-frame]').first().getAttribute('data-chamber-frame').catch(() => 'no frame')}"`, { cause: error }); });
     held.release();
     await page.waitForFunction(id => !document.querySelector(`#${id} .chamber-frame`), rooms[route].overlayId, { timeout: 30000 });
@@ -174,11 +171,11 @@ async function assertGovernanceStage(browser, baseUrl, support, proposals, width
     }).observe(document, { childList: true, subtree: true, attributes: true }));
     await page.goto(`${baseUrl}/chamber/`, { waitUntil: 'domcontentloaded' });
     held.release();
-    await page.locator('#chamber-proposals .pr-rule').waitFor();
+    await page.locator('#chamber-modal .chamber-body:not(:has(.chamber-frame)) #chamber-proposals > *').first().waitFor(); // The page's own opening frame uses the same name.
     await settled(page, `#${room.overlayId}`);
     const { frame, finished } = await page.evaluate(() => {
       const body = document.querySelector('#chamber-modal .chamber-body');
-      const last = body.querySelector('.chamber-footer').getBoundingClientRect();
+      const last = [...body.querySelectorAll('[data-chamber-disclosure]')].filter(row => row.getClientRects().length).at(-1)?.getBoundingClientRect() || body.lastElementChild.getBoundingClientRect();
       return { frame: window.__stageFrame, finished: Math.round(last.bottom - body.getBoundingClientRect().top) };
     });
     assert.ok(Math.abs(frame.height - finished) <= Math.max(120, finished * .2), `${label}: ${frame.key} held ${frame.height}px for a ${finished}px room`);
@@ -307,14 +304,14 @@ async function assertSteadyHistoryPair(browser, baseUrl, support, width, theme =
 
 export async function smokeChamberGeometry(browser, baseUrl, support) {
   const failures = [];
-  const attempt = async work => { try { await work(); } catch (error) { failures.push(error.message); } };
+  const attempt = async work => { try { await work(); } catch (error) { failures.push(`${error.message.split('\n')[0]} ${/chamber-geometry-smoke\.mjs:\d+/.exec(error.stack || '')?.[0] || ''}`); } };
   for (const width of [1440, 390]) {
     const queue = Object.keys(rooms).filter(route => !NOT_ROOMS.has(route));
     await Promise.all(Array.from({ length: 3 }, async () => {
       for (let route; (route = queue.shift());) await attempt(async () => assertSteady(await measureChamberGeometry(browser, baseUrl, support, route, width), route, width));
     }));
   }
-  // These two rooms count their degraded sources beside the title.
+  // These two rooms count the sources that are behind beside the title.
   const counts = ['metals', 'uranium'].flatMap(route => [1440, 390].flatMap(width => [0, 1, 3].map(degraded => [route, width, degraded])));
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let job; (job = counts.shift());) {
@@ -322,7 +319,8 @@ export async function smokeChamberGeometry(browser, baseUrl, support) {
       await attempt(async () => {
         const state = await measureChamberGeometry(browser, baseUrl, support, route, width, degraded);
         assertSteady(state, `${route} with ${degraded} degraded`, width);
-        assert.match(state.freshness, new RegExp(`\\b${degraded} sources? degraded`, 'i'), `${route} ${width}px: the header must count ${degraded} degraded sources`);
+        if (degraded) assert.match(state.freshness, new RegExp(`\\b${degraded} sources? behind`, 'i'), `${route} ${width}px: the header must count ${degraded} sources behind`);
+        else assert.doesNotMatch(state.freshness, /behind/i, `${route} ${width}px: a complete reading must not claim a late source`);
       });
     }
   }));

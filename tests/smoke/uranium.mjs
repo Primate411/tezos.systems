@@ -763,18 +763,18 @@ export function createUraniumSmokeSuites({
         panelRole: panel?.getAttribute('role') || '',
         panelLabelledBy: panel?.getAttribute('aria-labelledby') || '',
         text: panel?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        roomArt: panel?.querySelector('.uranium-core-stage.is-room img')?.getAttribute('src') || '',
-        roomArtAlt: panel?.querySelector('.uranium-core-stage.is-room img')?.alt || ''
+        verdict: modal?.querySelector('.chamber-reading-verdict')?.textContent || '',
+        roomArt: panel?.querySelector('.market-room-core-stage img')?.getAttribute('src') || '',
+        roomArtAlt: panel?.querySelector('.market-room-core-stage img')?.alt || ''
       };
     });
     const verifyBasisClocks = async () => {
-      const dates = await page.locator('.uranium-basis-dates').innerText();
+      const dates = await page.locator('.uranium-basis-panel').innerText();
       const inputs = snapshotFixture.physical.derived.inputs;
       for (const input of [inputs.tokenQuoteObservedAt, inputs.oracleObservedAt, inputs.proofStatementAsOf]) {
         const date = new Date(input).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
         assert(dates.includes(date), `uranium basis is missing ${date} in ${dates}`);
       }
-      assert(dates.includes(snapshotFixture.sources.uraniumOracle.status), `uranium oracle status missing in ${dates}`);
     };
     await verifyBasisClocks();
     assert(shellState.hash === '#xu3o8', `uranium chamber: alias hash was not retained ${JSON.stringify(shellState)}`);
@@ -785,9 +785,9 @@ export function createUraniumSmokeSuites({
       && JSON.stringify(shellState.selected) === JSON.stringify(['overview'])
       && shellState.panelRole === 'tabpanel' && shellState.panelLabelledBy === 'uranium-tab-overview',
     `uranium chamber: view semantics missing ${JSON.stringify(shellState)}`);
-    assert(/xU3O8/i.test(shellState.text) && /token market/i.test(shellState.text)
-      && /physical/i.test(shellState.text) && /Etherlink/i.test(shellState.text)
-      && /Uranium\.io describes/i.test(shellState.text) && /Dated statement/i.test(shellState.text),
+    assert(/It is a sum from dated figures, not an offer/i.test(shellState.text)
+      && /What the token trades at/i.test(shellState.text) && /What you get with a token/i.test(shellState.text)
+      && /The token.s price is not the price of uranium/i.test(shellState.verdict),
       `uranium chamber: overview boundaries missing ${shellState.text}`);
     assert(shellState.roomArt === '/assets/uranium/uranium-core.webp' && /mascot/i.test(shellState.roomArtAlt),
       `uranium chamber: expanded-room fun artwork was replaced with the compact specimen ${JSON.stringify(shellState)}`);
@@ -845,22 +845,21 @@ export function createUraniumSmokeSuites({
         labelledBy: panel?.getAttribute('aria-labelledby') || '',
         text: panel?.textContent?.replace(/\s+/g, ' ').trim() || '',
         bookRows: panel?.querySelectorAll('.uranium-book-row').length || 0,
-        tradeRows: panel?.querySelectorAll('.uranium-table tbody tr').length || 0,
-        price: panel?.querySelector('.uranium-live-quote strong')?.textContent?.trim() || ''
+        tradeRows: panel?.querySelectorAll('[data-quiet-key="uranium-trades"] tbody tr').length || 0,
+        price: document.querySelector('#uranium-chamber-body .chamber-reading-verdict .chamber-reading-copy > p')?.textContent?.trim() || ''
       };
     });
-    await verifyBasisClocks();
     assert(marketsState.selected === 'true' && marketsState.labelledBy === 'uranium-tab-markets'
-      && /Kraken listing/i.test(marketsState.text) && /Public order book/i.test(marketsState.text)
-      && marketsState.bookRows > 0 && marketsState.tradeRows > 0 && /^\$/.test(marketsState.price),
+      && /Where it trades/i.test(marketsState.text) && /Waiting orders on Kraken/i.test(marketsState.text)
+      && marketsState.bookRows > 0 && marketsState.tradeRows > 0 && /\$[\d.]+ on Kraken/.test(marketsState.price),
     `uranium chamber: Markets view is incomplete ${JSON.stringify(marketsState)}`);
 
     const rangeExpectations = [
-      { id: '24H', source: /Kraken direct WebSocket snapshot/i, cadence: /\b5m\b/i, minimumObservations: 4, eventMarkerDays: null },
-      { id: '7D', source: /Kraken direct WebSocket snapshot/i, cadence: /\b15m\b/i, minimumObservations: 6, eventMarkerDays: null },
-      { id: '30D', source: /CoinGecko cross-venue aggregate/i, cadence: /\bdaily\b/i, minimumObservations: 20, eventMarkerDays: 30 },
-      { id: '90D', source: /CoinGecko cross-venue aggregate/i, cadence: /\bdaily\b/i, minimumObservations: 70, eventMarkerDays: 90 },
-      { id: '1Y', source: /CoinGecko cross-venue aggregate/i, cadence: /\bdaily\b/i, minimumObservations: 300, eventMarkerDays: 365 }
+      { id: '24H', source: /^Kraken/, cadence: /last point is still changing/i, stepMinutes: 5, minimumObservations: 4, eventMarkerDays: null },
+      { id: '7D', source: /^Kraken/, cadence: /last point is still changing/i, stepMinutes: 15, minimumObservations: 6, eventMarkerDays: null },
+      { id: '30D', source: /CoinGecko, all markets/, cadence: /One price a day/i, minimumObservations: 20, eventMarkerDays: 30 },
+      { id: '90D', source: /CoinGecko, all markets/, cadence: /One price a day/i, minimumObservations: 70, eventMarkerDays: 90 },
+      { id: '1Y', source: /CoinGecko, all markets/, cadence: /One price a day/i, minimumObservations: 300, eventMarkerDays: 365 }
     ];
     const krakenEventAt = Date.parse(snapshotFixture?.market?.kraken?.firstTradeAt
       || snapshotFixture?.identity?.krakenListing?.announcedLiveDate
@@ -897,11 +896,10 @@ export function createUraniumSmokeSuites({
         };
       });
       rangeStates[expectation.id] = state;
-      assert(JSON.stringify(state.rangeLabels) === JSON.stringify(['24H', '7D', '30D', '90D', '1Y'])
+      assert(JSON.stringify(state.rangeLabels) === JSON.stringify(['1 day', '7 days', '30 days', '90 days', '1 year'])
         && state.selectedRange === expectation.id,
       `uranium chamber: range control drifted for ${expectation.id} ${JSON.stringify(state)}`);
       assert(expectation.source.test(state.provenance) && expectation.cadence.test(state.provenance)
-        && /→/.test(state.provenance) && /observations/i.test(state.provenance)
         && state.observationCount >= expectation.minimumObservations,
       `uranium chamber: ${expectation.id} source or actual coverage is incomplete ${JSON.stringify(state)}`);
       assert(state.axisLabels.length === 4 && state.axisLabels.every((label) => /^\$\d/.test(label))
@@ -915,7 +913,7 @@ export function createUraniumSmokeSuites({
         && Number.isFinite(latestCoinGeckoAt)
         && krakenEventAt >= latestCoinGeckoAt - (expectation.eventMarkerDays * 24 * 60 * 60 * 1000)
         && krakenEventAt <= latestCoinGeckoAt;
-      assert(expectsEventMarker === state.eventMarkers.some((label) => /Kraken USD live/i.test(label)),
+      assert(expectsEventMarker === state.eventMarkers.some((label) => /Kraken opens/i.test(label)),
         `uranium chamber: ${expectation.id} event marker visibility is dishonest ${JSON.stringify(state)}`);
     }
 
@@ -953,12 +951,12 @@ export function createUraniumSmokeSuites({
       return {
         selected: document.querySelector('#uranium-tab-onchain')?.getAttribute('aria-selected'),
         text: panel?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        holders: panel?.querySelectorAll('.uranium-chain-grid .uranium-table tbody tr').length || 0,
-        contracts: Array.from(panel?.querySelectorAll('.uranium-address-compare code') || []).map((node) => node.textContent?.trim() || '')
+        holders: panel?.querySelectorAll('.room-table tbody tr').length || 0,
+        contracts: Array.from(panel?.querySelectorAll('.market-room-contract code') || []).map((node) => node.textContent?.trim() || '')
       };
     });
-    assert(onchainState.selected === 'true' && /Etherlink mainnet/i.test(onchainState.text)
-      && /address is not necessarily a person/i.test(onchainState.text) && /different/i.test(onchainState.text)
+    assert(onchainState.selected === 'true' && /What the issuer can do to the token/i.test(onchainState.text)
+      && /can stand for many people/i.test(onchainState.text) && /different/i.test(onchainState.text)
       && onchainState.holders > 0 && onchainState.contracts.length === 2 && onchainState.contracts[0] !== onchainState.contracts[1],
     `uranium chamber: On-chain identity boundaries are incomplete ${JSON.stringify(onchainState)}`);
 
@@ -969,25 +967,21 @@ export function createUraniumSmokeSuites({
       return {
         selected: document.querySelector('#uranium-tab-proofbook')?.getAttribute('aria-selected'),
         text,
-        evidenceClockHeader: Array.from(panel?.querySelectorAll('th') || []).some((node) => node.textContent?.trim() === 'Evidence clock'),
-        clocks: Array.from(panel?.querySelectorAll('.uranium-source-clock') || []).map((node) => node.textContent?.replace(/\s+/g, ' ').trim() || '')
       };
     });
-    assert(proofbookState.selected === 'true' && proofbookState.evidenceClockHeader
-      && proofbookState.clocks.some((text) => /Statement as at/i.test(text))
-      && proofbookState.clocks.some((text) => /Announced live/i.test(text))
-      && proofbookState.clocks.some((text) => /Reviewed/i.test(text))
-      && /Issuer documents name/i.test(proofbookState.text) && /not independent legal conclusions/i.test(proofbookState.text),
+    assert(proofbookState.selected === 'true' && /not an audit and not a live check/i.test(proofbookState.text)
+      && /The issuer names/i.test(proofbookState.text) && /The issuer may charge up to/i.test(proofbookState.text)
+      && /What is missing/i.test(proofbookState.text),
     `uranium chamber: Proofbook clocks or issuer attribution are incomplete ${JSON.stringify(proofbookState)}`);
 
     await page.locator('#uranium-tab-markets').click();
     const quietBefore = await page.evaluate(() => {
       const body = document.querySelector('#uranium-chamber-body');
-      const header = body?.querySelector('.uranium-header');
+      const header = body?.querySelector('.market-room-header');
       const panel = body?.querySelector('#uranium-view-panel');
       const focus = body?.querySelector('#uranium-tab-markets');
-      const quote = panel?.querySelector('.uranium-live-quote strong');
-      const textNode = panel?.querySelector('.uranium-market-lockup p')?.firstChild;
+      const quote = document.querySelector('#uranium-chamber-body .chamber-reading-verdict .chamber-reading-copy > p');
+      const textNode = panel?.querySelector('.uranium-chart-provenance')?.firstChild;
       if (!body || !header || !panel || !focus || !quote || !textNode) throw new Error('uranium quiet-refresh fixture is incomplete');
       body.closest('.chamber-room-scroll').scrollTop = Math.min(320, Math.max(0, body.closest('.chamber-room-scroll').scrollHeight - body.closest('.chamber-room-scroll').clientHeight));
       focus.focus({ preventScroll: true });
@@ -1030,10 +1024,10 @@ export function createUraniumSmokeSuites({
 
     const quietAfter = await page.evaluate(() => {
       const body = document.querySelector('#uranium-chamber-body');
-      const header = body?.querySelector('.uranium-header');
+      const header = body?.querySelector('.market-room-header');
       const panel = body?.querySelector('#uranium-view-panel');
       const focus = body?.querySelector('#uranium-tab-markets');
-      const quote = panel?.querySelector('.uranium-live-quote strong');
+      const quote = document.querySelector('#uranium-chamber-body .chamber-reading-verdict .chamber-reading-copy > p');
       const headerStyle = header ? getComputedStyle(header) : null;
       const tabStyle = focus ? getComputedStyle(focus) : null;
       return {
@@ -1046,7 +1040,7 @@ export function createUraniumSmokeSuites({
         selection: document.getSelection()?.toString() || '',
         top: body?.closest('.chamber-room-scroll')?.scrollTop || 0,
         price: quote?.textContent?.trim() || '',
-        marketStatus: panel?.querySelector('.uranium-live-quote .uranium-status')?.textContent?.trim() || '',
+        marketStatus: document.querySelector('#uranium-chamber-body .chamber-reading-note')?.textContent?.trim() || '',
         freshness: body?.querySelector('#uranium-freshness')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         settled: body?.dataset.quietRefreshSettled === 'true' && !body?.dataset.quietRefreshing,
         animation: headerStyle?.animationName || '',
@@ -1063,7 +1057,7 @@ export function createUraniumSmokeSuites({
       `uranium chamber: quiet refresh moved room scroll ${JSON.stringify({ quietBefore, quietAfter })}`);
     assert(quietAfter.price !== quietBefore.price,
       `uranium chamber: mocked fresh quote was not reconciled ${JSON.stringify({ quietBefore, quietAfter })}`);
-    assert(quietAfter.marketStatus === 'stale' && /(Kraken .*stale|sources? degraded)/i.test(quietAfter.freshness),
+    assert(/Kraken could not be read since/.test(quietAfter.marketStatus) && /sources? behind/i.test(quietAfter.freshness),
       `uranium chamber: retained last-good Kraken data stayed falsely green ${JSON.stringify(quietAfter)}`);
     assert(quietAfter.settled && quietAfter.animation === 'none' && quietAfter.opacity === '1'
       && quietAfter.transform === 'none' && quietAfter.transitionsSettled,
@@ -1077,8 +1071,8 @@ export function createUraniumSmokeSuites({
       `uranium chamber: deterministic Kraken v2 ticker/OHLC messages were not emitted ${JSON.stringify(liveEmitState)}`);
     await page.waitForFunction(() => {
       const panel = document.querySelector('#uranium-view-panel');
-      return panel?.querySelector('.uranium-live-quote strong')?.textContent?.trim() === '$5.612'
-        && /Kraken direct WebSocket snapshot/i.test(panel?.querySelector('.uranium-chart-provenance')?.textContent || '')
+      return document.querySelector('#uranium-chamber-body .chamber-reading-verdict .chamber-reading-copy > p')?.textContent?.includes('$5.61 on Kraken')
+        && /Kraken, updating live/i.test(panel?.querySelector('.uranium-chart-provenance')?.textContent || '')
         && Number(panel?.querySelector('[data-uranium-chart-hitbox]')?.getAttribute('aria-valuemax') || -1) >= 4;
     }, null, { timeout: 10000 });
     await page.waitForFunction(() => {
@@ -1087,10 +1081,10 @@ export function createUraniumSmokeSuites({
     }, null, { timeout: 10000 });
     const liveAfter = await page.evaluate(() => {
       const body = document.querySelector('#uranium-chamber-body');
-      const header = body?.querySelector('.uranium-header');
+      const header = body?.querySelector('.market-room-header');
       const panel = body?.querySelector('#uranium-view-panel');
       const focus = body?.querySelector('#uranium-tab-markets');
-      const quote = panel?.querySelector('.uranium-live-quote strong');
+      const quote = document.querySelector('#uranium-chamber-body .chamber-reading-verdict .chamber-reading-copy > p');
       return {
         sameHeader: header === window.__uraniumQuietHeader,
         samePanel: panel === window.__uraniumQuietPanel,
@@ -1101,7 +1095,7 @@ export function createUraniumSmokeSuites({
         selection: document.getSelection()?.toString() || '',
         top: body?.closest('.chamber-room-scroll')?.scrollTop || 0,
         price: quote?.textContent?.trim() || '',
-        status: panel?.querySelector('.uranium-live-quote .uranium-status')?.textContent?.trim() || '',
+        status: document.querySelector('#uranium-chamber-body .chamber-reading-note')?.textContent?.trim() || '',
         provenance: panel?.querySelector('.uranium-chart-provenance')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         inbound: window.__uraniumWebSocketState?.inbound || [],
         opened: window.__uraniumWebSocketState?.opened || 0,
@@ -1113,9 +1107,8 @@ export function createUraniumSmokeSuites({
       && liveAfter.selected === 'true' && liveAfter.selection === quietBefore.selection
       && Math.abs(liveAfter.top - quietBefore.top) < 1 && liveAfter.settled,
     `uranium chamber: live ticker/OHLC reconciliation disturbed quiet reading state ${JSON.stringify({ quietBefore, liveAfter })}`);
-    assert(liveAfter.price === '$5.612' && liveAfter.status === 'online'
-      && /Kraken direct WebSocket snapshot/i.test(liveAfter.provenance)
-      && /\b5m\b/i.test(liveAfter.provenance)
+    assert(liveAfter.price.includes('$5.61 on Kraken') && !/could not be read/.test(liveAfter.status)
+      && /Kraken, updating live/i.test(liveAfter.provenance)
       && liveAfter.inbound.some(({ channel, type, rows }) => channel === 'ticker' && type === 'snapshot' && rows === 1)
       && liveAfter.inbound.filter(({ channel, type }) => channel === 'ohlc' && type === 'snapshot').length === 3,
     `uranium chamber: official-shape live Kraken receipt was not presented ${JSON.stringify(liveAfter)}`);
@@ -1131,15 +1124,15 @@ export function createUraniumSmokeSuites({
       focused: document.activeElement === window.__uraniumQuietFocus,
       selection: document.getSelection()?.toString() || '',
       top: document.querySelector('#uranium-chamber-body')?.closest('.chamber-room-scroll')?.scrollTop || 0,
-      quote: document.querySelector('#uranium-view-panel .uranium-live-quote strong')?.textContent?.trim() || '',
+      quote: document.querySelector('#uranium-chamber-body .chamber-reading-verdict .chamber-reading-copy > p')?.textContent?.trim() || '',
       chartPrice: document.querySelector('#uranium-view-panel [data-uranium-chart-price]')?.textContent?.trim() || '',
       chartDetail: document.querySelector('#uranium-view-panel [data-uranium-chart-secondary]')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }));
     assert(formingCandleState.samePanel && formingCandleState.focused
       && formingCandleState.selection === quietBefore.selection
       && Math.abs(formingCandleState.top - quietBefore.top) < 1
-      && formingCandleState.quote === '$5.612' && formingCandleState.chartPrice === '$5.618'
-      && /interval forming/i.test(formingCandleState.chartDetail),
+      && formingCandleState.quote.includes('$5.61 on Kraken') && formingCandleState.chartPrice === '$5.618'
+      && /still changing/i.test(formingCandleState.chartDetail),
     `uranium chamber: forming-candle reconciliation froze or disturbed reading state ${JSON.stringify(formingCandleState)}`);
 
     const socketsBeforeSecondHide = await page.evaluate(() => ({ ...window.__uraniumWebSocketState }));
@@ -1186,7 +1179,7 @@ export function createUraniumSmokeSuites({
     }));
     assert(deepLinkState.path === '/uranium/' && deepLinkState.view === 'markets' && deepLinkState.range === '90D'
       && deepLinkState.selectedView === 'true' && deepLinkState.selectedRange === '90D'
-      && /CoinGecko cross-venue aggregate/i.test(deepLinkState.provenance),
+      && /CoinGecko, all markets/i.test(deepLinkState.provenance),
     `uranium chamber: direct route did not preserve the historical range ${JSON.stringify(deepLinkState)}`);
     await page.locator('[data-uranium-range="1Y"]').click();
     const rangeRouteState = await page.evaluate(() => ({

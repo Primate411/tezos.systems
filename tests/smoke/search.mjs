@@ -1257,17 +1257,17 @@ export function createSearchSmokeSuites({
     await page.keyboard.press('Enter');
     await page.waitForURL((url) => url.pathname === '/anthology/' && !url.hash, { timeout: 5000 });
     await page.locator('#protocol-history-chamber-modal.active .protocol-anthology-chapter').first().waitFor({ state: 'visible', timeout: 10000 });
-    await page.waitForFunction(() => /Find a protocol/i.test(document.querySelector('#protocol-history-chamber-modal')?.textContent || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelector('#protocol-anthology-search') !== null, null, { timeout: 10000 });
     const historyChamberText = await page.locator('#protocol-history-chamber-modal').innerText();
-    assert(/Protocol Anthology/i.test(historyChamberText) && /Technical timeline & impact/i.test(historyChamberText), `hero command bar: Protocol Anthology did not preserve its advanced timeline/impact surface: ${historyChamberText.slice(0, 320)}`);
-    assert(/Find a protocol/i.test(historyChamberText) && /Deep reads/i.test(historyChamberText) && /newest first/i.test(historyChamberText), `hero command bar: Protocol Anthology library missing readable discovery controls: ${historyChamberText.slice(0, 420)}`);
+    assert(/Protocol Anthology/i.test(historyChamberText) && /Timeline and effects/i.test(historyChamberText), `hero command bar: Protocol Anthology did not preserve its advanced timeline/impact surface: ${historyChamberText.slice(0, 320)}`);
+    assert(/Tezos has upgraded itself \d+ times/.test(historyChamberText) && /Show all \d+/.test(historyChamberText), `hero command bar: Protocol Anthology must lead with its answer and a short list: ${historyChamberText.slice(0, 420)}`);
     const anthologyState = await page.evaluate(() => ({
       chapterCount: document.querySelectorAll('#protocol-history-chamber-modal .protocol-anthology-list .protocol-anthology-chapter').length,
       filterCount: document.querySelectorAll('#protocol-history-chamber-modal [data-anthology-filter]').length,
       hasSearch: Boolean(document.querySelector('#protocol-history-chamber-modal #protocol-anthology-search')),
       quebecHref: document.querySelector('#protocol-history-chamber-modal [data-protocol-open="Quebec"]')?.getAttribute('href') || ''
     }));
-    assert(anthologyState.chapterCount >= 22 && anthologyState.filterCount === 3 && anthologyState.hasSearch && anthologyState.quebecHref === '/anthology/quebec/', `hero command bar: Protocol Anthology library anatomy incomplete: ${JSON.stringify(anthologyState)}`);
+    assert(anthologyState.chapterCount >= 22 && anthologyState.filterCount >= 3 && anthologyState.hasSearch && anthologyState.quebecHref === '/anthology/quebec/', `hero command bar: Protocol Anthology library anatomy incomplete: ${JSON.stringify(anthologyState)}`);
     await page.locator('#protocol-anthology-search').fill('toggle vote');
     const filteredAnthology = await page.evaluate(() => ({
       visible: [...document.querySelectorAll('.protocol-anthology-list .protocol-anthology-chapter')]
@@ -1275,7 +1275,7 @@ export function createSearchSmokeSuites({
         .map((chapter) => chapter.getAttribute('data-protocol-open')),
       count: document.getElementById('protocol-anthology-results')?.textContent || ''
     }));
-    assert(filteredAnthology.visible.length === 1 && filteredAnthology.visible[0] === 'Jakarta' && /1 chapter/.test(filteredAnthology.count), `hero command bar: Protocol Anthology search was not precise ${JSON.stringify(filteredAnthology)}`);
+    assert(filteredAnthology.visible.length === 1 && filteredAnthology.visible[0] === 'Jakarta' && /1 found/.test(filteredAnthology.count), `hero command bar: Protocol Anthology search was not precise ${JSON.stringify(filteredAnthology)}`);
     await page.locator('#protocol-anthology-search').fill('');
     await page.locator('#protocol-history-chamber-modal [data-protocol-open="Quebec"]').first().click();
     await page.waitForFunction(() => window.location.pathname === '/anthology/quebec/', null, { timeout: 5000 });
@@ -1293,6 +1293,7 @@ export function createSearchSmokeSuites({
     await page.locator('#protocol-history-modal #history-modal-close').click();
     await page.locator('#protocol-history-modal').waitFor({ state: 'detached', timeout: 5000 });
     await page.waitForFunction(() => window.location.pathname === '/anthology/' && !new URLSearchParams(window.location.search).has('protocol'), null, { timeout: 5000 });
+    await page.locator('#protocol-anthology-search').fill('toggle vote');
     await page.locator('#protocol-history-chamber-modal [data-protocol-open="Jakarta"]').first().click();
     await page.waitForFunction(() => window.location.pathname === '/anthology/jakarta/', null, { timeout: 5000 });
     const jakartaStory = await page.locator('#protocol-history-modal').innerText();

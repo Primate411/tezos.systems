@@ -101,10 +101,10 @@ function renderScopeFreshness(detail = latestPortfolioDetail) {
         ? new Date(current.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
         : '';
     const message = current?.count
-        ? `Last complete read${stamp ? ` · ${stamp}` : ''} · ${current.count} wallet${current.count === 1 ? '' : 's'}${portfolioReadState === 'error' ? ' · update unavailable' : ' · local calculation'}`
+        ? `${portfolioReadState === 'error' ? 'Could not update. Balances are from' : 'Balances read'} ${stamp}`
         : portfolioReadState === 'error'
-            ? 'Balances unavailable · no partial total shown. Retry from Portfolio.'
-            : readScopedMyTezosEntries().length ? 'Reading current public balances…' : 'Include a saved wallet to calculate totals.';
+            ? 'Balances unavailable. Try again from Portfolio.'
+            : readScopedMyTezosEntries().length ? 'Reading balances' : 'Tick a wallet in Portfolio to see its total.';
     quietlyMutate(freshness, () => {
         if (freshness.textContent !== message) freshness.textContent = message;
         freshness.dataset.state = portfolioReadState;
@@ -121,12 +121,12 @@ function renderAccountOnlyBoundaries(scope, entries) {
     if (overviewBoundary) overviewBoundary.hidden = !combinedWallets;
     const overviewCopy = document.getElementById('my-tezos-overview-scope-boundary-copy');
     if (overviewCopy) {
-        overviewCopy.textContent = `Rewards and identity follow ${activeLabel}. Choose one wallet above to focus every panel.`;
+        overviewCopy.textContent = `Rewards below are for ${activeLabel} only.`;
     }
     const signalBoundary = document.getElementById('my-tezos-baker-signal-scope');
     if (signalBoundary) signalBoundary.hidden = !allWallets || includedMyTezosEntries(entries).length < 2;
     const signalCopy = document.getElementById('my-tezos-baker-signal-scope-copy');
-    if (signalCopy) signalCopy.textContent = `Showing the baker for ${activeLabel}. Choose a wallet above to inspect its baker.`;
+    if (signalCopy) signalCopy.textContent = `This is the baker for ${activeLabel}.`;
     const storyBoundary = document.getElementById('my-tezos-story-scope-boundary');
     if (storyBoundary) storyBoundary.hidden = !combinedWallets;
     const storyContent = document.getElementById('my-tezos-story-content');
@@ -148,7 +148,7 @@ export function renderMyTezosScope() {
     if (scope === MY_TEZOS_SCOPE_ALL) {
         try { sessionStorage.setItem(SCOPE_SESSION_KEY, MY_TEZOS_SCOPE_ALL); } catch {}
     }
-    bar.hidden = included.length === 0;
+    bar.hidden = included.length < 2;
     const signature = included.map((entry) => `${entry.address}:${entry.label || ''}`).join('|');
     if (select.dataset.signature !== signature) {
         quietlySyncHtml(select, [
@@ -165,8 +165,8 @@ export function renderMyTezosScope() {
     const description = document.getElementById('my-tezos-scope-description');
     if (description) {
         description.textContent = scope === MY_TEZOS_SCOPE_ALL
-            ? 'Totals combine included wallets; baker and identity facts follow the active wallet. Choose one wallet to focus every tab.'
-            : 'Every tab is focused on this wallet until you switch back to all included wallets.';
+            ? 'Totals add up the wallets ticked in Portfolio. Baker, rewards and story follow the one shown in Overview. Everything comes from public records, and your list stays in this browser.'
+            : 'Every tab shows this wallet until you choose all wallets again.';
     }
     document.getElementById('my-tezos-drawer')?.classList.toggle('is-all-wallet-scope', scope === MY_TEZOS_SCOPE_ALL);
     renderAccountOnlyBoundaries(scope, entries);

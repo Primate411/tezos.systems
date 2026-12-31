@@ -1,6 +1,7 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/pulse.mjs';
-import { renderChamberVerdict, syncChamberVerdict, settleChamberArrival } from '../ui/chamber-reading.js';
+import { renderChamberRows, renderChamberVerdict, syncChamberVerdict, settleChamberArrival } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Network Pulse Chamber
@@ -15,8 +16,8 @@ import {
     fetchHistoricalDataReceipt
 } from '../core/api.js';
 import { versionedAsset } from '../core/asset-version.js';
-import { siteMapCanonicalRoute, siteMapRoute } from '../core/site-map.js';
-import { siteMapJourneyLinks } from '../core/site-journey.js';
+import { siteMapCanonicalRoute } from '../core/site-map.js';
+import { } from '../core/site-journey.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
 import { quietlyMutate, quietlySyncHtml } from '../core/quiet-refresh.js';
 import { getPulseDomainReceipt, getPulseHistoryRows } from '../core/pulse-history.mjs';
@@ -72,7 +73,6 @@ let lastEntryHistoryRows = [];
 let entryHistorySettled = false;
 let lastDomainRows = { ...EMPTY_DOMAIN_ROWS };
 const pageScroll = createPageScrollLock();
-let pulseObserver = null;
 let entryEventsReady = false;
 let entryPriceObserver = null;
 let entryPriceFrame = 0;
@@ -85,15 +85,14 @@ const GROUPS = [
     {
         id: 'consensus',
         label: 'Consensus',
-        detail: 'Bakers, cycle position, finality context, and live health.',
         metrics: [
+            { label: 'Health Score', key: 'healthScore', source: 'networkHealth', column: 'health_score', format: formatSafePercentage, detail: formatHealthScoreDetail, route: '#health', history: 'health_score', historyCard: 'network-health', deltaDecimals: 1, deltaSuffix: ' pp' },
+            { label: 'Block Time', key: 'blockTimeAvg', source: 'networkHealth', column: 'avg_block_seconds', format: formatSeconds, detail: formatBlockTimeDetail, route: '#health', history: 'avg_block_seconds', historyCard: 'block-time', deltaDecimals: 1, deltaSuffix: 's' },
+            { label: 'Finality', key: 'finalitySeconds', source: 'networkHealth', format: formatSeconds, detail: 'Two confirmations at current pace.', route: '#health', history: 'finality_seconds', historyCard: 'finality', deriveValue: deriveFinalitySeconds, deltaDecimals: 1, deltaSuffix: 's' },
             { label: 'Active Bakers', key: 'totalBakers', format: formatCount, detail: 'Validators currently securing Tezos.', route: '#leaderboard', history: 'total_bakers', historyCard: 'total-bakers', deltaDecimals: 0 },
             { label: 'tz4 Adoption', key: 'tz4Percentage', format: formatTz4, detail: formatTz4Detail, route: '#tz4', history: 'tz4_percentage', historyCard: 'tz4-adoption', deltaDecimals: 1, deltaSuffix: ' pp' },
             { label: 'Current Cycle', key: 'cycle', format: formatCount, detail: (stats) => `${formatFinite(stats.cycleProgress, 1)}% complete, ${stats.cycleTimeRemaining || 'time remaining warming'}.`, route: '#health' },
             { label: 'Head Block', key: 'blockLevel', format: formatCount, detail: formatHeadBlockDetail, route: '#health' },
-            { label: 'Health Score', key: 'healthScore', source: 'networkHealth', column: 'health_score', format: formatSafePercentage, detail: formatHealthScoreDetail, route: '#health', history: 'health_score', historyCard: 'network-health', deltaDecimals: 1, deltaSuffix: ' pp' },
-            { label: 'Block Time', key: 'blockTimeAvg', source: 'networkHealth', column: 'avg_block_seconds', format: formatSeconds, detail: formatBlockTimeDetail, route: '#health', history: 'avg_block_seconds', historyCard: 'block-time', deltaDecimals: 1, deltaSuffix: 's' },
-            { label: 'Finality', key: 'finalitySeconds', source: 'networkHealth', format: formatSeconds, detail: 'Two confirmations at current pace.', route: '#health', history: 'finality_seconds', historyCard: 'finality', deriveValue: deriveFinalitySeconds, deltaDecimals: 1, deltaSuffix: 's' },
             { label: 'Round-0 Rate', key: 'roundZeroPct', source: 'networkHealth', column: 'round_zero_pct', format: formatSafePercentage, detail: formatRoundZeroDetail, route: '#health', history: 'round_zero_pct', historyCard: 'round-zero', deltaDecimals: 1, deltaSuffix: ' pp' },
             { label: 'Missed Attestations', key: 'missedAttestations', source: 'networkHealth', column: 'missed_attestation_slots', format: formatMissedAttestations, detail: formatMissedAttestationsDetail, route: '#health', history: 'missed_attestation_slots', historyCard: 'missed-attestations', deltaDecimals: 0 },
             { label: 'tz4 Power', key: 'tz4PowerPct', format: formatSafePercentage, detail: formatTz4PowerDetail, route: '#tz4', history: 'tz4_power_pct', historyCard: 'tz4-adoption', deltaDecimals: 1, deltaSuffix: ' pp', value: (_stats, context) => latestMetricValue(context.rows, 'tz4_power_pct') }
@@ -102,24 +101,22 @@ const GROUPS = [
     {
         id: 'economy',
         label: 'Economy',
-        detail: 'Issuance, staking, delegation, supply, and burn pressure.',
         metrics: [
-            { label: 'Issuance Rate', key: 'currentIssuanceRate', format: formatSafePercentage, detail: formatIssuanceDetail, route: '#section=economy', history: 'current_issuance_rate', historyCard: 'issuance-rate', deltaDecimals: 1, deltaSuffix: ' pp' },
-            { label: 'Stake APY', key: 'stakeAPY', format: formatSafePercentage, detail: (stats) => `Gross delegate context ${formatPct(stats.delegateAPY)} before baker policy.`, route: '#calculator', history: 'staking_apy_stake', historyCard: 'staking-apy', deltaDecimals: 1, deltaSuffix: ' pp' },
             { label: 'Staking Ratio', key: 'stakingRatio', format: formatSafePercentage, detail: 'Share of XTZ reported as staked by TzKT.', route: '#staking', history: 'staking_ratio', historyCard: 'staking-ratio', deltaDecimals: 1, deltaSuffix: ' pp' },
-            { label: 'Delegated Ratio', key: 'delegatedRatio', format: formatSafePercentage, detail: 'Liquid delegation footprint across bakers.', route: '#section=economy', history: 'delegated_ratio', historyCard: 'delegated', deltaDecimals: 1, deltaSuffix: ' pp' },
+            { label: 'Stake APY', key: 'stakeAPY', format: formatSafePercentage, detail: (stats) => `Gross delegate context ${formatPct(stats.delegateAPY)} before baker policy.`, route: '#calculator', history: 'staking_apy_stake', historyCard: 'staking-apy', deltaDecimals: 1, deltaSuffix: ' pp' },
+            { label: 'Issuance Rate', key: 'currentIssuanceRate', format: formatSafePercentage, detail: formatIssuanceDetail, route: '#section=economy', history: 'current_issuance_rate', historyCard: 'issuance-rate', deltaDecimals: 1, deltaSuffix: ' pp' },
+            { label: 'Total Supply', key: 'totalSupply', format: formatSafeSupply, detail: 'Current XTZ supply reported by the stats feed.', route: '#section=economy', history: 'total_supply', historyCard: 'total-supply', deltaDecimals: 2 },
             { label: 'Total Staked', key: 'totalStaked', format: formatSafeSupply, detail: formatTotalStakedDetail, route: '#staking', history: 'total_staked', historyCard: 'total-staked', deltaDecimals: 2 },
+            { label: 'Delegated Ratio', key: 'delegatedRatio', format: formatSafePercentage, detail: 'Liquid delegation footprint across bakers.', route: '#section=economy', history: 'delegated_ratio', historyCard: 'delegated', deltaDecimals: 1, deltaSuffix: ' pp' },
             { label: 'LB EMA', key: 'lbEmaPct', format: formatNullablePct, detail: formatLbEmaDetail, route: '#lb', history: 'lb_ema_pct', historyCard: 'lb-entry-card', deltaDecimals: 1, deltaSuffix: ' pp' },
             { label: 'Baking Power', key: 'bakingPower', format: formatSafeSupply, detail: 'Effective consensus weight for baking and attestation rights.', route: '#section=economy', history: 'total_baking_power', historyCard: 'baking-power', deltaDecimals: 2 },
             { label: 'Staker + Delegator Accounts', key: 'rewardAccounts', format: formatSafeLarge, detail: formatRewardDetail, route: '#section=economy' },
-            { label: 'Total Supply', key: 'totalSupply', format: formatSafeSupply, detail: 'Current XTZ supply reported by the stats feed.', route: '#section=economy', history: 'total_supply', historyCard: 'total-supply', deltaDecimals: 2 },
             { label: 'Total Burned', key: 'totalBurned', format: formatSafeSupply, detail: 'XTZ permanently removed from circulation.', route: '#section=economy', history: 'total_burned', historyCard: 'total-burned', deltaDecimals: 2 }
         ]
     },
     {
         id: 'market',
         label: 'Market',
-        detail: 'Off-chain tape: price, cap, and volume snapshots on the half hour.',
         metrics: [
             { label: 'XTZ Price', key: 'xtzPrice', source: 'market', column: 'price_usd', format: formatUsdPrice, detail: formatPriceDetail, route: '#price', history: 'price_usd', historyCard: 'xtz-price', deltaDecimals: 1, deltaSuffix: '%', deltaFromRow: (row) => numeric(row?.change_24h_pct) },
             { label: 'Market Cap', key: 'marketCap', source: 'market', column: 'market_cap_usd', format: formatUsdCompact, detail: 'CoinGecko, USD.', route: '#price', history: 'market_cap_usd', historyCard: 'market-cap', deltaDecimals: 2, deltaPrefix: '$' },
@@ -130,7 +127,6 @@ const GROUPS = [
     {
         id: 'governance',
         label: 'Governance',
-        detail: 'The amendment lane: proposal state, period, turnout, and days remaining.',
         metrics: [
             { label: 'Active Proposal', key: 'proposal', format: formatText, detail: (stats) => stats.proposalDescription || 'Current proposal state from TzKT.', route: '#chamber' },
             { label: 'Voting Period', key: 'votingPeriod', format: formatText, detail: (stats) => stats.votingDescription || 'Current voting period.', route: '#chamber' },
@@ -143,7 +139,6 @@ const GROUPS = [
     {
         id: 'activity',
         label: 'Network Activity',
-        detail: '24-hour account, transaction, and contract movement.',
         metrics: [
             { label: 'Transactions', key: 'transactionVolume24h', format: formatSafeLarge, detail: 'All Tezos transactions seen in the last 24 hours.', route: '#section=network', history: 'tx_volume_24h', historyCard: 'tx-volume', deltaDecimals: 0 },
             { label: 'Contract Calls', key: 'contractCalls24h', format: formatSafeLarge, detail: 'Entrypoint calls across DeFi, NFTs, and apps.', route: '#section=network', history: 'contract_calls_24h', historyCard: 'contract-calls', deltaDecimals: 0 },
@@ -155,21 +150,19 @@ const GROUPS = [
     {
         id: 'ecosystem',
         label: 'Ecosystem',
-        detail: 'Contracts, tokens, rollups, and active app surface.',
         metrics: [
             { label: 'Smart Contracts', key: 'smartContracts', format: formatSafeLarge, detail: 'Total deployed Tezos smart contracts.', route: '#section=ecosystem', history: 'smart_contracts', historyCard: 'smart-contracts', deltaDecimals: 0, monotonic: true, maxDailyRelativeDelta: 0.35 },
             { label: 'Active Contracts', key: 'activeContracts24h', format: formatSafeLarge, detail: 'Contracts with activity in the last 24 hours.', route: '#section=ecosystem', history: 'active_contracts_24h', historyCard: 'active-contracts', deltaDecimals: 0 },
-            { label: 'Tokens', key: 'tokens', format: formatSafeLarge, detail: 'FA1.2 and FA2 token contracts and token rows.', route: '#section=ecosystem', history: 'tokens', historyCard: 'tokens', deltaDecimals: 0 },
-            { label: 'Smart Rollups', key: 'rollups', format: formatCount, detail: 'L2 rollups registered on Tezos.', route: '#tezosx', history: 'rollups', historyCard: 'rollups', deltaDecimals: 0 },
             { label: 'Etherlink TVL', key: 'etherlinkTvl', source: 'tezosx', column: 'tvl_usd', format: formatUsdCompact, detail: formatEtherlinkTvlDetail, route: '#tezosx', history: 'tvl_usd', historyCard: 'tezlink-entry-card', deltaDecimals: 2, deltaPrefix: '$' },
             { label: 'L2 Transactions', key: 'l2Transactions', source: 'tezosx', column: 'transactions_24h', format: formatSafeLarge, detail: formatL2TransactionsDetail, route: '#tezosx', history: 'transactions_24h', historyCard: 'l2-transactions', deltaDecimals: 0 },
-            { label: 'L2 Gas', key: 'l2Gas', source: 'tezosx', column: 'gas_gwei', format: formatGwei, detail: formatL2GasDetail, route: '#tezosx', history: 'gas_gwei', historyCard: 'l2-gas', deltaDecimals: 2 },
-            { label: 'L2 Active Addresses', key: 'l2ActiveAddresses', source: 'tezosx', column: 'active_addresses', format: formatSafeLarge, detail: formatL2ActiveAddressesDetail, route: '#tezosx', history: 'active_addresses', historyCard: 'l2-active-addresses', deltaDecimals: 0 }
+            { label: 'L2 Active Addresses', key: 'l2ActiveAddresses', source: 'tezosx', column: 'active_addresses', format: formatSafeLarge, detail: formatL2ActiveAddressesDetail, route: '#tezosx', history: 'active_addresses', historyCard: 'l2-active-addresses', deltaDecimals: 0 },
+            { label: 'Tokens', key: 'tokens', format: formatSafeLarge, detail: 'FA1.2 and FA2 token contracts and token rows.', route: '#section=ecosystem', history: 'tokens', historyCard: 'tokens', deltaDecimals: 0 },
+            { label: 'Smart Rollups', key: 'rollups', format: formatCount, detail: 'L2 rollups registered on Tezos.', route: '#tezosx', history: 'rollups', historyCard: 'rollups', deltaDecimals: 0 },
+            { label: 'L2 Gas', key: 'l2Gas', source: 'tezosx', column: 'gas_gwei', format: formatGwei, detail: formatL2GasDetail, route: '#tezosx', history: 'gas_gwei', historyCard: 'l2-gas', deltaDecimals: 2 }
         ]
     }
 ];
 
-const METRIC_BY_KEY = new Map(GROUPS.flatMap((group) => group.metrics.map((metric) => [metric.key, metric])));
 
 const ENTRY_METRICS = [
     { label: 'Bakers', topLabel: 'Bakers', key: 'totalBakers', category: 'consensus', tier: 'structural', history: 'total_bakers', format: formatCount },
@@ -193,34 +186,7 @@ const ENTRY_METRICS = [
     }
 ];
 
-const ROOM_VALUE_SELECTORS = {
-    anthology: '#protocol-history-entry-current',
-    chamber: '#chamber-entry-hero',
-    domains: '#tezos-domains-entry-feature',
-    health: '#network-health-status',
-    'l2-governance': '#etherlink-governance-entry-value',
-    'liquidity-baking': '#lb-entry-ema',
-    'staking-chamber': '#staking-entry-ratio',
-    tezosx: '#tezlink-entry-tvl',
-    tz4: '#tz4-entry-preview'
-};
 
-const ROOM_FALLBACKS = {
-    anthology: 'Protocol memory',
-    chamber: 'Vote room',
-    ctez: 'Oven guide',
-    domains: '.tez identity',
-    health: 'Open chamber',
-    'hot-today': 'Live signals',
-    'l2-governance': 'FAST / SLOW',
-    'ledger-flow': 'Account paths',
-    'liquidity-baking': 'EMA monitor',
-    maxis: 'Ongoing identities',
-    'staking-chamber': 'Staking moves >10K',
-    tezosx: 'L2 activity',
-    tz4: 'BLS keys'
-};
-const ROOM_VALUE_MAX = 52;
 
 function formatCount(value) {
     const number = numeric(value);
@@ -718,9 +684,6 @@ function freshnessLabel(source = 'TzKT + RPC') {
     return formatFreshnessStamp(lastStatsAt || null, { source });
 }
 
-function refreshWindowLabel() {
-    return `freshness ${Math.round(STATS_STALE_MS / 60000)}m`;
-}
 
 function latestMarketRow() {
     return latestRow(lastDomainRows.market);
@@ -1062,14 +1025,14 @@ function renderDeltaChip(metric, stats, rows = lastHistoryRows, domainRows = las
         const baseline = baselinePoint(points);
         if (!baseline) return '';
         if (!historyBaselineIsSound(metric, live, baseline)) {
-            return '<span class="network-pulse-delta unavailable" data-pulse-delta data-pulse-delta-state="discontinuous" title="The 24-hour history point is inconsistent with the live total.">history discontinuity</span>';
+            return '<span class="network-pulse-delta unavailable" data-pulse-delta data-pulse-delta-state="discontinuous" title="The 24-hour history point is inconsistent with the live total.">—</span>';
         }
         delta = live - baseline.value;
     }
     delta = numeric(delta);
     if (delta === null) return '';
     const direction = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
-    return `<span class="network-pulse-delta ${direction}" data-pulse-delta>${escapeHtml(formatDeltaValue(delta, metric))} / 24h</span>`;
+    return `<span class="network-pulse-delta ${direction}" data-pulse-delta>${escapeHtml(formatDeltaValue(delta, metric))}</span>`;
 }
 
 function renderSparkline(metric, rows = lastHistoryRows, options = {}) {
@@ -1109,134 +1072,46 @@ function renderSparkline(metric, rows = lastHistoryRows, options = {}) {
     `;
 }
 
-function renderDetailContent({ detail, freshness }) {
-    const age = freshness
-        ? ` <span class="network-pulse-source-age${freshness.stale ? ' stale' : ''}" data-pulse-source-age>${escapeHtml(freshness.text)}</span>`
-        : '';
-    return `${escapeHtml(detail || '')}${age}`;
-}
-
-function renderHistoryButton(metric) {
-    if (!metric.historyCard) return '';
-    return `
-        <button class="network-pulse-history-btn" type="button" data-pulse-history="${escapeHtml(metric.historyCard)}" aria-label="Open ${escapeHtml(metric.label)} history" title="Open ${escapeHtml(metric.label)} history">📊</button>
-    `;
-}
-
-function renderMetricCard(metric, stats, rows = lastHistoryRows, domainRows = lastDomainRows) {
+// One figure per line: its name leads to the room behind it, its trace to the history.
+function renderMetricRow(metric, stats, rows = lastHistoryRows, domainRows = lastDomainRows) {
     const presentation = metricPresentation(metric, stats, rows, domainRows);
     const context = metricContext(stats, rows, domainRows);
     const sparkline = metricIsQuiet(metric, stats, context)
         ? ''
-        : renderSparkline(metric, rowsForMetric(metric, context));
+        : renderSparkline(metric, rowsForMetric(metric, context), { width: 96, height: 24 });
     const route = metric.route ? siteMapCanonicalRoute(metric.route) : '';
-    const action = route ? `<a class="network-pulse-card-action" href="${escapeHtml(route)}">Open</a>` : '';
-    const routeAttrs = route
-        ? ` data-route="${escapeHtml(route)}" role="link" tabindex="0"`
-        : '';
+    const stale = presentation.freshness?.stale ? presentation.freshness.text : '';
     return `
-        <article class="network-pulse-card${metric.route ? ' network-pulse-card-clickable' : ''}" data-network-pulse-metric="${escapeHtml(metric.key)}"${routeAttrs}>
-            <div class="network-pulse-card-top">
-                <span class="network-pulse-card-label">${escapeHtml(metric.label)}</span>
-                ${renderDeltaChip(metric, stats, rows, domainRows)}
-            </div>
+        <div class="network-pulse-row" data-network-pulse-metric="${escapeHtml(metric.key)}">
+            <span class="network-pulse-row-name">
+                ${route ? `<a href="${escapeHtml(route)}" title="${escapeHtml(presentation.detail)}">${escapeHtml(metric.label)}</a>` : escapeHtml(metric.label)}
+                ${stale ? `<small class="network-pulse-source-age stale" data-pulse-source-age>${escapeHtml(stale)}</small>` : ''}
+            </span>
+            ${metric.historyCard && sparkline
+                ? `<button class="network-pulse-sparkline" type="button" data-pulse-sparkline data-pulse-history="${escapeHtml(metric.historyCard)}" aria-label="Open ${escapeHtml(metric.label)} history" title="Open ${escapeHtml(metric.label)} history">${sparkline}</button>`
+                : `<span class="network-pulse-sparkline" data-pulse-sparkline>${sparkline}</span>`}
             <strong data-pulse-value data-chamber-arrival="value">${escapeHtml(presentation.value)}</strong>
-            <p data-pulse-detail>${renderDetailContent(presentation)}</p>
-            <div class="network-pulse-sparkline" data-pulse-sparkline>${sparkline}</div>
-            <div class="network-pulse-card-actions">
-                ${renderHistoryButton(metric)}
-                ${action}
-            </div>
-        </article>
+            ${renderDeltaChip(metric, stats, rows, domainRows) || '<span class="network-pulse-delta" aria-hidden="true"></span>'}
+        </div>
     `;
 }
 
 function renderGroup(group, stats, rows = lastHistoryRows, domainRows = lastDomainRows) {
+    const list = renderChamberRows(`pulse-${group.id}`, group.metrics
+        .filter((metric) => !metricIsQuiet(metric, stats, metricContext(stats, rows, domainRows)))
+        .map((metric) => renderMetricRow(metric, stats, rows, domainRows)), { limit: 5 });
     return `
-        <section class="network-pulse-category" id="network-pulse-${escapeHtml(group.id)}" data-network-pulse-section="${escapeHtml(group.id)}">
-            <div class="network-pulse-category-head">
-                <div>
-                    <span>Pulse category</span>
-                    <h3>${escapeHtml(group.label)}</h3>
-                </div>
-                <p>${escapeHtml(group.detail)}</p>
-            </div>
-            <div class="network-pulse-card-grid">
-                ${group.metrics.map((metric) => renderMetricCard(metric, stats, rows, domainRows)).join('')}
-            </div>
+        <section class="lb-panel network-pulse-category" id="network-pulse-${escapeHtml(group.id)}" data-network-pulse-section="${escapeHtml(group.id)}">
+            <h3>${escapeHtml(group.label)}</h3>
+            <div class="network-pulse-rows">${list.rows}</div>
+            ${list.more}
         </section>
     `;
 }
 
-function roomRoute(item) {
-    return siteMapRoute(item) || item.href || item.hash || '/';
-}
-
-function roomOverrideValue(id) {
-    if (id === 'tz4') {
-        return cleanText(document.querySelector('.stat-card[data-stat="tz4-adoption"]')?.dataset.tz4PowerDescription);
-    }
-    return '';
-}
-
-function compactRoomValue(value, fallback = 'Open chamber') {
-    const text = cleanText(value) || fallback;
-    if (text.length <= ROOM_VALUE_MAX) return text;
-    const head = text.slice(0, ROOM_VALUE_MAX - 3).trim();
-    const softBreak = head.replace(/\s+\S*$/, '').trim();
-    return `${softBreak || head}...`;
-}
-
-function roomValue(item) {
-    return compactRoomValue(
-        roomOverrideValue(item.id) || textFrom(ROOM_VALUE_SELECTORS[item.id]),
-        ROOM_FALLBACKS[item.id] || 'Open chamber'
-    );
-}
-
-function chamberLinks() {
-    return siteMapJourneyLinks('pulse', { limit: 4 })
-        .filter((item) => item.id !== 'pulse' && (item.hash || item.href))
-        .map((item) => ({
-            id: item.id,
-            label: item.title,
-            detail: item.detail,
-            route: roomRoute(item),
-            value: () => roomValue(item)
-        }));
-}
-
-function renderChamberLinks() {
-    return `
-        <section class="network-pulse-category network-pulse-category-rooms" id="network-pulse-rooms" data-network-pulse-section="rooms" data-site-wayfinder-native>
-            <div class="network-pulse-category-head">
-                <div>
-                    <span>Keep exploring</span>
-                    <h3>Next from Network Pulse</h3>
-                </div>
-                <p>Four related destinations continue the stories behind this live field.</p>
-            </div>
-            <div class="network-pulse-card-grid network-pulse-room-grid">
-                ${chamberLinks().map((item) => `
-                    <a class="network-pulse-card network-pulse-room-card" href="${escapeHtml(item.route)}" data-network-pulse-room="${escapeHtml(item.id)}" data-site-journey data-journey-from="pulse" data-journey-from-entry="pulse" data-journey-to="${escapeHtml(item.id)}" data-journey-surface="native-wayfinder" data-journey-reason="related-destination">
-                        <span>${escapeHtml(item.label)}</span>
-                        <strong data-pulse-room-value>${escapeHtml(cleanText(item.value()) || 'Open chamber')}</strong>
-                        <p>${escapeHtml(item.detail)}</p>
-                        <em>Open</em>
-                    </a>
-                `).join('')}
-            </div>
-            <nav class="site-wayfinder-actions" aria-label="More Tezos Systems destinations">
-                <a class="site-wayfinder-action" href="/#chambers">All Chambers</a>
-                <a class="site-wayfinder-action" href="/#search">Search Tezos Systems</a>
-            </nav>
-        </section>
-    `;
-}
-
-function headerMeta(stats) {
-    if (!stats) return 'Fetching live stats';
-    return `${summaryLine(stats)} - ${freshnessLabel()}`;
+function pulseMeta(stats, loading) {
+    if (!hasSeedStats(stats)) return loading ? 'Reading the network' : 'Readings unavailable';
+    return freshnessLabel();
 }
 
 function hasSeedStats(stats) {
@@ -1244,40 +1119,31 @@ function hasSeedStats(stats) {
 }
 
 function pulseAnswer(stats = {}) {
-    const movement = ENTRY_METRICS.filter((metric) => metric.history && numeric(stats?.[metric.key]) !== null)
+    if (statsDelayed) return 'Some readings are delayed.';
+    if (delayedHistory.has('stats')) return 'Today’s comparison is delayed.';
+    const top = ENTRY_METRICS.filter((metric) => metric.history && numeric(stats?.[metric.key]) !== null)
         .map((metric) => ({ metric, delta: entryMetricChange(metric, stats, lastHistoryRows) }))
-        .filter(({ delta }) => Number.isFinite(delta) && Math.abs(delta) >= 0.05);
-    const biggest = (rates) => movement.filter(({ metric }) => (metric.format === formatPct) === rates)
+        .filter(({ delta }) => Number.isFinite(delta) && Math.abs(delta) >= 0.05)
         .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
-    const changes = [biggest(true), biggest(false)].filter(Boolean).map(({ metric, delta }) => {
-        const deltaSuffix = metric.format === formatPct ? ' pp' : '%';
-        return `${metric.topLabel} ${formatDeltaValue(delta, { deltaDecimals: 1, deltaSuffix })}`;
-    });
-    if (statsDelayed) return 'Stats refresh delayed. Some readings may be stale or unavailable.';
-    if (delayedHistory.has('stats')) return 'History refresh delayed. The 24h comparison is unavailable.';
-    return changes.length ? `Largest tracked changes over 24h · ${changes.join(' · ')}` : 'No comparable 24h changes to show.';
+    if (!top) return 'Little has changed in a day.';
+    return `${top.metric.topLabel} ${formatDeltaValue(top.delta, { deltaDecimals: top.metric.format === formatPct ? 1 : 0, deltaSuffix: top.metric.format === formatPct ? ' points' : '%' })} in a day.`;
 }
+
+const LEAD_METRICS = ['xtzPrice', 'stakingRatio', 'transactionVolume24h', 'healthScore'];
 
 function pulseReading(stats) {
     const context = metricContext(stats);
-    const current = [];
-    const delayed = [];
-    const missing = [];
-    for (const source of DOMAIN_SOURCES) {
+    const behind = [...DOMAIN_SOURCES].filter((source) => {
         const stamp = metricFreshness({ source }, context);
-        const group = !stamp ? missing : stamp.stale ? delayed : current;
-        group.push(SOURCE_LABELS[source].replace(' history', ''));
-    }
-    const receipts = [['Current', current], ['Delayed', delayed], ['No data', missing]]
-        .filter(([, labels]) => labels.length).map(([label, labels]) => [label, labels.join(', ')]);
-    if (delayedHistory.has('stats')) {
-        const timestamp = latestRow(lastHistoryRows)?.timestamp;
-        receipts.push(['Stats history', timestamp ? formatFreshnessStamp(timestamp, { source: 'Last sample' }) : 'Unavailable']);
-    }
+        return !stamp || stamp.stale;
+    }).map((source) => SOURCE_LABELS[source].replace(' history', ''));
+    const metrics = GROUPS.flatMap((group) => group.metrics);
     return {
-        key: 'pulse', state: !hasSeedStats(stats) ? 'unavailable' : statsDelayed || delayed.length || missing.length || delayedHistory.size ? 'partial' : 'observed',
-        sentence: pulseAnswer(stats), note: 'Rate changes use percentage points (pp). Each history source has its own update schedule.',
-        receipts, timestamp: lastStatsAt || null, clockLabel: 'Stats read'
+        key: 'pulse', state: !hasSeedStats(stats) ? 'unavailable' : statsDelayed || behind.length || delayedHistory.size ? 'partial' : 'observed',
+        sentence: pulseAnswer(stats),
+        note: `The biggest move among the figures below.${behind.length ? ` Delayed or missing: ${behind.join(', ')}.` : ''}`,
+        receipts: LEAD_METRICS.map((key) => metrics.find((metric) => metric.key === key)).filter(Boolean)
+            .map((metric) => [metric.label, metricPresentation(metric, stats || {}).value])
     };
 }
 
@@ -1290,42 +1156,17 @@ function renderNetworkPulseChamber(stats, container, { loading = false, rows = l
         loading && seeded ? 'is-refreshing' : ''
     ].filter(Boolean).join(' ');
     container.innerHTML = `
-        <div class="chamber-header network-pulse-header chamber-anim-fade">
-            <div class="lb-system-strip">
-                <span class="lb-system-brand">Tezos.Systems</span>
-                <span>Network Pulse</span>
-                <span>TzKT + RPC live stats</span>
-            </div>
-            <div class="chamber-title-row">
-                <h2 class="chamber-title">Network Pulse Chamber</h2>
-                <span class="chamber-badge live" data-pulse-live-badge>${loading ? (seeded ? 'Warming' : 'Syncing') : statsDelayed ? 'Delayed' : 'Live'}</span>
-                <span class="lb-live-pill lb-refresh-pill" data-pulse-refresh-pill>${refreshWindowLabel()}</span>
-            </div>
-            <div class="chamber-proposal-info">
-                <div class="proposal-name">The full stats field in one place</div>
-                <div class="proposal-hash" data-pulse-header-meta>${escapeHtml(headerMeta(stats))}</div>
-            </div>
-        </div>
+        ${renderChamberHeader({ room: 'pulse', glyph: 'NP', title: 'Network Pulse', className: 'network-pulse-header', meta: `<span data-pulse-header-meta>${escapeHtml(pulseMeta(stats, loading))}</span>` })}
         ${renderChamberVerdict(pulseReading(stats))}
-        <div class="network-pulse-nav" aria-label="Network Pulse categories">
-            ${GROUPS.map((group) => `<button type="button" data-pulse-target="network-pulse-${escapeHtml(group.id)}">${escapeHtml(group.label)}</button>`).join('')}
-            <button type="button" data-pulse-target="network-pulse-rooms">Chambers</button>
-        </div>
         <div class="${fieldClasses}">
             ${GROUPS.map((group) => renderGroup(group, stats || {}, rows, domainRows)).join('')}
-            ${renderChamberLinks()}
         </div>
         <div class="chamber-footer chamber-anim-fade">
-            <a href="#section=consensus">Inline stats -></a>
-            <span class="chamber-footer-sep">·</span>
-            <a href="https://tzkt.io/stats" target="_blank" rel="noopener">TzKT Stats -></a>
-            <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="/pulse/" aria-label="Direct link to Network Pulse Chamber">Direct: /pulse/</a>
+            <a href="https://tzkt.io/stats" target="_blank" rel="noopener">TzKT Stats →</a>
         </div>
     `;
     container.dataset.networkPulseRendered = '1';
     settleChamberArrival(container, { quiet: loading });
-    startScrollSpy();
 }
 
 function patchNetworkPulseChamber(stats, rows = lastHistoryRows, { loading = false, domainRows = lastDomainRows } = {}) {
@@ -1336,19 +1177,13 @@ function patchNetworkPulseChamber(stats, rows = lastHistoryRows, { loading = fal
         syncChamberVerdict(body, pulseReading(stats));
 
         const seeded = hasSeedStats(stats);
-        const badge = loading ? (seeded ? 'Warming' : 'Syncing') : statsDelayed ? 'Delayed' : 'Live';
-        quietlySyncHtml(body.querySelector('[data-pulse-live-badge]'), badge);
-        quietlySyncHtml(body.querySelector('[data-pulse-header-meta]'), escapeHtml(headerMeta(stats)));
+        quietlySyncHtml(body.querySelector('[data-pulse-header-meta]'), escapeHtml(pulseMeta(stats, loading)));
         const field = body.querySelector('.network-pulse-field');
         field?.classList.toggle('is-loading', loading && !seeded);
         field?.classList.toggle('is-refreshing', loading && seeded);
 
-        // Reconcile once for the field instead of capturing/restoring the same
-        // scrollers several times for each metric. The scroll spy and nav survive.
-        quietlySyncHtml(field, `
-                ${GROUPS.map((group) => renderGroup(group, stats || {}, rows, domainRows)).join('')}
-                ${renderChamberLinks()}
-            `);
+        // One reconciliation for the whole field, not one per figure.
+        quietlySyncHtml(field, GROUPS.map((group) => renderGroup(group, stats || {}, rows, domainRows)).join(''));
     });
     return true;
 }
@@ -1362,7 +1197,6 @@ function renderNetworkPulseError(container) {
             <div class="error-detail">The chamber keeps cached values when it has them. Try again in a moment.</div>
             <button class="chamber-retry-btn" id="network-pulse-retry">Retry</button>
         </div>
-        ${renderChamberLinks()}
     `;
     container.dataset.networkPulseRendered = '0';
     container.querySelector('#network-pulse-retry')?.addEventListener('click', () => refreshNetworkPulseChamber({ force: true }));
@@ -1394,17 +1228,7 @@ function shouldCloseForLink(link) {
 function scrollToPulseTarget(targetId) {
     const target = document.getElementById(targetId);
     if (!target) return;
-    setPulseNavActive(targetId);
     target.scrollIntoView({ behavior: 'auto', block: 'start' });
-}
-
-function setPulseNavActive(targetId) {
-    const overlay = document.getElementById('network-pulse-modal');
-    overlay?.querySelectorAll('[data-pulse-target]').forEach((button) => {
-        const active = button.dataset.pulseTarget === targetId;
-        button.classList.toggle('active', active);
-        button.setAttribute('aria-current', active ? 'true' : 'false');
-    });
 }
 
 function handlePulseBodyClick(event) {
@@ -1416,42 +1240,12 @@ function handlePulseBodyClick(event) {
         return;
     }
 
-    const navButton = event.target.closest('[data-pulse-target]');
-    if (navButton) {
-        event.preventDefault();
-        scrollToPulseTarget(navButton.dataset.pulseTarget);
-        return;
-    }
-
     const link = event.target.closest('a[href]');
     if (link) {
         const href = link.getAttribute('href') || '';
         if (shouldCloseForLink(link)) closeBeforeRoute(href);
         return;
     }
-
-    const card = event.target.closest('.network-pulse-card-clickable[data-route]');
-    if (!card) return;
-    const route = card.dataset.route;
-    if (!route) return;
-    event.preventDefault();
-    closeBeforeRoute(route);
-    if (route.startsWith('#')) {
-        window.location.hash = route.slice(1);
-    } else {
-        window.location.href = route;
-    }
-}
-
-function handlePulseBodyKeydown(event) {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    const card = event.target.closest('.network-pulse-card-clickable[data-route]');
-    if (!card || event.target.closest('button, a')) return;
-    event.preventDefault();
-    const route = card.dataset.route;
-    closeBeforeRoute(route);
-    if (route?.startsWith('#')) window.location.hash = route.slice(1);
-    else if (route) window.location.href = route;
 }
 
 function ensureOverlay() {
@@ -1470,43 +1264,10 @@ function ensureOverlay() {
     document.body.appendChild(overlay);
     overlay.querySelector('.chamber-close')?.addEventListener('click', closeNetworkPulseChamber);
     overlay.querySelector('.network-pulse-body')?.addEventListener('click', handlePulseBodyClick);
-    overlay.querySelector('.network-pulse-body')?.addEventListener('keydown', handlePulseBodyKeydown);
     overlay.addEventListener('click', (event) => {
         if (event.target === overlay) closeNetworkPulseChamber();
     });
     return overlay;
-}
-
-function startScrollSpy() {
-    if (pulseObserver) pulseObserver.disconnect();
-    const overlay = document.getElementById('network-pulse-modal');
-    const content = overlay?.querySelector('.network-pulse-content');
-    const body = overlay?.querySelector('.network-pulse-body');
-    if (!content || !body || typeof IntersectionObserver === 'undefined') return;
-
-    pulseObserver = new IntersectionObserver(() => {
-        window.requestAnimationFrame(() => {
-            if (!overlay.classList.contains('active')) return;
-            const contentRect = content.getBoundingClientRect();
-            const anchor = contentRect.top + Math.min(110, contentRect.height * 0.22);
-            const visible = Array.from(body.querySelectorAll('.network-pulse-category[id]'))
-                .map((section, index) => ({ section, index, rect: section.getBoundingClientRect() }))
-                .filter(({ rect }) => rect.bottom > contentRect.top + 72 && rect.top < contentRect.bottom - 12)
-                .sort((left, right) => (
-                    Math.abs(left.rect.top - anchor) - Math.abs(right.rect.top - anchor)
-                    || right.index - left.index
-                ))[0];
-            if (visible?.section?.id) setPulseNavActive(visible.section.id);
-        });
-    }, { root: content, rootMargin: '-90px 0px -55% 0px', threshold: 0.08 });
-
-    body.querySelectorAll('.network-pulse-category[id]').forEach((section) => pulseObserver.observe(section));
-    setPulseNavActive('network-pulse-consensus');
-}
-
-function stopScrollSpy() {
-    if (pulseObserver) pulseObserver.disconnect();
-    pulseObserver = null;
 }
 
 async function refreshNetworkPulseChamber({ force = false, isCurrent = () => true } = {}) {
@@ -1621,7 +1382,6 @@ export function closeNetworkPulseChamber() {
     pulseRequest++;
     stopPulsePolling?.();
     stopPulsePolling = null;
-    stopScrollSpy();
     overlay?.classList.remove('active');
     deactivateChamberDialog(overlay);
     pageScroll.unlock();

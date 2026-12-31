@@ -54,7 +54,7 @@ export function describePersonalSignalRelevance(signal, {
     if (category === 'price' && portfolioTotal > 0) {
         const price = finiteNumber(data?.xtzPrice) ?? finiteNumber(xtzPrice);
         const position = price == null ? '' : formatUsd(portfolioTotal * price);
-        return position ? `Your current XTZ position is about ${position} at spot.` : '';
+        return position ? `Your XTZ is worth about ${position} now.` : '';
     }
 
     if (category === 'staking' && portfolioStaked > 0) {
@@ -63,7 +63,7 @@ export function describePersonalSignalRelevance(signal, {
 
     if (category === 'baker' && data?.bakerName) {
         return data?.isBaker === true
-            ? 'This is your operator lane.'
+            ? 'This is your baker.'
             : `Your baker is ${data.bakerName}.`;
     }
 
@@ -71,17 +71,17 @@ export function describePersonalSignalRelevance(signal, {
         const receipts = Math.max(0, finiteNumber(story?.proposalsInjected) || 0)
             + Math.max(0, finiteNumber(story?.bakerProposalsInjected) || 0);
         return receipts > 0
-            ? `${compactNumber(receipts, 0)} accepted proposal receipt${receipts === 1 ? '' : 's'} already sit in your orbit.`
+            ? `You or your baker put forward ${compactNumber(receipts, 0)} ${receipts === 1 ? 'proposal' : 'proposals'} before.`
             : '';
     }
 
     if (category === 'nft' && finiteNumber(story?.nftAssetsCollected) > 0) {
         const count = finiteNumber(story.nftAssetsCollected);
-        return `Your collection currently counts ${compactNumber(count, 0)} assets.`;
+        return `You own ${compactNumber(count, 0)} ${count === 1 ? 'piece' : 'pieces'}.`;
     }
 
     if (category === 'domains' && story?.domainAlias) {
-        return `${story.domainAlias} is your on-chain identity here.`;
+        return `Your name is ${story.domainAlias}.`;
     }
 
     if (category === 'contracts' && creatorCount > 0) {
@@ -116,7 +116,7 @@ export function describePersonalSignalRelevance(signal, {
     if (category === 'etherlink') {
         const count = Math.max(0, Math.trunc(finiteNumber(linkedEtherlinkAccounts) || 0));
         return count > 0
-            ? `You have ${compactNumber(count, 0)} explicitly linked Etherlink account${count === 1 ? '' : 's'}.`
+            ? `You follow ${compactNumber(count, 0)} Etherlink account${count === 1 ? '' : 's'}.`
             : '';
     }
 

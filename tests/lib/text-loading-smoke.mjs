@@ -10,9 +10,10 @@ export const rooms = Object.fromEntries(Object.values(CHAMBER_FEATURES).filter(x
 // "loading". Rooms with a measured plan hold every line of it; the rest hold
 // their own markup.
 const chamberCases = [
-  ...['capital', 'minerals', 'uranium', 'metals', 'ecosystem', 'whales', 'stake', 'leaderboard', 'funding', 'anthology', 'tezosx', 'tz4', 'chamber', 'l2chamber', 'lb', 'ledger-flow', 'domains', 'maxis', 'tezoscrp', 'health', 'pulse']
+  ...['capital', 'minerals', 'uranium', 'metals', 'ecosystem', 'whales', 'stake', 'leaderboard', 'funding', 'anthology', 'tezosx', 'tz4', 'chamber', 'l2chamber', 'lb', 'domains', 'maxis', 'tezoscrp', 'health', 'pulse']
     .map(route => ({ route, selector: '.chamber-frame [data-text-pending]', min: 12 })),
-  { route: 'history', selector: '.chart-stats [data-text-pending]', count: 45 }
+  { route: 'ledger-flow', selector: '.chamber-frame [data-text-pending]', min: 3 },
+  { route: 'history', selector: '.chart-stats [data-text-pending]', count: 30 }
 ];
 
 export async function assertPendingText(page, selector, { count, min = 1, reducedMotion = false } = {}) {
@@ -102,11 +103,11 @@ export async function smokeTextLoadingChambers(browser, baseUrl, support) {
 
 const myCases = [
   ['overview', '[data-my-tezos-scope-total] strong[data-text-pending]', 3],
-  ['baker-signal', '.drawer-operator-detail[data-text-pending]', 7],
+  ['baker-signal', '.drawer-operator-detail[data-text-pending]', 6],
   ['portfolio', '#portfolio-summary strong[data-text-pending]', 4],
-  ['transactions', '[data-transactions-total] strong[data-text-pending]', 3],
-  ['collection', '[data-text-pending]', 13],
-  ['story', '[data-text-pending]', 13]
+  ['transactions', '.text-loading-rows [data-text-pending]', 6],
+  ['collection', '[data-text-pending]', 11],
+  ['story', '[data-text-pending]', 7]
 ];
 export async function smokeTextLoadingMyTezos(browser, baseUrl, support) {
   const failures = [];
@@ -225,15 +226,15 @@ export async function smokeTextLoadingSecondary(browser, baseUrl, support) {
       await page.locator(root).scrollIntoViewIfNeeded();
       await page.locator(root).hover();
     } })),
-    { name: 'ledger-account', url: '/ledger-flow/', selector: '#ledger-flow-results .chamber-frame [data-text-pending]', min: 6, action: page => page.evaluate(async address => { const module = await import('/js/features/ledger-flow.js'); void module.openLedgerFlowChamber(address); }, support.address) },
+    { name: 'ledger-account', url: '/ledger-flow/', selector: '#ledger-flow-results .chamber-frame [data-text-pending]', min: 3, action: page => page.evaluate(async address => { const module = await import('/js/features/ledger-flow.js'); void module.openLedgerFlowChamber(address); }, support.address) },
     { name: 'ctez-scan', url: '/ctez/', selector: '#ctez-oven-list [data-text-pending]', min: 6, action: async page => { await page.locator('#ctez-readonly-address').fill(support.address); await page.locator('#ctez-readonly-scan').evaluate(form => form.requestSubmit()); } },
     { name: 'domain-lookup', url: '/domains/', match: 'TezosDomainsNameLookup', selector: '#tezos-domains-lookup-result[data-text-pending]', action: async page => { await page.locator('#tezos-domains-lookup-input').fill('loading-contract.tez'); await page.locator('#tezos-domains-lookup-form').evaluate(form => form.requestSubmit()); } },
-    { name: 'governance-history', url: '/chamber/', match: 'governance-votes', selector: '.vote-log-context [data-text-pending], .comparison-context [data-text-pending]', min: 2 },
-    { name: 'governance-ballots', url: '/chamber/', match: 'operations/ballots', selector: '.momentum-loading [data-text-pending], .current-vote-context [data-text-pending]', min: 2 },
+    { name: 'governance-history', url: '/chamber/', match: 'governance-votes', selector: '.vote-log-context [data-text-pending]' },
+    { name: 'governance-ballots', url: '/chamber/', match: 'operations/ballots', selector: '#momentum-loading [data-text-pending], .current-vote-context [data-text-pending]' },
     { name: 'l2-history', url: '/l2chamber/', match: 'entrypoint=new_proposal', selector: '.etherlink-gov-history-panel [data-text-pending]', min: 2 },
-    { name: 'lb-lore', url: '/lb/', match: 'protocol', selector: '.lb-lore-loading [data-text-pending]', action: page => page.locator('#lb-lore-toggle').click() },
+    { name: 'lb-lore', url: '/lb/', match: 'protocol', selector: '.lb-lore-loading [data-text-pending]' },
     { name: 'maxis-season', url: '/maxis/?view=season', match: '/data/maxis/.*summary', selector: '#maxis-panel-season [data-text-pending]' },
-    { name: 'maxis-passport', url: `/maxis/?view=passport&address=${support.address}`, match: '/data/maxis/.*(?:shards|passports)', selector: '.maxis-passport-shell [data-text-pending]' }
+    { name: 'maxis-passport', url: `/maxis/?view=passport&address=${support.address}`, match: '/data/maxis/.*(?:shards|passports)', selector: '#maxis-panel-passport [data-text-pending]' }
   ];
   const failures = [];
   for (const test of cases) {

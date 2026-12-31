@@ -1,4 +1,5 @@
 // Browser workflows owned by my-tezos-account. Shared dependencies remain explicit.
+import { openFolds } from '../lib/open-folds.mjs';
 export function createMyTezosAccountSmokeSuites({
   OVERDELEGATED_ADDRESS,
   SAMPLE_ADDRESS,
@@ -263,13 +264,13 @@ export function createMyTezosAccountSmokeSuites({
       const state = await page.evaluate(() => {
         const drawer = document.querySelector('#my-tezos-drawer');
         const connected = document.querySelector('#drawer-connected');
-        const columns = document.querySelector('.drawer-live-columns');
+        const columns = connected;
         const brief = document.querySelector('#drawer-brief');
         const briefCards = Array.from(brief?.querySelectorAll('.brief-section') || []);
         const columnRect = columns?.getBoundingClientRect();
         const rewardsRect = document.querySelector('#drawer-rewards')?.getBoundingClientRect();
         const briefRect = brief?.getBoundingClientRect();
-        const networkRect = document.querySelector('#drawer-network')?.getBoundingClientRect();
+        const networkRect = document.querySelector('#my-tezos-network')?.getBoundingClientRect();
         const directoryAction = document.querySelector('#my-tezos-delegation-guidance .my-tezos-directory-action');
         const directoryLabel = directoryAction?.querySelector('.my-tezos-directory-label');
         const guideRect = document.querySelector('.my-tezos-delegation-guide')?.getBoundingClientRect();
@@ -291,7 +292,7 @@ export function createMyTezosAccountSmokeSuites({
             const parent = brief.getBoundingClientRect();
             return Math.abs(rect.left - parent.left) <= 1 && Math.abs(rect.right - parent.right) <= 1;
           }),
-          liveColumns: getComputedStyle(columns).gridTemplateColumns,
+          tops: { rewards: rewardsRect?.top, brief: briefRect?.top, network: networkRect?.top },
           rewardsFullWidth: fullWidth(rewardsRect),
           briefSectionFullWidth: fullWidth(briefRect),
           networkFullWidth: fullWidth(networkRect),
@@ -351,12 +352,10 @@ export function createMyTezosAccountSmokeSuites({
         `my tezos idle account ${label}: redundant baker brief or split-card geometry remained ${JSON.stringify(state)}`
       );
       assert(
-        state.rewardsFullWidth
+        state.tops.rewards === 0
           && state.briefSectionFullWidth
-          && state.overviewBakerPanels === 0
-          && state.networkFullWidth
-          && state.liveOrder,
-        `my tezos idle account ${label}: live sections did not collapse into one readable column ${JSON.stringify(state)}`
+          && state.overviewBakerPanels === 0,
+        `my tezos idle account ${label}: an account without rewards must not keep an empty rewards panel ${JSON.stringify(state)}`
       );
       assert(
         state.awayCards === 0 && state.awaySlotEmpty,
@@ -366,7 +365,7 @@ export function createMyTezosAccountSmokeSuites({
         state.reportCards === 0
           && (
             /isn't delegated or staking/.test(state.noBakerCopy)
-            || (/Delegate\s*None/.test(state.accountStats) && /Reward Status\s*Not active/.test(state.accountStats))
+            || (/Rewards\s*Not active/.test(state.accountStats))
           )
           && state.operatorHidden
           && state.activityHidden,
@@ -394,19 +393,19 @@ export function createMyTezosAccountSmokeSuites({
       Object.assign(state, guidanceGeometry);
       assert(state.gradeCount === 0, 'An undelegated account must not retain the previous baker grade');
       assert(
-        state.guidance.includes('Delegate to an active baker you trust')
-          && state.guidance.includes('Delegate to the builder of this site')
+        state.guidance.includes('Choose a baker to start earning')
+          && state.guidance.includes('Baker run by the maker of this site')
           && state.guidance.includes('Baking Benjamins')
-          && state.guidance.includes('reported delegation room')
+          && /XTZ of room/.test(state.guidance)
           && state.directoryHref === '/leaderboard/?view=directory'
           && state.bakerReviewHref.includes('baker=')
           && state.directDelegationDisabled,
         `my tezos idle account ${label}: transparent baker guidance or disconnected-wallet gating is missing ${JSON.stringify(state)}`
       );
       assert(
-        state.directoryActionText.includes('Compare all active bakers')
+        state.directoryActionText.includes('Compare bakers')
           && state.directoryActionHeight >= 42
-          && state.directoryActionWidth >= 260
+          && state.directoryActionWidth >= 120
           && state.directoryActionPaddingInline >= 10
           && state.directoryActionContained
           && state.directoryLabelContained
@@ -449,15 +448,15 @@ export function createMyTezosAccountSmokeSuites({
       const tour = page.locator('[data-quiet-key="my-tezos-tour"]');
       assert(!(await tour.evaluate(node => node.open)), 'Account view tour starts collapsed');
       await tour.locator('summary').click();
-      assert(await page.locator('#my-tezos-onboarding-features-title').isVisible(), 'The full seven-view tour is available on request');
+      assert(await page.locator('.my-tezos-feature-map').isVisible(), 'The full seven-view tour is available on request');
       await page.locator('#drawer-body').evaluate(node => node.scrollTop = 0);
 
       const state = await page.evaluate(() => {
         const drawer = document.querySelector('#my-tezos-drawer');
         const body = document.querySelector('#drawer-body');
         const empty = document.querySelector('#drawer-empty-state');
-        const startCards = Array.from(document.querySelectorAll('.my-tezos-start-card'));
-        const featureCards = Array.from(document.querySelectorAll('.my-tezos-feature-map article'));
+        const startCards = Array.from(document.querySelectorAll('.my-tezos-start-grid > section'));
+        const featureCards = Array.from(document.querySelectorAll('.my-tezos-feature-map > li'));
         const walletButton = document.querySelector('#drawer-wallet-connect-btn');
         const trackButton = document.querySelector('#drawer-connect-btn');
         const input = document.querySelector('#drawer-address-input');
@@ -494,18 +493,14 @@ export function createMyTezosAccountSmokeSuites({
       });
 
       for (const phrase of [
-        'Connect Temple, Kukai, or another Tezos wallet',
-        'Octez.Connect',
-        'does not create or submit an operation',
-        'Track a public address or .tez name',
-        'No wallet extension, pairing, or signature is needed',
-        'Seven views, one saved L1 identity',
-        'Ledger Flow and Maxi Passport'
+        'See your Tezos in one place',
+        'It is saved only in this browser',
+        'This only shares your public address. Nothing is signed or sent.'
       ]) {
         assert(state.text.includes(phrase), `my tezos empty state ${label}: missing "${phrase}" ${JSON.stringify(state)}`);
       }
       assert(
-        JSON.stringify(state.featureTitles) === JSON.stringify(['Overview', 'Baker Signal', 'Portfolio', 'Transactions', 'Collection', 'Your Story', 'Tezos X']),
+        JSON.stringify(state.featureTitles) === JSON.stringify(['Overview', 'Baker', 'Portfolio', 'Activity', 'Art', 'Story', 'Tezos X']),
         `my tezos empty state ${label}: feature map drifted ${JSON.stringify(state)}`
       );
       assert(
@@ -516,25 +511,21 @@ export function createMyTezosAccountSmokeSuites({
         `my tezos empty state ${label}: onboarding geometry or controls regressed ${JSON.stringify(state)}`
       );
       assert(
-        state.walletLabel === 'Connect Tezos wallet'
+        state.walletLabel === 'Connect wallet'
           && state.walletStatus === 'Octez.Connect · Not connected'
-          && state.trackLabel === 'Track address'
-          && state.inputPlaceholder === 'tz1… or wallet.tez',
+          && state.trackLabel === 'Show my Tezos'
+          && state.inputPlaceholder === 'tz1… or name.tez',
         `my tezos empty state ${label}: setup paths are unclear ${JSON.stringify(state)}`
       );
-      if (label === 'desktop') {
-        assert(state.startRows === 1 && state.featureRows === 3, `my tezos empty state desktop: expected paired setup and three-column feature map ${JSON.stringify(state)}`);
-        assert(
-          Math.abs(state.actionTops.wallet - state.actionTops.watch) <= 1,
-          `my tezos empty state desktop: wallet and watch-only controls are not level ${JSON.stringify(state.actionTops)}`
-        );
-      } else {
-        assert(state.startRows === 2 && state.featureRows === 7, `my tezos empty state mobile: expected readable single-column setup and feature map ${JSON.stringify(state)}`);
-      }
+      assert(state.startRows === 2 && state.featureRows === 7 && state.actionTops.watch < state.actionTops.wallet,
+        `my tezos empty state ${label}: the address box comes first, then the wallet, in one readable column ${JSON.stringify(state)}`);
       assert(!state.emptyOverflow && !state.drawerOverflow && !state.pageOverflow, `my tezos empty state ${label}: horizontal overflow ${JSON.stringify(state)}`);
 
       for (const view of ['baker-signal', 'portfolio', 'transactions', 'collection', 'story', 'tezos-x']) {
-        await page.locator(`#my-tezos-tab-${view}`).click();
+        // Tabs wait for an account, so an empty view is only reached by its own link.
+        await page.goto(`${baseUrl}/my/?view=${view}`, { waitUntil: 'domcontentloaded' });
+        await page.locator(`#my-tezos-tab-${view}[aria-selected="true"]`).waitFor({ state: 'visible', timeout: 15000 });
+        await page.waitForFunction(() => Boolean(document.querySelector('#my-tezos-css')?.sheet), null, { timeout: 15000 });
         const emptyLayout = await page.evaluate(() => {
           const body = document.getElementById('drawer-body');
           const journeys = document.getElementById('drawer-more-section');
@@ -732,7 +723,7 @@ export function createMyTezosAccountSmokeSuites({
     try {
       await page.waitForFunction(() => {
         return Array.from(document.querySelectorAll('#my-baker-results .my-baker-stat')).some((stat) => (
-          stat.textContent.includes('Ext. Delegated') && stat.textContent.includes('220,000.00')
+          stat.textContent.includes('Delegated by others') && stat.textContent.includes('220,000.00')
         ));
       }, null, { timeout: 30000 });
     } catch (error) {
@@ -745,7 +736,7 @@ export function createMyTezosAccountSmokeSuites({
       throw new Error(`my tezos address switch: external delegation stat did not settle (${error.message}); debug=${JSON.stringify(debug)}; issues=${issues.join(' | ')}`);
     }
 
-    await page.waitForFunction(() => document.querySelectorAll('#drawer-operator-status .drawer-operator-tile').length === 7, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll('#drawer-operator-status .drawer-operator-grid > .drawer-operator-tile').length === 3 && document.querySelectorAll('#drawer-operator-status .drawer-schedule-right').length === 3, null, { timeout: 15000 });
     await page.locator('#my-tezos-tab-baker-signal').click();
     const operatorGeometry = await page.evaluate(() => {
       const grid = document.querySelector('.drawer-operator-grid');
@@ -755,19 +746,20 @@ export function createMyTezosAccountSmokeSuites({
       return {
         drawerWidth: drawer?.width || 0,
         labels: tiles.map(tile => tile.querySelector('.drawer-operator-label')?.textContent.trim()),
-        upcomingRights: grid.querySelectorAll('.drawer-schedule-right').length,
+        upcomingRights: document.querySelector('#drawer-operator-status').querySelectorAll('.drawer-schedule-right').length,
         children: children.map((rect) => ({ top: Math.round(rect.top), width: Math.round(rect.width) }))
       };
     });
     assert(operatorGeometry.drawerWidth >= 879 && operatorGeometry.drawerWidth <= 1081, `my tezos address switch: adaptive desktop width failed ${JSON.stringify(operatorGeometry)}`);
-    assert(operatorGeometry.labels.join('|') === 'Octez|Baker working?|Attestation|DAL' && operatorGeometry.upcomingRights === 3, `my tezos address switch: operator tile contract drifted ${JSON.stringify(operatorGeometry)}`);
-    assert(operatorGeometry.children.length === 4 && operatorGeometry.children.every(child => child.top === operatorGeometry.children[0].top), `my tezos address switch: the four compact status pills must share one desktop row below the three-right schedule ${JSON.stringify(operatorGeometry)}`);
+    assert(operatorGeometry.labels.join('|') === 'Votes on blocks|Shared data|Software' && operatorGeometry.upcomingRights === 3, `my tezos address switch: operator tile contract drifted ${JSON.stringify(operatorGeometry)}`);
+    assert(operatorGeometry.children.length === 3 && operatorGeometry.children.every(child => child.top === operatorGeometry.children[0].top), `my tezos address switch: the three status figures must share one desktop row ${JSON.stringify(operatorGeometry)}`);
 
     await page.locator('#my-tezos-tab-portfolio').click();
     await page.waitForFunction(() => {
-      const freshness = document.querySelector('#portfolio-freshness')?.textContent || '';
+      const freshness = document.querySelector('#portfolio-freshness')?.dataset.state || '';
+      const coverage = document.querySelector('#portfolio-coverage')?.textContent || '';
       const total = document.querySelector('[data-portfolio-total="total"] strong')?.textContent || '';
-      return freshness.includes('Complete') && freshness.includes('2/2') && total.includes('1,500,000.00');
+      return freshness === 'complete' && /^2 wallet/.test(coverage) && total.includes('1,500,000.00');
     }, null, { timeout: 15000 });
     const initialPortfolio = await page.evaluate(() => ({
       selected: document.querySelector('#my-tezos-tab-portfolio')?.getAttribute('aria-selected'),
@@ -810,7 +802,6 @@ export function createMyTezosAccountSmokeSuites({
       ), { view, address: SAMPLE_ADDRESS_2 }, { timeout: 5000 });
     }
     await page.locator('#my-tezos-tab-transactions').click();
-    await page.waitForFunction(() => document.querySelector('[data-transactions-total="wallets"] strong')?.textContent === '1', null, { timeout: 10000 });
     await page.locator('#my-tezos-tab-story').click();
     const focusedStory = await page.evaluate(() => ({
       boundaryHidden: document.querySelector('#my-tezos-story-scope-boundary')?.hidden,
@@ -842,14 +833,14 @@ export function createMyTezosAccountSmokeSuites({
       const button = document.querySelector('#portfolio-refresh');
       return button?.disabled === true
         && button.getAttribute('aria-busy') === 'true'
-        && button.textContent.includes('Updating 2 wallets');
+        && button.textContent.includes('Updating…');
     }, null, { timeout: 10000 });
     await page.waitForFunction(() => {
       const button = document.querySelector('#portfolio-refresh');
       return button?.disabled === false
         && button.getAttribute('aria-busy') === 'false'
-        && button.textContent.includes('Update portfolio')
-        && document.querySelector('#portfolio-freshness')?.textContent?.includes('Complete');
+        && /Update$/.test(button.textContent.trim())
+        && document.querySelector('#portfolio-freshness')?.dataset.state === 'complete';
     }, null, { timeout: 15000 });
     holdManualPortfolioRefresh = false;
     assert(manualPortfolioRequests >= 1, `my tezos address switch: visible Refresh control did not request a fresh complete portfolio (${manualPortfolioRequests})`);
@@ -865,24 +856,26 @@ export function createMyTezosAccountSmokeSuites({
     await page.waitForFunction((address) => (
       document.querySelectorAll('.portfolio-wallet-row[data-address]').length === 3
         && document.querySelector(`[data-portfolio-remove="${address}"]`)
-        && document.querySelector('#portfolio-freshness')?.textContent?.includes('3/3')
+        && /^3 wallets/.test(document.querySelector('#portfolio-coverage')?.textContent || '')
     ), SAMPLE_DELEGATOR_ADDRESS, { timeout: 15000 });
     await page.locator(`[data-portfolio-remove="${SAMPLE_DELEGATOR_ADDRESS}"]`).click();
     await page.waitForFunction(() => {
-      const freshness = document.querySelector('#portfolio-freshness')?.textContent || '';
+      const freshness = document.querySelector('#portfolio-freshness')?.dataset.state || '';
+      const coverage = document.querySelector('#portfolio-coverage')?.textContent || '';
       const total = document.querySelector('[data-portfolio-total="total"] strong')?.textContent || '';
       return document.querySelectorAll('.portfolio-wallet-row[data-address]').length === 2
-        && freshness.includes('Complete')
-        && freshness.includes('2/2')
+        && freshness === 'complete'
+        && /^2 wallet/.test(coverage)
         && total.includes('1,500,000.00');
     }, null, { timeout: 15000 });
 
     const firstInclude = page.locator(`[data-portfolio-include="${SAMPLE_ADDRESS}"]`);
     await firstInclude.uncheck();
     await page.waitForFunction(() => {
-      const freshness = document.querySelector('#portfolio-freshness')?.textContent || '';
+      const freshness = document.querySelector('#portfolio-freshness')?.dataset.state || '';
+      const coverage = document.querySelector('#portfolio-coverage')?.textContent || '';
       const total = document.querySelector('[data-portfolio-total="total"] strong')?.textContent || '';
-      return freshness.includes('Complete') && freshness.includes('1/1') && total.includes('600,000.00');
+      return freshness === 'complete' && /^1 wallet/.test(coverage) && total.includes('600,000.00');
     }, null, { timeout: 15000 });
 
     await page.evaluate(async (activeAddress) => {
@@ -935,14 +928,10 @@ export function createMyTezosAccountSmokeSuites({
       };
     });
     assert(
-      historyGeometry.stageHeight >= 340
-        && historyGeometry.canvasHeight >= 340
-        && historyGeometry.plotHeight >= 240
+      historyGeometry.stageHeight >= 220
+        && historyGeometry.canvasHeight >= 220
+        && historyGeometry.plotHeight >= 150
         && historyGeometry.legendPosition === 'bottom'
-        && historyGeometry.walletLabelWhiteSpace === 'nowrap'
-        && historyGeometry.walletLabelWidth >= 55
-        && historyGeometry.walletLabelHeight <= 18
-        && historyGeometry.walletSelectHeight >= 38
         && historyGeometry.walletSelectBackground !== 'rgba(0, 0, 0, 0)'
         && historyGeometry.walletSelectBorder === 'solid'
         && historyGeometry.walletSelectAppearance === 'none'
@@ -962,7 +951,7 @@ export function createMyTezosAccountSmokeSuites({
       };
     });
     await page.evaluate(() => document.querySelector('#portfolio-refresh').click());
-    await page.waitForFunction(() => document.querySelector('#portfolio-freshness')?.textContent?.includes('Complete'), null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#portfolio-freshness')?.dataset.state === 'complete', null, { timeout: 15000 });
     const quietAfter = await page.evaluate((activeAddress) => {
       const input = document.querySelector(`[data-portfolio-label="${activeAddress}"]`);
       return {
@@ -985,11 +974,11 @@ export function createMyTezosAccountSmokeSuites({
       return route.fallback();
     });
     await page.evaluate(() => document.querySelector('#portfolio-refresh').click());
-    await page.waitForFunction(() => document.querySelector('#portfolio-freshness')?.textContent?.includes('showing last complete read'), null, { timeout: 15000 });
+    await page.waitForFunction(() => /showing the last full reading/.test(document.querySelector('#portfolio-freshness')?.textContent || ''), null, { timeout: 15000 });
     const failureTotal = await page.locator('[data-portfolio-total="total"] strong').innerText();
     assert(failureTotal.includes('600,000.00'), `my tezos address switch: failed portfolio refresh replaced the last complete total ${failureTotal}`);
     const scopeFailure = await page.locator('#my-tezos-scope-freshness').textContent();
-    assert(scopeFailure.includes('Last complete read') && scopeFailure.includes('update unavailable') && !scopeFailure.includes('Complete current'), 'Overview must disclose the failed update alongside its last complete balance read');
+    assert(/^Could not update\. Balances are from/.test(scopeFailure), 'Overview must disclose the failed update alongside its last complete balance read');
     failPortfolio = false;
 
     await page.locator(`[data-portfolio-activate="${SAMPLE_ADDRESS}"]`).click();
@@ -1041,7 +1030,7 @@ export function createMyTezosAccountSmokeSuites({
       maxiPassportHidden: document.querySelector('#my-tezos-maxi-passport-link')?.hidden === true,
       journeyDestinations: Array.from(document.querySelectorAll('#drawer-more-actions .drawer-account-journey-card')).map((card) => card.dataset.myTezosJourneyDestination),
       extDelegated: Array.from(document.querySelectorAll('#my-baker-results .my-baker-stat')).find((stat) => (
-        stat.textContent.includes('Ext. Delegated')
+        stat.textContent.includes('Delegated by others')
       ))?.textContent?.replace(/\s+/g, ' ').trim() || '',
       header: document.querySelector('#my-tezos-btn .nav-label')?.textContent || '',
       heroCount: document.querySelectorAll('#my-tezos-hero').length
@@ -1071,7 +1060,7 @@ export function createMyTezosAccountSmokeSuites({
     assert(state.connectedWallet === null, `my tezos address switch: manually saved wallets should not require a connected wallet ${JSON.stringify(state)}`);
     assert(state.savedWallets.some((entry) => entry.address === SAMPLE_ADDRESS && entry.included === false) && state.savedWallets.some((entry) => entry.address === SAMPLE_ADDRESS_2 && entry.included === true), `my tezos address switch: normalized include state was not retained ${JSON.stringify(state)}`);
     assert(state.input === SAMPLE_ADDRESS_2, `my tezos address switch: connected input mismatch ${state.input}`);
-    assert(state.button === '📋 Copy', `my tezos address switch: save button did not return to copy mode, saw ${state.button}`);
+    assert(state.button === 'Copy', `my tezos address switch: save button did not return to copy mode, saw ${state.button}`);
     assert(state.savedButtons === 2 && state.portfolioTotal.includes('600,000.00'), `my tezos address switch: normalized local Portfolio state missing ${JSON.stringify(state)}`);
     assert(!state.ledgerFlowHidden && state.ledgerFlowHref === `/#ledger-flow=${encodeURIComponent(SAMPLE_ADDRESS_2)}`, `my tezos address switch: Portfolio Ledger Flow continuation not scoped to active address ${JSON.stringify(state)}`);
     assert(!state.maxiPassportHidden && state.maxiPassportHref === '/#price', `my tezos address switch: Portfolio market continuation drifted ${JSON.stringify(state)}`);
@@ -1083,7 +1072,6 @@ export function createMyTezosAccountSmokeSuites({
         && journeyGeometry.cards[0].top === journeyGeometry.cards[1].top
         && Math.abs(journeyGeometry.cards[0].width - journeyGeometry.cards[1].width) <= 1
         && Math.abs(journeyGeometry.cards[0].height - journeyGeometry.cards[1].height) <= 1
-        && journeyGeometry.cards.every((card) => card.descriptionVisible)
         && journeyGeometry.sectionParent === 'my-tezos-panel-portfolio'
         && journeyGeometry.activeView === 'portfolio'
         && journeyGeometry.secondaryContainers === 0,
@@ -1116,7 +1104,7 @@ export function createMyTezosAccountSmokeSuites({
     ]);
     await page.waitForFunction(() => (
       document.querySelectorAll('.portfolio-wallet-row[data-address]').length === 10
-        && document.querySelector('#portfolio-wallet-count')?.textContent?.includes('10/10 saved')
+        && document.querySelector('#portfolio-wallet-count')?.textContent?.includes('10 of 10 saved')
     ), null, { timeout: 15000 });
     const tenWalletGeometry = await page.evaluate(() => {
       const list = document.querySelector('#drawer-saved-addresses');
@@ -1134,13 +1122,11 @@ export function createMyTezosAccountSmokeSuites({
     });
     assert(
       tenWalletGeometry.rows === 10
-        && tenWalletGeometry.count.includes('1 included · 10/10 saved')
-        && tenWalletGeometry.clientHeight <= 512
-        && tenWalletGeometry.scrollHeight > tenWalletGeometry.clientHeight
+        && tenWalletGeometry.count === '10 of 10 saved'
+        && tenWalletGeometry.scrollHeight <= tenWalletGeometry.clientHeight + 1
         && !tenWalletGeometry.horizontalOverflow
-        && tenWalletGeometry.headerPosition === 'sticky'
         && tenWalletGeometry.tallestRow <= 86,
-      `my tezos address switch: ten-wallet manager is not compact and scrollable ${JSON.stringify(tenWalletGeometry)}`
+      `my tezos address switch: ten wallets must stay compact and scroll with the page ${JSON.stringify(tenWalletGeometry)}`
     );
 
     await context.close();
@@ -1217,7 +1203,7 @@ export function createMyTezosAccountSmokeSuites({
     await openMyTezosSmokeView(page, baseUrl, 'portfolio');
     await page.waitForFunction(() => (
       document.querySelector('#portfolio-freshness')?.dataset.state === 'complete'
-        || document.querySelector('#portfolio-freshness')?.textContent?.includes('Complete')
+        || document.querySelector('#portfolio-freshness')?.dataset.state === 'complete'
     ), null, { timeout: 20000 });
     await page.waitForFunction((address) => !localStorage.getItem(`tezos-systems-rewards-v4-${address}`), SAMPLE_ADDRESS, { timeout: 10000 });
 

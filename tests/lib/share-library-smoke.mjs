@@ -2,6 +2,19 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+const sharp = require('sharp');
+
+/** Empty pixels between a picture's edge and the nearest thing drawn on it. */
+async function clearMargin(file) {
+  const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  const drawn = (x, y) => [0, 1, 2].some(channel => Math.abs(data[(y * width + x) * channels + channel] - data[channel]) > 24);
+  for (let inset = 0; inset < Math.min(width, height) / 2; inset += 1) {
+    for (let x = inset; x < width - inset; x += 1) if (drawn(x, inset) || drawn(x, height - 1 - inset)) return inset;
+    for (let y = inset; y < height - inset; y += 1) if (drawn(inset, y) || drawn(width - 1 - inset, y)) return inset;
+  }
+  return Math.min(width, height) / 2;
+}
 
 // Every other suite stubs html2canvas, so none of them can see a share image
 // that is cut off, overprinted or never made. This one runs the pinned library
@@ -317,7 +330,7 @@ export async function smokeShareLibrary(browser, baseUrl, {
     { name: 'My Tezos era', storage: account, expected: /First seen/, run: async (page) => { await openMyTezos(page); await click(page, '.tezos-era-share-btn'); } },
     { name: 'My Tezos summary', storage: account, expected: /Portfolio/, run: async (page) => { await openMyTezos(page); await click(page, '#drawer-share-btn'); } },
     { name: 'baker report', storage: account, prepare: openAttestationHistory, expected: /Baker Report Card.*98\.91%.*7 of the last 8 cycles.*Lowest 93\.00%, cycle 1272.*90%.*1273.*no data.*1275.*1277.*Attested, cycle 1277.*99\.90%/is, run: async (page) => { await openMyTezos(page); await click(page, '.report-card-btn'); } },
-    { name: 'rewards export', storage: account, expected: /Lifetime Rewards/, download: true, run: async (page) => { await openMyTezos(page); await click(page, '#rt-share-btn'); } },
+    { name: 'rewards export', storage: account, expected: /All rewards so far/, download: true, run: async (page) => { await openMyTezos(page); await click(page, '#rt-share-btn'); } },
     { name: 'streak', storage: { tezos_streak_count: '99', tezos_streak_last_visit: localDay }, expected: /100 days straight/, run: (page) => click(page, '.signal-bloom button') },
     {
       name: 'calculator',
@@ -368,7 +381,7 @@ export async function smokeShareLibrary(browser, baseUrl, {
       run: (page) => click(page, '#chamber-share-vote[data-chamber-share-wired]:not([disabled])')
     },
     ...[
-      ['proposal race', 'proposal', /Vienna B leads.*Proposal period closes in \| 3d 4h \| Estimated .* UTC.*2\.18%.*0\.75%.*5% needed/],
+      ['proposal race', 'proposal', /Vienna B is ahead.*Proposal period closes in \| 3d 4h \| Estimated .* UTC.*2\.18%.*0\.75%.*5% needed/],
       ['cooldown', 'testing', /one more vote to go.*Promotion vote opens in \| 3d 4h \| Estimated .* UTC · level 16,.*Exploration turnout/],
       ['adoption', 'adoption', /Activates in \| 3d 4h \| Estimated .* UTC · level 16,.*Promotion turnout/]
     ].map(([name, kind, expected]) => ({
@@ -379,9 +392,9 @@ export async function smokeShareLibrary(browser, baseUrl, {
       name: 'history window',
      
       path: '/#history',
-      expected: /Total Staked/i,
+      expected: /^(?!.*Continue exploring).*How Tezos has changed.*320\.8M tez/,
       run: async (page) => {
-        await page.waitForFunction(() => document.querySelectorAll('#history-digest .history-digest-card').length === 7, null, { timeout: 20000 });
+        await page.waitForFunction(() => { const room = document.getElementById('history-modal'); return room.getAttribute('aria-busy') !== 'true' && [...room.querySelectorAll('.history-metric-coverage')].filter(line => /\d/.test(line.textContent)).length >= 7; }, null, { timeout: 20000 });
         await click(page, '#history-share-btn');
       }
     }
@@ -396,12 +409,13 @@ export async function smokeShareLibrary(browser, baseUrl, {
     if (saved) {
       const file = await saved;
       if (process.env.SHARE_IMAGE_DIR) await file.saveAs(`${process.env.SHARE_IMAGE_DIR}/${label.replace(/[^\w-]+/g, '-')}.png`);
-      share = { clone: await page.evaluate(() => window.__shareClone) };
+      share = { clone: await page.evaluate(() => window.__shareClone), margin: await clearMargin(await file.path()) };
     } else {
       share = await readShare(page, label, issues);
     }
     const problems = [];
     checkClone(share, name, problems);
+    if (share.margin < 24) problems.push(`${name}: words come within ${share.margin}px of the picture's edge`);
     if (!expected.test(share.clone?.text || '')) problems.push(`${name} is missing its content: ${(share.clone?.text || '').slice(0, 600)}`);
     assert(problems.length === 0, `${label}:\n${problems.join('\n')}`);
     await close();

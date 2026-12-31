@@ -1,8 +1,8 @@
 import { pendingText, settlePendingText } from '../ui/text-loading.js';
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/uranium.mjs';
-import { setChamberReadingState, renderAgeingLabel, renderChamberStamp, renderChamberVerdict, renderChamberGuide, syncChamberReading } from '../ui/chamber-reading.js';
-import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
+import { setChamberReadingState, renderAgeingLabel, renderChamberDisclosure, renderChamberRows, renderChamberVerdict, renderChamberGuide, syncChamberReading } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 /**
  * Uranium Chamber
  *
@@ -61,10 +61,10 @@ const TOKEN_CONTRACT = '0x79052Ab3C166D4899a1e0DD033aC3b379AF0B1fD';
 const APP_CONTRACT = '0xF02B8aE0D525157797414953103F67D9d4Ee6F0a';
 
 const VIEWS = Object.freeze([
-    { id: 'overview', label: 'Core Sample', title: 'Core Sample', detail: 'The token, the physical claim, the current market, and the boundaries between them.' },
-    { id: 'markets', label: 'Markets', title: 'Market Reactor', detail: 'Kraken price discovery, attributed venue context, and a non-executable uranium reference kept on separate clocks.' },
-    { id: 'onchain', label: 'On-chain', title: 'Etherlink Ledger', detail: 'Indexed addresses, token supply, bounded transfer receipts, and disclosed contract controls.' },
-    { id: 'proofbook', label: 'Proofbook', title: 'Proofbook', detail: 'Custody statements, cross-source arithmetic, rights, caveats, freshness, and every public receipt.' }
+    { id: 'overview', label: 'Price' },
+    { id: 'markets', label: 'Trading' },
+    { id: 'onchain', label: 'On chain' },
+    { id: 'proofbook', label: 'Backing' }
 ]);
 const VIEW_IDS = new Set(VIEWS.map(({ id }) => id));
 const SOURCE_STATUS_LABELS = Object.freeze({
@@ -81,11 +81,11 @@ const SOURCE_STATUS_LABELS = Object.freeze({
 });
 
 const RANGES = Object.freeze([
-    { id: '24H', label: '24H', days: 1, source: 'kraken', intervalMinutes: 5 },
-    { id: '7D', label: '7D', days: 7, source: 'kraken', intervalMinutes: 15 },
-    { id: '30D', label: '30D', days: 30, source: 'coinGecko', intervalMinutes: 1440 },
-    { id: '90D', label: '90D', days: 90, source: 'coinGecko', intervalMinutes: 1440 },
-    { id: '1Y', label: '1Y', days: 365, source: 'coinGecko', intervalMinutes: 1440 }
+    { id: '24H', label: '1 day', days: 1, source: 'kraken', intervalMinutes: 5 },
+    { id: '7D', label: '7 days', days: 7, source: 'kraken', intervalMinutes: 15 },
+    { id: '30D', label: '30 days', days: 30, source: 'coinGecko', intervalMinutes: 1440 },
+    { id: '90D', label: '90 days', days: 90, source: 'coinGecko', intervalMinutes: 1440 },
+    { id: '1Y', label: '1 year', days: 365, source: 'coinGecko', intervalMinutes: 1440 }
 ]);
 const RANGE_BY_ID = new Map(RANGES.map((range) => [range.id, range]));
 
@@ -721,16 +721,6 @@ function chainModel(snapshot) {
     };
 }
 
-function protocolModel(snapshot) {
-    const protocol = snapshot?.protocol || {};
-    return {
-        tvl: firstNumeric(protocol.currentTvlUsd, protocol.tvlUsd, protocol.tvl?.currentUsd),
-        change24h: firstNumeric(protocol.change24hPct, protocol.tvl?.change24hPct),
-        observedAt: firstText(protocol.clock?.latestTvlAt, protocol.clock?.observedAt, protocol.observedAt),
-        history: Array.isArray(protocol.history) ? protocol.history : (Array.isArray(protocol.dailyTvlUsd) ? protocol.dailyTvlUsd : [])
-    };
-}
-
 function intervalLabel(minutes) {
     if (minutes === 1440) return 'daily';
     if (minutes === 60) return 'hourly';
@@ -806,7 +796,7 @@ function marketEventMarkers(snapshot) {
     const kraken = krakenModel(snapshot);
     const listingAt = firstText(kraken.firstTradeAt, snapshot?.identity?.krakenListing?.announcedLiveDate);
     return Number.isFinite(Date.parse(listingAt || ''))
-        ? [{ id: 'kraken-usd-live', timestamp: Date.parse(listingAt), label: 'Kraken USD live' }]
+        ? [{ id: 'kraken-usd-live', timestamp: Date.parse(listingAt), label: 'Kraken opens' }]
         : [];
 }
 
@@ -834,11 +824,11 @@ function marketSeriesForRange(snapshot, rangeId = currentRange) {
         const intervalMinutes = useInterval ? range.intervalMinutes : 1440;
         const sourceLabel = useInterval
             ? generatedRows.length && socketRows.length
-                ? 'Kraken generated history + direct WebSocket update'
+                ? 'Kraken, updating live'
                 : socketRows.length
-                    ? 'Kraken direct WebSocket snapshot'
-                    : 'Kraken generated intraday snapshot'
-            : 'Kraken generated snapshot';
+                    ? 'Kraken, updating live'
+                    : 'Kraken'
+            : 'Kraken';
         const liveIntervalStatus = liveKrakenMarket?.intervalStatuses?.[String(range.intervalMinutes)];
         const points = historyForRange(rows, range.id, { kind: 'kraken', intervalMinutes });
         return {
@@ -853,8 +843,8 @@ function marketSeriesForRange(snapshot, rangeId = currentRange) {
                 : liveIntervalStatus === 'stale' ? 'stale' : sourceStatus(snapshot, 'krakenMarket'),
             requestedCoverage: range.label,
             note: useInterval
-                ? `Direct XU3O8/USD ${intervalLabel(intervalMinutes)} candles; the final interval is still forming.`
-                : `Direct intraday candles are unavailable; showing the ${intervalLabel(intervalMinutes)} Kraken history actually retained.`,
+                ? 'The last point is still changing.'
+                : `Shorter steps could not be read, so this is the ${intervalLabel(intervalMinutes)} history.`,
             events: marketEventMarkers(snapshot)
         };
     }
@@ -864,10 +854,10 @@ function marketSeriesForRange(snapshot, rangeId = currentRange) {
         points: historyForRange(snapshot?.market?.priceHistoryUsd, range.id, { kind: 'coinGecko', intervalMinutes: 1440 }),
         kind: 'coinGecko',
         intervalMinutes: 1440,
-        sourceLabel: 'CoinGecko cross-venue aggregate',
+        sourceLabel: 'CoinGecko, all markets',
         status: sourceStatus(snapshot, 'coinGecko'),
         requestedCoverage: range.label,
-        note: 'Daily USD observations with attributed 24h volume and market cap; not Kraken closing prices.',
+        note: 'One price a day.',
         events: marketEventMarkers(snapshot)
     };
 }
@@ -877,10 +867,10 @@ function chartPointDetail(point, series) {
     const price = formatUsd(point?.value, { digits: 3 });
     if (series.kind === 'kraken') {
         const ohlc = `Open ${formatUsd(point?.openUsd, { digits: 3 })} · High ${formatUsd(point?.highUsd, { digits: 3 })} · Low ${formatUsd(point?.lowUsd, { digits: 3 })} · Close ${price}`;
-        const activity = `${formatNumber(point?.volumeTokens, 3)} xU3O8 · ${formatNumber(point?.trades)} trades${point?.complete ? '' : ' · interval forming'}`;
+        const activity = `${formatNumber(point?.volumeTokens, 3)} xU3O8 · ${formatNumber(point?.trades)} trades${point?.complete ? '' : '; still changing'}`;
         return { time, price, primary: ohlc, secondary: activity, aria: `${time}. ${ohlc}. ${activity}.` };
     }
-    const activity = `24h volume ${formatUsd(point?.volumeUsd, { compact: true })} · market cap ${formatUsd(point?.marketCapUsd, { compact: true })}${point?.complete ? '' : ' · latest partial observation'}`;
+    const activity = `Traded that day ${formatUsd(point?.volumeUsd, { compact: true })} · all tokens ${formatUsd(point?.marketCapUsd, { compact: true })}${point?.complete ? '' : '; still changing'}`;
     return { time, price, primary: `Price ${price}`, secondary: activity, aria: `${time}. Price ${price}. ${activity}.` };
 }
 
@@ -900,7 +890,7 @@ function renderPriceChart(input, rangeId = currentRange, compact = false) {
         }
         : input;
     const points = compact ? downsample(series?.points || [], 90) : (series?.points || []);
-    if (points.length < 2) return `<div class="uranium-chart-empty">No ${escapeHtml(series?.rangeId || rangeId)} token-price history is available in this snapshot.</div>`;
+    if (points.length < 2) return `<div class="uranium-chart-empty">No ${escapeHtml(series?.rangeId || rangeId)} token-price history to show.</div>`;
     const values = points.flatMap((point) => [point.lowUsd ?? point.value, point.highUsd ?? point.value]);
     const min = Math.min(...values);
     const max = Math.max(...values);
@@ -948,12 +938,6 @@ function renderPriceChart(input, rangeId = currentRange, compact = false) {
     const barStep = (right - left) / Math.max(1, points.length);
     const barWidth = Math.max(.8, Math.min(8, barStep * .72));
     const priceTicks = Array.from({ length: 4 }, (_, index) => ceiling - ((ceiling - floor) * (index / 3)));
-    const totalVolumeTokens = series.kind === 'kraken' ? points.reduce((sum, point) => sum + (point.volumeTokens || 0), 0) : null;
-    const totalTrades = series.kind === 'kraken' ? points.reduce((sum, point) => sum + (point.trades || 0), 0) : null;
-    const context = series.kind === 'kraken'
-        ? `${formatNumber(totalVolumeTokens, 2)} xU3O8 volume · ${formatNumber(totalTrades)} trades`
-        : `Latest 24h volume ${formatUsd(latest.volumeUsd, { compact: true })} · market cap ${formatUsd(latest.marketCapUsd, { compact: true })}`;
-    const actualCoverage = `${formatChartTimestamp(first.timestamp, series.intervalMinutes)} → ${formatChartTimestamp(latest.timestamp, series.intervalMinutes)} · ${formatNumber(points.length)} ${intervalLabel(series.intervalMinutes)} observations`;
     const coordinates = points.map((point) => ({ x: x(point.timestamp), y: y(point.value) }));
     chartSeriesRegistry.set(chartId, { ...series, points, coordinates, left, right, top, bottom });
     const rangeDays = RANGE_BY_ID.get(series.rangeId)?.days;
@@ -967,7 +951,7 @@ function renderPriceChart(input, rangeId = currentRange, compact = false) {
     }).join('');
     return `
         <div class="uranium-chart is-interactive" data-uranium-chart="${escapeHtml(chartId)}" data-quiet-key="${escapeHtml(chartId)}">
-            <div class="uranium-chart-summary" aria-hidden="true"><span>${escapeHtml(series.rangeId)} return</span><strong class="${directionClass(change)}">${escapeHtml(formatPct(change, { signed: true }))}</strong><small>${escapeHtml(formatUsd(first.value, { digits: 3 }))} start · ${escapeHtml(formatUsd(latest.value, { digits: 3 }))} latest · ${escapeHtml(formatUsd(min, { digits: 3 }))} low · ${escapeHtml(formatUsd(max, { digits: 3 }))} high</small><small>${escapeHtml(context)}</small></div>
+            <div class="uranium-chart-summary" aria-hidden="true"><strong class="${directionClass(change)}">${escapeHtml(formatPct(change, { signed: true }))}</strong><span>over ${escapeHtml(RANGE_BY_ID.get(series.rangeId)?.label || series.rangeId)}</span></div>
             <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="group" aria-label="${escapeHtml(label)}">
                 <defs><linearGradient id="${escapeHtml(chartId)}-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8dff45" stop-opacity=".35"></stop><stop offset="1" stop-color="#8dff45" stop-opacity="0"></stop></linearGradient></defs>
                 ${priceTicks.map((tick) => { const tickY = y(tick); return `<g class="uranium-chart-axis"><line class="uranium-chart-grid" x1="${left}" y1="${tickY.toFixed(2)}" x2="${right}" y2="${tickY.toFixed(2)}"></line><text x="${left - 10}" y="${(tickY + 3).toFixed(2)}" text-anchor="end">${escapeHtml(formatAxisUsd(tick))}</text></g>`; }).join('')}
@@ -982,30 +966,14 @@ function renderPriceChart(input, rangeId = currentRange, compact = false) {
                 <rect class="uranium-chart-hitbox" data-uranium-chart-hitbox x="${left}" y="${top}" width="${right - left}" height="${volumeBottom - top}" fill="transparent" tabindex="0" role="slider" aria-label="Explore xU3O8 ${escapeHtml(series.rangeId)} price history" aria-valuemin="0" aria-valuemax="${points.length - 1}" aria-valuenow="${selectedIndex}" aria-valuetext="${escapeHtml(selectedDetail.aria)}"></rect>
             </svg>
             <div class="uranium-chart-readout" data-uranium-chart-readout><time data-uranium-chart-time>${escapeHtml(selectedDetail.time)}</time><strong data-uranium-chart-price>${escapeHtml(selectedDetail.price)}</strong><span data-uranium-chart-primary>${escapeHtml(selectedDetail.primary)}</span><small data-uranium-chart-secondary>${escapeHtml(selectedDetail.secondary)}</small></div>
-            <div class="uranium-chart-provenance"><span><b>${escapeHtml(series.sourceLabel)}</b> · ${escapeHtml(intervalLabel(series.intervalMinutes))} · <em class="uranium-status ${statusClass(series.status)}">${escapeHtml(series.status)}</em></span><span>${escapeHtml(actualCoverage)}</span><small>${escapeHtml(series.note)}</small></div>
+            <p class="room-note uranium-chart-provenance">${escapeHtml(series.sourceLabel)}. ${escapeHtml(series.note)}${series.status === 'ok' ? '' : ' This source is out of date.'}</p>
             <p class="sr-only">${escapeHtml(label)}</p>
         </div>
     `;
 }
 
-function renderMetric(label, value, note = '', className = '') {
-    return `<article class="uranium-metric ${className}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ''}</article>`;
-}
-
-function renderClock(label, value, source = '') {
-    return `<span class="uranium-clock"><b>${escapeHtml(label)}</b> ${escapeHtml(formatSourceTimestamp(value))}${source ? ` · ${escapeHtml(source)}` : ''}</span>`;
-}
-
-function heroPicture(className = '') {
-    return `
-        <figure class="uranium-core-stage market-room-core-stage ${className}">
-            <picture>
-                <source srcset="/assets/uranium/uranium-core-640.webp 640w, /assets/uranium/uranium-core.webp 1280w" sizes="(max-width: 700px) 92vw, 46vw" type="image/webp">
-                <img src="/assets/uranium/uranium-core.webp" width="1280" height="853" loading="lazy" decoding="async" alt="Cute cartoon uranium-rock mascot glowing with vivid emerald-green energy.">
-            </picture>
-            <figcaption>Stylized uranium mascot · physical U3O8 is yellowcake concentrate, not a glowing rock.</figcaption>
-        </figure>
-    `;
+function heroPicture() {
+    return `<figure class="uranium-core-stage market-room-core-stage"><picture><source srcset="/assets/uranium/uranium-core-640.webp 640w, /assets/uranium/uranium-core.webp 1280w" sizes="(max-width: 700px) 100vw, 1100px" type="image/webp"><img src="/assets/uranium/uranium-core.webp" width="1280" height="853" loading="lazy" decoding="async" alt="Cute cartoon uranium-rock mascot glowing emerald green."></picture></figure>`;
 }
 
 function launcherPicture(className = '') {
@@ -1020,171 +988,74 @@ function launcherPicture(className = '') {
 }
 
 // The generated spread uses the snapshot quote, even when Kraken's live ticker has advanced.
-function basisDates(snapshot, physical) {
-    const inputs = snapshot.physical?.derived?.inputs || {};
-    const quote = inputs.tokenQuoteObservedAt || coinModel(snapshot).updatedAt;
-    const oracle = inputs.oracleObservedAt || physical.oracleUpdatedAt;
-    const statement = inputs.proofStatementAsOf || physical.statementDate;
-    const oracleStatus = sourceStatus(snapshot, 'uraniumOracle');
-    return `<p class="uranium-basis-dates">Token quote ${escapeHtml(formatDate(quote))} · Oracle ${escapeHtml(formatDate(oracle))} (${escapeHtml(oracleStatus)}) · Statement ${escapeHtml(formatDate(statement))}</p>`;
-}
-
 function renderOverview(snapshot) {
     const coin = coinModel(snapshot);
     const physical = physicalModel(snapshot);
-    const chain = chainModel(snapshot);
-    const protocol = protocolModel(snapshot);
     const terms = issuerTermsModel(snapshot);
+    const inputs = snapshot.physical?.derived?.inputs || {};
+    const row = (label, value, detail = '') => `<div class="chamber-row"><span>${label}</span><strong>${escapeHtml(value)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</div>`;
     return `
-        <section class="uranium-hero-panel">
-            <div class="uranium-hero-copy">
-                <div class="uranium-kicker">xU3O8 · Etherlink · physical-asset token</div>
-                <h3>Uranium, with every layer exposed.</h3>
-                <p>Uranium.io describes xU3O8 this way: ${escapeHtml(terms.ownershipDescription)} The token market, indicative uranium reference, custody statement, and Etherlink ledger are related—but none substitutes for the others.</p>
-                <div class="uranium-hero-price">
-                    <span>Token market</span>
-                    <strong>${escapeHtml(formatUsd(coin.price))}</strong>
-                    <em class="${directionClass(coin.change24h)}">${escapeHtml(formatPct(coin.change24h, { signed: true }))} · 24h</em>
-                    <small>${escapeHtml(formatFreshnessStamp(coin.updatedAt, { source: 'CoinGecko' }))}</small>
-                </div>
-                <div class="uranium-contract-strip"><span>xU3O8</span><code title="${TOKEN_CONTRACT}">${escapeHtml(truncate(TOKEN_CONTRACT, 12, 8))}</code><button type="button" data-uranium-copy="${TOKEN_CONTRACT}" aria-label="Copy xU3O8 contract address">Copy</button></div>
-            </div>
-            ${heroPicture('is-room')}
+        ${heroPicture()}
+        <section class="room-panel uranium-basis-panel">
+            <h3>Token against uranium</h3>
+            <p class="room-note">What the uranium behind one token would be worth at the guide price. It is a sum from dated figures, not an offer.</p>
+            ${row('Uranium, guide price per pound', formatUsd(physical.oraclePrice, { digits: 2 }), formatDate(inputs.oracleObservedAt || physical.oracleUpdatedAt))}
+            ${row('Uranium per token', physical.ouncesPerToken === null ? 'Unavailable' : `${formatNumber(physical.ouncesPerToken, 4)} oz`, `From the ${formatDate(inputs.proofStatementAsOf || physical.statementDate)} statement`)}
+            ${row('Worth per token', formatUsd(physical.referenceValue))}
+            ${row('What the token trades at', formatUsd(coin.price), formatDate(inputs.tokenQuoteObservedAt || coin.updatedAt))}
+            ${row('Difference', formatPct(physical.basisPct, { signed: true }))}
         </section>
-        <section class="uranium-metric-grid chamber-stats">
-            ${renderMetric('Indicative uranium', formatUsd(physical.oraclePrice, { digits: 2 }), `USD/lb · ${sourceStatus(snapshot, 'uraniumOracle')} oracle · ${formatDate(physical.oracleUpdatedAt)}`)}
-            ${renderMetric('Derived representation', physical.ouncesPerToken === null ? 'Unavailable' : `${formatNumber(physical.ouncesPerToken, 4)} oz`, `per token · statement ${formatDate(physical.statementDate)}`)}
-            ${renderMetric('Indexed supply', chain.supply === null ? 'Unavailable' : `${formatCompact(chain.supply, 3)} xU3O8`, 'Etherlink observation')}
-            ${renderMetric('Uranium.io TVL', formatUsd(protocol.tvl, { compact: true }), `DefiLlama · ${sourceStatus(snapshot, 'defiLlama')} · ${formatDate(protocol.observedAt)}`)}
-        </section>
-        <section class="uranium-grid uranium-overview-grid">
-            <article class="uranium-panel uranium-basis-panel">
-                <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Cross-source arithmetic</span><h4>Market versus reference</h4></div><span class="uranium-status is-neutral">Not a peg</span></div>
-                <div class="uranium-basis-orbit"><strong>${escapeHtml(formatPct(physical.basisPct, { signed: true }))}</strong><span>dated premium / discount</span></div>
-                ${basisDates(snapshot, physical)}
-                <p>The reference uses ${escapeHtml(formatNumber(physical.supplyUsed, 4))} indexed tokens. It is the uranium oracle in USD/lb multiplied by the dated derived ounces represented per token, divided by 16. It is not executable and does not establish an arbitrage or redemption path.</p>
-                <div class="uranium-equation"><span>${escapeHtml(formatUsd(physical.oraclePrice))}/lb</span><i>×</i><span>${escapeHtml(formatNumber(physical.ouncesPerToken, 4))} oz</span><i>÷</i><span>16</span><i>=</i><strong>${escapeHtml(formatUsd(physical.referenceValue))}</strong></div>
-            </article>
-            <article class="uranium-panel uranium-proof-flash">
-                <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Physical receipt</span><h4>Cameco balance statement</h4></div><span class="uranium-status is-good">Dated statement</span></div>
-                <strong class="uranium-proof-amount">${escapeHtml(formatNumber(physical.reserveKg, 3))} <small>kgU as U3O8</small></strong>
-                <p>Ending contract balance as at ${escapeHtml(formatDate(physical.statementDate))}. This issuer-published custodian statement is a point-in-time document, not a continuous independent audit.</p>
-                <div class="uranium-link-row"><a href="${escapeHtml(physical.statementUrl || physical.proofPageUrl)}" target="_blank" rel="noopener noreferrer">Open the statement ↗</a><button type="button" data-uranium-view="proofbook">Read the proofbook</button></div>
-            </article>
-            <article class="uranium-panel uranium-boundary-panel">
-                <span class="uranium-eyebrow">What the token is</span>
-                <h4>Issuer-described terms, not uranium in your wallet.</h4>
-                <ul class="uranium-fact-list">
-                    <li><strong>Ownership</strong><span>Issuer description: ${escapeHtml(terms.ownershipDescription)}${issuerReceiptLink(terms.ownershipReceipt)}</span></li>
-                    <li><strong>Custody</strong><span>Issuer documents name ${escapeHtml(terms.trustee)} as the trustee account and ${escapeHtml(terms.storageOperator)} as the storage operator.${issuerReceiptLink(terms.custodyReceipt)}</span></li>
-                    <li><strong>Redemption</strong><span>Issuer terms: ${escapeHtml(terms.redemptionCondition)}${issuerReceiptLink(terms.redemptionReceipt)}</span></li>
-                    <li><strong>Rights</strong><span>${escapeHtml(issuerRightsSummary(terms))}${issuerReceiptLink(terms.rightsReceipt, 'Issuer whitepaper')}</span></li>
-                </ul>
-                <p class="uranium-footnote">${escapeHtml(terms.caveat)}</p>
-            </article>
-            <article class="uranium-panel uranium-ledger-panel">
-                <span class="uranium-eyebrow">Three clocks, kept honest</span>
-                <h4>Price discovery is not proof of reserves.</h4>
-                <div class="uranium-clock-stack">
-                    ${renderClock('Token market', coin.updatedAt, 'CoinGecko / venues')}
-                    ${renderClock('Uranium reference', physical.oracleUpdatedAt, 'Uranium.io oracle')}
-                    ${renderClock('Etherlink ledger', chain.observedAt, chain.block === null ? '' : `block ${formatNumber(chain.block)}`)}
-                    ${renderClock('Custody document', physical.statementDate, 'Cameco statement')}
-                </div>
-            </article>
-        </section>
+        <div class="chamber-more-detail">${renderChamberDisclosure('uranium-terms', 'What you get with a token', `
+            <p>These are the issuer’s own terms. Nothing here confirms them.</p>
+            <p><strong>Ownership.</strong> ${escapeHtml(terms.ownershipDescription)}${issuerReceiptLink(terms.ownershipReceipt, 'Source')}</p>
+            <p><strong>Storage.</strong> Held for holders by ${escapeHtml(terms.trustee)} and stored by ${escapeHtml(terms.storageOperator)}.${issuerReceiptLink(terms.custodyReceipt, 'Source')}</p>
+            <p><strong>Redemption.</strong> ${escapeHtml(terms.redemptionCondition)}${issuerReceiptLink(terms.redemptionReceipt, 'Source')}</p>
+            <p><strong>Other rights.</strong> ${escapeHtml(issuerRightsSummary(terms))}${issuerReceiptLink(terms.rightsReceipt, 'Source')}</p>
+            <p>${escapeHtml(terms.caveat)}</p>`)}</div>
     `;
 }
 
 function renderRangeControl() {
-    return `<div class="uranium-range" role="group" aria-label="Token price range">${RANGES.map((range) => `<button type="button" data-uranium-range="${range.id}" aria-pressed="${range.id === currentRange}">${range.label}</button>`).join('')}</div>`;
+    return `<div class="room-range uranium-range" role="group" aria-label="How far back">${RANGES.map((range) => `<button type="button" data-uranium-range="${range.id}" aria-pressed="${range.id === currentRange}">${range.label}</button>`).join('')}</div>`;
 }
 
 function renderBookSide(rows, side) {
-    const normalized = rows.slice(0, 8).map((row) => ({
-        price: firstNumeric(row?.priceUsd, row?.price, row?.[0]),
-        amount: firstNumeric(row?.amountTokens, row?.volume, row?.amount, row?.[1])
-    }));
-    return `
-        <div class="uranium-book-side is-${side}">
-            <h5>${side === 'bid' ? 'Bids' : 'Asks'}</h5>
-            <div class="uranium-book-labels"><span>Price</span><span>xU3O8</span></div>
-            ${normalized.length ? normalized.map((row, index) => `<div class="uranium-book-row" style="--depth:${Math.max(12, 100 - (index * 10))}%"><span>${escapeHtml(formatUsd(row.price, { digits: 3 }))}</span><span>${escapeHtml(formatNumber(row.amount, 3))}</span></div>`).join('') : '<p class="uranium-empty-copy">No bounded book rows.</p>'}
-        </div>
-    `;
+    const normalized = rows.slice(0, 8).map((row) => [firstNumeric(row?.priceUsd, row?.price, row?.[0]), firstNumeric(row?.amountTokens, row?.volume, row?.amount, row?.[1])]);
+    return `<div class="uranium-book-side is-${side}"><h4>${side === 'bid' ? 'Buyers' : 'Sellers'}</h4>${normalized.length ? normalized.map(([price, amount]) => `<div class="chamber-row uranium-book-row"><span>${escapeHtml(formatUsd(price, { digits: 3 }))}</span><strong>${escapeHtml(formatNumber(amount, 3))}</strong></div>`).join('') : '<p>Nothing to show.</p>'}</div>`;
 }
 
 function renderTrades(rows) {
-    const normalized = rows.slice(0, 14);
-    return `
-        <div class="uranium-table-wrap"><table class="chamber-table uranium-table">
-            <caption class="sr-only">Most recent bounded Kraken xU3O8 trades</caption>
-            <thead><tr><th>Time</th><th>Side</th><th class="is-number">Price</th><th class="is-number">xU3O8</th></tr></thead>
-            <tbody>${normalized.length ? normalized.map((trade) => {
-                const side = firstText(trade?.side, trade?.type, '—');
-                return `<tr><td>${escapeHtml(formatSourceTimestamp(firstText(trade?.timestamp, trade?.observedAt, trade?.time)))}</td><td><span class="uranium-trade-side is-${side.toLowerCase() === 'buy' || side.toLowerCase() === 'b' ? 'buy' : 'sell'}">${escapeHtml(side)}</span></td><td class="is-number">${escapeHtml(formatUsd(firstNumeric(trade?.priceUsd, trade?.price), { digits: 3 }))}</td><td class="is-number">${escapeHtml(formatNumber(firstNumeric(trade?.amountTokens, trade?.volume, trade?.amount), 4))}</td></tr>`;
-            }).join('') : '<tr><td colspan="4">No recent trades in this bounded receipt.</td></tr>'}</tbody>
-        </table></div>
-    `;
+    const list = rows.slice(0, 10).map((trade) => {
+        const side = firstText(trade?.side, trade?.type).toLowerCase();
+        return `<tr><td>${escapeHtml(formatSourceTimestamp(firstText(trade?.timestamp, trade?.observedAt, trade?.time)))}</td><td>${side.startsWith('b') ? 'Buy' : side.startsWith('s') ? 'Sell' : '—'}</td><td class="is-number">${escapeHtml(formatNumber(firstNumeric(trade?.amountTokens, trade?.volume, trade?.amount), 3))}</td><td class="is-number">${escapeHtml(formatUsd(firstNumeric(trade?.priceUsd, trade?.price), { digits: 3 }))}</td></tr>`;
+    });
+    return list.length ? `<div class="room-table-wrap"><table class="room-table"><thead><tr><th>Time</th><th>Side</th><th class="is-number">Tokens</th><th class="is-number">Price</th></tr></thead><tbody>${list.join('')}</tbody></table></div>` : '<p>No trades could be read.</p>';
 }
 
 function renderVenues(rows) {
-    const normalized = Array.isArray(rows) ? rows.slice(0, 20) : [];
-    return `
-        <div class="uranium-table-wrap"><table class="chamber-table uranium-table">
-            <caption class="sr-only">Attributed xU3O8 venue directory</caption>
-            <thead><tr><th>Venue</th><th>Pair</th><th class="is-number">Last</th><th class="is-number">24h volume</th><th>Receipt</th></tr></thead>
-            <tbody>${normalized.length ? normalized.map((venue) => {
-                const url = safeExternalUrl(firstText(venue?.tradeUrl, venue?.url));
-                return `<tr><td>${escapeHtml(firstText(venue?.market, venue?.name, 'Unknown'))}</td><td>${escapeHtml(`${firstText(venue?.base, 'xU3O8')}/${firstText(venue?.target, venue?.quote, '—')}`)}</td><td class="is-number">${escapeHtml(formatUsd(firstNumeric(venue?.lastPriceUsd, venue?.convertedLastUsd, venue?.lastUsd, venue?.last), { digits: 4 }))}</td><td class="is-number">${escapeHtml(formatUsd(firstNumeric(venue?.volume24hUsd, venue?.convertedVolumeUsd, venue?.volumeUsd), { compact: true }))}</td><td>${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Source ↗</a>` : '<span class="uranium-muted">Attributed feed</span>'}</td></tr>`;
-            }).join('') : '<tr><td colspan="5">No attributed venue rows are available.</td></tr>'}</tbody>
-        </table></div>
-    `;
+    const venues = (Array.isArray(rows) ? rows : []).slice(0, 20);
+    if (!venues.length) return '';
+    const list = renderChamberRows('uranium-venues', venues.map((venue) => {
+        const url = safeExternalUrl(firstText(venue?.tradeUrl, venue?.url));
+        const name = escapeHtml(firstText(venue?.market, venue?.name, 'Unknown'));
+        return `<tr><th scope="row">${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>` : name}<small>${escapeHtml(`${firstText(venue?.base, 'xU3O8')}/${firstText(venue?.target, venue?.quote, '—')}`.replace(/0x[0-9a-f]{20,}/gi, (address) => truncate(address, 6, 4)))}</small></th><td class="is-number">${escapeHtml(formatUsd(firstNumeric(venue?.lastPriceUsd, venue?.convertedLastUsd, venue?.lastUsd, venue?.last), { digits: 2 }))}</td><td class="is-number">${escapeHtml(formatUsd(firstNumeric(venue?.volume24hUsd, venue?.convertedVolumeUsd, venue?.volumeUsd), { compact: true }))}</td></tr>`;
+    }), { limit: 5, noun: 'places', tag: 'tbody' });
+    return `<section class="room-panel"><h3>Where it trades</h3><div class="room-table-wrap"><table class="room-table"><thead><tr><th>Market</th><th class="is-number">Last price</th><th class="is-number">Traded in a day</th></tr></thead>${list.rows}</table></div>${list.more}</section>`;
 }
 
 function renderMarkets(snapshot) {
-    const coin = coinModel(snapshot);
     const kraken = krakenModel(snapshot);
-    const physical = physicalModel(snapshot);
-    const history = marketSeriesForRange(snapshot, currentRange);
     return `
-        <section class="uranium-market-lead">
-            <div class="uranium-market-lockup"><span class="uranium-eyebrow">Kraken listing · public USD book</span><h3>${escapeHtml(kraken.pair)}</h3><p>Kraken says trading went live July 30, 2026. Its public tape adds a direct dollar book, OHLC, spread, depth, and trade receipts; it does not add reserve or redemption proof.</p></div>
-            <div class="uranium-live-quote"><span class="uranium-status ${statusClass(kraken.status)}">${escapeHtml(kraken.status)}</span><strong>${escapeHtml(formatUsd(kraken.last ?? coin.price, { digits: 3 }))}</strong><small>${escapeHtml(kraken.sourceStatus === 'ok' ? formatSourceTimestamp(kraken.observedAt) : `Last good ${formatSourceTimestamp(kraken.observedAt)} · checked ${formatSourceTimestamp(kraken.sourceCheckedAt)}`)}</small></div>
+        ${renderRangeControl()}
+        <section class="room-panel uranium-price-panel">
+            <h3>Token price</h3>
+            ${renderPriceChart(marketSeriesForRange(snapshot, currentRange), currentRange)}
         </section>
-        <section class="uranium-metric-grid is-market">
-            ${renderMetric('Best bid', formatUsd(kraken.bestBid, { digits: 3 }), 'Kraken public book')}
-            ${renderMetric('Best ask', formatUsd(kraken.bestAsk, { digits: 3 }), 'Kraken public book')}
-            ${renderMetric('Spread', formatPct(kraken.spreadPct), 'Observed, not guaranteed')}
-            ${renderMetric('Kraken 24h volume', kraken.volume24h !== null ? formatUsd(kraken.volume24h, { compact: true }) : `${formatCompact(kraken.volume24hTokens, 2)} xU3O8`, kraken.trades24h === null ? 'Public ticker' : `${formatNumber(kraken.trades24h)} trades`)}
-            ${renderMetric('Global 24h volume', formatUsd(coin.volume24h, { compact: true }), 'CoinGecko attributed aggregate')}
-            ${renderMetric('Market cap', formatUsd(coin.marketCap, { compact: true }), `CoinGecko · ${formatNumber(snapshot.market?.coin?.circulatingSupply)} circulating tokens`)}
-        </section>
-        <section class="uranium-panel uranium-price-panel">
-            <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Token price · source-separated history</span><h4>xU3O8 / USD</h4></div>${renderRangeControl()}</div>
-            ${renderPriceChart(history, currentRange)}
-        </section>
-        <section class="uranium-grid uranium-market-grid">
-            <article class="uranium-panel">
-                <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Kraken depth</span><h4>Public order book</h4></div><span class="uranium-status is-neutral">Bounded top levels</span></div>
-                <div class="uranium-order-book">${renderBookSide(kraken.bids, 'bid')}${renderBookSide(kraken.asks, 'ask')}</div>
-                <p class="uranium-footnote">A visible book is not a liquidity promise. Slippage and fill quality can change before an order executes.</p>
-            </article>
-            <article class="uranium-panel">
-                <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Physical reference</span><h4>${escapeHtml(formatUsd(physical.oraclePrice))} / lb</h4></div><span class="uranium-status is-warn">Indicative</span></div>
-                <p>Uranium.io publishes a proprietary fair-value estimate between official industry prints. It updates separately from token venues and is explicitly non-executable.</p>
-                <div class="uranium-basis-readout"><span>Derived token reference</span><strong>${escapeHtml(formatUsd(physical.referenceValue))}</strong><small>${escapeHtml(formatNumber(physical.ouncesPerToken, 4))} oz/token · ${escapeHtml(formatSourceTimestamp(physical.oracleUpdatedAt))}</small></div>
-                <div class="uranium-basis-readout"><span>Token market basis · dated comparison</span><strong class="${directionClass(physical.basisPct)}">${escapeHtml(formatPct(physical.basisPct, { signed: true }))}</strong>${basisDates(snapshot, physical)}</div>
-            </article>
-        </section>
-        <section class="uranium-panel">
-            <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Kraken tape</span><h4>Recent public trades</h4></div><span class="uranium-status is-neutral">First observed ${escapeHtml(formatSourceTimestamp(kraken.firstTradeAt))}</span></div>
-            ${renderTrades(kraken.recentTrades)}
-        </section>
-        <section class="uranium-panel">
-            <div class="uranium-panel-head"><div><span class="uranium-eyebrow">Attributed venue directory</span><h4>Where the token is quoted</h4></div><span class="uranium-status is-neutral">No cross-venue ownership inference</span></div>
-            ${renderVenues(snapshot.market?.venues)}
-        </section>
+        ${renderVenues(snapshot.market?.venues)}
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('uranium-book', 'Waiting orders on Kraken', `<div class="room-grid uranium-order-book">${renderBookSide(kraken.bids, 'bid')}${renderBookSide(kraken.asks, 'ask')}</div><p>Tokens offered at each price. These can change or vanish before an order goes through.</p>`)}
+            ${renderChamberDisclosure('uranium-trades', 'Latest trades on Kraken', renderTrades(kraken.recentTrades))}
+        </div>
     `;
 }
 
@@ -1196,35 +1067,25 @@ function holderShare(holder, totalSupply) {
 }
 
 function renderHolders(rows, supply) {
-    const normalized = rows.slice(0, 16);
-    return `
-        <div class="uranium-table-wrap"><table class="chamber-table uranium-table">
-            <caption class="sr-only">Top indexed xU3O8 token addresses</caption>
-            <thead><tr><th>Indexed address</th><th class="is-number">Balance</th><th class="is-number">Supply share</th></tr></thead>
-            <tbody>${normalized.length ? normalized.map((holder) => {
-                const address = firstText(holder?.address, holder?.hash, holder?.holder);
-                const url = safeExternalUrl(firstText(holder?.explorerUrl, address ? `https://explorer.etherlink.com/address/${address}` : ''));
-                return `<tr><td>${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"><code>${escapeHtml(truncate(address))}</code> ↗</a>` : `<code>${escapeHtml(truncate(address))}</code>`}</td><td class="is-number">${escapeHtml(formatNumber(firstNumeric(holder?.balanceTokens, holder?.balance, holder?.value), 4))}</td><td class="is-number">${escapeHtml(formatPct(holderShare(holder, supply)))}</td></tr>`;
-            }).join('') : '<tr><td colspan="3">No bounded holder rows.</td></tr>'}</tbody>
-        </table></div>
-    `;
+    if (!rows.length) return '<p class="room-note">No holders could be read.</p>';
+    const list = renderChamberRows('uranium-holders', rows.slice(0, 16).map((holder) => {
+        const address = firstText(holder?.address, holder?.hash, holder?.holder);
+        const url = safeExternalUrl(firstText(holder?.explorerUrl, address ? `https://explorer.etherlink.com/address/${address}` : ''));
+        return `<tr><th scope="row"><a href="${escapeHtml(url || '#')}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(address)}">${escapeHtml(truncate(address))} ↗</a></th><td class="is-number">${escapeHtml(formatNumber(firstNumeric(holder?.balanceTokens, holder?.balance, holder?.value)))}</td><td class="is-number">${escapeHtml(formatPct(holderShare(holder, supply)))}</td></tr>`;
+    }), { limit: 8, noun: 'addresses', tag: 'tbody' });
+    return `<div class="room-table-wrap"><table class="room-table"><thead><tr><th>Address</th><th class="is-number">Tokens</th><th class="is-number">Share</th></tr></thead>${list.rows}</table></div>${list.more}`;
 }
 
 function renderTransfers(rows) {
-    const normalized = rows.slice(0, 18);
-    return `
-        <div class="uranium-table-wrap"><table class="chamber-table uranium-table">
-            <caption class="sr-only">Most recent bounded xU3O8 transfers indexed by Etherlink Blockscout</caption>
-            <thead><tr><th>Time</th><th>From → to</th><th class="is-number">Amount</th><th>Receipt</th></tr></thead>
-            <tbody>${normalized.length ? normalized.map((transfer) => {
-                const from = firstText(transfer?.from?.address, transfer?.from, transfer?.fromAddress);
-                const to = firstText(transfer?.to?.address, transfer?.to, transfer?.toAddress);
-                const hash = firstText(transfer?.transactionHash, transfer?.txHash, transfer?.hash);
-                const url = safeExternalUrl(firstText(transfer?.explorerUrl, hash ? `https://explorer.etherlink.com/tx/${hash}` : ''));
-                return `<tr><td>${escapeHtml(formatSourceTimestamp(firstText(transfer?.timestamp, transfer?.observedAt, transfer?.blockTimestamp)))}</td><td><code>${escapeHtml(truncate(from, 6, 4))}</code> <span aria-label="to">→</span> <code>${escapeHtml(truncate(to, 6, 4))}</code></td><td class="is-number">${escapeHtml(formatNumber(firstNumeric(transfer?.amountTokens, transfer?.value, transfer?.amount), 4))}</td><td>${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(truncate(hash, 7, 5))} ↗</a>` : '—'}</td></tr>`;
-            }).join('') : '<tr><td colspan="4">No bounded transfer rows.</td></tr>'}</tbody>
-        </table></div>
-    `;
+    if (!rows.length) return '<p>No transfers could be read.</p>';
+    return rows.slice(0, 10).map((transfer) => {
+        const from = firstText(transfer?.from?.address, transfer?.from, transfer?.fromAddress);
+        const to = firstText(transfer?.to?.address, transfer?.to, transfer?.toAddress);
+        const hash = firstText(transfer?.transactionHash, transfer?.txHash, transfer?.hash);
+        const url = safeExternalUrl(firstText(transfer?.explorerUrl, hash ? `https://explorer.etherlink.com/tx/${hash}` : ''));
+        const route = `${truncate(from, 6, 4)} to ${truncate(to, 6, 4)}`;
+        return `<div class="chamber-row"><span>${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(route)} ↗</a>` : escapeHtml(route)}</span><strong>${escapeHtml(formatNumber(firstNumeric(transfer?.amountTokens, transfer?.value, transfer?.amount), 2))}</strong><small>${escapeHtml(formatSourceTimestamp(firstText(transfer?.timestamp, transfer?.observedAt, transfer?.blockTimestamp)))}</small></div>`;
+    }).join('');
 }
 
 function controlValue(controls, key, fallback = null) {
@@ -1232,156 +1093,48 @@ function controlValue(controls, key, fallback = null) {
     return fallback;
 }
 
-function renderControl(label, value, note) {
-    const enabled = value === true;
-    const unavailable = value === null || value === undefined;
-    return `<article class="uranium-control"><span class="uranium-status ${unavailable ? 'is-neutral' : enabled ? 'is-warn' : 'is-good'}">${unavailable ? 'Unverified' : enabled ? 'Enabled' : 'Disabled'}</span><h5>${escapeHtml(label)}</h5><p>${escapeHtml(note)}</p></article>`;
-}
-
 function renderChain(snapshot) {
     const chain = chainModel(snapshot);
     const controls = chain.controls;
+    const control = (label, value) => `<div class="chamber-row uranium-control"><span>${label}</span><strong>${value === null || value === undefined ? 'Not known' : value === true ? 'Yes' : 'No'}</strong></div>`;
+    const contract = (label, address) => `<div class="market-room-contract"><span>${label}</span><code title="${address}">${escapeHtml(truncate(address, 12, 8))}</code><button type="button" data-uranium-copy="${address}" aria-label="Copy the ${label.toLowerCase()} address">Copy</button></div>`;
     return `
-        <section class="uranium-chain-head">
-            <div><span class="uranium-eyebrow">Etherlink mainnet · chain ID 42793</span><h3>xU3O8 ledger state</h3><p>Blockscout indexes addresses, balances, and transfers. An address is not necessarily a person: contracts, venue omnibus wallets, and custody structures can pool many users.</p></div>
-            <div class="uranium-contract-card"><span>Verified token contract</span><code>${TOKEN_CONTRACT}</code><div><button type="button" data-uranium-copy="${TOKEN_CONTRACT}">Copy address</button><a href="https://explorer.etherlink.com/address/${TOKEN_CONTRACT}" target="_blank" rel="noopener noreferrer">Explorer ↗</a></div></div>
-        </section>
-        <section class="uranium-metric-grid chamber-stats">
-            ${renderMetric('Total supply', chain.supply === null ? 'Unavailable' : `${formatNumber(chain.supply, 4)} xU3O8`, 'Observed token state')}
-            ${renderMetric('Indexed holders', formatNumber(chain.holders), 'Addresses, not investors')}
-            ${renderMetric('Indexed transfers', formatNumber(chain.transfers), 'Blockscout counter')}
-            ${chain.block === null
-        ? renderMetric('State observed', formatSourceTimestamp(chain.observedAt), 'Etherlink / Blockscout clock')
-        : renderMetric('Observed block', formatNumber(chain.block), formatSourceTimestamp(chain.observedAt))}
-        </section>
-        <section class="uranium-control-grid">
-            ${renderControl('Paused', controlValue(controls, 'paused'), 'Whether ordinary transfers are currently paused.')}
-            ${renderControl('Blacklistable', controlValue(controls, 'blacklistable', controlValue(controls, 'isBlacklistable')), 'The verified implementation exposes an address-control path.')}
-            ${renderControl('KYC gate', controlValue(controls, 'kycable', controlValue(controls, 'isKYCable')), 'Whether the current token state reports a KYC transfer gate.')}
-            ${renderControl('Upgradeable', controlValue(controls, 'upgradeable'), 'The proxy and implementation can change through authorized control.')}
-        </section>
-        <section class="uranium-grid uranium-chain-grid">
-            <article class="uranium-panel"><div class="uranium-panel-head"><div><span class="uranium-eyebrow">Bounded distribution</span><h4>Top indexed addresses</h4></div><span class="uranium-status is-neutral">Address ≠ owner</span></div>${renderHolders(chain.topHolders, chain.supply)}</article>
-            <article class="uranium-panel"><div class="uranium-panel-head"><div><span class="uranium-eyebrow">Bounded activity</span><h4>Recent token transfers</h4></div><span class="uranium-status is-neutral">Applied receipts</span></div>${renderTransfers(chain.recentTransfers)}</article>
-        </section>
-        <article class="uranium-panel uranium-app-boundary">
-            <div><span class="uranium-eyebrow">Do not cross the wires</span><h4>Token contract and Uranium.io app contract are different.</h4></div>
-            <div class="uranium-address-compare"><span><b>xU3O8 token</b><code>${TOKEN_CONTRACT}</code></span><span><b>Uranium.io app</b><code>${APP_CONTRACT}</code></span></div>
-            <p>Token transfers describe xU3O8 movement. Calls to the Uranium.io application describe interactions with that reviewed app contract. Neither is silently relabeled as a sale or a unique investor.</p>
-        </article>
+        <section class="room-panel"><h3>Biggest holders</h3><p class="room-note">An exchange or a storage account can stand for many people.</p>${renderHolders(chain.topHolders, chain.supply)}</section>
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('uranium-transfers', 'Latest transfers', renderTransfers(chain.recentTransfers))}
+            ${renderChamberDisclosure('uranium-controls', 'What the issuer can do to the token', `
+                ${control('Transfers are paused now', controlValue(controls, 'paused'))}
+                ${control('Can block an address', controlValue(controls, 'blacklistable', controlValue(controls, 'isBlacklistable')))}
+                ${control('Asks holders to prove who they are', controlValue(controls, 'kycable', controlValue(controls, 'isKYCable')))}
+                ${control('Can change the token’s code', controlValue(controls, 'upgradeable'))}`)}
+            ${renderChamberDisclosure('uranium-contracts', 'Contract addresses', `${contract('Token', TOKEN_CONTRACT)}${contract('Uranium.io app', APP_CONTRACT)}<p>These are two different contracts. Using the app is not the same as moving a token.</p>`)}
+        </div>
     `;
-}
-
-function sourceClockFor(snapshot, id, source) {
-    const coverage = source?.coverage || {};
-    const observed = {
-        krakenMarket: snapshot?.market?.kraken?.ticker?.observedAt,
-        coinGecko: snapshot?.market?.coin?.lastUpdated,
-        blockscoutToken: snapshot?.chain?.clock?.tokenObservedAt,
-        blockscoutContracts: snapshot?.chain?.clock?.contractsObservedAt,
-        etherlinkRpc: snapshot?.chain?.clock?.liveStateObservedAt,
-        defiLlama: firstText(snapshot?.protocol?.clock?.latestTvlAt, snapshot?.protocol?.clock?.observedAt),
-        uraniumOracle: firstText(snapshot?.physical?.oracle?.observedAt, snapshot?.physical?.clock?.oracleObservedAt)
-    }[id];
-    if (id === 'krakenListing') {
-        return {
-            label: 'Announced live',
-            value: firstText(snapshot?.identity?.krakenListing?.announcedLiveDate, coverage.announcedLiveDate),
-            dateOnly: true,
-            checkedAt: source?.checkedAt
-        };
-    }
-    if (id === 'uraniumIssuer') {
-        return {
-            label: 'Reviewed',
-            value: firstText(source?.reviewedAt, coverage.reviewedOn, source?.retrievedAt),
-            dateOnly: true,
-            checkedAt: source?.checkedAt
-        };
-    }
-    if (id === 'proofOfReserves') {
-        return {
-            label: 'Statement as at',
-            value: firstText(snapshot?.physical?.proof?.statementAsOf, snapshot?.physical?.proof?.statementDate),
-            dateOnly: true,
-            checkedAt: firstText(snapshot?.physical?.proof?.retrievedAt, source?.checkedAt)
-        };
-    }
-    return {
-        label: 'Observed',
-        value: firstText(observed, source?.retrievedAt),
-        dateOnly: false,
-        checkedAt: source?.checkedAt
-    };
-}
-
-function renderSourceClock(clock) {
-    const primary = clock.dateOnly ? formatDate(clock.value) : formatSourceTimestamp(clock.value);
-    const primaryTime = Date.parse(clock.value || '');
-    const checkedTime = Date.parse(clock.checkedAt || '');
-    const showChecked = Number.isFinite(checkedTime)
-        && (!Number.isFinite(primaryTime) || Math.abs(checkedTime - primaryTime) > 60 * 1000);
-    return `<span class="uranium-source-clock"><b>${escapeHtml(clock.label)}</b><span>${escapeHtml(primary)}</span>${showChecked ? `<small>Checked ${escapeHtml(formatSourceTimestamp(clock.checkedAt))}</small>` : ''}</span>`;
-}
-
-function renderSources(snapshot) {
-    const rows = Object.entries(snapshot?.sources || {}).map(([id, source]) => {
-        const normalized = source && typeof source === 'object' ? source : {};
-        const url = safeExternalUrl(firstText(normalized.url, normalized.sourceUrl));
-        const label = firstText(normalized.label, normalized.name, id.replaceAll('-', ' '));
-        const status = firstText(normalized.status, 'unavailable');
-        const clock = sourceClockFor(snapshot, id, normalized);
-        return `<tr><td>${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)} ↗</a>` : escapeHtml(label)}</td><td><span class="uranium-status ${statusClass(status)}">${escapeHtml(status)}</span></td><td>${renderSourceClock(clock)}</td><td>${escapeHtml(firstText(normalized.note, normalized.credit, 'Public receipt'))}</td></tr>`;
-    });
-    return `<div class="uranium-table-wrap"><table class="chamber-table uranium-table"><caption class="sr-only">Uranium Chamber source and freshness ledger</caption><thead><tr><th>Source</th><th>Status</th><th>Evidence clock</th><th>Coverage</th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="4">No source receipts available.</td></tr>'}</tbody></table></div>`;
-}
-
-function renderUnavailable(rows) {
-    const normalized = Array.isArray(rows) ? rows : [];
-    if (!normalized.length) return '';
-    return `<div class="uranium-gap-grid">${normalized.map((item) => `<article class="uranium-gap"><span>Unavailable by design</span><h5>${escapeHtml(firstText(item?.label, item?.id, 'Coverage gap'))}</h5><p>${escapeHtml(firstText(item?.reason, item?.note, 'No reproducible public receipt is available.'))}</p></article>`).join('')}</div>`;
 }
 
 function renderProof(snapshot) {
     const physical = physicalModel(snapshot);
-    const chain = chainModel(snapshot);
     const terms = issuerTermsModel(snapshot);
-    const feeCeiling = terms.feeCeilingPct === null
-        ? 'The issuer fee ceiling is unavailable in this snapshot.'
-        : `Issuer documentation permits custody and administration fees of up to ${formatNumber(terms.feeCeilingPct, 2)}% annually, potentially implemented through token issuance.`;
-    const currentFee = terms.feeCurrentlyCharged === null
-        ? terms.feeStatusNote
-        : `The snapshot reports a currently charged rate of ${formatNumber(terms.feeCurrentlyCharged, 2)}%.`;
-    const pegCopy = terms.formalPeg === false
-        ? 'Issuer documentation says there is no formal peg. Venues perform their own price discovery.'
-        : 'This snapshot does not contain an equally direct current formal-peg statement.';
+    const gaps = Array.isArray(snapshot.unavailable) ? snapshot.unavailable : [];
+    const fees = [
+        terms.feeCeilingPct === null ? 'The highest fee allowed is not known here.' : `The issuer may charge up to ${formatNumber(terms.feeCeilingPct, 2)}% a year for storage and running costs, possibly by making new tokens. That would leave less uranium behind each one.`,
+        terms.feeCurrentlyCharged === null ? terms.feeStatusNote : `It charges ${formatNumber(terms.feeCurrentlyCharged, 2)}% now.`
+    ].join(' ');
     return `
-        <section class="uranium-proof-hero">
-            <div><span class="uranium-eyebrow">Custody statement · point-in-time receipt</span><h3>${escapeHtml(formatNumber(physical.reserveKg, 3))} kgU as U3O8</h3><p>Cameco contract ending balance as at ${escapeHtml(formatDate(physical.statementDate))}. The issuer links the statement publicly; this Chamber preserves its document date and does not relabel it as live reserves.</p></div>
-            <div class="uranium-proof-actions"><a href="${escapeHtml(physical.statementUrl || physical.proofPageUrl)}" target="_blank" rel="noopener noreferrer">Open PDF statement ↗</a><a href="${escapeHtml(physical.proofPageUrl)}" target="_blank" rel="noopener noreferrer">Issuer proof page ↗</a></div>
+        <section class="room-panel market-room-limits">
+            <h3>How to read the statement</h3>
+            <p>It is a dated document from the storage company, published by the issuer. It is not an audit and not a live check.</p>
+            <p>The uranium per token divides that dated balance by a later count of tokens, so it is only an estimate.</p>
+            <p><a href="${escapeHtml(physical.statementUrl || physical.proofPageUrl)}" target="_blank" rel="noopener noreferrer">Open the statement ↗</a></p>
         </section>
-        <section class="uranium-reconciliation" aria-label="Reserve-to-token reconciliation">
-            <div><span>Statement balance</span><strong>${escapeHtml(formatNumber(physical.reserveLb, 3))} lb</strong><small>${escapeHtml(formatDate(physical.statementDate))}</small></div><i>×</i>
-            <div><span>Avoirdupois ounces</span><strong>16</strong><small>per pound</small></div><i>÷</i>
-            <div><span>Observed supply</span><strong>${escapeHtml(formatNumber(physical.supplyUsed ?? chain.supply, 4))}</strong><small>xU3O8</small></div><i>=</i>
-            <div class="is-result"><span>Derived representation</span><strong>${escapeHtml(formatNumber(physical.ouncesPerToken, 6))} oz</strong><small>per token · dated arithmetic</small></div>
-        </section>
-        <p class="uranium-proof-warning">This reconciliation joins a dated custody document to a later on-chain supply observation. It is transparent arithmetic, not an independent audit, continuous attestation, legal opinion, or redemption guarantee. Future custody or administration-fee minting can change the amount represented by each token.</p>
-        <section class="uranium-grid uranium-rights-grid">
-            <article class="uranium-panel"><span class="uranium-eyebrow">Custody chain</span><h4>${escapeHtml(terms.trustee)} + ${escapeHtml(terms.storageOperator)}</h4><p>Issuer documents name ${escapeHtml(terms.trustee)} as the trustee account and ${escapeHtml(terms.storageOperator)} as the storage operator reflected by the contract statement.${issuerReceiptLink(terms.custodyReceipt)}</p></article>
-            <article class="uranium-panel"><span class="uranium-eyebrow">Physical redemption</span><h4>Issuer-restricted, not ordinary retail delivery</h4><p>${escapeHtml(terms.redemptionCondition)}${issuerReceiptLink(terms.redemptionReceipt)}</p></article>
-            <article class="uranium-panel"><span class="uranium-eyebrow">Fees and dilution</span><h4>Read the denominator</h4><p>${escapeHtml(feeCeiling)} ${escapeHtml(currentFee)}${issuerReceiptLink(terms.feeReceipt)}</p></article>
-            <article class="uranium-panel"><span class="uranium-eyebrow">Market structure</span><h4>No assumed peg</h4><p>${escapeHtml(pegCopy)} A token can trade above or below the indicative uranium reference; neither quote is proof of executable physical value.${issuerReceiptLink(terms.priceReceipt)}</p></article>
-        </section>
-        <p class="uranium-footnote">${escapeHtml(terms.caveat)} ${escapeHtml(issuerRightsSummary(terms))}${issuerReceiptLink(terms.rightsReceipt, 'Issuer whitepaper')}</p>
-        <section class="uranium-panel"><div class="uranium-panel-head"><div><span class="uranium-eyebrow">Source ledger</span><h4>Receipts and independent clocks</h4></div><span class="uranium-status is-neutral" id="uranium-proof-generated">${renderChamberStamp(snapshot.generatedAt, 'Generated')}</span></div>${renderSources(snapshot)}</section>
-        ${renderUnavailable(snapshot.unavailable)}
-        <nav class="uranium-pathways" aria-label="Continue through related Tezos Chambers">
-            <a href="/minerals/">Critical Minerals<small>Place uranium beside the official strategic-minerals atlas</small></a>
-            <a href="/metals/">Precious Metals<small>Compare gold, silver, six PGMs, and VNXAU receipts</small></a>
-            <a href="/capital/">Capital Chamber<small>Place xU3O8 inside the wider Tezos capital system</small></a>
-            <a href="/whales/">Whale Watch<small>Follow receipt-backed large movements</small></a>
-        </nav>
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('uranium-fees', 'Storage, fees and redemption', `
+                <p><strong>Storage.</strong> The issuer names ${escapeHtml(terms.trustee)} as the holder and ${escapeHtml(terms.storageOperator)} as the storage company.${issuerReceiptLink(terms.custodyReceipt, 'Source')}</p>
+                <p><strong>Fees.</strong> ${escapeHtml(fees)}${issuerReceiptLink(terms.feeReceipt, 'Source')}</p>
+                <p><strong>Redemption.</strong> ${escapeHtml(terms.redemptionCondition)}${issuerReceiptLink(terms.redemptionReceipt, 'Source')}</p>
+                <p><strong>Price.</strong> ${terms.formalPeg === false ? 'The issuer says the token is not tied to a fixed price.' : 'No clear statement about a fixed price was found.'} It can trade above or below uranium.${issuerReceiptLink(terms.priceReceipt, 'Source')}</p>`)}
+            ${gaps.length ? renderChamberDisclosure('uranium-gaps', 'What is missing', gaps.map((item) => `<p><strong>${escapeHtml(firstText(item?.label, item?.id, 'Missing'))}.</strong> ${escapeHtml(firstText(item?.reason, item?.note, 'No public source was found.'))}</p>`).join('')) : ''}
+        </div>
     `;
 }
 
@@ -1396,14 +1149,9 @@ function freshnessPresentation(snapshot) {
     const generated = Date.parse(snapshot.generatedAt || '');
     const stale = !Number.isFinite(generated) || Date.now() - generated > STALE_AFTER_MS;
     const degraded = sourceInventory(snapshot).filter(({ status }) => status !== 'ok');
-    // Always a count: the room holds these words' width beside the centred title,
-    // and names each source under Sources & refresh.
-    const degradedLabel = `${degraded.length} ${degraded.length === 1 ? 'source' : 'sources'} degraded`;
-    const baseLabel = lastRefreshError
-        ? `Last good ${sourceAgeLabel(snapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
-        : `Generated ${sourceAgeLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+    const base = lastRefreshError ? `Delayed, ${sourceAgeLabel(snapshot.generatedAt)}` : `Updated ${sourceAgeLabel(snapshot.generatedAt)}`;
     return {
-        label: `${baseLabel} · ${degradedLabel}`,
+        label: degraded.length ? `${base} · ${degraded.length} ${degraded.length === 1 ? 'source' : 'sources'} behind` : base,
         stale: stale || Boolean(lastRefreshError) || degraded.length > 0
     };
 }
@@ -1417,43 +1165,73 @@ function syncUraniumFreshness(snapshot) {
         quietlySyncHtml(freshness, renderAgeingLabel(presentation.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt)));
         freshness.classList.toggle('is-stale', presentation.stale);
     }
-    const proofGenerated = document.getElementById('uranium-proof-generated');
-    const proofLabel = renderChamberStamp(snapshot.generatedAt, 'Generated');
-    if (proofGenerated) quietlySyncHtml(proofGenerated, proofLabel);
 }
 
-/** Lead with the token market read; the evidence boundary stays beside it. */
-function uraniumAnswer(snapshot) {
+/** The room's answer for the open view. */
+function uraniumReading(snapshot) {
+    const base = { key: 'uranium', state: lastRefreshError || freshnessPresentation(snapshot).stale ? 'watch' : 'snapshot' };
     const coin = coinModel(snapshot);
-    if (coin.price === null) return 'The xU3O8 token market has not returned a price in this receipt.';
-    const change = coin.change24h === null ? '' : `, ${coin.change24h >= 0 ? 'up' : 'down'} ${Math.abs(coin.change24h).toFixed(2)}% over 24 hours`;
-    return `xU3O8 last traded at ${formatUsd(coin.price)} on its token market${change}.`;
+    const chain = chainModel(snapshot);
+    const physical = physicalModel(snapshot);
+    if (currentView === 'markets') {
+        const kraken = krakenModel(snapshot);
+        const price = kraken.last ?? coin.price;
+        return {
+            ...base,
+            sentence: price === null ? 'No trade could be read.' : kraken.last === null ? `Last traded at ${formatUsd(price)}.` : `Last sold for ${formatUsd(price)} on Kraken.`,
+            note: `Read ${formatSourceTimestamp(kraken.last === null ? coin.updatedAt : kraken.observedAt)}.${kraken.sourceStatus === 'ok' ? '' : ' Kraken could not be read since.'}`,
+            receipts: [
+                ['Buyers offer', formatUsd(kraken.bestBid, { digits: 3 })],
+                ['Sellers ask', formatUsd(kraken.bestAsk, { digits: 3 })],
+                ['On Kraken in a day', kraken.volume24h !== null ? formatUsd(kraken.volume24h, { compact: true }) : kraken.volume24hTokens === null ? 'Unavailable' : `${formatCompact(kraken.volume24hTokens, 2)} tokens`],
+                ['Everywhere in a day', formatUsd(coin.volume24h, { compact: true })]
+            ]
+        };
+    }
+    if (currentView === 'onchain') {
+        return {
+            ...base,
+            sentence: chain.supply === null ? 'The token count could not be read.' : `${formatCompact(chain.supply, 2)} uranium tokens on Etherlink.`,
+            note: `Read ${formatSourceTimestamp(chain.observedAt)}.`,
+            receipts: [['Addresses holding it', formatNumber(chain.holders)], ['Transfers so far', formatNumber(chain.transfers)]]
+        };
+    }
+    if (currentView === 'proofbook') {
+        return {
+            ...base,
+            sentence: physical.reserveLb === null ? 'No storage statement could be read.' : `${formatNumber(physical.reserveLb)} pounds of uranium on record.`,
+            note: `From the storage company’s statement of ${formatDate(physical.statementDate)}.`,
+            receipts: [['Tokens it is shared across', formatNumber(physical.supplyUsed ?? chain.supply)], ['Per token, estimated', physical.ouncesPerToken === null ? 'Unavailable' : `${formatNumber(physical.ouncesPerToken, 4)} oz`]]
+        };
+    }
+    return {
+        ...base,
+        sentence: coin.price === null ? 'No price for the uranium token.' : `One uranium token is ${formatUsd(coin.price)}.`,
+        note: 'The issuer says each xU3O8 token stands for a share of stored uranium. The token’s price is not the price of uranium.',
+        receipts: [
+            ['In a day', coin.change24h === null ? 'Unknown' : formatPct(coin.change24h, { signed: true })],
+            ['Uranium, per pound', formatUsd(physical.oraclePrice, { digits: 2 })],
+            ['Tokens', chain.supply === null ? 'Unavailable' : formatCompact(chain.supply, 2)]
+        ]
+    };
 }
 
 function renderChamber(snapshot) {
-    const view = VIEWS.find(({ id }) => id === currentView) || VIEWS[0];
     const freshness = freshnessPresentation(snapshot);
     return `
-        <div class="uranium-header market-room-header" data-quiet-key="uranium-header">
-            ${renderChamberHeader({
-                room: 'uranium-room',
-                strip: ['Tezos.Systems', 'Uranium', 'Commodity market intelligence'],
-                glyph: 'u3o8',
-                title: 'Uranium Chamber',
-                titleId: 'uranium-title',
-                chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : 'xU3O8', { tone: freshness.stale ? 'historical' : 'live', widest: 'Last-good receipt' })}<span class="uranium-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="uranium-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`,
-                summary: 'The token, the physical claim, the market, and the boundaries between them',
-                meta: escapeHtml(`xU3O8 ${formatUsd(coinModel(snapshot).price)} · Etherlink token · dated physical evidence`),
-                className: 'chamber-anim-fade'
-            })}
-            ${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}
-
-        </div><div class="uranium-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Uranium Chamber views">${VIEWS.map((item) => `<button class="uranium-tab market-room-tab chamber-tab" id="uranium-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="uranium-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-uranium-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>${renderChamberVerdict({ key: 'uranium', state: lastRefreshError || freshness.stale ? 'watch' : 'snapshot', sentence: uraniumAnswer(snapshot), note: 'xU3O8 trading and physical uranium evidence are separate receipts, not proof of a fixed peg or present redeemability.', receipts: [['Token market', formatUsd(coinModel(snapshot).price)], ['Network', 'Etherlink']] })}
-        <section class="uranium-view-shell market-room-view-shell" id="uranium-view-panel" role="tabpanel" aria-labelledby="uranium-tab-${view.id}" data-quiet-key="uranium-view-panel">
-            <div class="uranium-view-head market-room-view-head"><div><h3>${escapeHtml(view.title)}</h3><p>${escapeHtml(view.detail)}</p></div></div>
+        <div class="market-room-header" data-quiet-key="uranium-header">${renderChamberHeader({
+            room: 'uranium-room',
+            glyph: 'u3o8',
+            title: 'Uranium',
+            titleId: 'uranium-title',
+            meta: `<span class="uranium-freshness${freshness.stale ? ' is-stale' : ''}" id="uranium-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`
+        })}</div>
+        <div class="uranium-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Uranium views">${VIEWS.map((item) => `<button class="uranium-tab market-room-tab chamber-tab" id="uranium-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="uranium-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-uranium-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>
+        ${renderChamberVerdict(uraniumReading(snapshot))}
+        <section class="uranium-view-shell market-room-view-shell" id="uranium-view-panel" role="tabpanel" aria-labelledby="uranium-tab-${currentView}" data-quiet-key="uranium-view-panel">
             <div class="uranium-view-content market-room-view-content" id="uranium-view-content" data-quiet-key="uranium-view-content">${renderView(snapshot)}</div>
         </section>
-        ${renderChamberGuide('uranium')}<p class="uranium-disclaimer">Information only · public-source observations · not investment, custody, legal, or trading advice.</p>
+        <div class="chamber-more-detail" data-quiet-key="uranium-sources">${renderChamberGuide('uranium')}${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}</div>
     `;
 }
 
@@ -1461,8 +1239,8 @@ function renderLoading(body) {
     paintChamberFrame(body, framePlan, { view: currentView, label: 'Opening Uranium Chamber' });
 }
 
-function renderError(body, error) {
-    body.innerHTML = `<div class="uranium-error chamber-state chamber-state-error"><div><strong>Uranium snapshot unavailable</strong><span>${escapeHtml(error?.message || error || 'The generated snapshot could not be loaded.')}</span><button class="chamber-action" type="button" data-uranium-retry>Retry</button></div></div>`;
+function renderError(body) {
+    body.innerHTML = `<div class="uranium-error chamber-state chamber-state-error"><div><strong>The uranium data did not load</strong><span>Check your connection and try again.</span><button class="chamber-action" type="button" data-uranium-retry>Try again</button></div></div>`;
 }
 
 function renderBody(snapshot, { quiet = false } = {}) {
@@ -1523,7 +1301,7 @@ function markRefreshFailure() {
     syncSnapshotStatus(document.getElementById('uranium-chamber-body'), savedSnapshot, lastRefreshError);
     const freshness = document.getElementById('uranium-freshness');
     if (freshness && lastSnapshot) {
-        const failedLabel = `Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        const failedLabel = `Delayed, ${sourceAgeLabel(lastSnapshot.generatedAt)}`;
         quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, sourceAgeLabel(lastSnapshot.generatedAt)));
         setChamberReadingState(document.getElementById('uranium-chamber-body'), 'watch');
         freshness.classList.add('is-stale');
@@ -1835,7 +1613,7 @@ async function refreshUraniumChamber({ quiet = true, initial = false } = {}) {
             lastRefreshError = error?.message || String(error);
             markRefreshFailure();
             const body = document.getElementById('uranium-chamber-body');
-            if (!lastSnapshot && body && document.getElementById('uranium-modal')?.classList.contains('active')) renderError(body, error);
+            if (!lastSnapshot && body && document.getElementById('uranium-modal')?.classList.contains('active')) renderError(body);
             return lastSnapshot;
         }
     })().finally(() => { chamberRefreshWork = null; });

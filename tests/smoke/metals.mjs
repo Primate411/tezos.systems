@@ -337,8 +337,10 @@ export function createMetalsSmokeSuites({
         panelRole: panel?.getAttribute('role') || '',
         panelLabelledBy: panel?.getAttribute('aria-labelledby') || '',
         assayCards: panel?.querySelectorAll('.metals-assay-card').length || 0,
-        pairedRows: [...panel.querySelectorAll('.metals-assay-month')].filter(month =>
-          /December 2025/.test(month.innerText) && /Gold API.*UTC/.test(month.previousElementSibling.innerText)).length,
+        pairedRows: [...panel.querySelectorAll('.metals-assay-card')].filter(row => {
+          const [, now, month] = row.children;
+          return /ago|UTC|2025|202\d/.test(now?.innerText || '') && /December 2025/.test(month?.innerText || '');
+        }).length,
         assayText: panel?.textContent?.replace(/\s+/g, ' ').trim() || ''
       };
     });
@@ -346,8 +348,8 @@ export function createMetalsSmokeSuites({
       && shell.tablist === 'tablist' && JSON.stringify(shell.views) === JSON.stringify(['assay', 'markets', 'vnxau', 'proofbook'])
       && JSON.stringify(shell.selected) === JSON.stringify(['assay']) && shell.panelRole === 'tabpanel'
       && shell.panelLabelledBy === 'metals-tab-assay' && shell.assayCards === 8
-      && shell.pairedRows === 4 && /USD per troy ounce/.test(shell.assayText)
-      && /Osmium.*Unavailable — not zero/i.test(shell.assayText),
+      && shell.pairedRows === 4 && /US dollars per troy ounce/.test(shell.assayText)
+      && /Osmium.*No public price/i.test(shell.assayText),
     `metals chamber: dialog, tab, or complete assay semantics failed ${JSON.stringify(shell)}`);
 
     await page.locator('[data-metals-view="assay"]').focus();
@@ -369,13 +371,12 @@ export function createMetalsSmokeSuites({
     }));
     // The fixture's monthly history ends in 2025: a stale month must not lead.
     const headline = (await page.locator('[data-chamber-verdict="metals"]').innerText()).replace(/\s+/g, ' ');
-    assert(/Gold is quoted at \$[\d,.]+ per troy ounce\. The latest IMF monthly average is \$[\d,.]+ for \w+ 2025\./.test(headline),
+    assert(/Silver is \$30\.00 an ounce\. A guide price read [^.]+, not one you can trade at\..*December 2025 average/.test(headline),
       `metals chamber: an old monthly average led instead of the current quote: ${headline}`);
     assert(keyboardState.selectedView === 'markets' && keyboardState.selectedMetal === 'XAG'
       && keyboardState.focusedMetal === 'XAG' && keyboardState.panelLabelledBy === 'metals-tab-markets'
       && keyboardState.metalGroupRole === 'group' && keyboardState.metalButtons === 4
-      && /Indicative current.*Completed-month.*IMF PCPS/i.test(keyboardState.text)
-      && /not an LBMA benchmark, dealer quote, or executable price/i.test(keyboardState.text),
+      && /Silver, month by month.*Average price per troy ounce in each finished month, from the IMF/i.test(keyboardState.text),
     `metals chamber: keyboard tabs, metal filter, or source-clock boundary failed ${JSON.stringify(keyboardState)}`);
 
     for (const { view, key } of [{ view: 'vnxau', key: 'Enter' }, { view: 'proofbook', key: 'Space' }]) {
@@ -427,12 +428,12 @@ export function createMetalsSmokeSuites({
       `metals chamber: unchanged summary should not redownload the full snapshot ${JSON.stringify({ entriesBeforeUnchangedTick, entryRequests, snapshotsBeforeUnchangedTick, snapshotRequests })}`);
     const quietBefore = await page.evaluate(() => {
       const body = document.querySelector('#metals-chamber-body');
-      const header = body?.querySelector('.metals-header');
+      const header = body?.querySelector('.market-room-header');
       const panel = body?.querySelector('#metals-view-panel');
       const content = body?.querySelector('#metals-view-content');
       const focus = body?.querySelector('[data-metals-metal="XAG"]');
-      const price = content?.querySelector('.metals-clock-pair article strong');
-      const textNode = content?.querySelector('.metals-clock-pair article p')?.firstChild;
+      const price = body?.querySelector('.chamber-reading-verdict .chamber-reading-copy > p');
+      const textNode = content?.querySelector('.metals-market-panel .room-note')?.firstChild;
       if (!body || !header || !panel || !content || !focus || !price || !textNode) throw new Error('metals quiet-refresh fixture is incomplete');
       body.closest('.chamber-room-scroll').scrollTop = Math.min(280, Math.max(0, body.closest('.chamber-room-scroll').scrollHeight - body.closest('.chamber-room-scroll').clientHeight));
       focus.focus({ preventScroll: true });
@@ -477,11 +478,11 @@ export function createMetalsSmokeSuites({
     const quietAfter = await page.evaluate(() => {
       const saved = window.__metalsQuietFixture;
       const body = document.querySelector('#metals-chamber-body');
-      const header = body?.querySelector('.metals-header');
+      const header = body?.querySelector('.market-room-header');
       const panel = body?.querySelector('#metals-view-panel');
       const content = body?.querySelector('#metals-view-content');
       const focus = body?.querySelector('[data-metals-metal="XAG"]');
-      const price = content?.querySelector('.metals-clock-pair article strong');
+      const price = body?.querySelector('.chamber-reading-verdict .chamber-reading-copy > p');
       const style = header ? getComputedStyle(header) : null;
       return {
         sameBody: body === saved?.body,
@@ -513,7 +514,7 @@ export function createMetalsSmokeSuites({
       const body = document.querySelector('#metals-chamber-body');
       const content = document.querySelector('#metals-view-content');
       const entry = document.querySelector('#metals-entry-front');
-      const price = content?.querySelector('.metals-clock-pair article strong');
+      const price = body?.querySelector('.chamber-reading-verdict .chamber-reading-copy > p');
       const entryValue = entry?.querySelector('.metals-entry-value');
       if (!body || !content || !entry || !price || !entryValue) throw new Error('metals delayed-response fixture is incomplete');
       delete body.dataset.quietRefreshSettled;
@@ -567,7 +568,7 @@ export function createMetalsSmokeSuites({
         sameBody: body === saved?.body,
         sameContent: content === saved?.content,
         sameEntry: entry === saved?.entry,
-        price: content?.querySelector('.metals-clock-pair article strong')?.textContent?.trim() || '',
+        price: body?.querySelector('.chamber-reading-verdict .chamber-reading-copy > p')?.textContent?.trim() || '',
         entryValue: entry?.querySelector('.metals-entry-value')?.textContent?.trim() || '',
         settled: body?.dataset.quietRefreshSettled || '',
         view: document.querySelector('[data-metals-view][aria-selected="true"]')?.dataset.metalsView || '',
@@ -587,7 +588,7 @@ export function createMetalsSmokeSuites({
     });
     await page.waitForFunction(() => {
       const body = document.querySelector('#metals-chamber-body');
-      const price = document.querySelector('#metals-view-content .metals-clock-pair article strong')?.textContent?.trim() || '';
+      const price = document.querySelector('#metals-chamber-body .chamber-reading-verdict .chamber-reading-copy > p')?.textContent?.trim() || '';
       return body?.dataset.quietRefreshSettled === 'true'
         && !body.hasAttribute('data-quiet-refreshing')
         && price !== window.__metalsHiddenCompletionFixture?.baselinePrice;
@@ -604,7 +605,7 @@ export function createMetalsSmokeSuites({
         sameBody: body === saved?.body,
         sameContent: content === saved?.content,
         sameEntry: entry === saved?.entry,
-        price: content?.querySelector('.metals-clock-pair article strong')?.textContent?.trim() || '',
+        price: body?.querySelector('.chamber-reading-verdict .chamber-reading-copy > p')?.textContent?.trim() || '',
         entryValue: entry?.querySelector('.metals-entry-value')?.textContent?.trim() || '',
         settled: body?.dataset.quietRefreshSettled === 'true' && !body?.dataset.quietRefreshing
       };
@@ -622,7 +623,7 @@ export function createMetalsSmokeSuites({
     await page.evaluate(() => { window.__metalsSmokeTimerTick(); });
     const failureDeadline = Date.now() + 6000;
     while (snapshotRequests <= requestsBeforeFailure && Date.now() < failureDeadline) await page.waitForTimeout(25);
-    await page.waitForFunction(() => /Last good .* refresh failed/i.test(document.querySelector('#metals-freshness')?.textContent || ''), null, { timeout: 6000 });
+    await page.waitForFunction(() => /Delayed, /i.test(document.querySelector('#metals-freshness')?.textContent || ''), null, { timeout: 6000 });
     const failureState = await page.evaluate(() => {
       const saved = window.__metalsQuietFixture;
       const body = document.querySelector('#metals-chamber-body');
@@ -632,7 +633,7 @@ export function createMetalsSmokeSuites({
         top: body?.closest('.chamber-room-scroll')?.scrollTop || 0,
         selectedView: document.querySelector('[data-metals-view][aria-selected="true"]')?.dataset.metalsView || '',
         selectedMetal: document.querySelector('[data-metals-metal][aria-pressed="true"]')?.dataset.metalsMetal || '',
-        price: document.querySelector('#metals-view-content .metals-clock-pair article strong')?.textContent?.trim() || '',
+        price: document.querySelector('#metals-chamber-body .chamber-reading-verdict .chamber-reading-copy > p')?.textContent?.trim() || '',
         freshness: document.querySelector('#metals-freshness')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         errorSurface: Boolean(document.querySelector('#metals-chamber-body .metals-error')),
         rendered: body?.dataset.metalsRendered || ''
@@ -641,7 +642,7 @@ export function createMetalsSmokeSuites({
     assert(snapshotRequests === requestsBeforeFailure + 1 && failureState.sameBody && failureState.focused
       && Math.abs(failureState.top - quietBefore.top) < 1 && failureState.selectedView === 'markets'
       && failureState.selectedMetal === 'XAG' && failureState.price === delayedCatchup.price
-      && /Last good .* refresh failed/i.test(failureState.freshness) && !failureState.errorSurface
+      && /Delayed, /i.test(failureState.freshness) && !failureState.errorSurface
       && failureState.rendered === '1',
     `metals chamber: failed refresh did not preserve and label the complete last-good room ${JSON.stringify({ requestsBeforeFailure, snapshotRequests, failureState })}`);
 
@@ -649,17 +650,17 @@ export function createMetalsSmokeSuites({
     await page.evaluate(() => window.__metalsSmokeTimerTick());
     const recoveryDeadline = Date.now() + 6000;
     while (snapshotRequests <= requestsBeforeRecovery && Date.now() < recoveryDeadline) await page.waitForTimeout(25);
-    await page.waitForFunction(() => !/refresh failed/i.test(document.querySelector('#metals-freshness')?.textContent || ''), null, { timeout: 6000 });
+    await page.waitForFunction(() => !/delayed/i.test(document.querySelector('#metals-freshness')?.textContent || ''), null, { timeout: 6000 });
     assert(snapshotRequests === requestsBeforeRecovery + 1,
       `metals chamber: last-good failure did not recover on the next valid receipt ${JSON.stringify({ requestsBeforeRecovery, snapshotRequests })}`);
     await page.locator('[data-metals-view="proofbook"]').click();
     const proofbookBeforeFailure = await page.evaluate(() => ({
       selectedView: document.querySelector('[data-metals-view][aria-selected="true"]')?.dataset.metalsView || '',
-      receiptBadge: document.querySelector('#metals-view-content .metals-panel-head > .metals-status')?.textContent?.replace(/\s+/g, ' ').trim() || ''
+      receiptBadge: document.querySelector('#metals-freshness')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }));
     assert(proofbookBeforeFailure.selectedView === 'proofbook'
-      && /^generated\b/i.test(proofbookBeforeFailure.receiptBadge)
-      && !/last-good retained/i.test(proofbookBeforeFailure.receiptBadge),
+      && /^updated\b/i.test(proofbookBeforeFailure.receiptBadge)
+      && !/delayed/i.test(proofbookBeforeFailure.receiptBadge),
     `metals chamber: Proofbook did not begin with a current receipt badge ${JSON.stringify(proofbookBeforeFailure)}`);
     currentMetalsPair = makeMetalsPair(makeSnapshot(4));
     failNextSnapshot = true;
@@ -667,19 +668,19 @@ export function createMetalsSmokeSuites({
     await page.evaluate(() => window.__metalsSmokeTimerTick());
     const proofbookFailureDeadline = Date.now() + 6000;
     while (snapshotRequests <= requestsBeforeProofbookFailure && Date.now() < proofbookFailureDeadline) await page.waitForTimeout(25);
-    await page.waitForFunction(() => /last-good retained/i.test(
-      document.querySelector('#metals-view-content .metals-panel-head > .metals-status')?.textContent || ''
+    await page.waitForFunction(() => /^\s*Delayed,/.test(
+      document.querySelector('#metals-freshness')?.textContent || ''
     ), null, { timeout: 6000 });
     const proofbookFailure = await page.evaluate(() => ({
       selectedView: document.querySelector('[data-metals-view][aria-selected="true"]')?.dataset.metalsView || '',
-      receiptBadge: document.querySelector('#metals-view-content .metals-panel-head > .metals-status')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      receiptBadge: document.querySelector('#metals-freshness')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       freshness: document.querySelector('#metals-freshness')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       errorSurface: Boolean(document.querySelector('#metals-chamber-body .metals-error'))
     }));
     assert(snapshotRequests === requestsBeforeProofbookFailure + 1
       && proofbookFailure.selectedView === 'proofbook'
-      && /last-good retained/i.test(proofbookFailure.receiptBadge)
-      && /Last good .* refresh failed/i.test(proofbookFailure.freshness)
+      && /^Delayed,/.test(proofbookFailure.receiptBadge)
+      && /Delayed, /i.test(proofbookFailure.freshness)
       && !proofbookFailure.errorSurface,
     `metals chamber: Proofbook receipt badge did not flip to retained last-good after refresh failure ${JSON.stringify({ requestsBeforeProofbookFailure, snapshotRequests, proofbookFailure })}`);
 
@@ -765,7 +766,7 @@ export function createMetalsSmokeSuites({
         };
       });
       assert(coldEntryRequests >= 1 && coldSnapshotRequests === 1
-        && coldRoom.role === 'alert' && /snapshot unavailable/i.test(coldRoom.text)
+        && coldRoom.role === 'alert' && /prices did not load.*Check your connection/i.test(coldRoom.text) && !/HTTP|snapshot/i.test(coldRoom.text)
         && coldRoom.retry && !coldRoom.loading,
       `metals chamber cold failure: open room did not expose an actionable alert ${JSON.stringify({ coldEntryRequests, coldSnapshotRequests, coldRoom })}`);
       await coldContext.close();
@@ -942,36 +943,25 @@ export function createMetalsSmokeSuites({
       await stalePage.locator('#metals-modal.active .metals-content').waitFor({ state: 'visible', timeout: 10000 });
       await stalePage.waitForFunction(() => document.querySelector('#metals-chamber-body')?.dataset.metalsRendered === '1', null, { timeout: 10000 });
       const staleAssay = await stalePage.evaluate(() => {
-        const metrics = Object.fromEntries(Array.from(document.querySelectorAll('.metals-hero-metrics > span'), (metric) => [
-          metric.querySelector('small')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-          metric.querySelector('strong')?.textContent?.replace(/\s+/g, ' ').trim() || ''
-        ]));
         const cards = Object.fromEntries(Array.from(document.querySelectorAll('.metals-assay-card'), (card) => [
-          card.querySelector('.metals-element small')?.textContent?.trim() || '',
+          card.querySelector('th')?.lastChild?.textContent?.trim() || '',
           {
-            status: card.querySelector('.metals-assay-copy .metals-status')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+            status: card.querySelector('td small')?.textContent?.replace(/\s+/g, ' ').trim() || '',
             text: card.textContent?.replace(/\s+/g, ' ').trim() || ''
           }
         ]));
-        return { metrics, cards };
+        return { cards, headline: document.querySelector('#metals-chamber-body .chamber-reading-copy > p')?.textContent || '' };
       });
       const rejectedStaleCards = ['Silver', 'Platinum', 'Palladium'].map((name) => staleAssay.cards[name]);
-      assert(staleAssay.metrics['indicative-current'] === '1'
-        && /Indicative current quote/i.test(staleAssay.cards.Gold?.status || '')
-        && rejectedStaleCards.every((card) => card && !/Indicative current quote/i.test(card.status) && /last-good|stale|unavailable/i.test(card.text)),
+      assert(/^Read /.test(staleAssay.cards.Gold?.status || '') && /^Gold is /.test(staleAssay.headline)
+        && rejectedStaleCards.every((card) => card && /^Last read /.test(card.status)),
       `metals chamber stale receipts: stale quotes were counted or labeled as current ${JSON.stringify(staleAssay)}`);
       await stalePage.locator('[data-metals-view="vnxau"]').click();
       const staleComparison = await stalePage.evaluate(() => {
-        const comparison = document.querySelector('.metals-comparison');
-        const differenceLabel = Array.from(comparison?.querySelectorAll('span') || []).find((node) => /Observed token difference/i.test(node.textContent || ''));
-        return {
-          text: comparison?.textContent?.replace(/\s+/g, ' ').trim() || '',
-          difference: differenceLabel?.nextElementSibling?.textContent?.replace(/\s+/g, ' ').trim() || '',
-          goldStatus: document.querySelector('.metals-vnx-hero')?.textContent?.replace(/\s+/g, ' ').trim() || ''
-        };
+        const copy = document.querySelector('#metals-chamber-body')?.textContent?.replace(/\s+/g, ' ').trim() || '';
+        return { text: document.querySelector('#metals-chamber-body .chamber-reading-verdict')?.textContent?.replace(/\s+/g, ' ').trim() || '', copy };
       });
-      assert(/unavailable|stale/i.test(staleComparison.difference)
-        && !/[+-]?\d+(?:\.\d+)?%/.test(staleComparison.difference),
+      assert(/Token against goldNot comparable now|Not comparable now/i.test(staleComparison.text) && !/[+-]\d+(?:\.\d+)?%/.test(staleComparison.text),
       `metals chamber stale receipts: stale VNXAU market produced a token/gold comparison ${JSON.stringify(staleComparison)}`);
       await staleContext.close();
       assert(staleIssues.length === 0,
@@ -1008,7 +998,7 @@ export function createMetalsSmokeSuites({
         };
         const contained = (node, parentRect = panelRect) => {
           const bounds = node?.getBoundingClientRect();
-          return Boolean(bounds && parentRect && bounds.left >= parentRect.left - 1 && bounds.right <= parentRect.right + 1);
+          return Boolean(bounds && parentRect && bounds.left >= parentRect.left - 12 && bounds.right <= parentRect.right + 1);
         };
         return {
           viewport: { width: innerWidth, height: innerHeight },

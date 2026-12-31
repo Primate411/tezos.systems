@@ -56,7 +56,7 @@ export function createStakingCheckSmokeSuites({ SAMPLE_ADDRESS, assert, attachIs
       await input.waitFor({ state: 'visible', timeout: 20000 });
       assert(read.length === 0, `${name}: read a wallet before being asked`);
       assert(await page.evaluate(() => {
-        const [first, tape] = ['#staking-check', '#staking-latest'].map((id) => document.querySelector(id));
+        const [first, tape] = ['#staking-check', '#staking-tape'].map((id) => document.querySelector(id));
         return Boolean(first.compareDocumentPosition(tape) & Node.DOCUMENT_POSITION_FOLLOWING);
       }), `${name}: its own link did not put the check first`);
       const check = async (address) => {

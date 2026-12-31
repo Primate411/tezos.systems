@@ -116,16 +116,16 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             const room = page.locator('#chamber-modal.active');
             assert.equal(await room.locator('#chamber-proposals #proposal-standings').count(), 1,
                 `${width}: a populated proposal window must show the race instead of an empty ballot state`);
-            assert.match(await room.locator('#proposal-standings .pr-kicker').innerText(), /1M ꜩ/,
-                'Eligible power preserves the tez unit even under uppercase heading styles');
             const candidates = room.locator('.proposal-candidate');
             assert.deepEqual(await candidates.evaluateAll(rows => rows.map(row => row.dataset.hash)), [B, A]);
             assert.match(await candidates.first().innerText(), /Vienna B/i);
             assert.match(await candidates.first().innerText(), /3\.90%/);
+            assert.match(await candidates.first().innerText(), /ꜩ from \d+ bakers?/, 'Support names its unit and the number of bakers');
             assert.match(await candidates.last().innerText(), /Vienna A/i);
             assert.match(await candidates.last().innerText(), /2\.40%/);
             const summary = await room.locator('#proposal-summary').innerText();
-            for (const part of [/Vienna B/i, /5%/, /Exploration/i]) assert.match(summary, part);
+            for (const part of [/Vienna B/i, /more support/]) assert.match(summary, part);
+            assert.match(await room.locator('#proposal-standings').innerText(), /5% an upgrade needs/);
             assert.doesNotMatch(await room.innerText(), /No active vote in this epoch|No proposals submitted/);
             const roll = room.locator('#proposal-supporters #proposal-roll');
             await roll.locator('.proposal-baker[data-address]').first().waitFor();
@@ -134,22 +134,15 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             assert.equal(await room.locator('.pr-seats circle').count(), 187);
             assert.equal(await room.locator('.pr-seats [data-color="none"]').count(), 161);
             assert.equal(await room.locator('.pr-seats [data-color="multi"]').count(), 1);
-            assert.match(await candidates.first().innerText(), /Drops Exploration and Cooldown/i);
-            assert.match(await candidates.last().innerText(), /Keeps all five stages/i);
-            assert.ok(await candidates.last().evaluate(el => el.getBoundingClientRect().bottom <= innerHeight),
-                'Both variants and their differences must be visible before scrolling');
-            const jump = room.locator('#proposal-jump'), expand = room.locator('#proposal-expand');
-            assert.match(await jump.innerText(), /Baker 26.*Vienna B/i);
-            assert.ok(await jump.evaluate(e => e.getBoundingClientRect().bottom < innerHeight));
+            if (width >= 1024) assert.ok(await candidates.last().evaluate(el => el.getBoundingClientRect().bottom <= innerHeight),
+                'Both variants must be visible before scrolling');
+            const expand = room.locator('#proposal-expand');
+            const newest = roll.locator('.proposal-baker').first();
+            assert.match(await newest.innerText(), /Baker 26[\s\S]*Vienna B/i);
             assert.equal(await roll.locator('.proposal-baker:visible').count(), 6);
             assert.match(await expand.innerText(), /show all 26/i);
             assert.ok(await roll.evaluate(e => e.scrollHeight === e.clientHeight), 'No secondary scroll trap');
             assert.ok(await roll.locator('time').first().isVisible(), 'Phone readers also see UTC');
-            await jump.click();
-            assert.ok(await room.locator('#proposal-search').evaluate(el => {
-                const box = el.getBoundingClientRect();
-                return box.top >= 68 && box.bottom <= innerHeight;
-            }), 'Vote shortcut lands below the fixed exit');
             await expand.click();
             assert.equal(await roll.locator('.proposal-baker:visible').count(), 26);
             assert.ok(await roll.evaluate(e => e.scrollHeight === e.clientHeight));
@@ -165,8 +158,8 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             assert.equal(await room.locator('.proposal-explainer[open]').count(), 0);
             await explainers.first().locator('summary').click();
             assert.match(await explainers.first().innerText(), /cannot recover a key you lose[\s\S]*Bakers do not vote on it directly[\s\S]*merge request 228/);
-            const spill = await explainers.first().evaluate(node => [node.scrollWidth - node.clientWidth, node.querySelector('p a').getBoundingClientRect().left - node.getBoundingClientRect().left]);
-            assert.ok(spill[0] <= 1 && spill[1] >= 12, `${width}: explainer overflow or missing source inset ${spill}`);
+            const spill = await explainers.first().evaluate(node => node.scrollWidth - node.clientWidth);
+            assert.ok(spill <= 1, `${width}: explainer overflow ${spill}`);
             await room.locator('#proposal-filter').selectOption(A);
             const search = room.locator('#proposal-search');
             const layout = await search.evaluate(input => {
@@ -237,7 +230,7 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             assert.equal(await visible.count(), 24);
             failed = true;
             await page.evaluate(() => window.__chamberTick());
-            await page.waitForFunction(() => /delayed/i.test(document.querySelector('#proposal-freshness').innerText));
+            await page.waitForFunction(() => /^late/i.test(document.querySelector('#proposal-freshness').innerText));
             assert.match(await candidates.first().innerText(), /5\.20%/);
             assert.deepEqual(await page.evaluate(() => window.__proposalState()), { ...before, room: after.moved, rowY: before.rowY - 45 });
             failed = false;
@@ -262,7 +255,7 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             await page.waitForFunction(() => /\btied?\b/i.test(document.querySelector('#proposal-summary').innerText)
                 && document.querySelectorAll('.proposal-baker').length === 28);
             assert.equal(reads, previous + 1, 'One catch-up reads the new support list');
-            assert.doesNotMatch(await room.locator('#proposal-freshness').innerText(), /delayed/i);
+            assert.doesNotMatch(await room.locator('#proposal-freshness').innerText(), /^late/i);
             const caughtUp = await page.evaluate(() => window.__proposalState());
             assert.ok(caughtUp.room > after.moved && Math.abs(caughtUp.rowY - (before.rowY - 45)) <= 1,
                 'The same vote stays in view after a matching prepend');
@@ -270,9 +263,9 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             await room.locator('#proposal-filter').selectOption('');
             await search.fill('');
             fixture = proposalFixture(3, now);
-            await room.locator('#proposal-refresh').click();
+            await page.evaluate(() => window.__chamberTick());
             await page.waitForFunction(() => document.querySelector('#proposal-roll .pr-choices a')?.href.endsWith('/opLater'));
-            assert.match(await jump.innerText(), /Baker 24.*Vienna B/i);
+            assert.match(await newest.innerText(), /Baker 24[\s\S]*Vienna B/i);
             assert.equal(await roll.locator('li').count(), 29);
             assert.equal(await room.locator('.pr-seats strong').textContent(), '28', 'One baker, two separate operations');
             await search.fill('Baker 24');
@@ -282,13 +275,13 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             assert.equal(await visible.first().locator('time').getAttribute('datetime'), fixture.operations.at(-1).timestamp);
             fixture.period.status = 'success';
             await page.evaluate(() => window.__chamberTick());
-            const currentPeriod = room.getByRole('button', { name: 'View current period' });
+            const currentPeriod = room.getByRole('button', { name: 'See what comes next' });
             await currentPeriod.waitFor();
             assert.equal(await visible.count(), 2, 'Period rollover keeps the prior filtered receipts in place');
             assert.equal(await room.locator('#chamber-share-vote').isDisabled(), true, 'A closed race cannot be shared as live');
             fixture = proposalFixture(0, now);
             await currentPeriod.click();
-            await room.locator('#proposal-jump').filter({ hasText: 'Baker 26' }).waitFor();
+            await newest.filter({ hasText: 'Baker 26' }).waitFor();
             await page.goto(`${baseUrl}/chamber/?explain=post-quantum-accounts`, { waitUntil: 'domcontentloaded' });
             const asked = room.locator('#explain-post-quantum-accounts[open]');
             await asked.waitFor();

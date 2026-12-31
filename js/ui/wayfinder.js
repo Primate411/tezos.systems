@@ -134,6 +134,7 @@ function buildWayfinder(overlay, context, entries) {
     const nav = document.createElement('nav');
     const labelId = `site-wayfinder-label-${overlay.id}`;
     nav.className = 'site-wayfinder';
+    nav.setAttribute('data-html2canvas-ignore', 'true'); // Links do nothing in a shared picture.
     nav.dataset.siteWayfinder = context.id;
     nav.setAttribute('aria-labelledby', labelId);
 

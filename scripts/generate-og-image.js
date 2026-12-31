@@ -437,8 +437,8 @@ async function writeOgImage(outputPath, input) {
     return { before: result.before, after: result.after, saved: result.saved };
 }
 
-/** Render fixed data through the real Valley scene; tests can provide local font routes. */
-async function renderOgImage(browser, stats, { html = buildHTML(stats), configurePage } = {}) {
+/** Open one card over the real Valley scene and photograph it once `inspect` is happy. */
+async function renderValleyCard(browser, html, { configurePage, inspect } = {}) {
     const context = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
     const page = await context.newPage();
     const errors = [];
@@ -464,7 +464,17 @@ async function renderOgImage(browser, stats, { html = buildHTML(stats), configur
         });
         await page.goto(`${OG_ORIGIN}${OG_PREVIEW_PATH}`, { waitUntil: 'networkidle', timeout: 15000 });
         await page.waitForSelector('html[data-og-ready="true"]', { timeout: 10000 });
-        const layout = await page.evaluate(async () => {
+        const layout = await inspect(page);
+        assert.deepEqual(errors, [], 'The preview image renderer must not have uncaught browser errors');
+        return { png: await page.screenshot({ type: 'png' }), layout };
+    } finally {
+        await context.close();
+    }
+}
+
+/** Render fixed data through the real Valley scene; tests can provide local font routes. */
+function renderOgImage(browser, stats, { html = buildHTML(stats), configurePage } = {}) {
+    return renderValleyCard(browser, html, { configurePage, inspect: page => page.evaluate(async () => {
             const fonts = await Promise.all([
                 document.fonts.load('900 64px "Orbitron"', 'TEZOS SYSTEMS'),
                 document.fonts.load('700 50px "Orbitron"', '0123456789.%'),
@@ -493,13 +503,7 @@ async function renderOgImage(browser, stats, { html = buildHTML(stats), configur
                         amount: box(card.querySelector('.stat-delta strong')), period: box(card.querySelector('.stat-delta small')) } : null
                 }))
             };
-        });
-        assert.deepEqual(errors, [], 'Root OG renderer must not have uncaught browser errors');
-        const png = await page.screenshot({ type: 'png' });
-        return { png, layout };
-    } finally {
-        await context.close();
-    }
+    }) });
 }
 
 async function main() {
@@ -520,7 +524,7 @@ async function main() {
     console.log(`   Stats: ${stats.bakers} bakers, ${stats.issuance}% issuance, ${stats.tz4Pct}% tz4, ${stats.stakingRatio}% staked, ${stats.supply} supply`);
 }
 
-module.exports = { buildHTML, fetchStats, optimizePng, renderOgImage, resolveProtocolName, writeOgImage };
+module.exports = { buildHTML, fetchStats, optimizePng, readPublicSupabaseConfig, renderOgImage, renderValleyCard, resolveProtocolName, writeOgImage };
 if (require.main === module) {
     main().catch(err => {
         console.error('Failed:', err);

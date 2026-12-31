@@ -67,7 +67,7 @@ export function createNetworkHealthSmokeSuites({
       total: window.__healthPriorityBacklogTotal
     }));
     assert(
-      state.title === 'Network Health Chamber'
+      state.title === 'Network Health'
         && state.rendered === 'true'
         && state.total === backlogTotal
         && state.queuedAtInstall === backlogTotal
@@ -428,12 +428,8 @@ export function createNetworkHealthSmokeSuites({
       ))) return null;
       const modal = document.querySelector('#network-health-modal');
       const modalContent = modal?.querySelector('.health-content');
-      const healthGrid = modal?.querySelector('.health-dashboard-grid');
       const consensusPanel = modal?.querySelector('#health-teztale-consensus');
-      const nakamotoPanel = modal?.querySelector('#health-nakamoto-coefficient');
       const consensusPropagation = modal?.querySelector('#health-teztale-propagation');
-      const healthGridRect = healthGrid?.getBoundingClientRect();
-      const consensusPanelRect = consensusPanel?.getBoundingClientRect();
       const header = document.querySelector('.header');
       const title = document.querySelector('.title');
       const topProof = document.querySelector('#top-continuity-panel');
@@ -467,9 +463,6 @@ export function createNetworkHealthSmokeSuites({
       const liveHeadPanel = document.querySelector('#hero-search-panel');
       const cycleChip = document.querySelector('#cycle-chip');
       const healthProof = modal?.querySelector('#health-chain-proof');
-      const healthCyclePanel = modal?.querySelector('#health-cycle-timing');
-      const healthProofRect = healthProof?.getBoundingClientRect();
-      const healthCyclePanelRect = healthCyclePanel?.getBoundingClientRect();
       const priceBar = document.querySelector('#price-bar');
       const main = document.querySelector('main.main-content');
       const chambersSection = document.querySelector('#chambers-section');
@@ -483,11 +476,9 @@ export function createNetworkHealthSmokeSuites({
         modalAriaLabel: modalContent?.getAttribute('aria-label') || '',
         modalAriaHidden: modal?.getAttribute('aria-hidden') || '',
         focusedClose: document.activeElement === modal?.querySelector('.chamber-close'),
-        badge: modal?.querySelector('#health-header-badge')?.textContent || '',
+        verdict: modal?.querySelector('.chamber-reading-copy > p')?.textContent || '',
         live: modal?.dataset.healthLive || '',
-        refreshState: modal?.querySelector('#health-refresh-state')?.textContent || '',
-        hero: modal?.querySelector('#health-hero-score')?.textContent || '',
-        avg: modal?.querySelector('#health-avg-block')?.textContent || '',
+        reading: modal?.querySelector('.chamber-reading-verdict')?.textContent.replace(/\s+/g, ' ') || '',
         blockRows: modal?.querySelectorAll('#health-recent-block-list .health-block-row').length || 0,
         visibleBlockRows: Array.from(modal?.querySelectorAll('#health-recent-block-list .health-block-row') || [])
           .filter((row) => getComputedStyle(row).display !== 'none').length,
@@ -522,7 +513,6 @@ export function createNetworkHealthSmokeSuites({
         missedBlockRows: modal?.querySelectorAll('#health-missed-block-list .health-missed-block-row').length || 0,
         activityRows: modal?.querySelectorAll('#health-activity-list .health-activity-row').length || 0,
         activityText: modal?.querySelector('#health-activity-list')?.textContent || '',
-        incidentMemory: modal?.querySelector('#health-incident-memory')?.textContent || '',
         cycleTiming: modal?.querySelector('#health-cycle-timing')?.textContent || '',
         cycleTimingCells: modal?.querySelectorAll('#health-cycle-strip .health-cycle-cell').length || 0,
         cycleTimingStatus: modal?.querySelector('#health-cycle-status')?.textContent || '',
@@ -532,13 +522,6 @@ export function createNetworkHealthSmokeSuites({
         cycleProgressText: modal?.querySelector('.health-cycle-progress-track[role="progressbar"]')?.getAttribute('aria-valuetext') || '',
         cycleProgressFill: modal?.querySelector('.health-cycle-progress-track > span')?.style.width || '',
         teztale: modal?.querySelector('#health-teztale-consensus')?.textContent || '',
-        teztaleFullWidth: Boolean(
-          healthGridRect
-          && consensusPanelRect
-          && Math.abs(consensusPanelRect.left - healthGridRect.left) <= 1
-          && Math.abs(consensusPanelRect.right - healthGridRect.right) <= 1
-        ),
-        nakamotoImmediatelyBeforeTeztale: nakamotoPanel?.nextElementSibling === consensusPanel,
         teztalePropagation: consensusPropagation?.textContent?.replace(/\s+/g, ' ').trim() || '',
         teztalePath: consensusPanel?.querySelector('.health-consensus-path')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         teztalePre66Avg: modal?.querySelector('#health-teztale-pre-66-avg')?.textContent || '',
@@ -572,7 +555,6 @@ export function createNetworkHealthSmokeSuites({
         octezRows: modal?.querySelectorAll('#health-octez-version-list .health-octez-version-row').length || 0,
         octezLaggers: modal?.querySelectorAll('#health-octez-laggards .health-octez-laggard-row').length || 0,
         periodTelemetry: modal?.querySelector('#health-period-telemetry')?.textContent || '',
-        networkLoad: modal?.querySelector('#health-network-load')?.textContent || '',
         myBaker: modal?.querySelector('.health-my-baker-panel')?.textContent || '',
         myBakerStatus: modal?.querySelector('.health-my-baker-status')?.textContent || '',
         myBakerMetrics: Array.from(modal?.querySelectorAll('.health-my-baker-metrics strong') || []).map((el) => el.textContent || ''),
@@ -657,9 +639,9 @@ export function createNetworkHealthSmokeSuites({
         tzktLinks: modal?.querySelectorAll('.lb-baker-source-link[href^="https://tzkt.io/"]').length || 0,
         footer: modal?.querySelector('.chamber-footer')?.textContent || '',
         headMeta: modal?.querySelector('#health-head-meta')?.textContent || '',
-        updatedAge: modal?.querySelector('.health-score-panel [data-health-age]')?.textContent || '',
-        updatedAgeMs: modal?.querySelector('.health-score-panel [data-health-age]')?.dataset.healthAge
-          ? Date.now() - new Date(modal.querySelector('.health-score-panel [data-health-age]').dataset.healthAge).getTime()
+        updatedAge: modal?.querySelector('#health-head-meta [data-health-age]')?.textContent || '',
+        updatedAgeMs: modal?.querySelector('#health-head-meta [data-health-age]')?.dataset.healthAge
+          ? Date.now() - new Date(modal.querySelector('#health-head-meta [data-health-age]').dataset.healthAge).getTime()
           : 0,
         ageLabelCount: modal?.querySelectorAll('[data-health-age]').length || 0,
         cardWired: card?.dataset.healthChamberWired || '',
@@ -849,11 +831,6 @@ export function createNetworkHealthSmokeSuites({
         networkHealthProofFontSize: healthProof?.querySelector('#chain-uptime-counter')
           ? parseFloat(getComputedStyle(healthProof.querySelector('#chain-uptime-counter')).fontSize)
           : 0,
-        cycleImmediatelyAfterContinuity: healthProof?.nextElementSibling === healthCyclePanel,
-        cycleAlignedBelowContinuity: Boolean(healthProofRect && healthCyclePanelRect
-          && healthCyclePanelRect.top >= healthProofRect.bottom
-          && Math.abs(healthCyclePanelRect.left - healthProofRect.left) <= 1
-          && Math.abs(healthCyclePanelRect.right - healthProofRect.right) <= 1),
         topPriceBarText: priceBar?.textContent?.replace(/\s+/g, ' ').trim() || '',
         topPriceBarCycleChipTag: cycleChip?.tagName || '',
         topPriceBarCycleChipHref: cycleChip?.getAttribute('href') || '',
@@ -929,14 +906,12 @@ export function createNetworkHealthSmokeSuites({
       misses: document.querySelectorAll('#health-recent-block-list .health-block-receipts .live-head-miss-pill').length
     }));
 
-    assert(/Network Health Chamber/.test(healthState.title), `network health chamber: title mismatch: ${healthState.title}`);
+    assert(healthState.title === 'Network Health', `network health chamber: title mismatch: ${healthState.title}`);
     assert(healthState.modalRole === 'dialog' && healthState.modalAriaModal === 'true' && /Network Health Chamber/.test(healthState.modalAriaLabel), `network health chamber: dialog semantics missing: ${JSON.stringify(healthState)}`);
     assert(healthState.modalAriaHidden === 'false' && healthState.focusedClose, `network health chamber: open dialog state/focus mismatch: hidden=${healthState.modalAriaHidden} focusedClose=${healthState.focusedClose}`);
-    assert(healthState.badge === 'Stalled' && healthState.badge === healthState.liveHeadStateText, `network health chamber: both surfaces must flag the 90s-old head: ${healthState.badge}`);
+    assert(/stalled/i.test(healthState.verdict) && healthState.liveHeadStateText === 'Stalled', `network health chamber: both surfaces must flag the 90s-old head: ${healthState.verdict} / ${healthState.liveHeadStateText}`);
     assert(healthState.live === 'true', `network health chamber: live refresh should be active, saw ${healthState.live}`);
-    assert(/auto-refresh 6s/.test(healthState.refreshState), `network health chamber: refresh label mismatch: ${healthState.refreshState}`);
-    assert(/%/.test(healthState.hero), `network health chamber: hero score missing: ${healthState.hero}`);
-    assert(/s/.test(healthState.avg), `network health chamber: average block time missing: ${healthState.avg}`);
+    assert(/A block every ?[\d.]+s/.test(healthState.reading) && /Bakers signing ?[\d.]+%/.test(healthState.reading), `network health chamber: the opening figures are missing: ${healthState.reading}`);
     assert(healthState.blockRows === 15
         && healthState.visibleBlockRows === 8
         && healthState.blockDepthExpanded === 'false'
@@ -1137,7 +1112,6 @@ export function createNetworkHealthSmokeSuites({
     assert(healthState.missedBlockRows >= 1, `network health chamber: missed block rows missing, saw ${healthState.missedBlockRows}`);
     assert(healthState.activityRows >= 1, `network health chamber: activity tape rows missing, saw ${healthState.activityRows}`);
     assert(/QA Baker|Second Baker|XTZ/.test(healthState.activityText), `network health chamber: activity tape content mismatch: ${healthState.activityText}`);
-    assert(/Consensus Anomaly Memory/.test(healthState.incidentMemory) && /missed|round-/i.test(healthState.incidentMemory), `network health chamber: anomaly memory missing: ${healthState.incidentMemory}`);
     assert(/Cycle Progress & Timing/.test(healthState.cycleTiming) && /Last cycle/.test(healthState.cycleTiming) && /Target/.test(healthState.cycleTiming), `network health chamber: cycle timing panel missing: ${healthState.cycleTiming}`);
     assert(healthState.cycleTimingCells >= 4, `network health chamber: cycle timing strip too sparse: ${healthState.cycleTimingCells}`);
     assert(/Watch|slow|target/i.test(healthState.cycleTimingStatus), `network health chamber: cycle timing status missing drift context: ${healthState.cycleTimingStatus}`);
@@ -1146,18 +1120,10 @@ export function createNetworkHealthSmokeSuites({
     assert(/11\.4% through cycle 1,143/.test(healthState.cycleProgressText), `network health chamber: current cycle progressbar accessible text missing: ${healthState.cycleProgressText}`);
     assert(healthState.cycleProgressFill === '11.43%', `network health chamber: current cycle progress rail width mismatch: ${healthState.cycleProgressFill}`);
     assert(
-      healthState.cycleImmediatelyAfterContinuity && healthState.cycleAlignedBelowContinuity,
-      `network health chamber: cycle progress should sit directly below Mainnet Continuity ${JSON.stringify({
-        immediatelyAfter: healthState.cycleImmediatelyAfterContinuity,
-        alignedBelow: healthState.cycleAlignedBelowContinuity
-      })}`
-    );
-    assert(
       healthState.networkHealthProofFontSize >= 20 && healthState.networkHealthProofFontSize <= 32,
       `network health chamber: Mainnet Continuity counter should stay compact and legible: ${healthState.networkHealthProofFontSize}px`
     );
     assert(/Consensus Lens/.test(healthState.teztale) && /Teztale/.test(healthState.teztale) && /Nomadic Labs/.test(healthState.teztale), `network health chamber: Teztale consensus lens missing credit/context: ${healthState.teztale}`);
-    assert(healthState.teztaleFullWidth, 'network health chamber: Teztale Consensus Lens should span the full dashboard width');
     assert(/66(?:⅔|\.7)%/.test(healthState.teztale), `network health chamber: Teztale quorum label must use the exact two-thirds threshold: ${healthState.teztale}`);
     assert(!/\b66% attestation quorum\b/i.test(healthState.teztale), `network health chamber: Teztale quorum must not be labeled as an inexact 66% threshold: ${healthState.teztale}`);
     assert(/Earliest Teztale observer reception/i.test(healthState.teztalePropagation) && /earliest reception/i.test(healthState.teztalePropagation), `network health chamber: Teztale propagation must disclose earliest-observer semantics: ${healthState.teztalePropagation}`);
@@ -1179,7 +1145,6 @@ export function createNetworkHealthSmokeSuites({
     assert(healthState.teztaleEvents >= 1, `network health chamber: Teztale report rows missing: ${healthState.teztaleEvents}`);
     assert(healthState.teztaleCreditHref.includes('nomadic-labs.gitlab.io/teztale-dataviz'), `network health chamber: Teztale dataviz link missing: ${healthState.teztaleCreditHref}`);
     assert(healthState.teztaleNomadicHref.includes('gitlab.com/nomadic-labs/teztale'), `network health chamber: Teztale source credit link missing: ${healthState.teztaleNomadicHref}`);
-    assert(healthState.nakamotoImmediatelyBeforeTeztale, 'network health chamber: Nakamoto Coefficients should sit directly above the Teztale Consensus Lens');
     assert(healthState.nakamoto33 === '1' && healthState.nakamoto66 === '2', `network health chamber: live Nakamoto thresholds mismatch: ${healthState.nakamoto33}/${healthState.nakamoto66}`);
     assert(/live current-cycle snapshot/i.test(healthState.nakamotoText), `network health chamber: live Nakamoto provenance missing: ${healthState.nakamotoText}`);
     assert(/Halt \/ fault boundary/.test(healthState.nakamotoText) && /Unilateral quorum control/.test(healthState.nakamotoText), `network health chamber: Nakamoto threshold labels missing: ${healthState.nakamotoText}`);
@@ -1202,8 +1167,7 @@ export function createNetworkHealthSmokeSuites({
     assert(healthState.octezVersions.includes('Latest version change')
       && healthState.octezUpdatedAt === sampleBakers[2].softwareUpdateTime,
     `network health chamber: version-change clock must use the baker's first block on its current version: ${healthState.octezUpdatedAt}`);
-    assert(/Period Telemetry/.test(healthState.periodTelemetry) && /24H/.test(healthState.periodTelemetry) && /31D/.test(healthState.periodTelemetry), `network health chamber: period telemetry missing: ${healthState.periodTelemetry}`);
-    assert(/Network Load/.test(healthState.networkLoad) && /Large tx rows/.test(healthState.networkLoad), `network health chamber: network load panel missing: ${healthState.networkLoad}`);
+    assert(/Health over time/.test(healthState.periodTelemetry) && /24H/.test(healthState.periodTelemetry) && /31D/.test(healthState.periodTelemetry), `network health chamber: period telemetry missing: ${healthState.periodTelemetry}`);
     assert(/Second Baker/.test(healthState.myBaker), `network health chamber: My Tezos baker panel missing baker identity: ${healthState.myBaker}`);
     assert(/Missed block/.test(healthState.myBakerStatus), `network health chamber: My Tezos baker status mismatch: ${healthState.myBakerStatus}`);
     assert(healthState.myBakerMetrics[0] === '7', `network health chamber: My Tezos attestation misses mismatch: ${healthState.myBakerMetrics.join(', ')}`);
@@ -1289,7 +1253,6 @@ export function createNetworkHealthSmokeSuites({
     assert(healthState.liveHeadConnectors.every((connector) => connector.width >= 10 && connector.pointsIntoStory && !connector.aliasClipped), `network health chamber: baker-to-receipt connectors are missing, reversed, or clipping an alias ${JSON.stringify(healthState.liveHeadConnectors)}`);
     assert(healthState.systemLinks >= healthState.attesterRows, `network health chamber: baker profile links missing, saw ${healthState.systemLinks}`);
     assert(healthState.tzktLinks >= healthState.attesterRows, `network health chamber: TzKT links missing, saw ${healthState.tzktLinks}`);
-    assert(/Direct: \/health\//.test(healthState.footer), `network health chamber: direct footer missing: ${healthState.footer}`);
     assert(healthState.updatedAgeMs >= 85000, `network health chamber: Updated age should come from stale head block timestamp, saw ${healthState.updatedAge} (${healthState.updatedAgeMs}ms)`);
     assert(!/^(0s ago|just now)$/.test(healthState.updatedAge), `network health chamber: Updated age should not be fetch-time fresh: ${healthState.updatedAge}`);
     assert(healthState.headMeta.includes(healthState.updatedAge), `network health chamber: header head age should match Updated metric: ${healthState.headMeta} vs ${healthState.updatedAge}`);
@@ -1455,6 +1418,9 @@ export function createNetworkHealthSmokeSuites({
 	      && Object.values(wideStoryState).every((pill) => pill.level > 0 && pill.overflow <= 1), `network health chamber: wide rows did not spend real spare width on richer receipts ${JSON.stringify(wideStoryState)}`);
 	  await page.setViewportSize({ width: 1440, height: 1000 });
 
+	  // By keyboard: the resize above can still move the rows under a pointer.
+	  await page.locator('#network-health-modal details[data-quiet-key="health-power"] > summary').press('Enter');
+	  await page.locator('#network-health-modal details[data-quiet-key="health-power"][open]').waitFor({ timeout: 5000 });
 	  await page.locator('#health-nc-share').click({ noWaitAfter: true });
     await page.locator('#share-modal.visible').waitFor({ state: 'visible', timeout: 10000 });
     await page.waitForFunction(() => {
@@ -1550,7 +1516,7 @@ export function createNetworkHealthSmokeSuites({
       const timer = (window.__tezosSystemsIntervals || []).filter((item) => item.timeout === 6000).at(-1);
       window.__healthBodyNode = document.querySelector('#network-health-modal .health-body');
       window.__healthHeaderNode = document.querySelector('#network-health-modal .health-header');
-      window.__healthScorePanelNode = document.querySelector('#network-health-modal .health-score-panel');
+      window.__healthVerdictNode = document.querySelector('#network-health-modal .chamber-reading-verdict');
       window.__healthNcPanelNode = document.querySelector('#network-health-modal #health-nakamoto-coefficient');
       window.__healthNcPrintNode = document.querySelector('#network-health-modal #health-nc-print');
       window.__healthNcShareNode = document.querySelector('#network-health-modal #health-nc-share');
@@ -1627,7 +1593,7 @@ export function createNetworkHealthSmokeSuites({
       return {
       bodySame: window.__healthBodyNode === document.querySelector('#network-health-modal .health-body'),
       headerSame: window.__healthHeaderNode === document.querySelector('#network-health-modal .health-header'),
-      scorePanelSame: window.__healthScorePanelNode === document.querySelector('#network-health-modal .health-score-panel'),
+      verdictSame: window.__healthVerdictNode === document.querySelector('#network-health-modal .chamber-reading-verdict'),
       decentralizationSame: window.__healthDecentralizationNode === document.querySelector('#health-decentralization')
         && window.__healthDecentralizationShare === document.querySelector('#health-decentralization-share')
         && document.querySelector('#health-decentralization details').open,
@@ -1669,7 +1635,7 @@ export function createNetworkHealthSmokeSuites({
     });
     assert(smoothRefreshState.bodySame, 'network health chamber: smooth refresh replaced the chamber body');
     assert(smoothRefreshState.headerSame, 'network health chamber: smooth refresh replaced the header instead of updating in place');
-    assert(smoothRefreshState.scorePanelSame, 'network health chamber: smooth refresh replaced the score panel instead of updating in place');
+    assert(smoothRefreshState.verdictSame, 'network health chamber: smooth refresh replaced the opening answer instead of updating in place');
     assert(smoothRefreshState.decentralizationSame, 'network health chamber: smooth refresh replaced or closed the decentralization strip');
     assert(smoothRefreshState.ncPanelSame, 'network health chamber: smooth refresh replaced the Nakamoto panel instead of updating in place');
     assert(smoothRefreshState.ncPrintSame && smoothRefreshState.ncShareSame, 'network health chamber: smooth refresh replaced Nakamoto print/share controls');

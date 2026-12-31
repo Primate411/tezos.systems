@@ -58,11 +58,11 @@ async function checkRecognition(page, baseUrl) {
   assert(await page.locator('[data-tezoscrp-person]').count() > 0);
   broken = false;
   await poll(page, 3600_000);
-  assert.equal(await page.locator('#tezoscrp-status').textContent(), 'Official archive');
+  assert.match(await page.locator('#tezoscrp-status').textContent(), /^Through [A-Z][a-z]{2} \d{4}$/);
   await assertReader(page);
   await input.fill('Quiet archive test');
   await page.locator('[data-tezoscrp-person]').first().click();
-  await page.locator('#tezoscrp-person-detail h2').waitFor();
+  await page.locator('#tezoscrp-person-detail .chamber-row').first().waitFor();
   assert.equal(await page.locator('#tezoscrp-tab-hall').getAttribute('aria-selected'), 'true');
   const before = reads;
   await page.evaluate(() => window.__setChamberVisible(false));
@@ -83,7 +83,7 @@ async function checkAnthology(page, baseUrl) {
     await route.fulfill({ json: data });
   });
   await page.goto(baseUrl + '/anthology/', { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-anthology-filter="long"]').click();
+  await page.locator('[data-anthology-filter="scaling"]').click();
   await page.locator('#protocol-anthology-search').fill('Us');
   const chapter = page.locator('.protocol-anthology-list [data-protocol-open="Ushuaia"]');
   await chapter.waitFor();
@@ -91,7 +91,7 @@ async function checkAnthology(page, baseUrl) {
   generation++;
   assert.equal(await poll(page, 1800_000), 1);
   assert.match(await chapter.innerText(), /revised chapter/i);
-  assert.equal(await page.locator('[data-anthology-filter="long"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('[data-anthology-filter="scaling"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('.protocol-anthology-list [data-protocol-open="Athens"]').isVisible(), false);
   await assertReader(page);
 }
@@ -116,7 +116,8 @@ async function checkHead(page, baseUrl, width) {
   await value.scrollIntoViewIfNeeded();
   await value.evaluate(node => {
     const reader = node.closest('.chamber-room-scroll');
-    reader.scrollTop = Math.min(70, reader.scrollHeight - reader.clientHeight);
+    // The block number sits in the name line, so a short scroll keeps it in view.
+    reader.scrollTop = Math.min(12, reader.scrollHeight - reader.clientHeight);
     window.headReading = { node, rect: node.getBoundingClientRect(), reader, top: reader.scrollTop };
   });
   level += 1;

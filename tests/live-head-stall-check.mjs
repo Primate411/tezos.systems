@@ -47,8 +47,7 @@ function createDetector() {
         ${functionSource('updateLiveHeadStallAlert')}
         const chamberReadDelayed = false;
         ${functionSource('chamberStatus')}
-        ${functionSource('healthVerdict')}
-        ({ confirm: confirmLiveHeadObservation, update: updateLiveHeadStallAlert, verdict: healthVerdict })
+        ({ confirm: confirmLiveHeadObservation, update: updateLiveHeadStallAlert, verdict: chamberStatus })
     `, { Date: Clock, document: { getElementById: node }, groupDigits: String, formatSeconds: String, openNetworkHealthChamber() {} });
     return {
         ...detector, node,

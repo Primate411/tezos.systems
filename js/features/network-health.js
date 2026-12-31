@@ -1,4 +1,6 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
+import { renderChamberDisclosure, renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 import framePlan from '../ui/chamber-plans/health.mjs';
 import { setTextPending } from '../ui/text-loading.js';
 import { bindChamberVisibility, createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
@@ -342,13 +344,10 @@ function refreshHealthAgeLabels(root = document) {
     refreshDataFreshnessStates(root);
     if (!pauseLiveHead) updateLiveHeadStallAlert(heartbeatData);
     if (chamberHeadData && document.getElementById('network-health-modal')?.classList.contains('active')) {
-        const status = chamberStatus(chamberHeadData);
-        const badge = document.getElementById('health-header-badge');
-        if (badge && badge.textContent !== status.label) {
-            setTextIfChanged(badge, status.label);
-            badge.className = `chamber-badge ${status.className}`;
-            updateHealthVerdictPanel(chamberHeadData);
-        }
+        // The clock alone can turn a healthy reading into a delayed or stalled one.
+        const room = document.querySelector('#network-health-modal .health-body');
+        const shown = room?.querySelector('[data-chamber-verdict="health"] .chamber-reading-state');
+        if (shown && shown.textContent !== chamberStatus(chamberHeadData).label) syncChamberVerdict(room, healthReading(chamberHeadData));
     }
 }
 
@@ -3510,7 +3509,7 @@ function bakerLinks(address, name) {
     return `
         <span class="lb-baker-link-wrap" title="${escapeHtml(address)}">
             <a class="lb-baker-name-link health-baker-name-link" href="#baker=${encoded}" title="Open Tezos.Systems baker profile">${escapeHtml(label)}</a>
-            <a class="lb-baker-source-link" href="https://tzkt.io/${encoded}" target="_blank" rel="noopener" title="Open baker on TzKT">TzKT</a>
+            <a class="lb-baker-source-link" href="https://tzkt.io/${encoded}" target="_blank" rel="noopener" title="Open baker on TzKT" aria-label="Open baker on TzKT">↗</a>
         </span>
     `;
 }
@@ -4707,73 +4706,35 @@ function chamberStatus(data) {
     return { label: 'Healthy', className: 'live' };
 }
 
-function healthVerdict(data) {
-    const status = chamberStatus(data);
-    const score = Number(data.summary?.score || 0);
+/** The room's answer, and why it is not a clean one when it is not. */
+function healthReading(data) {
+    const { label } = chamberStatus(data);
     const avgSeconds = Number(data.timing?.avgSeconds || 0);
     const maxRound = Number(data.timing?.maxRound || 0);
     const missedBlocks = data.missedBlocks?.length || 0;
-    const head = data.blocks?.[0]?.level ? `head ${groupDigits(data.blocks[0].level)}` : 'live head pending';
-    const powerText = score ? `${score.toFixed(score >= 99.5 ? 2 : 1)}% attestation power` : 'attestation power warming up';
-
-    if (status.label === 'Source delayed' || status.label === 'Stalled' || status.label === 'Delayed') {
-        const stalled = status.label === 'Stalled';
-        const sentence = status.label === 'Source delayed'
-            ? 'Waiting for a fresh head observation. Recent block timing alone cannot confirm current production.'
-            : stalled
-                ? `Block production stalled at the last confirmed head.${status.sourceConfirmed ? '' : ' Source recheck delayed.'}`
-                : 'Blocks are delayed at the last confirmed head.';
-        return { ...status, tone: stalled ? 'red' : 'amber', sentence, meta: head };
-    }
-    if (status.label === 'Healthy') {
-        return {
-            ...status,
-            tone: 'green',
-            sentence: `Everything looks OK: recent blocks are landing near target with ${powerText}.`,
-            meta: `${head} · avg ${formatSeconds(avgSeconds)} · round ${maxRound}`
-        };
-    }
-    if (status.label === 'Watch') {
-        const reason = missedBlocks
-            ? `${missedBlocks} missed block signal${missedBlocks === 1 ? '' : 's'} in the sample`
-            : maxRound > 0
-                ? `a recent non-zero round reached R${maxRound}`
-                : `average cadence is ${formatSeconds(avgSeconds)}`;
-        return {
-            ...status,
-            tone: 'amber',
-            sentence: `The chain is moving, but worth watching: ${reason}.`,
-            meta: `${head} · ${powerText}`
-        };
-    }
-    return {
-        ...status,
-        tone: 'red',
-        sentence: `Network health needs attention: cadence, rounds, or attestation power are outside the comfort zone.`,
-        meta: `${head} · avg ${formatSeconds(avgSeconds)} · ${powerText}`
+    const answers = {
+        'Source delayed': ['partial', 'Waiting for a fresh block reading.', 'Recent timing alone cannot confirm that blocks are being made right now.'],
+        Stalled: ['degraded', 'Block production has stalled.', 'No new block has arrived since the last confirmed one.'],
+        Delayed: ['watch', 'Blocks are running late.', 'The next block is taking longer than usual.'],
+        Watch: ['watch', 'Tezos is running, with a hiccup.', missedBlocks
+            ? `${missedBlocks} ${missedBlocks === 1 ? 'block was' : 'blocks were'} missed by the baker whose turn it was. Another baker stepped in.`
+            : maxRound > 0 ? 'A recent block needed a second attempt.' : 'Blocks are a little slower or less attested than usual.'],
+        Healthy: ['observed', 'Tezos is healthy.', 'Blocks are landing on time and bakers are signing them.']
     };
-}
-
-function renderHealthVerdictPanel(data) {
-    const verdict = healthVerdict(data);
-    return `
-        <section class="health-verdict-panel ${escapeHtml(verdict.tone)} chamber-anim-fade" id="health-verdict-panel" data-chamber-verdict="health" aria-label="Network health verdict" style="animation-delay:90ms">
-            <div class="health-verdict-status">
-                <span class="health-verdict-dot" aria-hidden="true"></span>
-                <span>${escapeHtml(verdict.label)}</span>
-            </div>
-            <div class="health-verdict-copy">
-                <strong>${escapeHtml(verdict.sentence)}</strong>
-                <span>${escapeHtml(verdict.meta)} · <span${healthAgeAttr(getHeadTimestamp(data))}>${escapeHtml(formatAge(getHeadTimestamp(data)))}</span></span>
-            </div>
-        </section>
-    `;
-}
-
-function updateHealthVerdictPanel(data) {
-    const panel = document.getElementById('health-verdict-panel');
-    if (!panel) return;
-    quietlySyncElement(panel, renderHealthVerdictPanel(data));
+    // A few missing signatures on punctual blocks is ordinary, not a warning.
+    if (label === 'Watch' && !missedBlocks && !maxRound && avgSeconds <= 8) {
+        answers.Watch = ['observed', 'Tezos is running normally.', 'Blocks are landing on time. A few bakers are missing signatures.'];
+    }
+    const [state, sentence, note] = answers[label] || ['degraded', 'Tezos needs attention.', 'Recent blocks are slow, or too few bakers are signing them.'];
+    return {
+        key: 'health', state, stateLabel: label, sentence, note,
+        receipts: [
+            ['A block every', formatSeconds(avgSeconds), `Target ${TARGET_BLOCK_SECONDS}s`],
+            ['Final after', avgSeconds ? formatSeconds(avgSeconds * 2) : '--', 'Two blocks'],
+            ['Bakers signing', `${formatPct(data.summary?.score)}%`, `Last ${groupDigits(data.summary?.count || 0)} blocks`],
+            ['Running for', `${getCalendarElapsedTime().years} years`, 'Since June 2018']
+        ]
+    };
 }
 
 const renderDecentralizationPanel = (data) => renderDecentralizationStrip(data, {
@@ -5124,13 +5085,6 @@ function setTextIfChanged(target, value) {
     return true;
 }
 
-function setClassNameIfChanged(target, className) {
-    const element = typeof target === 'string' ? document.querySelector(target) : target;
-    if (!element || element.className === className) return false;
-    element.className = className;
-    return true;
-}
-
 function setHtmlIfSignatureChanged(target, html, signature) {
     const element = typeof target === 'string' ? document.querySelector(target) : target;
     if (!element) return false;
@@ -5139,27 +5093,6 @@ function setHtmlIfSignatureChanged(target, html, signature) {
     element.dataset.healthSignature = nextSignature;
     quietlySyncHtml(element, html);
     return true;
-}
-
-function renderHealthScorePanel(data) {
-    const cls = healthClass(data.summary.score);
-    const width = Math.max(2, Math.min(100, data.summary.score));
-    const headTimestamp = getHeadTimestamp(data);
-    return `
-        <section class="lb-panel health-panel health-score-panel chamber-anim-fade">
-            <div class="lb-panel-title">Consensus Power</div>
-            <div class="health-hero-number ${cls}" id="health-hero-score">${formatPct(data.summary.score)}%</div>
-            <div class="health-hero-copy" id="health-hero-copy">Last ${groupDigits(data.summary.count)} blocks recorded ${formatCompactPower(data.summary.totalPower)} / ${formatCompactPower(data.summary.totalCommittee)} attestation power.</div>
-            <div class="health-score-meter" aria-label="Recent attestation power">
-                <div class="health-score-fill ${cls}" id="health-score-fill" style="width:${width.toFixed(2)}%"></div>
-            </div>
-            <div class="lb-metric-grid health-metric-grid">
-                <div><span>Missed power</span><strong id="health-summary-missed">${formatCompactPower(data.summary.missingPower)}</strong></div>
-                <div><span>Block range</span><strong id="health-summary-range">${groupDigits(data.oldestLevel)} → ${groupDigits(data.headLevel)}</strong></div>
-                <div><span>Updated</span><strong id="health-summary-updated"${healthAgeAttr(headTimestamp)}>${formatAge(headTimestamp)}</strong></div>
-            </div>
-        </section>
-    `;
 }
 
 function healthChainAge() {
@@ -5228,31 +5161,6 @@ function renderContinuityProofPanel(data = {}) {
                     <strong id="chain-uptime-issuance">${escapeHtml(issuanceText)}</strong>
                 </div>
             </div>
-        </section>
-    `;
-}
-
-function renderTimingPanel(data) {
-    const onTargetPct = data.timing.intervalCount ? (data.timing.onTarget / data.timing.intervalCount) * 100 : 0;
-    const cells = data.blocks.slice(0, -1).map((block) => {
-        const cls = timingClass(block.intervalSeconds);
-        return `
-            <span class="health-timing-cell ${cls}" title="Block ${groupDigits(block.level)} interval ${formatSeconds(block.intervalSeconds)}">
-                ${formatSeconds(block.intervalSeconds)}
-            </span>
-        `;
-    }).join('');
-
-    return `
-        <section class="lb-panel health-panel health-timing-panel chamber-anim-fade" style="animation-delay:60ms">
-            <div class="lb-panel-title">Block Cadence <span class="lb-live-pill">target ${TARGET_BLOCK_SECONDS}s</span></div>
-            <div class="lb-metric-grid health-metric-grid">
-                <div><span>Average</span><strong id="health-avg-block">${formatSeconds(data.timing.avgSeconds)}</strong></div>
-                <div><span>On target</span><strong id="health-on-target">${formatPct(onTargetPct)}%</strong></div>
-                <div><span>Round 0</span><strong id="health-round-zero">${formatPct(data.timing.roundZeroPct)}%</strong></div>
-            </div>
-            <div class="health-timing-strip" id="health-timing-strip" aria-label="Recent block intervals">${cells}</div>
-            <div class="health-timing-note" id="health-timing-note">Max round ${groupDigits(data.timing.maxRound)} across the live sample.</div>
         </section>
     `;
 }
@@ -5929,26 +5837,16 @@ function renderMissedBlocksPanel(data) {
     `;
 }
 
-function renderActivityTapePanel(data) {
+function renderActivityTapeRows(data) {
     const rows = collapseActivityRows(data.activityTape || [], 8);
-    const body = rows.length ? rows.map((row) => `
-        <a class="lb-table-row health-activity-row" href="https://tzkt.io/${escapeHtml(row.hash)}" target="_blank" rel="noopener">
-            <span>${escapeHtml(activityMethodLabel(row))}</span>
-            <span>${row.amount === null ? '--' : `${groupDigits(Math.round(row.amount))} XTZ`}</span>
+    return rows.length ? rows.map((row) => `
+        <a class="chamber-row health-activity-row" href="https://tzkt.io/${escapeHtml(row.hash)}" target="_blank" rel="noopener">
             <span>${escapeHtml(row.target)}</span>
+            <strong>${row.amount === null ? '--' : `${groupDigits(Math.round(row.amount))} XTZ`}</strong>
+            <small>${escapeHtml(activityMethodLabel(row))}</small>
             <span${healthAgeAttr(row.timestamp)}>${escapeHtml(formatAge(row.timestamp))}</span>
         </a>
-    `).join('') : '<div class="lb-empty-inline">No large transfers returned in the live sample.</div>';
-
-    return `
-        <section class="lb-panel health-panel health-activity-panel chamber-anim-fade" style="animation-delay:300ms">
-            <div class="lb-panel-title">Live Activity Tape <span class="lb-live-pill">1,000+ XTZ</span></div>
-            <div class="lb-table health-activity-table">
-                <div class="lb-table-head"><span>Method</span><span>Amount</span><span>Target</span><span>Age</span></div>
-                <div id="health-activity-list">${body}</div>
-            </div>
-        </section>
-    `;
+    `).join('') : '<div class="lb-empty-inline">No large transfers in the latest blocks.</div>';
 }
 
 function renderRoundBadge(block) {
@@ -6105,8 +6003,7 @@ function renderRecentBlocksPanel(data) {
     return `
         <section class="lb-panel health-panel health-recent-blocks chamber-anim-fade" style="animation-delay:300ms">
             <div class="lb-panel-title health-recent-blocks-title">
-                <span>Passing Blocks</span>
-                <span class="lb-live-pill">live</span>
+                <span>Latest blocks</span>
                 <span class="health-recent-blocks-actions">
                     ${renderHealthBlockActivitySetup()}
                     <button class="health-block-depth-toggle" id="health-block-depth-toggle" type="button" aria-label="Show all ${expandedChamberBlockLimit()} Passing Blocks" aria-controls="health-recent-block-list" aria-expanded="false" title="Show all ${expandedChamberBlockLimit()} Passing Blocks">
@@ -6124,48 +6021,6 @@ function renderRecentBlocksPanel(data) {
     `;
 }
 
-function isMaterialMissedPower(block) {
-    const missedPower = Number(block?.missedPower || 0);
-    const committee = Number(block?.committee || 0);
-    if (missedPower <= 0) return false;
-    return missedPower >= 100 || (committee > 0 && missedPower / committee >= 0.01);
-}
-
-function latestIncident(data) {
-    const roundIncident = data.blocks.find((block) => block.blockRound > 0 || isMaterialMissedPower(block));
-    const missedBlock = data.missedBlocks[0] || null;
-    const incidents = [
-        roundIncident ? {
-            label: roundIncident.blockRound > 0 ? `round-${roundIncident.blockRound} block` : `${formatCompactPower(roundIncident.missedPower)} missed power`,
-            timestamp: roundIncident.timestamp,
-            detail: `block ${groupDigits(roundIncident.level)}`
-        } : null,
-        missedBlock ? {
-            label: 'missed baking right',
-            timestamp: missedBlock.timestamp,
-            detail: `level ${groupDigits(missedBlock.level)}`
-        } : null
-    ].filter(Boolean).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    return incidents[0] || null;
-}
-
-function renderIncidentMemoryPanel(data) {
-    const incident = latestIncident(data);
-    const roundBlocks = data.blocks.filter((block) => block.blockRound > 0).length;
-    const missedPowerBlocks = data.blocks.filter(isMaterialMissedPower).length;
-    return `
-        <section class="lb-panel health-panel health-incident-panel chamber-anim-fade" id="health-incident-memory" style="animation-delay:90ms">
-            <div class="lb-panel-title">Consensus Anomaly Memory</div>
-            <div class="lb-metric-grid health-metric-grid">
-                <div><span>Last anomaly</span><strong>${incident ? escapeHtml(formatAge(incident.timestamp)) : 'None in sample'}</strong></div>
-                <div><span>Round > 0</span><strong>${groupDigits(roundBlocks)}</strong></div>
-                <div><span>Material missed power</span><strong>${groupDigits(missedPowerBlocks)}</strong></div>
-            </div>
-            <div class="health-timing-note">${incident ? `${escapeHtml(incident.label)} at ${escapeHtml(incident.detail)}` : 'The current sample has no round delay, missed baking right, or block with at least 1% committee power missed.'}</div>
-        </section>
-    `;
-}
-
 function renderPeriodTelemetryPanel(data) {
     const periods = data.periods || [];
     const rows = periods.length ? periods.map((period) => `
@@ -6175,99 +6030,36 @@ function renderPeriodTelemetryPanel(data) {
         </div>
     `).join('') : '<div class="lb-empty-inline">Period health cache is warming up.</div>';
     return `
-        <section class="lb-panel health-panel health-period-panel chamber-anim-fade" id="health-period-telemetry" style="animation-delay:150ms">
-            <div class="lb-panel-title">Period Telemetry</div>
+        <section class="lb-panel health-panel health-period-panel" id="health-period-telemetry">
+            <div class="lb-panel-title">Health over time</div>
             <div class="health-uptime-strip">${rows}</div>
-            <div class="lb-metric-grid health-metric-grid">
-                <div><span>24h score</span><strong>${periods[0] ? `${formatPct(periods[0].score)}%` : '--'}</strong></div>
-                <div><span>7d score</span><strong>${periods[1] ? `${formatPct(periods[1].score)}%` : '--'}</strong></div>
-                <div><span>31d score</span><strong>${periods[2] ? `${formatPct(periods[2].score)}%` : '--'}</strong></div>
-            </div>
-            <div class="health-timing-note">Status-page style period memory from sampled TzKT block ranges.</div>
-        </section>
-    `;
-}
-
-function renderNetworkLoadPanel(data) {
-    const tape = data.activityTape || [];
-    const totalAmount = tape.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
-    const methods = new Set(tape.map((row) => row.method).filter(Boolean));
-    return `
-        <section class="lb-panel health-panel health-load-panel chamber-anim-fade" id="health-network-load" style="animation-delay:210ms">
-            <div class="lb-panel-title">Network Load</div>
-            <div class="lb-metric-grid health-metric-grid">
-                <div><span>Large tx rows</span><strong>${groupDigits(tape.length)}</strong></div>
-                <div><span>Large XTZ moved</span><strong>${formatCompactPower(totalAmount)} XTZ</strong></div>
-                <div><span>Methods</span><strong>${groupDigits(methods.size)}</strong></div>
-            </div>
-            <div class="health-timing-note">This is the chamber live-tape sample for 1,000+ XTZ transfers, not a full mempool.</div>
+            <p class="lb-panel-subtitle">Share of baking power that signed, sampled across each period.</p>
         </section>
     `;
 }
 
 function renderNetworkHealthChamber(data, container) {
-    const latest = data.blocks[0] || null;
-    const headTimestamp = getHeadTimestamp(data);
-    const headAge = latest
-        ? `<span${healthAgeAttr(headTimestamp)}>${escapeHtml(formatAge(headTimestamp))}</span>`
-        : '';
-    const status = chamberStatus(data);
     container.innerHTML = `
-        <div class="chamber-header lb-header health-header chamber-anim-fade">
-            <div class="lb-system-strip">
-                <span class="lb-system-brand">Tezos.Systems</span>
-                <span>Network Health</span>
-                <span>Live consensus feed</span>
-            </div>
-            <div class="chamber-title-row">
-                <h2 class="chamber-title">Network Health Chamber</h2>
-                <span class="chamber-badge ${status.className}" id="health-header-badge" data-widest="Healthy">${escapeHtml(status.label)}</span>
-                <span class="lb-live-pill lb-refresh-pill" id="health-refresh-state">auto-refresh ${Math.round(CHAMBER_REFRESH_INTERVAL / 1000)}s</span>
-            </div>
-            <div class="chamber-proposal-info">
-                <div class="proposal-name">Immediate block and consensus health</div>
-                <div class="proposal-hash" id="health-head-meta">${latest ? `Head block ${groupDigits(latest.level)} · ${headAge} · avg ${formatSeconds(data.timing.avgSeconds)}` : 'Live TzKT block feed'}</div>
-            </div>
-        </div>
-        ${renderHealthVerdictPanel(data)}
+        ${renderChamberHeader({ room: 'health', glyph: 'NH', title: 'Network Health', className: 'health-header', metaId: 'health-head-meta', meta: healthHeadMeta(data) })}
+        ${renderChamberVerdict(healthReading(data))}
+        ${renderMyTezosBakerPanel(data)}
         ${renderRecentBlocksPanel(data)}
-        <nav class="chamber-context-nav" aria-label="Network Health sections"><button type="button" data-chamber-scroll-to="health-cycle-timing">Cycle timing</button><button type="button" data-chamber-scroll-to="health-nakamoto-coefficient">Baking power</button><button type="button" data-chamber-scroll-to="health-teztale-consensus">Teztale consensus</button><button type="button" data-chamber-scroll-to="health-network-load">Network load</button></nav>
         ${renderDecentralizationPanel(data)}
-        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="health-guide"><summary>How to read consensus health</summary><div class="chamber-disclosure-content"><section class="lb-explainer health-explainer chamber-anim-fade">
-            <div class="lb-explainer-main">
-                <div class="lb-explainer-kicker">Right now</div>
-                <p><strong>Immediate health</strong> follows block cadence, consensus round, and attestation power as each new Tezos block lands.</p>
-            </div>
-            <div class="lb-explainer-facts" aria-label="Network health quick facts">
-                <span><strong>Cadence</strong> ${TARGET_BLOCK_SECONDS}s target</span>
-                <span><strong>Round</strong> R0 ideal</span>
-                <span><strong>Power</strong> ${groupDigits(POWER_PER_BLOCK)} per block</span>
-            </div>
-        </section></div></details>
-        ${renderContinuityProofPanel(data)}
-        ${renderCycleTimingPanel(data)}
-        <div class="lb-dashboard-grid health-dashboard-grid">
-            ${renderHealthScorePanel(data)}
-            ${renderTimingPanel(data)}
-            ${renderNakamotoCoefficientPanel(data)}
-            ${renderTeztaleConsensusPanel(data)}
-            ${renderOctezVersionsPanel(data)}
-            ${renderIncidentMemoryPanel(data)}
-            ${renderPeriodTelemetryPanel(data)}
-            ${renderNetworkLoadPanel(data)}
-            ${renderMyTezosBakerPanel(data)}
-            ${renderMissedAttestationsPanel(data)}
-            ${renderActivityTapePanel(data)}
-            ${renderMissedBlocksPanel(data)}
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('health-misses', 'Who missed their turn', `${renderMissedAttestationsPanel(data)}${renderMissedBlocksPanel(data)}`)}
+            ${renderChamberDisclosure('health-cycle', 'This cycle', renderCycleTimingPanel(data))}
+            ${renderChamberDisclosure('health-periods', 'Health over time', renderPeriodTelemetryPanel(data))}
+            ${renderChamberDisclosure('health-power', 'How many bakers could stop the chain', renderNakamotoCoefficientPanel(data))}
+            ${renderChamberDisclosure('health-octez', 'What software bakers run', renderOctezVersionsPanel(data))}
+            ${renderChamberDisclosure('health-teztale', 'How fast bakers sign', renderTeztaleConsensusPanel(data))}
+            ${renderChamberDisclosure('health-activity', 'Large transfers', `<div id="health-activity-list">${renderActivityTapeRows(data)}</div>`, { hint: '1,000 XTZ or more' })}
+            ${renderChamberDisclosure('health-age', 'How long Tezos has run', renderContinuityProofPanel(data))}
+            ${renderChamberDisclosure('health-guide', 'How to read this', `<p>A baker is chosen to make each block, one every ${TARGET_BLOCK_SECONDS} seconds. Other bakers sign it. If the chosen baker is late, the next one steps in and the block arrives in a later round.</p><p>A block needs two thirds of the ${groupDigits(POWER_PER_BLOCK)} signing slots to pass. The further above that line, the safer the chain.</p>`)}
         </div>
-        <div class="chamber-footer chamber-anim-fade" style="animation-delay:360ms">
+        <div class="chamber-footer chamber-anim-fade">
             <a href="https://tzkt.io/blocks" target="_blank" rel="noopener">TzKT Blocks →</a>
             <span class="chamber-footer-sep">·</span>
-            <a href="https://tzkt.io/rights" target="_blank" rel="noopener">TzKT Rights →</a>
-            <span class="chamber-footer-sep">·</span>
             <a href="${TEZTALE_REPORT_URL}" target="_blank" rel="noopener">Teztale by Nomadic Labs →</a>
-            <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="/health/" aria-label="Direct link to Network Health Chamber">Direct: /health/</a>
         </div>
     `;
     container.dataset.healthRendered = 'true';
@@ -6282,69 +6074,15 @@ function renderNetworkHealthChamber(data, container) {
     window.setTimeout(() => requestRecentBlockSupplements(data.blocks), 500);
 }
 
-function updateHealthHeader(data) {
+function healthHeadMeta(data) {
     const latest = data.blocks[0] || null;
+    if (!latest) return 'Waiting for the latest block';
     const headTimestamp = getHeadTimestamp(data);
-    const headAge = latest
-        ? `<span${healthAgeAttr(headTimestamp)}>${escapeHtml(formatAge(headTimestamp))}</span>`
-        : '';
-    const status = chamberStatus(data);
-    const badge = document.getElementById('health-header-badge');
-    if (badge) {
-        setTextIfChanged(badge, status.label);
-        badge.className = `chamber-badge ${status.className}`;
-    }
-    setTextIfChanged('#health-refresh-state', `auto-refresh ${Math.round(CHAMBER_REFRESH_INTERVAL / 1000)}s`);
-    const metaHtml = latest
-        ? `Head block ${groupDigits(latest.level)} · ${headAge} · avg ${formatSeconds(data.timing.avgSeconds)}`
-        : 'Live TzKT block feed';
-    setHtmlIfSignatureChanged(
-        '#health-head-meta',
-        metaHtml,
-        `${latest?.level || 0}:${headTimestamp || ''}:${formatSeconds(data.timing.avgSeconds)}`
-    );
+    return `Block ${groupDigits(latest.level)} · <span${healthAgeAttr(headTimestamp)}>${escapeHtml(formatAge(headTimestamp))}</span>`;
 }
 
-function updateHealthScorePanel(data) {
-    const cls = healthClass(data.summary.score);
-    const width = Math.max(2, Math.min(100, data.summary.score));
-    const headTimestamp = getHeadTimestamp(data);
-    setTextIfChanged('#health-hero-score', `${formatPct(data.summary.score)}%`);
-    setClassNameIfChanged('#health-hero-score', `health-hero-number ${cls}`);
-    setTextIfChanged('#health-hero-copy', `Last ${groupDigits(data.summary.count)} blocks recorded ${formatCompactPower(data.summary.totalPower)} / ${formatCompactPower(data.summary.totalCommittee)} attestation power.`);
-    const fill = document.getElementById('health-score-fill');
-    if (fill) {
-        fill.className = `health-score-fill ${cls}`;
-        fill.style.width = `${width.toFixed(2)}%`;
-    }
-    setTextIfChanged('#health-summary-missed', formatCompactPower(data.summary.missingPower));
-    setTextIfChanged('#health-summary-range', `${groupDigits(data.oldestLevel)} → ${groupDigits(data.headLevel)}`);
-    const updated = document.getElementById('health-summary-updated');
-    if (updated) {
-        updated.dataset.healthAge = headTimestamp || '';
-        setTextIfChanged(updated, formatAge(headTimestamp));
-    }
-}
-
-function updateHealthTimingPanel(data) {
-    const onTargetPct = data.timing.intervalCount ? (data.timing.onTarget / data.timing.intervalCount) * 100 : 0;
-    const cells = data.blocks.slice(0, -1).map((block) => {
-        const cls = timingClass(block.intervalSeconds);
-        return `
-            <span class="health-timing-cell ${cls}" title="Block ${groupDigits(block.level)} interval ${formatSeconds(block.intervalSeconds)}">
-                ${formatSeconds(block.intervalSeconds)}
-            </span>
-        `;
-    }).join('');
-    setTextIfChanged('#health-avg-block', formatSeconds(data.timing.avgSeconds));
-    setTextIfChanged('#health-on-target', `${formatPct(onTargetPct)}%`);
-    setTextIfChanged('#health-round-zero', `${formatPct(data.timing.roundZeroPct)}%`);
-    setHtmlIfSignatureChanged(
-        '#health-timing-strip',
-        cells,
-        data.blocks.slice(0, -1).map((block) => `${block.level}:${formatSeconds(block.intervalSeconds)}`).join('|')
-    );
-    setTextIfChanged('#health-timing-note', `Max round ${groupDigits(data.timing.maxRound)} across the live sample.`);
+function updateHealthHeader(data) {
+    setHtmlIfSignatureChanged('#health-head-meta', healthHeadMeta(data), `${data.blocks[0]?.level || 0}:${getHeadTimestamp(data) || ''}`);
 }
 
 function updateMyTezosBakerPanel(data) {
@@ -6355,7 +6093,7 @@ function updateMyTezosBakerPanel(data) {
         return;
     }
     if (!panel) {
-        document.querySelector('.health-missed-attestations')?.insertAdjacentHTML('beforebegin', renderMyTezosBakerPanel(data));
+        document.querySelector('.health-recent-blocks')?.insertAdjacentHTML('beforebegin', renderMyTezosBakerPanel(data));
         initHealthBakerProfileLinks(document.getElementById('health-my-baker-panel') || document);
         return;
     }
@@ -6433,24 +6171,18 @@ function updateHealthStoryPanels(data) {
     }
     const cycle = document.getElementById('health-cycle-timing');
     if (cycle) quietlySyncElement(cycle, renderCycleTimingPanel(data));
-    const incident = document.getElementById('health-incident-memory');
-    if (incident) quietlySyncElement(incident, renderIncidentMemoryPanel(data));
     const periods = document.getElementById('health-period-telemetry');
     if (periods) quietlySyncElement(periods, renderPeriodTelemetryPanel(data));
-    const load = document.getElementById('health-network-load');
-    if (load) quietlySyncElement(load, renderNetworkLoadPanel(data));
 }
 
 function updateNetworkHealthInPlace(data, container) {
-    if (!container.dataset.healthRendered || !document.getElementById('health-hero-score')) {
+    if (!container.dataset.healthRendered || !document.getElementById('health-recent-block-list')) {
         renderNetworkHealthChamber(data, container);
         return;
     }
     container.dataset.healthRefreshMode = 'in-place';
     updateHealthHeader(data);
-    updateHealthVerdictPanel(data);
-    updateHealthScorePanel(data);
-    updateHealthTimingPanel(data);
+    syncChamberVerdict(container, healthReading(data));
     updateHealthStoryPanels(data);
     updateMyTezosBakerPanel(data);
     updateListIfChanged(
@@ -6465,16 +6197,7 @@ function updateNetworkHealthInPlace(data, container) {
     );
     updateListIfChanged(
         '#health-activity-list',
-        (data.activityTape || []).length
-            ? data.activityTape.slice(0, 8).map((row) => `
-        <a class="lb-table-row health-activity-row" href="https://tzkt.io/${escapeHtml(row.hash)}" target="_blank" rel="noopener">
-            <span>${escapeHtml(row.method)}</span>
-            <span>${row.amount === null ? '--' : `${groupDigits(Math.round(row.amount))} XTZ`}</span>
-            <span>${escapeHtml(row.target)}</span>
-            <span${healthAgeAttr(row.timestamp)}>${escapeHtml(formatAge(row.timestamp))}</span>
-        </a>
-    `).join('')
-            : '<div class="lb-empty-inline">No large transfers returned in the live sample.</div>',
+        renderActivityTapeRows(data),
         (data.activityTape || []).map((row) => `${row.hash}:${row.amount}:${row.timestamp}`).join('|')
     );
     updateRecentBlockRows(data.blocks);
@@ -6520,8 +6243,6 @@ async function refreshNetworkHealthChamber({ initial = false } = {}) {
         console.warn('Network Health chamber refresh failed', error);
         chamberReadDelayed = true;
         if (chamberHeadData) refreshHealthAgeLabels(body);
-        const state = document.getElementById('health-refresh-state');
-        if (state) state.textContent = 'refresh delayed';
     } finally {
         overlay.classList.remove('health-refreshing');
         chamberRefreshInFlight = false;

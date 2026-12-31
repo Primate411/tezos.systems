@@ -1,3 +1,4 @@
+import { waitForSettledAnimations } from '../lib/smoke-animation-ready.mjs';
 // Browser workflows owned by activity. Shared dependencies remain explicit.
 export function createActivitySmokeSuites({
   SAMPLE_ADDRESS,
@@ -107,7 +108,6 @@ export function createActivitySmokeSuites({
         .map((edge) => Number(edge.getAttribute('stroke-width') || 0))
         .filter((value) => Number.isFinite(value) && value > 0);
       const rect = svg?.getBoundingClientRect();
-      const detailText = modal?.querySelector('#ledger-flow-detail-panel')?.textContent?.replace(/\s+/g, ' ').trim() || '';
       const nodeBoxFitFailures = Array.from(svg?.querySelectorAll('.ledger-flow-node') || []).flatMap((node) => {
         const box = node.querySelector('rect');
         const width = Number(box?.getAttribute('width') || 0);
@@ -123,11 +123,10 @@ export function createActivitySmokeSuites({
       });
       return {
         title: modal?.querySelector('.chamber-title')?.textContent?.trim() || '',
-        info: modal?.querySelector('.chamber-proposal-info')?.textContent?.trim() || '',
-        stats: modal?.querySelector('.ledger-flow-stats')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        reading: modal?.querySelector('[data-chamber-verdict="ledger-flow"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        origin: modal?.querySelector('details[data-quiet-key="ledger-origin"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         coverage: modal?.querySelector('.ledger-flow-coverage')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         scope: modal?.querySelector('.ledger-flow-scope')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        detail: detailText,
         counterparties: modal?.querySelector('.ledger-flow-counterparty-list')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         sentEdges: modal?.querySelectorAll('.ledger-flow-edge-sent').length || 0,
         receivedEdges: modal?.querySelectorAll('.ledger-flow-edge-received').length || 0,
@@ -137,10 +136,7 @@ export function createActivitySmokeSuites({
         maxWidth: Math.max(...edgeWidths),
         rowMyTezosLinks: modal?.querySelectorAll('.ledger-flow-counterparty-list .ledger-flow-my-tezos-link[href^="#my-baker="]').length || 0,
         rowTzktLinks: modal?.querySelectorAll('.ledger-flow-counterparty-list .ledger-flow-tzkt-pill[href^="https://tzkt.io/"]').length || 0,
-        detailMyTezosHref: modal?.querySelector('#ledger-flow-detail-panel .ledger-flow-my-tezos-link[href^="#my-baker="]')?.getAttribute('href') || '',
-        detailTzktHref: modal?.querySelector('#ledger-flow-detail-panel .ledger-flow-tzkt-pill[href^="https://tzkt.io/"]')?.getAttribute('href') || '',
         nodeBoxFitFailures,
-        directHref: modal?.querySelector('a[href="/ledger-flow/"]')?.getAttribute('href') || '',
         svgWidth: rect?.width || 0,
         svgHeight: rect?.height || 0,
         mapPanelHeight: mapPanel?.getBoundingClientRect().height || 0,
@@ -150,18 +146,17 @@ export function createActivitySmokeSuites({
           Array.from(item.querySelectorAll('i')).every((bar) => Number.parseFloat(bar.style.height) === 0)
         )).length,
         timelineRows: timelineBars.reduce((sum, item) => {
-          const match = String(item.getAttribute('aria-label') || '').match(/· ([\d,]+) rows$/);
+          const match = String(item.getAttribute('aria-label') || '').match(/· ([\d,]+) transfers?$/);
           return sum + Number(String(match?.[1] || '0').replace(/,/g, ''));
         }, 0),
         horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
       };
     });
     assert(state.title === 'Ledger Flow', `ledger flow chamber: title mismatch ${state.title}`);
-    assert(/QA Baker/.test(state.info) && /30D/.test(state.info), `ledger flow chamber: account context missing ${state.info}`);
-    assert(/Received/.test(state.stats) && /Sent/.test(state.stats) && /First value/.test(state.stats), `ledger flow chamber: summary stats missing ${state.stats}`);
-    assert(/Exact observed window/.test(state.coverage) && /All 6 matching/.test(state.coverage), `ledger flow chamber: exact coverage missing ${state.coverage}`);
-    assert(/applied tez transaction rows only/i.test(state.scope) && /Token transfers/.test(state.scope), `ledger flow chamber: scope disclosure missing ${state.scope}`);
-    assert(/First inbound from/.test(state.detail) && /Genesis Fund/.test(state.detail), `ledger flow chamber: first-inbound detail missing ${state.detail}`);
+    assert(/[\d.]+[KM]? XTZ in, [\d.]+[KM]? XTZ out\./.test(state.reading) && /QA Baker/.test(state.reading) && /last 30 days/.test(state.reading), `ledger flow chamber: the answer must name the account, the time and both totals ${state.reading}`);
+    assert(/First funded by\s*Genesis Fund/.test(state.reading) && /First tez came from/.test(state.origin) && /Genesis Fund/.test(state.origin), `ledger flow chamber: first sender missing ${state.reading} ${state.origin}`);
+    assert(/^All 6 transfers from the last 30 days are counted/.test(state.coverage), `ledger flow chamber: exact coverage missing ${state.coverage}`);
+    assert(/Only tez transfers that went through/.test(state.scope) && /tokens/.test(state.scope), `ledger flow chamber: scope disclosure missing ${state.scope}`);
     assert(/Second Baker/.test(state.counterparties) && /Smoke Market/.test(state.counterparties) && /Dust Tester/.test(state.counterparties), `ledger flow chamber: counterparty list incomplete ${state.counterparties}`);
     assert(state.sentEdges >= 2, `ledger flow chamber: sent edges missing ${state.sentEdges}`);
     assert(state.receivedEdges >= 2, `ledger flow chamber: received edges missing ${state.receivedEdges}`);
@@ -169,15 +164,12 @@ export function createActivitySmokeSuites({
     assert(state.maxWidth - state.minWidth >= 1.5, `ledger flow chamber: edge widths should reflect amount scale ${state.edgeWidths.join(', ')}`);
     assert(state.nodeBoxFitFailures.length === 0, `ledger flow chamber: node text overflows boxes ${state.nodeBoxFitFailures.join(', ')}`);
     assert(state.rowMyTezosLinks >= 3 && state.rowTzktLinks >= 3, `ledger flow chamber: counterparty rows missing account links ${JSON.stringify(state)}`);
-    assert(state.detailMyTezosHref.startsWith('#my-baker=') && state.detailTzktHref.includes('tzkt.io/'), `ledger flow chamber: selected path missing account links ${JSON.stringify(state)}`);
-    assert(state.directHref === '/ledger-flow/', `ledger flow chamber: direct route link missing ${state.directHref}`);
     assert(state.svgWidth > 500 && state.svgHeight > 250, `ledger flow chamber: diagram dimensions too small ${state.svgWidth}x${state.svgHeight}`);
     assert(state.mapPanelHeight > 0 && state.mapPanelHeight <= 900, `ledger flow chamber: desktop map panel is not bounded ${state.mapPanelHeight}px`);
-    assert(/Flow over time/.test(state.timeline) && /Daily UTC calendar buckets · exact window/.test(state.timeline), `ledger flow chamber: exact time profile heading mismatch ${state.timeline}`);
+    assert((state.timeline.match(/[A-Z][a-z]{2} \d+/g) || []).length === 2, `ledger flow chamber: the time profile must show where it starts and ends ${state.timeline}`);
     assert(
       state.timelineBars >= 30
         && state.timelineBars <= 31
-        && (state.timelineBars === 30 || /partial endpoints/.test(state.timeline))
         && state.timelineEmptyBars > 0
         && state.timelineRows === 6,
       `ledger flow chamber: exact 30D time profile does not preserve calendar boundaries, empty buckets, and six rows ${JSON.stringify(state)}`
@@ -208,7 +200,7 @@ export function createActivitySmokeSuites({
       return rows.length === 1 && /Dust Tester/.test(rows[0]?.textContent || '');
     }, null, { timeout: 5000 });
     const filteredCounterparties = await page.locator('#ledger-flow-counterparty-results').innerText();
-    assert(/Showing 1 of 1/.test(filteredCounterparties) && /Dust Tester/.test(filteredCounterparties) && !/Second Baker/.test(filteredCounterparties), `ledger flow chamber: alias search did not filter the loaded set ${filteredCounterparties}`);
+    assert(/1 of 1 shown/.test(filteredCounterparties) && /Dust Tester/.test(filteredCounterparties) && !/Second Baker/.test(filteredCounterparties), `ledger flow chamber: alias search did not filter the loaded set ${filteredCounterparties}`);
     await page.locator('#ledger-flow-counterparty-query').fill('');
     await page.locator('#ledger-flow-counterparty-sort').selectOption('received');
     await page.waitForFunction(() => {
@@ -234,39 +226,13 @@ export function createActivitySmokeSuites({
       document.querySelector('#ledger-flow-counterparty-results .ledger-flow-counterparty-row')?.textContent || ''
     ), null, { timeout: 5000 });
 
-    await page.locator('.ledger-flow-row-select[data-ledger-edge$=":sent"]').first().click();
-    const sentDetail = await page.locator('#ledger-flow-detail-panel').innerText();
-    assert(/Sent to/i.test(sentDetail) && /Second Baker/.test(sentDetail), `ledger flow chamber: sent edge detail mismatch ${sentDetail}`);
-
     const sliderBefore = await page.locator('#ledger-flow-threshold').evaluate((input) => {
       const content = input.closest('.ledger-flow-content');
+      input.focus({ preventScroll: true });
       content.scrollTop = Math.min(260, Math.max(0, content.scrollHeight - content.clientHeight));
-      input.focus();
       window.__ledgerFlowThresholdNode = input;
-      window.__ledgerFlowScrollTop = content.scrollTop;
-      input.value = '1';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      return {
-        scrollTop: content.scrollTop,
-        maxScroll: content.scrollHeight - content.clientHeight
-      };
+      return { scrollTop: content.scrollTop };
     });
-    await page.waitForFunction(() => {
-      return document.querySelector('#ledger-flow-threshold-label')?.textContent === '1 XTZ';
-    }, null, { timeout: 5000 });
-    const sliderPreviewState = await page.evaluate(() => {
-      const input = document.querySelector('#ledger-flow-threshold');
-      const content = input?.closest('.ledger-flow-content');
-      return {
-        identity: input === window.__ledgerFlowThresholdNode,
-        focused: document.activeElement === input,
-        scrollTop: content?.scrollTop || 0,
-        coverage: document.querySelector('.ledger-flow-coverage')?.textContent?.replace(/\s+/g, ' ').trim() || ''
-      };
-    });
-    assert(sliderPreviewState.identity && sliderPreviewState.focused, `ledger flow chamber: quiet slider preview replaced/focused away from its control ${JSON.stringify(sliderPreviewState)}`);
-    assert(Math.abs(sliderPreviewState.scrollTop - sliderBefore.scrollTop) <= 2, `ledger flow chamber: slider preview moved modal scroll ${JSON.stringify({ sliderBefore, sliderPreviewState })}`);
-    assert(/Local filter preview/.test(sliderPreviewState.coverage), `ledger flow chamber: slider preview did not qualify local filtering ${sliderPreviewState.coverage}`);
 
     const thresholdReloadRequest = page.waitForRequest((candidate) => {
       const candidateUrl = new URL(candidate.url());
@@ -276,13 +242,15 @@ export function createActivitySmokeSuites({
         && candidateUrl.searchParams.get('amount.ge') === '1000000';
     }, { timeout: 30000 });
     await page.locator('#ledger-flow-threshold').evaluate((input) => {
+      input.value = '1';
       input.dispatchEvent(new Event('change', { bubbles: true }));
     });
+    assert(/Counting again/.test(await page.locator('.ledger-flow-coverage').textContent()), 'ledger flow chamber: totals must say they are being counted again');
     await thresholdReloadRequest;
     await page.waitForFunction(() => {
       const coverage = document.querySelector('.ledger-flow-coverage');
       return coverage?.classList.contains('is-exact')
-        && /1 XTZ or more per transfer/.test(coverage.textContent || '');
+        && /transfers of 1 XTZ or more/.test(coverage.textContent || '');
     }, null, { timeout: 30000 });
     const sliderSettledState = await page.evaluate(() => {
       const input = document.querySelector('#ledger-flow-threshold');
@@ -291,16 +259,16 @@ export function createActivitySmokeSuites({
         identity: input === window.__ledgerFlowThresholdNode,
         focused: document.activeElement === input,
         scrollTop: content?.scrollTop || 0,
-        threshold: document.querySelector('#ledger-flow-threshold-label')?.textContent || ''
+        threshold: document.querySelector('#ledger-flow-threshold')?.selectedOptions[0]?.textContent || ''
       };
     });
     assert(sliderSettledState.identity && sliderSettledState.focused, `ledger flow chamber: settled threshold reload replaced/focused away from its control ${JSON.stringify(sliderSettledState)}`);
     assert(Math.abs(sliderSettledState.scrollTop - sliderBefore.scrollTop) <= 2, `ledger flow chamber: settled threshold reload moved modal scroll ${JSON.stringify({ sliderBefore, sliderSettledState })}`);
-    assert(sliderSettledState.threshold === '1 XTZ', `ledger flow chamber: threshold label mismatch ${sliderSettledState.threshold}`);
+    assert(sliderSettledState.threshold === '1 XTZ or more', `ledger flow chamber: threshold label mismatch ${sliderSettledState.threshold}`);
 
     const rollbackBefore = await page.evaluate(() => ({
-      stats: document.querySelector('.ledger-flow-stats')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      threshold: document.querySelector('#ledger-flow-threshold-label')?.textContent || ''
+      stats: document.querySelector('[data-chamber-verdict="ledger-flow"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      threshold: document.querySelector('#ledger-flow-threshold')?.selectedOptions[0]?.textContent || ''
     }));
     mockState.failLedgerFlowTarget(SAMPLE_ADDRESS);
     const failedThresholdRequest = page.waitForRequest((candidate) => {
@@ -312,17 +280,16 @@ export function createActivitySmokeSuites({
     }, { timeout: 30000 });
     await page.locator('#ledger-flow-threshold').evaluate((input) => {
       input.value = '4';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
     });
     await failedThresholdRequest;
     await page.waitForFunction(() => (
-      document.querySelector('#ledger-flow-threshold-label')?.textContent === '1 XTZ'
-      && /still showing the last-good/i.test(document.querySelector('#ledger-flow-load-status')?.textContent || '')
+      document.querySelector('#ledger-flow-threshold')?.value === '1'
+      && /still showing the last good/i.test(document.querySelector('#ledger-flow-load-status')?.textContent || '')
     ), null, { timeout: 30000 });
     const rollbackState = await page.evaluate(() => ({
-      stats: document.querySelector('.ledger-flow-stats')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      threshold: document.querySelector('#ledger-flow-threshold-label')?.textContent || '',
+      stats: document.querySelector('[data-chamber-verdict="ledger-flow"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      threshold: document.querySelector('#ledger-flow-threshold')?.selectedOptions[0]?.textContent || '',
       thresholdIndex: document.querySelector('#ledger-flow-threshold')?.value || '',
       storedThresholdIndex: localStorage.getItem('tezos-systems-ledger-flow-threshold-index')
     }));
@@ -343,9 +310,9 @@ export function createActivitySmokeSuites({
     mockState.failLedgerFlowTarget(SAMPLE_ADDRESS_2);
     await page.locator('#ledger-flow-input').fill(SAMPLE_ADDRESS_2);
     await page.locator('#ledger-flow-search-form button[type="submit"]').click();
-    await page.waitForFunction(() => /still showing the last-good/i.test(document.querySelector('#ledger-flow-load-status')?.textContent || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /still showing the last good/i.test(document.querySelector('#ledger-flow-load-status')?.textContent || ''), null, { timeout: 10000 });
     const lastGoodState = await page.evaluate(() => ({
-      info: document.querySelector('#ledger-flow-modal .chamber-proposal-info')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      info: document.querySelector('[data-chamber-verdict="ledger-flow"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       mode: document.querySelector('#ledger-flow-modal .ledger-flow-body')?.dataset.ledgerFlowMode || '',
       status: document.querySelector('#ledger-flow-load-status')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }));
@@ -362,21 +329,14 @@ export function createActivitySmokeSuites({
     ), null, { timeout: 20000 });
     const sampleState = await page.evaluate(() => ({
       coverage: document.querySelector('.ledger-flow-coverage')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      stats: document.querySelector('.ledger-flow-stats')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      detail: document.querySelector('#ledger-flow-detail-panel')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      stats: document.querySelector('[data-chamber-verdict="ledger-flow"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       badge: document.querySelector('#ledger-flow-modal .chamber-badge')?.textContent?.trim() || '',
-      counterpartyTitle: document.querySelector('.ledger-flow-counterparties .lb-panel-title')?.textContent?.trim() || '',
       timelineDisclosure: document.querySelector('.ledger-flow-timeline-unavailable')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       timelineBars: document.querySelectorAll('.ledger-flow-timeline-bars li').length
     }));
-    assert(/Largest-row sample/.test(sampleState.coverage) && /10,000 largest/.test(sampleState.coverage) && /20,001/.test(sampleState.coverage), `ledger flow chamber: sample coverage is not explicit ${JSON.stringify(sampleState)}`);
-    assert(/Received sample/.test(sampleState.stats) && /Sent sample/.test(sampleState.stats) && /Counterparties in sample/.test(sampleState.stats), `ledger flow chamber: sample stats lack qualifiers ${sampleState.stats}`);
-    assert(/First value/.test(sampleState.detail) && /All-time first-value context/.test(sampleState.detail), `ledger flow chamber: all-time context was mislabelled as part of the sample ${sampleState.detail}`);
-    assert(sampleState.badge === 'Sample' && sampleState.counterpartyTitle === 'Counterparties in Sample', `ledger flow chamber: sample surface labels mismatch ${JSON.stringify(sampleState)}`);
-    assert(/Time profile hidden/.test(sampleState.timelineDisclosure) && /largest-row sample cannot represent activity over time/.test(sampleState.timelineDisclosure) && sampleState.timelineBars === 0, `ledger flow chamber: sampled time profile is not explicitly suppressed ${JSON.stringify(sampleState)}`);
-    await page.locator('.ledger-flow-row-select').first().click();
-    const samplePathDetail = await page.locator('#ledger-flow-detail-panel').innerText();
-    assert(/Sample amount/i.test(samplePathDetail) && /Largest-row sample/i.test(samplePathDetail), `ledger flow chamber: sampled path detail lacks qualifiers ${samplePathDetail}`);
+    assert(/Only the 10,000 largest of 20,001 transfers/.test(sampleState.coverage) && /not the whole account/.test(sampleState.coverage), `ledger flow chamber: sample coverage is not explicit ${JSON.stringify(sampleState)}`);
+    assert(sampleState.badge === 'Sample' && /counts only the 10,000 largest transfers/.test(sampleState.stats), `ledger flow chamber: the answer must say it is a sample ${JSON.stringify(sampleState)}`);
+    assert(/only the largest transfers were read/.test(sampleState.timelineDisclosure) && sampleState.timelineBars === 0, `ledger flow chamber: a sample must not draw activity over time ${JSON.stringify(sampleState)}`);
 
     const sampleRequests = mockState.ledgerFlowRequests.filter((entry) => entry.target === SAMPLE_IDLE_ADDRESS);
     const sampleCountRequests = sampleRequests.filter((entry) => entry.kind === 'count');
@@ -394,93 +354,44 @@ export function createActivitySmokeSuites({
     await page.waitForFunction(() => {
       const body = document.querySelector('#ledger-flow-modal .ledger-flow-body');
       return body?.dataset.ledgerFlowMode === 'exact'
-        && /Smoke Contract/.test(document.querySelector('#ledger-flow-modal .chamber-proposal-info')?.textContent || '');
+        && /Smoke Contract/.test(document.querySelector('[data-chamber-verdict="ledger-flow"]')?.textContent || '');
     }, null, { timeout: 15000 });
     const originState = await page.evaluate(() => ({
-      origin: document.querySelector('.ledger-flow-origin-context')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      detail: document.querySelector('#ledger-flow-detail-panel')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      originRequests: document.querySelectorAll('.ledger-flow-origin-row').length
+      origin: document.querySelector('details[data-quiet-key="ledger-origin"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      reading: document.querySelector('[data-chamber-verdict="ledger-flow"]')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }));
-    assert(/Origination/.test(originState.origin) && /Smoke Contract Originator/.test(originState.origin) && /7\.5K XTZ/.test(originState.origin), `ledger flow chamber: funded origination missing ${originState.origin}`);
-    assert(/First inbound transaction/.test(originState.origin) && /First Contract Buyer/.test(originState.origin), `ledger flow chamber: first inbound was not kept distinct from origination ${originState.origin}`);
-    assert(/Funded at origination by/.test(originState.detail) && /Smoke Contract Originator/.test(originState.detail), `ledger flow chamber: first-value path did not prefer funded origination ${originState.detail}`);
+    assert(/Contract created by/.test(originState.origin) && /Smoke Contract Originator/.test(originState.origin) && /7\.5K XTZ/.test(originState.origin), `ledger flow chamber: funded origination missing ${originState.origin}`);
+    assert(/First tez came from/.test(originState.origin) && /First Contract Buyer/.test(originState.origin), `ledger flow chamber: first inbound was not kept distinct from origination ${originState.origin}`);
+    assert(/First funded by\s*Smoke Contract Originator/.test(originState.reading), `ledger flow chamber: a funded creation counts as the first tez ${originState.reading}`);
     assert(mockState.ledgerFlowRequests.filter((entry) => entry.kind === 'origination' && entry.target === SAMPLE_CONTRACT).length === 1, `ledger flow chamber: contract origin request missing ${JSON.stringify(mockState.ledgerFlowRequests)}`);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('.ledger-flow-mobile-map').waitFor({ state: 'visible', timeout: 5000 });
     const mobileState = await page.evaluate(() => {
       const modal = document.querySelector('#ledger-flow-modal');
-      const mobileMap = modal?.querySelector('.ledger-flow-mobile-map');
-      const visibleSvg = Array.from(modal?.querySelectorAll('.ledger-flow-svg') || [])
-        .filter((svg) => getComputedStyle(svg).display !== 'none' && svg.getBoundingClientRect().height > 0);
-      const controls = Array.from(modal?.querySelectorAll(
-        '.ledger-flow-search button, .ledger-flow-segmented button, .ledger-flow-path-button, .ledger-flow-row-select'
-      ) || []).filter((control) => control.getClientRects().length > 0);
-      const controlHeights = controls.map((control) => control.getBoundingClientRect().height);
-      const pathTextSizes = Array.from(modal?.querySelectorAll('.ledger-flow-path-button small, .ledger-flow-path-button strong') || [])
-        .filter((node) => node.getClientRects().length > 0)
-        .map((node) => Number.parseFloat(getComputedStyle(node).fontSize));
-      const content = modal?.querySelector('.ledger-flow-content');
-      const account = mobileMap?.querySelector('.ledger-flow-mobile-account');
-      const ratio = mobileMap?.querySelector('.ledger-flow-direction-ratio');
-      const receivedSection = mobileMap?.querySelector('#ledger-flow-mobile-received')?.closest('.ledger-flow-mobile-direction');
-      const sentSection = mobileMap?.querySelector('#ledger-flow-mobile-sent')?.closest('.ledger-flow-mobile-direction');
-      const visiblePaths = (section) => Array.from(section?.querySelectorAll('.ledger-flow-path-button') || [])
-        .filter((button) => button.getClientRects().length > 0).length;
-      const mapRect = mobileMap?.getBoundingClientRect();
-      const accountRect = account?.getBoundingClientRect();
-      const ratioRect = ratio?.getBoundingClientRect();
+      const content = modal.querySelector('.ledger-flow-content');
+      const ratio = modal.querySelector('.ledger-flow-direction-ratio');
+      const controls = [...modal.querySelectorAll('.ledger-flow-search :is(input, select, button), .room-range button, .ledger-flow-counterparties :is(input, select)')];
       return {
-        visibleSvg: visibleSvg.length,
-        mobileDisplay: mobileMap ? getComputedStyle(mobileMap).display : '',
-        mobileWidth: mobileMap?.getBoundingClientRect().width || 0,
-        mobileHeight: mapRect?.height || 0,
-        contentWidth: content?.clientWidth || 0,
-        firstChildClass: mobileMap?.firstElementChild?.className || '',
-        secondChildClass: mobileMap?.children?.[1]?.className || '',
-        accountText: account?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        ratioLabel: ratio?.getAttribute('aria-label') || '',
-        accountOffset: accountRect && mapRect ? accountRect.top - mapRect.top : Infinity,
-        ratioAfterAccount: Boolean(accountRect && ratioRect && ratioRect.top >= accountRect.bottom),
-        receivedVisiblePaths: visiblePaths(receivedSection),
-        sentVisiblePaths: visiblePaths(sentSection),
-        minimumControlHeight: Math.min(...controlHeights),
-        minimumPathTextSize: Math.min(...pathTextSizes),
+        drawings: [...modal.querySelectorAll('.ledger-flow-svg')].filter((svg) => svg.getBoundingClientRect().height > 0).length,
+        ratio: ratio.checkVisibility() && ratio.getAttribute('aria-label') || '',
+        controls: controls.length,
+        smallest: Math.min(...controls.map((control) => control.getBoundingClientRect().height)),
         documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        contentOverflow: (content?.scrollWidth || 0) - (content?.clientWidth || 0)
+        contentOverflow: content.scrollWidth - content.clientWidth
       };
     });
+    assert(mobileState.drawings === 0 && /Received .* percent and sent .* percent/.test(mobileState.ratio), `ledger flow chamber: a phone shows the split, not a shrunken drawing ${JSON.stringify(mobileState)}`);
+    assert(mobileState.controls >= 9 && mobileState.smallest >= 43.5, `ledger flow chamber: phone controls are below 44px ${JSON.stringify(mobileState)}`);
+    assert(mobileState.documentOverflow <= 1 && mobileState.contentOverflow <= 1, `ledger flow chamber: phone horizontal overflow ${JSON.stringify(mobileState)}`);
     await page.evaluate(() => { document.body.dataset.theme = 'clean'; });
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 844 });
-      const fit = await page.locator('.ledger-flow-explainer').evaluate((panel) => {
-        const { left, right } = panel.getBoundingClientRect();
-        const limit = Math.min(right, innerWidth);
-        const clipped = ['[data-ledger-window]:last-child', '#ledger-flow-threshold', '.ledger-flow-stats'].filter(selector => {
-          const box = panel.querySelector(selector).getBoundingClientRect();
-          return !box.width || box.right > limit + 1 || box.left < left - 1;
-        });
-        return { clipped, overflow: panel.scrollWidth - panel.clientWidth };
-      });
-      assert(!fit.clipped.length && fit.overflow <= 1, `Ledger Flow populated Clean controls clipped at ${width}px: ${JSON.stringify(fit)}`);
+      const clipped = await page.locator('.ledger-flow-content').evaluate((room) => ['.room-range button:last-child', '#ledger-flow-threshold', '#ledger-flow-search-form button', '.ledger-flow-counterparty-list', '[data-chamber-verdict]'].filter((selector) => {
+        const box = room.querySelector(selector).getBoundingClientRect();
+        return !box.width || box.right > innerWidth + 1 || box.left < -1;
+      }));
+      assert(!clipped.length, `Ledger Flow Clean controls clipped at ${width}px: ${clipped}`);
     }
-    assert(mobileState.visibleSvg === 0 && mobileState.mobileDisplay === 'grid', `ledger flow chamber: mobile still renders the downscaled SVG ${JSON.stringify(mobileState)}`);
-    assert(mobileState.mobileWidth > 0 && mobileState.mobileWidth <= mobileState.contentWidth + 1, `ledger flow chamber: mobile flow list does not fit its panel ${JSON.stringify(mobileState)}`);
-    assert(
-      mobileState.firstChildClass === 'ledger-flow-mobile-account'
-        && mobileState.secondChildClass === 'ledger-flow-direction-ratio'
-        && /Selected account Smoke Contract/.test(mobileState.accountText)
-        && /Received .* percent and sent .* percent/.test(mobileState.ratioLabel)
-        && mobileState.accountOffset >= -1
-        && mobileState.accountOffset <= 30
-        && mobileState.ratioAfterAccount,
-      `ledger flow chamber: mobile account and direction ratio are not subject-first ${JSON.stringify(mobileState)}`
-    );
-    assert(mobileState.receivedVisiblePaths <= 5 && mobileState.sentVisiblePaths <= 5, `ledger flow chamber: mobile renders too many paths before disclosure ${JSON.stringify(mobileState)}`);
-    assert(mobileState.mobileHeight > 0 && mobileState.mobileHeight <= 1200, `ledger flow chamber: mobile map height is not bounded ${JSON.stringify(mobileState)}`);
-    assert(mobileState.minimumControlHeight >= 43.5, `ledger flow chamber: mobile controls are below 44px ${JSON.stringify(mobileState)}`);
-    assert(mobileState.minimumPathTextSize >= 12, `ledger flow chamber: mobile path text is too small ${JSON.stringify(mobileState)}`);
-    assert(mobileState.documentOverflow <= 1 && mobileState.contentOverflow <= 1, `ledger flow chamber: mobile horizontal overflow ${JSON.stringify(mobileState)}`);
 
     await context.close();
     assert(issues.length === 0, `ledger flow chamber browser issues:\n${issues.join('\n')}`);
@@ -507,16 +418,11 @@ export function createActivitySmokeSuites({
     let response = await page.goto(`${baseUrl}/whales/?view=overview`, { waitUntil: 'domcontentloaded' });
     assert(response?.ok(), `Whale Watch: direct route failed with HTTP ${response?.status()}`);
     await page.locator('#whale-watch-modal.active #whale-watch-panel-overview').waitFor({ state: 'visible', timeout: 15000 });
-    await page.waitForFunction(() => {
-      const text = document.querySelector('.whale-watch-header')?.textContent || '';
-      return /6h schedule/.test(text) && /Window\s+.* → .* UTC/i.test(text);
-    }, null, { timeout: 15000 });
-    const sourceStripText = await page.locator('.whale-watch-header').innerText();
+    await page.locator('#whale-watch-freshness time[datetime]').waitFor({ timeout: 15000 });
     const verdict = page.locator('[data-chamber-verdict="whales"]');
     const archive = await verdict.innerText();
-    assert(/24 hours ending .*UTC/i.test(archive) && /Distinct recipients/i.test(archive) && /Gross transfers/i.test(archive),
-      `Whale Watch: archive scope missing ${archive}`);
-    assert(/6h schedule/.test(sourceStripText) && /Window\s+.* → .* UTC/i.test(sourceStripText), `Whale Watch: exact archived window and generator cadence missing: ${sourceStripText}`);
+    assert(/3 large transfers in the last day/.test(archive) && /1,000 tez or more, up to .* UTC/.test(archive) && /Moved in total/.test(archive) && /the same tez can move twice/.test(archive),
+      `Whale Watch: the answer must say what is counted and until when ${archive}`);
     assert(await page.locator('#chambers-grid').count() === 0, 'Whale Watch direct boot must not render hidden home launchers');
     // The remaining legacy checks compare room receipts with its home tile.
     // Create home by a real handoff, then reopen the same retained room instance.
@@ -533,7 +439,7 @@ export function createActivitySmokeSuites({
       window.__whaleChamberModuleUrl = loadedModuleUrl;
     });
     await assertPromotedLauncherGeometry(page, 'Whale Watch desktop launcher pair', { desktop: true });
-    await expectCount(page, '#whale-watch-modal [role="tab"][data-whale-view]', 5, 'Whale Watch views');
+    await expectCount(page, '#whale-watch-modal [role="tab"][data-whale-view]', 4, 'Whale Watch views');
     const whaleTabState = await page.evaluate(() => ({
       tabs: Array.from(document.querySelectorAll('#whale-watch-modal [role="tab"][data-whale-view]')).map((tab) => ({
         view: tab.dataset.whaleView || '',
@@ -596,49 +502,25 @@ export function createActivitySmokeSuites({
       `Whale Watch: launcher archive freshness missing ${JSON.stringify(whaleLauncherFreshness)}`
     );
     const overviewText = await page.locator('#whale-watch-panel-overview').innerText();
-    assert(/3/.test(overviewText) && /2 operation groups/.test(overviewText), `Whale Watch: complete operation/group counts missing: ${overviewText}`);
-    assert(/Gross observed legs/i.test(overviewText) && /not economic volume/i.test(overviewText), `Whale Watch: observed-leg semantics missing: ${overviewText}`);
-    assert(/Archived window/i.test(overviewText) && !/Largest · 24H/i.test(overviewText), `Whale Watch: largest transfer label must name the archived window: ${overviewText}`);
-    assert(/One operation id is one tape row/.test(overviewText) && /operation-group hash can connect several related hops/.test(overviewText), `Whale Watch: identity methodology missing: ${overviewText}`);
-    await page.waitForFunction(() => document.querySelectorAll('#whale-watch-panel-overview .whale-watch-label-receipts a').length === 3, null, { timeout: 10000 });
-    const aliasReceiptState = await page.evaluate(() => ({
-      copy: document.querySelector('#whale-watch-panel-overview')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      receipts: Array.from(document.querySelectorAll('#whale-watch-panel-overview .whale-watch-label-receipts a')).map((link) => ({
-        href: link.getAttribute('href') || '',
-        text: link.textContent?.replace(/\s+/g, ' ').trim() || ''
-      }))
-    }));
-    assert(
-      aliasReceiptState.receipts.map(({ text }) => text).join(' ').includes('QA Baker')
-        && aliasReceiptState.receipts.map(({ text }) => text).join(' ').includes('Second Baker')
-        && aliasReceiptState.receipts.map(({ text }) => text).join(' ').includes('Pending Baker')
-        && aliasReceiptState.receipts.every(({ href, text }) => /^https:\/\/tzkt\.io\/tz/i.test(href) && /current live-sample label/.test(text))
-        && /TzKT aliases are presented as source context only/.test(aliasReceiptState.copy)
-        && /does not infer exchange ownership or beneficial control/.test(aliasReceiptState.copy),
-      `Whale Watch: entity context must come from current TzKT alias receipts without inferred ownership ${JSON.stringify(aliasReceiptState)}`
-    );
-
-    await page.locator('#whale-watch-tab-flows').click();
-    await page.locator('#whale-watch-panel-flows').waitFor({ state: 'visible', timeout: 5000 });
-    await expectCount(page, '#whale-watch-panel-flows .whale-watch-story', 2, 'Whale Watch flow stories');
-    await expectCount(page, '#whale-watch-panel-flows .whale-watch-story:first-of-type li', 2, 'Whale Watch grouped flow legs');
-    const flowText = await page.locator('#whale-watch-panel-flows .whale-watch-story').first().innerText();
-    assert(/2 related hops/.test(flowText) && /op 7001/.test(flowText) && /op 7002/.test(flowText), `Whale Watch: same-hash operations were deduplicated instead of grouped: ${flowText}`);
-    assert(/Grouped by shared operation hash; repeated capital is possible/.test(flowText), `Whale Watch: grouped-flow caveat missing: ${flowText}`);
+    assert(!/Largest · 24H/i.test(overviewText), `Whale Watch: archive figures must not claim a live day ${overviewText}`);
+    await expectCount(page, '#whale-watch-panel-overview .whale-watch-story', 2, 'Whale Watch linked moves');
+    const linkedMove = page.locator('#whale-watch-panel-overview .whale-watch-story').first();
+    await linkedMove.locator('summary').click();
+    const flowText = (await linkedMove.innerText()).replace(/\s+/g, ' ');
+    assert(/2 linked steps/.test(flowText) && /QA Baker → Second Baker/.test(flowText) && /Second Baker → Pending Baker/.test(flowText), `Whale Watch: one action's steps must stay together and all be shown: ${flowText}`);
+    assert(/Those steps are shown together, and each step counts/.test(await page.locator('#whale-watch-panel-overview').textContent()), 'Whale Watch: how linked steps are counted must be explained');
 
     await page.locator('#whale-watch-tab-dormant').click();
     await page.locator('#whale-watch-panel-dormant').waitFor({ state: 'visible', timeout: 5000 });
     const dormantText = await page.locator('#whale-watch-panel-dormant').innerText();
-    assert(/lastActivityTime drives dormancy/i.test(dormantText), `Whale Watch: dormant timestamp rule missing: ${dormantText}`);
-    assert(/Feb [23], 2022/.test(dormantText) && /block 7,654,321/.test(dormantText), `Whale Watch: dormant timestamp and block-level receipt were conflated: ${dormantText}`);
-    assert(/Observed holdings/i.test(dormantText) && /Deep Vault/.test(dormantText), `Whale Watch: dormant account context missing: ${dormantText}`);
+    assert(/Deep Vault/.test(dormantText) && /4\.50M ꜩ/.test(dormantText) && /last active Feb [123], 2022/.test(dormantText) && /quiet for 4y/.test(dormantText), `Whale Watch: a quiet account needs its name, holdings and last date: ${dormantText}`);
 
     await page.locator('#whale-watch-tab-awakenings').click();
     await page.locator('#whale-watch-panel-awakenings').waitFor({ state: 'visible', timeout: 5000 });
     await expectCount(page, '#whale-watch-panel-awakenings .whale-watch-awakening', 1, 'Whale Watch receipt-backed awakenings');
     const awakeningText = await page.locator('.whale-watch-awakening').innerText();
     assert(/123\.46K ꜩ moved/.test(awakeningText), `Whale Watch: triggering receipt moved amount missing: ${awakeningText}`);
-    assert(/Holding before\s+9\.00M ꜩ/i.test(awakeningText), `Whale Watch: holding balance not shown separately from moved amount: ${awakeningText}`);
+    assert(/held 9\.00M ꜩ before/i.test(awakeningText), `Whale Watch: holding balance not shown separately from moved amount: ${awakeningText}`);
     assert(!/9\.00M ꜩ moved/.test(awakeningText), `Whale Watch: holding balance was substituted for operation amount: ${awakeningText}`);
 
     await page.locator('#whale-watch-tab-live').click();
@@ -648,7 +530,7 @@ export function createActivitySmokeSuites({
       return rows === 28 || rows === 29;
     }, null, { timeout: 5000 });
     const liveSummary = await verdict.innerText();
-    assert(/Live Tape/i.test(liveSummary) && /matching operations/i.test(liveSummary) && !/24 hours ending/.test(liveSummary),
+    assert(/\d+ recent large moves/.test(liveSummary) && /latest transfers, stakes and delegations/i.test(liveSummary) && !/last day/.test(liveSummary),
       `Whale Watch: live summary should use the bounded live sample ${liveSummary}`);
     const acceptedWhaleTypes = await page.locator('#whale-watch-type option').evaluateAll((options) => options.map((option) => option.value));
     assert(acceptedWhaleTypes.join(',') === 'all,transaction,stake,unstake,delegation', `Whale Watch: route/filter types must not include an inferred exchange class ${JSON.stringify(acceptedWhaleTypes)}`);
@@ -746,7 +628,7 @@ export function createActivitySmokeSuites({
       const feature = await import(window.__whaleChamberModuleUrl);
       await feature.refreshWhaleChamber({ quiet: true, forceArtifact: true });
     });
-    await page.waitForFunction(() => /last-good retained.*refresh failed/i.test(document.querySelector('.whale-watch-header')?.textContent || ''), null, { timeout: 5000 });
+    await page.waitForFunction(() => /Delayed, /i.test(document.querySelector('.whale-watch-header')?.textContent || ''), null, { timeout: 5000 });
     const mismatchedDormancyState = await page.evaluate(() => {
       const row = document.querySelector('.whale-watch-awakening');
       return {
@@ -760,7 +642,7 @@ export function createActivitySmokeSuites({
     assert(
       mismatchedDormancyState.sameRow
         && mismatchedDormancyState.text === awakeningBeforeMismatch
-        && /last-good retained.*refresh failed/i.test(mismatchedDormancyState.freshness)
+        && /Delayed, /i.test(mismatchedDormancyState.freshness)
         && /^Last-good archive · .+ · refresh failed · 6h schedule$/.test(mismatchedDormancyState.launcherFreshness)
         && mismatchedDormancyState.launcherFreshness === mismatchedDormancyState.launcherFooter
         && !/1,900 days|5 years/i.test(mismatchedDormancyState.text),
@@ -928,21 +810,20 @@ export function createActivitySmokeSuites({
       return {
         range: modal?.dataset.historyRange || '',
         metric: modal?.dataset.historyMetric || '',
-        select: modal?.querySelector('#cycle-history-metric')?.value || '',
         focusedCurrent: focus?.getAttribute('aria-current') || '',
         focusedVisible: Boolean(focus?.getBoundingClientRect().height),
         contentTop: modal?.querySelector('.cycle-history-content')?.scrollTop || 0,
         title: modal?.querySelector('#history-modal-title')?.textContent || '',
         chartCount: modal?.querySelectorAll('[data-history-metric]').length || 0,
-        sourceLedgers: modal?.querySelectorAll('.cycle-history-system-strip span').length || 0,
-        sourceCadences: Array.from(modal?.querySelectorAll('.cycle-history-source-head span') || []).map((item) => item.textContent?.trim() || ''),
+        sourceLedgers: modal?.querySelectorAll('.cycle-history-source').length || 0,
+        sourceCadences: Array.from(modal?.querySelectorAll('.cycle-history-source h4 small') || []).map((item) => item.textContent?.trim() || ''),
         sourceCoverage: Array.from(modal?.querySelectorAll('.cycle-history-source-coverage') || []).map((item) => item.textContent?.trim() || ''),
         launcherFreshness: document.querySelector('#cycle-history-entry-card')?.dataset.updatedLabel || '',
         launcherFooter: document.querySelector('#cycle-history-entry-card .chamber-entry-freshness')?.textContent?.trim() || ''
       };
     });
-    assert(directState.range === '24h' && directState.metric === 'price' && directState.select === 'price' && directState.focusedCurrent === 'true', `Cycle History: direct range/metric state failed ${JSON.stringify(directState)}`);
-    assert(directState.title === 'Cycle History Chamber' && directState.chartCount === 15 && directState.sourceLedgers === 5 && directState.focusedVisible, `Cycle History: full Chamber anatomy failed ${JSON.stringify(directState)}`);
+    assert(directState.range === '24h' && directState.metric === 'price' && directState.focusedCurrent === 'true', `Cycle History: direct range/metric state failed ${JSON.stringify(directState)}`);
+    assert(directState.title === 'History' && directState.chartCount === 15 && directState.sourceLedgers === 5 && directState.focusedVisible, `Cycle History: full Chamber anatomy failed ${JSON.stringify(directState)}`);
     assert(directState.sourceCadences.includes('Scheduled every 2h')
       && directState.sourceCadences.filter((label) => label === 'Scheduled every 30m').length === 4
       && directState.sourceCoverage.some((label) => /observed median ~/.test(label)), `Cycle History: scheduled and observed cadence truth missing ${JSON.stringify(directState)}`);
@@ -997,7 +878,7 @@ export function createActivitySmokeSuites({
         node.className = original;
         return result;
       });
-      assert(receipts.length === 6, `Cycle History Clean ${width}: populated change/high/low values required`);
+      assert(receipts.length >= 5 && receipts.every(({ text }) => /\d/.test(text)), `Cycle History Clean ${width}: populated values required ${JSON.stringify(receipts.map(({ text }) => text))}`);
       const hiddenInk = await page.addStyleTag({ content: '.chart-stats .stat-value { opacity: 0 !important; }' });
       const background = (await page.screenshot()).toString('base64');
       await hiddenInk.evaluate(node => node.remove());
@@ -1027,11 +908,9 @@ export function createActivitySmokeSuites({
 
     await page.locator('.history-controls .time-range-btn[data-range="7d"]').click();
     await page.waitForFunction(() => document.querySelector('#history-modal')?.dataset.historyRange === '7d' && document.querySelector('#history-modal')?.getAttribute('aria-busy') !== 'true', null, { timeout: 15000 });
-    await page.waitForFunction(() => document.querySelector('#history-digest')?.textContent?.includes('7d'), null, { timeout: 10000 });
     assert(new URL(page.url()).searchParams.get('range') === '7d', `Cycle History: range did not synchronize to direct route ${page.url()}`);
-    const immediateMetricState = await page.locator('#cycle-history-metric').evaluate((select) => {
-      select.value = 'network-health';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+    const immediateMetricState = await page.locator('[data-history-focus="network-health"]').evaluate((button) => {
+      button.click();
       const section = document.querySelector('.chart-section[data-history-metric="network-health"]');
       return {
         current: section?.getAttribute('aria-current') || '',
@@ -1041,13 +920,12 @@ export function createActivitySmokeSuites({
     });
     await page.waitForTimeout(100);
     const metricInteractionState = await page.evaluate(() => ({
-      selected: document.querySelector('#cycle-history-metric')?.value || '',
       modalMetric: document.querySelector('#history-modal')?.dataset.historyMetric || '',
       current: document.querySelector('.chart-section[data-history-metric="network-health"]')?.getAttribute('aria-current') || '',
       route: window.location.href,
       status: document.querySelector('#cycle-history-route-status')?.textContent || ''
     }));
-    assert(metricInteractionState.current === 'true', `Cycle History: metric selector did not focus its chart ${JSON.stringify({ immediateMetricState, metricInteractionState })}`);
+    assert(metricInteractionState.current === 'true', `Cycle History: tapping a chart did not open it ${JSON.stringify({ immediateMetricState, metricInteractionState })}`);
     const metricRoute = new URL(page.url());
     assert(metricRoute.searchParams.get('metric') === 'network-health' && metricRoute.searchParams.get('range') === '7d', `Cycle History: focused metric route drifted ${page.url()}`);
     await page.waitForFunction(() => {
@@ -1069,10 +947,9 @@ export function createActivitySmokeSuites({
         status: document.querySelector('#cycle-history-route-status')?.textContent || ''
       };
     });
-    assert(focusState.scrollTop > 0 && focusState.sectionInView && /Focused Network Health/.test(focusState.status), `Cycle History: metric focus did not scroll and announce correctly ${JSON.stringify(focusState)}`);
+    assert(focusState.scrollTop > 0 && focusState.sectionInView, `Cycle History: an opened chart must be in view ${JSON.stringify(focusState)}`);
 
     await page.evaluate(() => {
-      window.__cycleHistoryLastGoodDigest = document.querySelector('#history-digest');
       window.__cycleHistoryLastGoodCanvas = document.querySelector('#chart-price');
       const nativeGetElementById = Document.prototype.getElementById;
       Document.prototype.getElementById = function smokeFailCycleHistoryRange(id) {
@@ -1089,12 +966,11 @@ export function createActivitySmokeSuites({
       const status = document.querySelector('#cycle-history-route-status')?.textContent || '';
       return modal?.dataset.historyRange === '7d'
         && !modal.hasAttribute('aria-busy')
-        && /(?:Refresh unavailable|history could not refresh).*last-good 7d/i.test(status);
+        && /could not refresh.*last good (?:7d|week)/i.test(status);
     }, null, { timeout: 10000 });
     const failedRangeState = await page.evaluate(() => ({
       activeRange: document.querySelector('.history-controls .time-range-btn.active')?.dataset.range || '',
       attemptedActive: document.querySelector('.history-controls .time-range-btn[data-range="30d"]')?.getAttribute('aria-pressed') || '',
-      digestIdentity: document.querySelector('#history-digest') === window.__cycleHistoryLastGoodDigest,
       canvasIdentity: document.querySelector('#chart-price') === window.__cycleHistoryLastGoodCanvas,
       metric: document.querySelector('#history-modal')?.dataset.historyMetric || '',
       range: document.querySelector('#history-modal')?.dataset.historyRange || '',
@@ -1107,11 +983,10 @@ export function createActivitySmokeSuites({
         && failedRangeState.activeRange === '7d'
         && failedRangeState.attemptedActive === 'false'
         && failedRangeState.metric === 'network-health'
-        && failedRangeState.digestIdentity
         && failedRangeState.canvasIdentity
         && failedRangeRoute.searchParams.get('range') === '7d'
         && failedRangeRoute.searchParams.get('metric') === 'network-health'
-        && /(?:Refresh unavailable|history could not refresh).*last-good 7d/i.test(failedRangeState.status),
+        && /could not refresh.*last good (?:7d|week)/i.test(failedRangeState.status),
       `Cycle History: failed range refresh drifted the last-good range, route, metric, or rendered nodes ${JSON.stringify(failedRangeState)}`
     );
     const expectedFailureIssue = issues.findIndex((issue) => issue.includes('smoke forced Cycle History range refresh failure'));
@@ -1165,18 +1040,22 @@ export function createActivitySmokeSuites({
     await assertPromotedLauncherGeometry(page, 'Cycle History mobile launcher geometry');
     await page.evaluate(async () => window.openCycleHistoryChamber({ range: 'all', metric: 'governance' }));
     await page.waitForFunction(() => document.querySelector('#history-modal')?.getAttribute('aria-busy') !== 'true', null, { timeout: 15000 });
+    await waitForSettledAnimations(page, '#history-modal');
     const mobile = await page.evaluate(() => {
       const content = document.querySelector('.cycle-history-content');
-      const controls = document.querySelector('.cycle-history-route-controls');
+      const controls = document.querySelector('.history-controls');
       const focused = document.querySelector('.chart-section[data-history-metric="governance"]');
       const actions = document.querySelector('.cycle-history-header-actions');
-      const sourceStrip = document.querySelector('.cycle-history-system-strip');
+      const sourceStrip = document.querySelector('.cycle-history-lead');
       const actionRect = actions?.getBoundingClientRect();
       const stripRect = sourceStrip?.getBoundingClientRect();
-      const actionSizes = Array.from(actions?.querySelectorAll('button') || []).map((button) => {
+      actions?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const actionSizes = Array.from(actions?.querySelectorAll('button') || []).filter((button) => button.offsetParent).map((button) => {
         const rect = button.getBoundingClientRect();
         const style = getComputedStyle(button);
-        return { width: rect.width, height: rect.height, cssWidth: style.width, cssHeight: style.height, transform: style.transform };
+        const x = rect.left + rect.width / 2;
+        const reach = [rect.top - 3, rect.bottom + 3].every((y) => document.elementFromPoint(x, y)?.closest('button') === button);
+        return { width: rect.width, height: rect.height, reach, cssWidth: style.width, cssHeight: style.height, transform: style.transform };
       });
       const contentStyle = content ? getComputedStyle(content) : null;
       const overlayStyle = getComputedStyle(document.querySelector('#history-modal'));
@@ -1213,8 +1092,8 @@ export function createActivitySmokeSuites({
       && mobile.range === 'all'
       && mobile.headerActionsClear
       && mobile.overlayTransform === 'none'
-      && mobile.actionSizes.length === 2
-      && mobile.actionSizes.every(({ width, height }) => width >= 43.9 && height >= 43.9),
+      && mobile.actionSizes.length === 1
+      && mobile.actionSizes.every(({ width, reach }) => width >= 43.9 && reach),
     `Cycle History: mobile focus, action geometry, or source-strip containment failed ${JSON.stringify(mobile)}`);
     await page.keyboard.press('Escape');
 

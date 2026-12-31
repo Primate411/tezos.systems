@@ -256,7 +256,7 @@ tezos.systems/
 │                                      # SEO and standalone pages
 ├── chamber/ pulse/ capital/ minerals/ uranium/ metals/ ecosystem/ whales/ stake/ leaderboard/ history/ maxis/ tezoscrp/ health/ tezosx/ l2chamber/ tz4/ lb/ ledger-flow/ domains/ ctez/
 │                                      # Pretty share/OG routes into live Chambers
-├── og/                                # Generated OG images: Chambers, og/protocols, og/widgets
+├── og/                                # Drawn preview cards: Chambers, og/protocols, og/widgets; cards.json records their words
 ├── feed.xml                           # Generated Tezos governance RSS feed
 ├── llms.txt                           # Generated canonical routes and public-data catalogue
 ├── _config.yml                        # Include dot-prefixed public paths in GitHub Pages
@@ -891,6 +891,10 @@ inline modal styles in `js/core/app.js`.
   without an active milestone, the continuity statement continues to open
   Protocol Anthology.
   Clicking a stat pill opens that metric's historical stats surface.
+- Every Chamber opens in one layout: its name, a plain headline that answers the
+  room's question, up to four figures and one main view. Lists start short with
+  Show all, and detail, methods and sources wait in folded rows below. The
+  descriptions that follow cover everything a room holds, folded or not.
 - The Network Health Chamber contains the fuller Mainnet Continuity panel with
   the same chain-age and upgrade-history context, explicitly separated from
   availability monitoring. Its compact cycle-progress and timing panel sits

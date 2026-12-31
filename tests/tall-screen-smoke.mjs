@@ -216,16 +216,16 @@ export async function smokeTallScreen(browser, baseUrl, { installFeatureMocks, a
     }
 
     for (const [hash, size, maxWidth, readySelector] of [
-      ['health', 'standard', 1180, '.health-dashboard-grid'],
+      ['health', 'standard', 1180, '.chamber-reading-verdict'],
       // Every room shares the Network Health width; narrow and wide sizes are retired.
-      ['staking', 'standard', 1180, '.staking-overview-grid'],
-      ['ecosystem', 'standard', 1180, '.ecosystem-overview-charts']
+      ['staking', 'standard', 1180, '.chamber-reading-verdict'],
+      ['ecosystem', 'standard', 1180, '.ecosystem-chart']
     ]) {
       await page.goto(`${baseUrl}#${hash}`, { waitUntil: 'domcontentloaded' });
       const room = page.locator('.chamber-overlay.active .chamber-room-shell');
       await room.waitFor({ state: 'visible' });
       // A visible loading shell need not overflow; measure the populated room.
-      await room.locator(readySelector).waitFor({ state: 'visible' });
+      await room.locator(readySelector).first().waitFor({ state: 'visible' });
       for (const { width, height } of [
         { width: 1080, height: 1753 }, { width: 1440, height: 1900 },
         { width: 390, height: 844 }, { width: 320, height: 844 }

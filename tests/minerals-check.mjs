@@ -138,7 +138,7 @@ const [
   readText('js/core/app.js'),
   readText('js/core/site-map.js'),
   readText('js/ui/wayfinder.js'),
-  readText('scripts/generate-chamber-og-images.mjs'),
+  readText('scripts/lib/preview-cards.mjs'),
   readText('scripts/refresh-generated-surfaces.mjs'),
   readText('sw.js'),
   readText('.well-known/openapi.json'),
@@ -598,7 +598,7 @@ assert.ok(!/data-minerals-(?:buy|sell|trade|swap|bridge|redeem|order|wallet|exec
 assert.ok(!/(?:window\.ethereum|connectWallet|walletConnect|openTrade|executeSwap)/i.test(feature));
 assert.ok(!/fetch\(\s*['"`]https?:/i.test(feature), 'browser reads same-origin generated artifacts only');
 assert.match(snapshot.methodology.execution, /read-only.*no buy, sell, swap, bridge, redeem, order, or wallet action/i);
-assert.match(feature, /No buy, sell, swap, bridge, or redeem action is provided/i);
+assert.match(feature, /Being on the list is not advice to buy\./);
 
 // Browser validation, compact-first loading, quiet refresh, route state, and accessibility contracts.
 for (const snippet of [
@@ -609,11 +609,11 @@ for (const snippet of [
   'mineralsSnapshotHash(summary)',
   "import { assertSnapshotMatchesProjection } from '../core/snapshot-receipt.js'",
   'assertSnapshotMatchesProjection(snapshot, text, sourceReceipt',
-  "{ id: 'atlas', label: 'Atlas'",
+  "{ id: 'atlas', label: 'List'",
   "{ id: 'supply', label: 'Supply'",
-  "{ id: 'markets', label: 'Markets'",
-  "{ id: 'etherlink', label: 'Etherlink'",
-  "{ id: 'proofbook', label: 'Proofbook'",
+  "{ id: 'markets', label: 'Prices'",
+  "{ id: 'etherlink', label: 'Tokens'",
+  "{ id: 'proofbook', label: 'Limits'",
   'syncChamberReading(body, markup, { quiet:',
   'quietlySyncHtml(front, markup)',
   "body.dataset.mineralsRendered === '1'",
@@ -624,7 +624,7 @@ for (const snippet of [
   '__MINERALS_ENTRY_REFRESH_MS__',
   'refreshDeferred = true',
   'entryRefreshDeferred = true',
-  'last-good retained',
+  'Compact receipt last-good',
   'data-quiet-key="minerals-header"',
   'data-quiet-key="minerals-view-panel"',
   'data-minerals-view',
@@ -632,9 +632,8 @@ for (const snippet of [
   'data-minerals-series',
   'snapshot?.annual?.groupContexts',
   'annual.coverageNote',
-  'Group-only MCS context',
-  'Exact-row coverage notes',
-  '`mcs-${mineral.id}-coverage`',
+  'Minerals with missing figures',
+  'data-quiet-key="coverage-${escapeHtml(mineral.id)}"',
   "url.searchParams.set('view', currentView)",
   "url.searchParams.set('series', currentSeries)",
   "url.searchParams.set('range', currentRange.toLowerCase())",
@@ -645,10 +644,8 @@ assert.match(css, /\[data-quiet-refreshing="true"\]/);
 assert.match(css, /\[data-quiet-refresh-settled="true"\]/);
 assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 for (const selector of [
-  '.minerals-entry-card', '.minerals-content', '.minerals-body',
-  '.minerals-atlas-directory', '.minerals-supply-table', '.minerals-market-console',
-  '.minerals-token-grid', '.minerals-proof-grid', '.minerals-coverage-grid',
-  '.minerals-group-context-grid'
+  '.minerals-entry-card', '.minerals-body', '.minerals-atlas-card',
+  '.minerals-market-controls', '.minerals-token-grid', '.minerals-reliance-meter'
 ]) assert.ok(css.includes(selector), `CSS selector missing ${selector}`);
 assert.ok(feature.includes('minerals-tabs market-room-tabs') && marketCss.includes('.market-room-tabs'), 'shared Minerals tab structure missing');
 
@@ -686,7 +683,7 @@ for (const snippet of [
 assert.ok(!indexHtml.includes('<link rel="modulepreload" href="js/features/minerals-chamber.js">'),
   'Critical Minerals must stay out of the eager module-preload closure');
 assert.ok(wayfinder.includes("'minerals-modal': 'minerals'"));
-assert.ok(ogGenerator.includes('minerals: {'));
+assert.ok(ogGenerator.includes('minerals: (facts)'));
 assert.ok(changelog.includes('Critical Minerals Chamber now maps the official 60-item'));
 
 assert.ok(routeHtml, 'generated minerals/index.html route shell is missing');

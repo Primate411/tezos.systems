@@ -267,7 +267,7 @@ export function createToolsSmokeSuites({
     }));
     assert(!topExplainChamberState.explainerVisible
       && topExplainChamberState.route === '/leaderboard/'
-      && /Baker Directory/.test(topExplainChamberState.chamberTitle), `feature workflows top pill Chamber CTA mismatch: ${JSON.stringify(topExplainChamberState)}`);
+      && topExplainChamberState.chamberTitle === 'Bakers', `feature workflows top pill Chamber CTA mismatch: ${JSON.stringify(topExplainChamberState)}`);
     await page.locator('#baker-directory-modal.active .chamber-close').click();
     await page.waitForURL((url) => url.pathname === '/', { timeout: 5000 });
     await page.locator('#baker-directory-modal.active').waitFor({ state: 'hidden', timeout: 5000 });
@@ -310,7 +310,7 @@ export function createToolsSmokeSuites({
         }));
         assert(!stakingHandoffState.explainerVisible
           && stakingHandoffState.route === '/stake/'
-          && stakingHandoffState.title === 'Staking Chamber', `feature workflows staking destination action mismatch: ${JSON.stringify(stakingHandoffState)}`);
+          && stakingHandoffState.title === 'Staking', `feature workflows staking destination action mismatch: ${JSON.stringify(stakingHandoffState)}`);
         await page.locator('#staking-chamber-modal.active .chamber-close').click();
         await page.waitForURL((url) => url.pathname === '/', { timeout: 5000 });
         await page.locator('#staking-chamber-modal.active').waitFor({ state: 'hidden', timeout: 5000 });
@@ -433,18 +433,15 @@ export function createToolsSmokeSuites({
     await clickFeatureLauncher(page, '#history-btn');
     await page.locator('#history-modal[aria-hidden="false"]').waitFor({ state: 'attached', timeout: 10000 });
     await expectCount(page, '#history-modal .time-range-btn', 4, 'feature workflows history ranges');
-    await page.waitForFunction(() => document.querySelectorAll('#history-digest .history-digest-card').length === 7, null, { timeout: 10000 });
+    await expectCount(page, '#history-modal [data-history-focus]', 15, 'feature workflows history measures');
     await expectCount(page, '#history-copy-link[data-copy-hash="#history"]', 1, 'feature workflows history direct copy link');
     await page.locator('#history-copy-link').click();
     await page.waitForFunction(() => document.querySelector('#history-copy-link')?.textContent?.trim() === '✓', null, { timeout: 10000 });
     const historyCopy = await page.evaluate(() => navigator.clipboard.readText?.());
     assert(historyCopy.endsWith('/history/'), `feature workflows history copy link mismatch: ${historyCopy}`);
-    const historyDigestDisclosure = page.locator('#history-modal details[data-quiet-key="history-digest"]');
-    assert(!(await historyDigestDisclosure.evaluate(node => node.open)), 'feature workflows history digest should start collapsed');
-    await historyDigestDisclosure.locator('summary').click();
-    const digestText = (await page.locator('#history-digest').innerText()).toLowerCase();
-    for (const expected of ['Consensus', 'Economy', 'Liquidity Baking', 'Market', 'Network Health', 'Tezos X', 'Governance']) {
-      assert(digestText.includes(expected.toLowerCase()), `feature workflows history digest missing ${expected}: ${digestText}`);
+    const historyText = (await page.locator('#history-modal').innerText()).toLowerCase();
+    for (const expected of ['Active Bakers', 'Issuance Rate', 'Liquidity Baking', 'XTZ Price', 'Network Health', 'Tezos X TVL', 'Governance Participation']) {
+      assert(historyText.includes(expected.toLowerCase()), `feature workflows history is missing ${expected}`);
     }
     const governanceHistorySection = page.locator('#chart-governance-participation').locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " chart-section ")]');
     await expectClassContains(governanceHistorySection, 'is-empty', 'feature workflows governance history quiet-state');
@@ -452,7 +449,7 @@ export function createToolsSmokeSuites({
     assert(governanceHistoryText.includes('no ballot samples'), `feature workflows governance history should explain quiet participation data, saw: ${governanceHistoryText}`);
     await page.locator('#history-modal .time-range-btn[data-range="24h"]').click();
     await expectClassContains(page.locator('#history-modal .time-range-btn[data-range="24h"]'), 'active', 'feature workflows history range');
-    await page.waitForFunction(() => document.querySelector('#history-digest')?.textContent?.includes('24h'), null, { timeout: 5000 });
+    assert(await page.locator('#history-modal .time-range-btn[data-range="24h"]').getAttribute('aria-pressed') === 'true', 'feature workflows history range is not announced');
     await page.locator('#history-share-btn').click();
     await expectShareModal(page, 'feature workflows historical data share', issues);
     await page.keyboard.press('Escape');
@@ -510,7 +507,7 @@ export function createToolsSmokeSuites({
 
     await page.locator('#protocol-history-entry-card').scrollIntoViewIfNeeded();
     await page.locator('#protocol-history-entry-card .chamber-expand-cue').click();
-    await page.locator('#protocol-history-chamber-modal .protocol-anthology-tools > summary').click();
+    await page.locator('#protocol-history-chamber-modal #anthology-tools > summary').click();
     await page.locator('#protocol-history-chamber-modal.active #upgrade-timeline .timeline-item[data-protocol="Quebec"]').waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('.timeline-share-btn').waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('.timeline-share-btn').click();

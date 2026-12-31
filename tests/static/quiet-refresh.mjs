@@ -52,13 +52,9 @@ export function createQuietRefreshStaticChecks({
     const directMetricSelectors = [
       ['Tezos X launcher', styles, '.tezlink-entry-metric > span'],
       ['shared Chamber launcher', styles, '.chamber-entry-metric > span'],
-      ['governance now card', styles, '.chamber-now-card > span'],
-      ['governance watch card', styles, '.chamber-now-watch > div > span'],
-      ['ctez console', styles, '.ctez-console-metric > span'],
       ['shared room metric grid', styles, '.lb-metric-grid > div > span'],
       ['Ledger Flow launcher', ledgerFlowCss, '.ledger-flow-entry-metrics .chamber-entry-metric > span'],
-      ['Tezos Domains launcher', tezosDomainsCss, '.td-entry-metric > span'],
-      ['Tezos Domains room pulse', tezosDomainsCss, '.td-pulse-metric > span']
+      ['Tezos Domains launcher', tezosDomainsCss, '.td-entry-metric > span']
     ];
     for (const [label, source, selector] of directMetricSelectors) {
       if (!source.includes(selector)) fail(`${label} labels must target direct children so reveal glyphs keep settled geometry`);
@@ -66,13 +62,9 @@ export function createQuietRefreshStaticChecks({
     const broadGlyphSelectors = [
       ['Tezos X launcher', styles, /\.tezlink-entry-metric\s+(?!>)span\b/],
       ['shared Chamber launcher', styles, /\.chamber-entry-metric\s+(?!>)span\b/],
-      ['governance now card', styles, /\.chamber-now-card\s+(?!>)span\b/],
-      ['governance watch card', styles, /\.chamber-now-watch\s+(?!>)span\b/],
-      ['ctez console', styles, /\.ctez-console-metric\s+(?!>)span\b/],
       ['shared room metric grid', styles, /\.lb-metric-grid\s+(?!>)span\b/],
       ['Ledger Flow launcher', ledgerFlowCss, /\.ledger-flow-entry-metrics\s+\.chamber-entry-metric\s+(?!>)span\b/],
-      ['Tezos Domains launcher', tezosDomainsCss, /\.td-entry-metric\s+(?!>)span\b/],
-      ['Tezos Domains room pulse', tezosDomainsCss, /\.td-pulse-metric\s+(?!>)span\b/]
+      ['Tezos Domains launcher', tezosDomainsCss, /\.td-entry-metric\s+(?!>)span\b/]
     ];
     for (const [label, source, selector] of broadGlyphSelectors) {
       if (selector.test(source)) fail(`${label} regained a descendant span selector that can stack temporary reveal glyphs vertically`);
@@ -283,10 +275,10 @@ export function createQuietRefreshStaticChecks({
     if (!quietStyles.includes('[data-quiet-refreshing="true"]') || !quietStyles.includes('[data-quiet-refresh-settled="true"]')) {
       fail('quiet refresh CSS must suppress scroll animation and replayed entrances');
     }
-    for (const snippet of ['drawer-live-columns', 'drawer-live-column-primary', 'columns.appendChild(network)', 'seedDrawerLoadingState', 'drawerLoadingCard']) {
+    for (const snippet of ['seedDrawerLoadingState', 'drawerLoadingCard']) {
       if (!myTezos.includes(snippet)) fail(`My Tezos stable loading/layout contract is missing ${snippet}`);
     }
-    for (const snippet of ['.drawer-live-columns', '.drawer-live-columns > #drawer-network', '.network-context-columns', '@container (min-width: 720px)', '.drawer-loading-card', '.my-baker-loading-grid', '.my-baker-load-state']) {
+    for (const snippet of ['.drawer-loading-card', '.my-baker-load-state']) {
       if (!styles.includes(snippet)) fail(`My Tezos stable loading/layout CSS is missing ${snippet}`);
     }
     if (!myBaker.includes('my-baker-loading-stat') || !myBaker.includes('Retry account stats')) {

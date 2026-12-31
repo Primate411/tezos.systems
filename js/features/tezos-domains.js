@@ -1,7 +1,8 @@
 import { pendingText, settlePendingText } from '../ui/text-loading.js';
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/domains.mjs';
-import { renderChamberVerdict } from '../ui/chamber-reading.js';
+import { markRoomDelayed, renderChamberDisclosure, renderChamberRows, renderChamberStamp, renderChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 import { createPageScrollLock, getChamberScrollContainer, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Tezos Domains Chamber
@@ -226,9 +227,11 @@ function eventLabel(event) {
         case 'AUCTION_BID_EVENT':
             return `auction bid ${formatTez(event.bidAmount)}`;
         case 'REVERSE_RECORD_CLAIM_EVENT':
-            return 'claimed reverse record';
+            return 'chosen as main name';
         case 'REVERSE_RECORD_UPDATE_EVENT':
-            return 'updated reverse record';
+            return 'changed main name';
+        case 'DOMAIN_UPDATE_EVENT':
+            return 'record updated';
         default:
             return String(event?.type || 'domain event').replaceAll('_', ' ').toLowerCase();
     }
@@ -680,20 +683,6 @@ function buildPulseMetrics(data) {
     ];
 }
 
-function buildChamberPulseMetrics(data) {
-    const counts = data?.counts || {};
-    return [
-        ['24h names', String(Number(counts.registrations24h || 0) + Number(counts.renewals24h || 0)), 'registered + renewed'],
-        ['24h reverse', groupDigits(counts.reverseRecords24h), 'identity claims'],
-        ['24h transfers', groupDigits(counts.transfers24h), 'ownership moves'],
-        ['7d registrations', groupDigits(counts.registrations7d), 'fresh claims'],
-        ['7d market', groupDigits(counts.marketplace7d), 'bids/offers/settles'],
-        ['Live auctions', groupDigits(counts.activeAuctions), 'in progress'],
-        ['Active asks', groupDigits(counts.sellOffers), 'sell offers'],
-        ['30d drops', groupDigits(counts.expiringSoon), 'renewal cliffs']
-    ];
-}
-
 function renderEntryMetric([label, value, note], index) {
     return `
         <div class="td-entry-metric" data-td-entry-metric="${index}">
@@ -786,16 +775,6 @@ function updateEntryCard(data) {
     window.syncChamberEntryFooters?.(card);
 }
 
-function renderMetric(label, value, note = '') {
-    return `
-        <div class="td-pulse-metric">
-            <span>${escapeHtml(label)}</span>
-            <strong>${escapeHtml(value)}</strong>
-            ${note ? `<em>${escapeHtml(note)}</em>` : ''}
-        </div>
-    `;
-}
-
 function lookupStatus(result) {
     const registered = Boolean(result.domain?.owner || result.domain?.tokenId || result.domain?.expiresAtUtc);
     if (result.currentAuction) {
@@ -875,7 +854,7 @@ function renderLookupResult(state = lookupState) {
     if (status !== 'success' || !state.result) {
         return `
             <div class="td-lookup-result idle" id="tezos-domains-lookup-result">
-                <span class="td-lookup-state">Type a name to check availability, owner, offers, auctions, and recent moves.</span>
+                <span class="td-lookup-state">See if it is free, who owns it and what it last sold for.</span>
             </div>
         `;
     }
@@ -921,7 +900,6 @@ function renderLookupPanel() {
     return `
         <section class="td-command-panel td-lookup-panel chamber-anim-fade" style="animation-delay:60ms">
             <div class="td-command-copy">
-                <span class="td-kicker">Name rush scanner</span>
                 <h3>Check a .tez name</h3>
             </div>
             <form class="td-lookup-form" id="tezos-domains-lookup-form" autocomplete="off">
@@ -929,10 +907,6 @@ function renderLookupPanel() {
                 <button class="glass-button td-primary-link" type="submit">Check</button>
             </form>
             ${renderLookupResult(lookupState)}
-            <div class="td-command-actions">
-                <a class="glass-button" href="https://app.tezos.domains/" target="_blank" rel="noopener">Open dApp</a>
-                <a class="glass-button" href="https://developers.tezos.domains/integrating-tezos-domains/graphql" target="_blank" rel="noopener">Docs</a>
-            </div>
         </section>
     `;
 }
@@ -972,25 +946,25 @@ async function runDomainLookup(value, { silentEmpty = false } = {}) {
     }
 }
 
-function renderEventRows(events, empty = 'No matching Tezos Domains events returned.') {
+function renderEventRows(events, empty = 'No recent activity returned.') {
     if (!events?.length) return `<div class="td-empty">${escapeHtml(empty)}</div>`;
+    return eventRows(events).join('');
+}
+
+function eventRows(events) {
     return events.map((event) => {
         const name = domainNameFromEvent(event);
         const op = event.operationGroupHash;
         const key = eventKey(event);
-        const tone = eventTone(event);
         return `
-            <article class="td-event-row" data-quiet-key="${escapeHtml(key)}" data-tone="${escapeHtml(tone)}" data-event-key="${escapeHtml(key)}">
-                <div class="td-event-main">
-                    <a class="td-name-link" href="${escapeHtml(domainUrl(name))}" target="_blank" rel="noopener">${escapeHtml(name)}</a>
-                    <span class="td-type-chip" data-tone="${escapeHtml(tone)}">${escapeHtml(eventTypeChip(event))}</span>
-                </div>
-                <span class="td-event-action">${escapeHtml(eventLabel(event))}</span>
-                <small>by ${escapeHtml(actorLabel(event.sourceAddress, event.sourceAddressReverseRecord))} · <span${liveAgeAttr(event.block?.timestamp)}>${escapeHtml(formatAge(event.block?.timestamp))}</span></small>
-                ${op ? `<a class="td-op-link" href="${escapeHtml(tzktOperationUrl(op))}" target="_blank" rel="noopener">${escapeHtml(shortHash(op))}</a>` : ''}
+            <article class="chamber-row td-event-row" data-quiet-key="${escapeHtml(key)}" data-tone="${escapeHtml(eventTone(event))}" data-event-key="${escapeHtml(key)}">
+                <a class="td-name-link" href="${escapeHtml(domainUrl(name))}" target="_blank" rel="noopener">${escapeHtml(name)}</a>
+                <strong>${escapeHtml(eventLabel(event))}</strong>
+                <small>by ${escapeHtml(actorLabel(event.sourceAddress, event.sourceAddressReverseRecord))}</small>
+                <span>${op ? `<a class="td-op-link" href="${escapeHtml(tzktOperationUrl(op))}" target="_blank" rel="noopener" aria-label="${escapeHtml(name)} operation on TzKT">` : ''}<span${liveAgeAttr(event.block?.timestamp)}>${escapeHtml(formatAge(event.block?.timestamp))}</span>${op ? ' ↗</a>' : ''}</span>
             </article>
         `;
-    }).join('');
+    });
 }
 
 function renderAuctionRows(rows, empty = 'No live auctions are bidding right now.') {
@@ -1002,14 +976,14 @@ function renderAuctionRows(rows, empty = 'No live auctions are bidding right now
         const timing = live
             ? `<span${liveCountdownAttr(auction.endsAtUtc, { prefix: 'ends in ', ended: 'ended' })}>${escapeHtml(`ends in ${formatTimeDistance(auction.endsAtUtc)}`)}</span>`
             : overdue
-                ? `<span>settle window passed ${escapeHtml(formatDate(auction.endsAtUtc))} · <b${liveDurationSinceAttr(auction.endsAtUtc, { suffix: ' overdue', seconds: false })}>${escapeHtml(`${formatElapsedDuration(auction.endsAtUtc)} overdue`)}</b></span>`
-                : `<span>settle window · ${escapeHtml(formatDate(auction.endsAtUtc))}</span>`;
+                ? `<span>won <b${liveDurationSinceAttr(auction.endsAtUtc, { suffix: ' ago', seconds: false })}>${escapeHtml(`${formatElapsedDuration(auction.endsAtUtc)} ago`)}</b></span>`
+                : `<span>claim by ${escapeHtml(formatDate(auction.endsAtUtc))}</span>`;
         return `
-        <article class="td-market-row" data-kind="${escapeHtml(kind)}">
+        <article class="chamber-row td-market-row" data-kind="${escapeHtml(kind)}">
             <a class="td-name-link" href="${escapeHtml(domainUrl(auction.domainName))}" target="_blank" rel="noopener">${escapeHtml(auction.domainName)}</a>
             <strong>${escapeHtml(formatTez(auction.highestBid?.amount || auction.bidAmountSum))}</strong>
-            ${timing}
             <small>${escapeHtml(groupDigits(auction.bidCount))} bid${Number(auction.bidCount) === 1 ? '' : 's'} · by ${escapeHtml(actorLabel(auction.highestBid?.bidder, auction.highestBid?.bidderReverseRecord))}</small>
+            ${timing}
         </article>
     `;
     }).join('');
@@ -1028,33 +1002,20 @@ function renderOfferRow(offer, kind, options = {}) {
         ? `<span${liveCountdownAttr(offer.expiresAtUtc, { prefix: 'expires in ', ended: 'expired', seconds: false })}>${escapeHtml(`expires in ${formatTimeDistance(offer.expiresAtUtc)}`)}</span>`
         : '<span>no expiry</span>';
     return `
-        <article class="td-market-row" data-kind="${escapeHtml(kindLabel)}">
+        <article class="chamber-row td-market-row" data-kind="${escapeHtml(kindLabel)}">
             <a class="td-name-link" href="${escapeHtml(domainUrl(offer.domain?.name))}" target="_blank" rel="noopener">${escapeHtml(offer.domain?.name || 'unknown.tez')}</a>
             <strong>${escapeHtml(formatTez(offer.price))}</strong>
+            <small>${escapeHtml(kind === 'buy' ? 'wanted by' : 'from')} ${escapeHtml(actor)}</small>
             ${expires}
-            <small>${escapeHtml(kind === 'buy' ? 'buyer' : 'seller')}: ${escapeHtml(actor)}</small>
         </article>
     `;
 }
 
 function renderSellOfferRows(rows) {
     if (!rows?.length) return '<div class="td-empty">No active sell offers returned.</div>';
-    const realistic = rows.filter((offer) => !isAspirationalAsk(offer));
-    const aspirational = rows.filter(isAspirationalAsk);
-    const leadAsk = rows[0];
-    const verdict = aspirational.length
-        ? `${groupDigits(aspirational.length)} aspirational ask${aspirational.length === 1 ? '' : 's'} above 100K XTZ are separated from the market signal.`
-        : `Highest visible ask is ${formatTez(leadAsk?.price)}.`;
-    return `
-        <div class="td-market-verdict">${escapeHtml(verdict)}</div>
-        ${(realistic.length ? realistic : []).map((offer) => renderOfferRow(offer, 'sell')).join('')}
-        ${aspirational.length ? `
-            <div class="td-aspirational-group">
-                <span>Aspirational asks</span>
-                ${aspirational.map((offer) => renderOfferRow(offer, 'sell', { kindLabel: 'aspirational' })).join('')}
-            </div>
-        ` : ''}
-    `;
+    // Six-figure asks are wishes, not a market; list them last.
+    return [...rows.filter((offer) => !isAspirationalAsk(offer)), ...rows.filter(isAspirationalAsk)]
+        .map((offer) => renderOfferRow(offer, 'sell')).join('');
 }
 
 function renderOfferRows(rows, kind) {
@@ -1066,172 +1027,57 @@ function renderOfferRows(rows, kind) {
 function renderExpiringRows(rows) {
     if (!rows?.length) return '<div class="td-empty">No soon-expiring .tez names returned.</div>';
     return rows.map((domain) => `
-        <article class="td-expiry-row">
+        <article class="chamber-row td-expiry-row">
             <a class="td-name-link" href="${escapeHtml(domainUrl(domain.name))}" target="_blank" rel="noopener">${escapeHtml(domain.name)}</a>
-            <strong${liveCountdownAttr(domain.expiresAtUtc, { prefix: 'drops in ', ended: 'renewal window passed' })}>${escapeHtml(`drops in ${formatTimeDistance(domain.expiresAtUtc)}`)}</strong>
+            <strong${liveCountdownAttr(domain.expiresAtUtc, { prefix: 'in ', ended: 'now' })}>${escapeHtml(`in ${formatTimeDistance(domain.expiresAtUtc)}`)}</strong>
+            <small>held by ${escapeHtml(actorLabel(domain.owner, domain.ownerReverseRecord))}</small>
             <span>${escapeHtml(formatDate(domain.expiresAtUtc))}</span>
-            <small>owned by ${escapeHtml(actorLabel(domain.owner, domain.ownerReverseRecord))}</small>
         </article>
     `).join('');
 }
 
-function renderRegistrationRows(events) {
-    if (!events?.length) return '<div class="td-empty">No fresh registrations in the latest event page; broader identity tape below.</div>';
-    return renderEventRows(events, 'No fresh registrations in the latest event page.');
-}
-
-function renderUrgentSurface(data) {
-    const expiring = (data.expiringSoon || []).slice(0, 5);
-    const liveAuctions = (data.liveAuctions || []).slice(0, 4);
-    const recentSettlementCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const settlement = (data.settlementAuctions || [])
-        .filter((auction) => new Date(auction.endsAtUtc).getTime() >= recentSettlementCutoff)
-        .slice(0, 3);
-    const auctionRows = [...liveAuctions, ...settlement];
-    const urgentCount = expiring.length + auctionRows.length;
-    const verdict = urgentCount
-        ? `${urgentCount} urgent surface${urgentCount === 1 ? '' : 's'}: renewal cliffs first, live bidding second.`
-        : 'No expiring or auction names returned in the current chamber sample.';
-    return `
-        <section id="td-urgent" class="td-urgent-surface chamber-anim-fade" style="animation-delay:118ms" aria-label="Urgent Tezos Domains market surface">
-            <div class="td-urgent-head">
-                <div>
-                    <span class="td-kicker">Urgency tape</span>
-                    <h3>Expiring soon, auctions live, recent settlement windows open.</h3>
-                </div>
-                <strong>${escapeHtml(verdict)}</strong>
-            </div>
-            <div class="td-urgent-grid">
-                <div class="td-urgent-column">
-                    <div class="td-panel-title">Expiring Soon <span>names another owner may chase</span></div>
-                    <div class="td-expiry-list td-urgent-list">${renderExpiringRows(expiring)}</div>
-                </div>
-                <div class="td-urgent-column">
-                    <div class="td-panel-title">Auction Heat <span>live bids, then recent settlement windows</span></div>
-                    <div class="td-market-list td-urgent-list">
-                        ${liveAuctions.length ? renderAuctionRows(liveAuctions) : ''}
-                        ${settlement.length ? renderAuctionRows(settlement) : ''}
-                        ${!auctionRows.length ? '<div class="td-empty">No live or settle-ready auctions returned.</div>' : ''}
-                    </div>
-                </div>
-            </div>
-        </section>
-    `;
-}
-
-function renderLegend() {
-    const items = [
-        ['register', 'register'],
-        ['renewal', 'renew'],
-        ['identity', 'reverse / transfer'],
-        ['market', 'ask / bid / auction']
-    ];
-    return `
-        <div class="td-event-legend chamber-anim-fade" style="animation-delay:105ms" aria-label="Tezos Domains event legend">
-            ${items.map(([tone, label]) => `<span><i data-tone="${escapeHtml(tone)}"></i>${escapeHtml(label)}</span>`).join('')}
-        </div>
-    `;
-}
-
-function renderPanelVerdict(text) {
-    return `<div class="td-panel-verdict">${escapeHtml(text)}</div>`;
+function domainsReading(data) {
+    const registered = Number(data.counts.registrations24h || 0);
+    const live = Number(data.counts.activeAuctions || 0);
+    return {
+        key: 'domains', state: 'observed',
+        sentence: registered ? `${groupDigits(registered)} new .tez ${registered === 1 ? 'name' : 'names'} in 24 hours.` : 'No new .tez names in 24 hours.',
+        note: 'A .tez name replaces a long Tezos address with a word people can remember.',
+        receipts: [
+            ['Live auctions', groupDigits(live)],
+            ['Waiting to be claimed', groupDigits(data.counts.settlementAuctions), 'Auctions already won'],
+            ['Expiring in 30 days', groupDigits(data.counts.expiringSoon || 0)],
+            ['Latest activity', formatAge(data.freshTimestamp)]
+        ]
+    };
 }
 
 function renderChamber(data) {
-    const status = chamberStatus(data);
-    const featured = featuredName(data);
-    const feature = featuredNameText(featured);
-    const registrationEvents = recentRegistrations(data);
-    const registrationCount = registrationEvents.length;
-    const premiumCount = data.highValueRecent?.length || 0;
-    const liveAuctionCount = data.counts.activeAuctions;
-    const settlementCount = data.counts.settlementAuctions;
-    const dropCount = Number(data.counts?.expiringSoon || 0);
-    const loadedDropCount = data.expiringSoon?.length || 0;
+    const activity = renderChamberRows('domains-activity', eventRows(data.recentEvents), { limit: 6, noun: 'events' });
+    const auctions = [...data.liveAuctions, ...data.settlementAuctions];
+    const list = (key, title, rows, hint = '') => renderChamberDisclosure(`domains-${key}`, title, `<div class="td-market-list">${rows}</div>`, { hint, id: `td-${key}` });
     return `
-        <div class="chamber-header lb-header tezos-domains-header chamber-anim-fade">
-            <div class="lb-system-strip tezos-domains-system-strip">
-                <span class="lb-system-brand">Tezos Domains</span>
-                <span>identity market</span>
-                <span>live .tez market</span>
-                <span class="td-block-chip">block ${escapeHtml(groupDigits(data.block?.level || 0))}</span>
-            </div>
-            <div class="chamber-title-row">
-                    <h2 id="tezos-domains-title" class="chamber-title">Tezos Domains Chamber</h2>
-                <span class="chamber-badge tezos-domains-badge ${escapeHtml(status.className)}">${escapeHtml(status.label)}</span>
-            </div>
-            <div class="chamber-proposal-info">
-                <div class="proposal-name">${escapeHtml(feature)}</div>
-                <div class="proposal-hash">${escapeHtml(featuredReason(featured))} · ${escapeHtml(status.detail)} · latest <span${liveAgeAttr(data.freshTimestamp)}>${escapeHtml(formatAge(data.freshTimestamp))}</span></div>
-            </div>
-        </div>
-
+        ${renderChamberHeader({ room: 'domains', glyph: '.TEZ', title: 'Tezos Domains', titleId: 'tezos-domains-title', className: 'tezos-domains-header', meta: renderChamberStamp(data.fetchedAt, 'Updated') })}
+        ${renderChamberVerdict(domainsReading(data))}
         ${renderLookupPanel()}
-        ${renderChamberVerdict({
-            key: 'domains', state: 'observed',
-            sentence: `${groupDigits(liveAuctionCount)} live ${liveAuctionCount === 1 ? 'auction' : 'auctions'}. ${groupDigits(registrationCount)} ${registrationCount === 1 ? 'registration' : 'registrations'} among the latest ${groupDigits(data.recentEvents.length)} events shown.`,
-            note: 'The event list covers a variable period. The 24-hour count includes registrations and auction settlements.',
-            receipts: [['Live auctions', liveAuctionCount], ['Registrations in 24h', data.counts.registrations24h]],
-            timestamp: data.freshTimestamp, clockLabel: 'Latest event'
-        })}
-        <nav class="chamber-context-nav" aria-label="Domains sections"><button type="button" data-chamber-scroll-to="td-urgent">Urgent names</button><button type="button" data-chamber-scroll-to="td-asks">Ask prices</button><button type="button" data-chamber-scroll-to="td-bids">Bid offers</button><button type="button" data-chamber-scroll-to="td-history">Recent events</button></nav>
-
-        <section class="td-pulse-grid chamber-anim-fade" style="animation-delay:90ms" aria-label="Tezos Domains pulse metrics">
-            ${buildChamberPulseMetrics(data).map(([label, value, note]) => renderMetric(label, value, note)).join('')}
+        <section id="td-history" class="lb-panel td-panel chamber-anim-fade">
+            <div class="lb-panel-title">Latest activity</div>
+            <div class="td-event-list td-registration-feed">${activity.rows || '<div class="td-empty">No recent activity returned.</div>'}</div>
+            ${activity.more}
         </section>
-        ${renderLegend()}
-        ${renderUrgentSurface(data)}
-
-        <div class="td-main-grid">
-            <section id="td-history" class="td-panel td-panel-wide chamber-anim-fade" style="animation-delay:120ms">
-                <div class="td-panel-title">Live Registration Feed <span>new claims and settled auctions</span></div>
-                ${renderPanelVerdict(registrationCount ? `${registrationCount} fresh registration${registrationCount === 1 ? '' : 's'} in the latest event page.` : 'No new registrations in the latest event page; broader identity moves are below.')}
-                <div class="td-event-list td-registration-feed">${renderRegistrationRows(registrationEvents)}</div>
-            </section>
-
-            <section class="td-panel chamber-anim-fade" style="animation-delay:135ms">
-                <div class="td-panel-title">Identity Tape <span>records, renewals, offers, transfers</span></div>
-                <div class="td-event-list td-compact-list">${renderEventRows(data.recentEvents, 'No matching Tezos Domains events returned.')}</div>
-            </section>
-
-            <section class="td-panel chamber-anim-fade" style="animation-delay:150ms">
-                <div class="td-panel-title">Premium Moves <span>30d moves at 25 XTZ+</span></div>
-                ${renderPanelVerdict(`${premiumCount} premium moves in the current sample; each row now names the event type.`)}
-                <div class="td-event-list td-compact-list">${renderEventRows(data.highValueRecent, 'No premium moves above 25 XTZ in the current sample.')}</div>
-            </section>
-
-            <section class="td-panel chamber-anim-fade" style="animation-delay:180ms">
-                <div class="td-panel-title">Auctions <span>live bids, then settlement backlog</span></div>
-                ${renderPanelVerdict(`Showing ${data.liveAuctions.length} of ${groupDigits(liveAuctionCount)} live auctions and ${data.settlementAuctions.length} of ${groupDigits(settlementCount)} settlement windows.`)}
-                <div class="td-market-list">
-                    ${renderAuctionRows(data.liveAuctions)}
-                    ${renderAuctionRows(data.settlementAuctions, 'No settlement backlog returned.')}
-                </div>
-            </section>
-
-            <section id="td-asks" class="td-panel chamber-anim-fade" style="animation-delay:210ms">
-                <div class="td-panel-title">Sell Wall <span>highest active asks</span></div>
-                <div class="td-market-list">${renderOfferRows(data.sellOffers, 'sell')}</div>
-            </section>
-
-            <section id="td-bids" class="td-panel chamber-anim-fade" style="animation-delay:240ms">
-                <div class="td-panel-title">Want List <span>active buy offers</span></div>
-                <div class="td-market-list">${renderOfferRows(data.buyOffers, 'buy')}</div>
-            </section>
-
-            <section class="td-panel chamber-anim-fade" style="animation-delay:270ms">
-                <div class="td-panel-title">30d Drops <span>names nearing renewal pressure</span></div>
-                ${renderPanelVerdict(`Showing the nearest ${loadedDropCount} of ${dropCount} name${dropCount === 1 ? '' : 's'} in the 30-day renewal cliff; countdowns name the action.`)}
-                <div class="td-expiry-list">${renderExpiringRows(data.expiringSoon)}</div>
-            </section>
+        <div class="chamber-more-detail">
+            ${auctions.length ? list('urgent', 'Auctions', renderAuctionRows(auctions), Number(data.counts.activeAuctions) ? '' : 'None live now; these are waiting to be claimed') : ''}
+            ${list('asks', 'Names for sale', renderOfferRows(data.sellOffers, 'sell'))}
+            ${list('bids', 'Names people want', renderOfferRows(data.buyOffers, 'buy'))}
+            ${list('expiring', 'Names about to expire', renderExpiringRows(data.expiringSoon), 'Anyone can take a name that is not renewed')}
+            ${list('premium', 'Biggest sales', renderEventRows(data.highValueRecent, 'No sale above 25 XTZ in the last 30 days.'), '25 XTZ or more in the last 30 days')}
         </div>
-
-        <div class="chamber-footer tezos-domains-footer chamber-anim-fade" style="animation-delay:320ms">
-            <span>Source: Tezos Domains GraphQL</span>
+        <div class="chamber-footer tezos-domains-footer chamber-anim-fade">
+            <a href="https://app.tezos.domains/" target="_blank" rel="noopener">Tezos Domains →</a>
             <span class="chamber-footer-sep">·</span>
-            <span>Latest indexer block ${escapeHtml(groupDigits(data.block?.level || 0))}</span>
+            <a href="https://developers.tezos.domains/integrating-tezos-domains/graphql" target="_blank" rel="noopener">Developer docs →</a>
             <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="/domains/" aria-label="Direct link to Tezos Domains Chamber">Direct: /domains/</a>
+            <span class="td-block">Read at block ${escapeHtml(groupDigits(data.block?.level || 0))}</span>
         </div>
     `;
 }
@@ -1290,7 +1136,7 @@ function syncDomains(body, data) {
     const anchors = [room, ...body.querySelectorAll('.td-compact-list')].map(scroller => {
         const top = scroller.getBoundingClientRect().top;
         const rows = scroller === room
-            ? '.td-registration-feed .td-event-row, .td-main-grid > .td-panel:not(#td-history), .tezos-domains-footer'
+            ? '.td-registration-feed .td-event-row, .chamber-more-detail > .chamber-disclosure, .tezos-domains-footer'
             : '.td-event-row';
         const row = [...scroller.querySelectorAll(rows)].find(item => {
             const rect = item.getBoundingClientRect();
@@ -1335,17 +1181,16 @@ async function refreshChamber({ initial = false, isCurrent = () => true } = {}) 
     } catch (error) {
         if (!current()) return;
         console.warn('Tezos Domains chamber refresh failed', error);
-        const badge = body.querySelector('.tezos-domains-badge');
-        if (badge && !initial) {
-            quietlySyncHtml(badge, 'Delayed');
+        if (!initial && body.querySelector('.tezos-domains-header')) {
+            markRoomDelayed(body);
             return;
         }
         body.innerHTML = `
             <div class="chamber-error">
                 <div class="chamber-error-icon">.tez</div>
-                <h3>Tezos Domains data is unavailable</h3>
-                <p>${escapeHtml(error?.message || 'The GraphQL endpoint did not answer.')}</p>
-                <button class="chamber-retry-btn" id="tezos-domains-retry">Retry</button>
+                <h3>The names did not load</h3>
+                <p>Check your connection and try again.</p>
+                <button class="chamber-retry-btn" id="tezos-domains-retry">Try again</button>
             </div>
         `;
         body.querySelector('#tezos-domains-retry')?.addEventListener('click', () => refreshChamber({ initial: true }));

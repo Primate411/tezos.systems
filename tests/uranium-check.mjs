@@ -46,7 +46,7 @@ const [snapshotText, entryText, feature, uraniumCss, sha256Source, generator, si
   readText('scripts/refresh-uranium-data.mjs'),
   readText('js/core/site-map.js'),
   readText('js/ui/wayfinder.js'),
-  readText('scripts/generate-chamber-og-images.mjs')
+  readText('scripts/lib/preview-cards.mjs')
 ]);
 const snapshot = JSON.parse(snapshotText);
 const entry = JSON.parse(entryText);
@@ -622,7 +622,7 @@ assert(refreshBlock.includes("document.visibilityState !== 'visible'"), 'Uranium
 assert(refreshBlock.includes('return lastSnapshot'), 'Uranium refresh must retain last-good data');
 assert(refreshBlock.includes("if (!lastSnapshot && body"), 'Uranium refresh may replace the body with an error only before first good data');
 assert(!refreshBlock.includes('innerHTML'), 'Uranium timed refresh path must not perform whole-surface innerHTML replacement');
-assert(feature.includes('Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed'),
+assert(feature.includes('Last good ${sourceAgeLabel(source.generatedAt)} · refresh failed'),
   'Uranium must expose retained last-good freshness after failure');
 assert(feature.includes("document.addEventListener('visibilitychange'"), 'Uranium must perform one visibility catch-up');
 assert(feature.includes("const receiptStatus = live?.ticker ? live.status : sourceStatus(snapshot, 'krakenMarket')"),
@@ -643,23 +643,23 @@ assert(feature.includes('stopKrakenStream();') && feature.includes("document.add
 assert(feature.includes('volumeUsd: firstNumeric(row?.volumeUsd') && feature.includes('marketCapUsd: firstNumeric(row?.marketCapUsd)'),
   'historical normalization must retain CoinGecko volume and market-cap context');
 for (const hook of ['data-uranium-chart-hitbox', 'data-uranium-chart-crosshair', 'uranium-chart-volume-bar',
-  'uranium-chart-readout', 'uranium-chart-provenance', 'Kraken USD live']) {
+  'uranium-chart-readout', 'uranium-chart-provenance', 'Kraken, updating live']) {
   assert(feature.includes(hook), `Uranium history explorer is missing ${hook}`);
 }
-assert(feature.includes("sourceLabel: 'CoinGecko cross-venue aggregate'")
-  && feature.includes("kind: 'kraken'") && feature.includes('actualCoverage'),
+assert(feature.includes("sourceLabel: 'CoinGecko, all markets'")
+  && feature.includes("kind: 'kraken'") && feature.includes('${escapeHtml(series.sourceLabel)}. ${escapeHtml(series.note)}'),
   'price history must disclose distinct Kraken and CoinGecko series with actual returned coverage');
 assert(feature.includes("sourceInventory(snapshot).filter(({ status }) => status !== 'ok')"),
   'Chamber freshness must surface degraded per-source receipts');
-assert(feature.includes("label: 'Statement as at'") && feature.includes("label: 'Announced live'")
-  && feature.includes("label: 'Reviewed'"),
-  'source ledger must keep custody, listing, and manual-review clocks semantically distinct');
-assert(feature.includes('<th>Evidence clock</th>'), 'source ledger must not collapse natural clocks into one generic timestamp');
-assert(feature.includes('Uranium.io describes xU3O8 this way:'),
+const sourcesFold = await fs.readFile(path.join(ROOT, 'js/ui/chamber-skeleton.js'), 'utf8');
+assert(feature.includes("From the ${formatDate(inputs.proofStatementAsOf || physical.statementDate)} statemen") && feature.includes('dated balance by a later count of tokens'),
+  'the custody statement must keep its own date beside the figure it supports');
+assert(sourcesFold.includes('sourcesBehind(sources)'), 'the sources fold must name how many sources are behind');
+assert(feature.includes('The issuer says each xU3O8 token stands for a share of stored uranium.'),
   'ownership semantics must stay attributed to the issuer');
-assert(feature.includes('Issuer terms: ${escapeHtml(terms.redemptionCondition)}'),
+assert(feature.includes("${escapeHtml(terms.redemptionCondition)}${issuerReceiptLink(terms.redemptionReceipt, 'Source')}"),
   'redemption restrictions must stay attributed and receipt-driven');
-assert(feature.includes('Dated statement') && !feature.includes('Dated proof'),
+assert(feature.includes('How to read the statement') && !feature.includes('Dated proof'),
   'the Cameco balance receipt must be labeled as a dated statement, not generic proof');
 assert(generator.includes('maxReviewAgeDays: 30'), 'issuer semantics review must expire unless it is reviewed again');
 
@@ -667,10 +667,8 @@ assert(feature.includes('/assets/uranium/uranium-core-640.webp'), 'responsive lo
 assert(feature.includes('/assets/uranium/uranium-core.webp'), 'full local Uranium WebP is missing');
 assert(feature.includes('/assets/uranium/uranium-launcher-480.webp'), 'compact launcher Uranium WebP is missing');
 assert(feature.includes('/assets/uranium/uranium-launcher.webp'), 'full launcher Uranium WebP is missing');
-assert(feature.includes('Cute cartoon uranium-rock mascot glowing with vivid emerald-green energy.'),
+assert(feature.includes('Cute cartoon uranium-rock mascot glowing emerald green.'),
   'expanded Uranium artwork must identify itself as a stylized illustration');
-assert(feature.includes('physical U3O8 is yellowcake concentrate, not a glowing rock.'),
-  'Uranium artwork must not present the glowing rock as literal U3O8');
 assert(feature.includes('Polished translucent light-green mineral specimen with a bright emerald inner glow.'),
   'launcher artwork must describe an inanimate polished green specimen');
 assert(feature.includes("launcherPicture('is-entry')"),
@@ -714,7 +712,7 @@ assert.doesNotMatch(feature, /<(?:a|button)\b[^>]*>\s*(?:Buy|Sell|Trade|Swap)(?:
 for (const executionHook of ['connectWallet', 'placeOrder', 'submitOrder', 'executeTrade', 'executeSwap']) {
   assert(!feature.includes(executionHook), `Uranium Chamber must not expose execution hook ${executionHook}`);
 }
-assert(feature.includes('>Source ↗</a>'), 'venue URLs must render as attributed source receipts, not trade CTAs');
+assert(feature.includes('rel="noopener noreferrer">${name} ↗</a>`'), 'venue links must name the venue as a source, never read as a trade button');
 
 // Canonical discovery, pretty shell, wayfinder, and OG metadata remain aligned.
 const siteMapModule = await import(`data:text/javascript;base64,${Buffer.from(siteMapSource).toString('base64')}`);
@@ -742,19 +740,11 @@ assert(route, 'Uranium pretty Chamber route metadata is missing');
 assert.equal(route.hash, '#uranium', 'Uranium pretty route hash mismatch');
 assert.equal(route.shortTitle, 'Uranium', 'Uranium shell title mismatch');
 assert.equal(routeUrl(route), 'https://tezos.systems/uranium/', 'Uranium canonical shell URL mismatch');
-assert.equal(routeImage(route), 'https://tezos.systems/og/uranium.png', 'Uranium canonical OG URL mismatch');
+assert.equal(routeImage(route), 'https://tezos.systems/og/uranium.png?v=2', 'Uranium canonical OG URL mismatch');
 assert.match(route.description, /token markets.*separately dated.*physical U3O8/i,
   'Uranium shell must distinguish token markets from dated physical evidence');
 assert.equal(route.accent, '#8cff65', 'Uranium shell must retain its emerald accent');
 assert.equal(route.secondaryAccent, '#18d97f', 'Uranium shell must retain its secondary emerald glow');
-for (const snippet of [
-  'xU3O8 Market Intelligence',
-  'Token tape. Physical receipts.',
-  'Kraken USD tape',
-  'dated Cameco reserve evidence',
-  "route.secondaryAccent || '#7c3aed'"
-]) {
-  assert(ogGenerator.includes(snippet), `Uranium OG metadata is missing ${snippet}`);
-}
+assert.match(ogGenerator, /uranium: \(facts\)[\s\S]{0,400}for one xU3O8, the uranium token on Etherlink/, 'the Uranium preview must price the token, never physical uranium');
 
 console.log(`ok - Uranium snapshot, projection, receipts, clocks, boundaries, quiet UI, routes, and ${hashReceipts.length} SHA records`);

@@ -104,13 +104,13 @@
 [data-theme="clean"] .etherlink-gov-entry-metric:is(.live, .good) strong{ color: var(--chamber-good-color); }
 [data-theme="clean"] .etherlink-gov-entry-metric.risk strong{ color: var(--chamber-risk-color); }
 [data-theme="clean"] .etherlink-gov-entry-metric.muted strong{ color: var(--text-secondary); }
-[data-theme="clean"] :is(.health-timing-cell.peak, .health-interval.peak, .health-round-badge.round-zero){
+[data-theme="clean"] :is(.health-interval.peak, .health-round-badge.round-zero){
     color: var(--chamber-good-color);
 }
-[data-theme="clean"] :is(.health-timing-cell.watch, .health-interval.watch, .health-round-badge.round-watch){
+[data-theme="clean"] :is(.health-interval.watch, .health-round-badge.round-watch){
     color: #92400e;
 }
-[data-theme="clean"] :is(.health-timing-cell.degraded, .health-interval.degraded, .health-round-badge.round-late){
+[data-theme="clean"] :is(.health-interval.degraded, .health-round-badge.round-late){
     color: var(--chamber-risk-color);
 }
 [data-theme="clean"] .health-round-badge{
@@ -191,7 +191,6 @@
 [data-theme="clean"] .hero-cta-primary:hover{ box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35); }
 [data-theme="clean"] .contention-icon{ filter: none; }
 [data-theme="clean"] .timeline-item.contentious:hover .contention-icon{ filter: none; }
-[data-theme="clean"] .upgrade-number{ background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%); -webkit-background-clip: text; background-clip: text; }
 [data-theme="clean"] .uptime-pulse-dot{ color: #2563EB; }
 [data-theme="clean"] .timeline-item.current{ background: rgba(37, 99, 235, 0.08); border-color: #2563EB; color: #2563EB; }
 [data-theme="clean"] .timeline-item:hover{ background: rgba(37, 99, 235, 0.05); border-color: #2563EB; }
@@ -425,10 +424,6 @@
 [data-theme="clean"] .title{
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-weight: 600;
-}
-[data-theme="clean"] .upgrade-number{
-    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-    font-weight: 500;
 }
 [data-theme="clean"] .stat-value{
     font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
@@ -868,48 +863,6 @@
     opacity: 1;
     text-shadow: none;
 }
-[data-theme="clean"] .my-tezos-drawer{ background: #ffffff; border-left-color: #e2e8f0; box-shadow: -4px 0 24px rgba(0,0,0,0.1); }
-[data-theme="clean"] .tezos-story-identity{
-    background: rgba(37,99,235,0.04);
-    border-color: rgba(37,99,235,0.14);
-}
-[data-theme="clean"] .tezos-story-metric{
-    background: rgba(37,99,235,0.04);
-    border-color: rgba(37,99,235,0.14);
-}
-[data-theme="clean"] .tezos-story-badge{
-    background: rgba(37,99,235,0.04);
-    border-color: rgba(37,99,235,0.14);
-}
-[data-theme="clean"] .tezos-story-next{
-    background: rgba(37,99,235,0.04);
-    border-color: rgba(37,99,235,0.14);
-}
-[data-theme="clean"] .network-signal{
-    background: rgba(37,99,235,0.04);
-    border-color: rgba(37,99,235,0.14);
-}
-[data-theme="clean"] .network-focus-chip{
-    background: rgba(37,99,235,0.04);
-    border-color: rgba(37,99,235,0.14);
-}
-[data-theme="clean"] .tezos-story-era-dot{
-    background: rgba(37,99,235,0.06);
-    border-color: rgba(37,99,235,0.14);
-}
-[data-theme="clean"] .tezos-story-era-dot.joined{
-    color: #ffffff;
-    background: #2563eb;
-    border-color: #2563eb;
-}
-[data-theme="clean"] .tezos-story-era-dot.current{
-    color: #111827;
-    background: #f59e0b;
-    border-color: #f59e0b;
-}
-[data-theme="clean"] .portfolio-history-status[data-state="complete"]{ color: #0f766e; }
-[data-theme="clean"] .portfolio-history-status[data-state="loading"]{ color: #075985; }
-[data-theme="clean"] .portfolio-history-status[data-state="partial"]{ color: #92400e; }
 [data-theme="clean"] .header .title{
     font-family: 'JetBrains Mono', 'SF Mono', Consolas, monospace !important;
     font-weight: 800 !important;
@@ -930,7 +883,7 @@
 [data-theme="clean"] :is(.section-title, .section-header h2, .modal-title, .changelog-modal-header h2, .card-history-title, .chamber-title, .keyboard-help-card h3, .site-handoff-head h2, .my-baker-title, .maxis-entry-season-title, .maxis-entry-season-pulse > strong){
     font-family: var(--font-display) !important;
 }
-[data-theme="clean"] :is(.top-continuity-panel, .price-bar-content, .block-ticker-segment, .stat-value, .metric-value, .upgrade-number, .current-name, .chain-value, .comparison-value, .baker-stat-value, .reward-amount, .drawer-operator-value, .leaderboard-table, .calc-breakdown-value, .calc-apy-value, .calc-result-xtz, .calc-compound-year, .calc-compound-xtz, .my-tezos-value, .health-nc-source-metric strong, .maxis-entry-value){
+[data-theme="clean"] :is(.top-continuity-panel, .price-bar-content, .block-ticker-segment, .stat-value, .metric-value, .comparison-value, .leaderboard-table, .calc-breakdown-value, .calc-apy-value, .calc-result-xtz, .calc-compound-year, .calc-compound-xtz, .my-tezos-value, .maxis-entry-value){
     font-family: var(--font-data);
 }
 [data-theme="clean"] .header .title{

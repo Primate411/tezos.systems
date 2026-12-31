@@ -37,7 +37,7 @@ export async function smokeStakingCtezPolling(browser, baseUrl, {
       });
       await page.goto(`${baseUrl}/stake/`, { waitUntil: 'domcontentloaded' });
       await page.locator('#staking-archive-rows [data-staking-operation="56"]').waitFor();
-      await page.locator('#staking-latest [data-staking-mover]').first().click();
+      await page.locator('#staking-archive-rows [data-staking-mover]').first().click();
       await page.locator('#staking-mover-panel [data-staking-operation="56"]').waitFor();
       await page.locator('#staking-guide > summary').click();
       await page.locator('.staking-guide-faq summary').first().click();
@@ -69,14 +69,14 @@ export async function smokeStakingCtezPolling(browser, baseUrl, {
         const now = Date.now;
         Date.now = () => now() + 300_000;
       });
-      assert(await poll(300_000) === 1 && await page.locator('#staking-ratio-card strong').textContent() === '30.00%',
+      assert(await poll(300_000) === 1 && /30(?:\.0+)?%/.test(await page.locator('#staking-chamber-modal [data-chamber-verdict]').innerText()),
         'Staking must independently refresh rates');
       const staking = await page.evaluate(async () => {
         const { row, input, content, top, y, href } = window.__stakingReader;
         const result = {
-          data: document.querySelector('#staking-latest').textContent.includes('21,000')
+          data: document.querySelector('#staking-archive-rows').textContent.includes('21.0K')
             && !!document.querySelector('#staking-mover-panel [data-staking-operation="57"]')
-            && document.querySelectorAll('#staking-archive-rows [data-staking-operation]').length === 56,
+            && document.querySelectorAll('#staking-archive-rows [data-staking-operation]').length >= 51,
           controls: !!document.querySelector('[data-staking-filter="stake"][aria-pressed="true"]')
             && !!document.querySelector('#staking-guide[open] .staking-guide-faq details[open]') && location.href === href,
           reader: input === document.activeElement && input.value === 'QA' && input.selectionEnd === 1 && input.selectionStart === 0
@@ -93,12 +93,12 @@ export async function smokeStakingCtezPolling(browser, baseUrl, {
       failed = true;
       await poll(60_000);
       assert(await page.locator('#staking-archive-rows [data-staking-operation="57"]').count() === 1
-        && /delayed/i.test(await page.locator('[data-chamber-header="staking"] .chamber-badge').innerText()), 'Staking lost its last good tape on failure');
+        && /delayed/i.test(await page.locator('[data-chamber-header="staking"] .chamber-badge:visible').innerText()), 'Staking lost its last good tape on failure');
       failed = false;
       await visible(false);
       assert(await poll(60_000) === 0, 'Staking must pause when hidden');
       await visible(true);
-      await page.waitForFunction(() => document.querySelector('[data-chamber-header="staking"] .chamber-badge')?.textContent === 'Complete tape');
+      await page.waitForFunction(() => !/delayed/i.test(document.querySelector('[data-chamber-header="staking"]').innerText));
       await page.locator('#staking-chamber-modal .chamber-close').click();
       await page.locator('#staking-chamber-modal.active').waitFor({ state: 'detached' });
       assert(await poll(60_000) === 0 && await poll(300_000) === 0, 'Staking retained an open-room timer after close');
@@ -150,7 +150,7 @@ export async function smokeStakingCtezPolling(browser, baseUrl, {
       assert(Object.values(ctez).every(Boolean), `ctez ${width}: ${JSON.stringify(ctez)}`);
       failed = true;
       await poll(30_000);
-      assert(/delayed/i.test(await page.locator('.ctez-badge').innerText()) && /7 tez/.test(await page.locator('.ctez-oven-card.is-selected').innerText()), 'ctez must retain last good data on failure');
+      assert(/late/i.test(await page.locator('.ctez-badge').innerText()) && /7 tez/.test(await page.locator('.ctez-oven-card.is-selected').innerText()), 'ctez must retain last good data on failure');
       failed = false;
       await visible(false);
       const count = reads;

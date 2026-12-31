@@ -1,5 +1,5 @@
 import { setPendingFields, setTextPending } from '../ui/text-loading.js';
-import { renderChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberRows } from '../ui/chamber-reading.js';
 import { ensureChartLibraries } from '../ui/chart-loader.js';
 /**
  * My Tezos — Morning Brief + Your Tezos Story
@@ -301,12 +301,11 @@ async function fetchJsonWithTimeout(url, fallback = null, timeoutMs = RIGHTS_FET
 }
 
 function summarizeOctezSoftware(baker, latestVersion = 'Unknown') {
-    const { known, version, firstUsedAt } = normalizeBakerSoftware(baker);
+    const { known, version } = normalizeBakerSoftware(baker);
     const status = classifyOctezVersion(known ? version : 'Unknown', latestVersion);
-    const reportDetail = firstUsedAt ? `first block on version ${relativeTime(firstUsedAt)}` : 'Baker version-change time unavailable';
     const detail = known
-        ? `${status.label}${status.latestVersion && status.latestVersion !== 'Unknown' ? ` · latest ${status.latestVersion}` : ''} · ${reportDetail}`
-        : 'No TzKT version report yet';
+        ? (status.state === 'ok' ? 'Up to date' : status.latestVersion && status.latestVersion !== 'Unknown' ? `${status.state === 'critical' ? 'Far behind' : 'Behind'} the latest, ${status.latestVersion}` : status.label)
+        : 'Not reported yet';
     return {
         known,
         version: known ? version : 'Unknown',
@@ -397,7 +396,7 @@ function summarizeRecentAttestations(rows) {
     const recent = (rows || []).filter((row) => row.status !== 'future').slice(0, RECENT_OPERATOR_ATTESTATIONS);
     const issues = recent.filter((row) => row.status !== 'realized');
     if (!recent.length) {
-        return { state: 'unknown', rate: null, value: 'No data', detail: 'No completed attestation rights returned', latest: null };
+        return { state: 'unknown', rate: null, value: 'No data', detail: 'No finished block votes to check yet', latest: null };
     }
     const okCount = recent.length - issues.length;
     const rate = (okCount / recent.length) * 100;
@@ -411,24 +410,24 @@ function summarizeRecentAttestations(rows) {
         value: `${rate.toFixed(1)}%`,
         latest,
         detail: issues.length
-            ? `${issues.length}/${recent.length} recent attestation issue${issues.length > 1 ? 's' : ''}${recoveryStreak > 0 ? ` · latest ${recoveryStreak} OK` : ''}`
-            : `Last ${recent.length} attestations OK · latest level ${formatLevel(latest?.level)}`
+            ? `Missed ${issues.length} of its last ${recent.length} block votes${recoveryStreak > 0 ? `. The latest ${recoveryStreak} went through` : ''}`
+            : `Voted on all of its last ${recent.length} blocks`
     };
 }
 
 function summarizeDalParticipation(dal) {
-    if (!dal) return { state: 'unknown', value: 'No data', detail: 'DAL participation unavailable' };
+    if (!dal) return { state: 'unknown', value: 'No data', detail: 'Could not be read' };
     const attested = dal.delegate_attested_dal_slots || 0;
     const attestable = dal.delegate_attestable_dal_slots || 0;
     if (attestable <= 0) {
-        return { state: 'unknown', value: 'N/A', detail: 'No DAL slots assigned' };
+        return { state: 'unknown', value: 'N/A', detail: 'Nothing to confirm yet' };
     }
     const rate = (attested / attestable) * 100;
     const ok = dal.sufficient_dal_participation !== false;
     return {
         state: ok ? 'ok' : 'issue',
         value: `${rate.toFixed(1)}%`,
-        detail: `${attested}/${attestable} DAL slots${ok ? ' attested' : ' attested, below threshold'}`
+        detail: `${attested} of ${attestable} pieces confirmed${ok ? '' : ', too few for its reward'}`
     };
 }
 
@@ -439,13 +438,13 @@ function summarizeCycleAttestation(participation, recent) {
     const expected = participation.expected_cycle_activity || 0;
     const missed = participation.missed_slots || 0;
     if (expected <= 0) {
-        return { state: recent?.state || 'unknown', value: 'N/A', detail: recent?.detail || 'No cycle activity expected' };
+        return { state: recent?.state || 'unknown', value: 'N/A', detail: recent?.detail || 'Nothing expected this cycle' };
     }
     const rate = ((expected - missed) / expected) * 100;
     return {
         state: recent?.state || (rate >= 99 ? 'ok' : 'issue'),
         value: `${rate.toFixed(1)}%`,
-        detail: recent?.detail || `${missed} missed slots this cycle`
+        detail: recent?.detail || `${missed} missed this cycle`
     };
 }
 
@@ -462,7 +461,7 @@ function summarizeLiveOperatorStatus(latestBlock, recentAttestations) {
         return {
             state: 'ok',
             value: 'Back online',
-            detail: `Fresh attestations OK · prior round 0 block ${latestBlock.text}`
+            detail: `Voting again after a missed block`
         };
     }
 
@@ -470,7 +469,7 @@ function summarizeLiveOperatorStatus(latestBlock, recentAttestations) {
         return {
             state: 'ok',
             value: 'Working',
-            detail: `${latestBlock.state === 'ok' ? 'Last round 0 block OK' : latestBlock.text} · ${recentAttestations.detail}`
+            detail: `${latestBlock.state === 'ok' ? 'Made its last block' : latestBlock.text} · ${recentAttestations.detail}`
         };
     }
 
@@ -486,7 +485,7 @@ function summarizeLiveOperatorStatus(latestBlock, recentAttestations) {
         return {
             state: 'issue',
             value: 'Check now',
-            detail: `${latestBlock.text} · no fresh attestation confirmation`
+            detail: `${latestBlock.text} · no recent votes seen`
         };
     }
 
@@ -494,7 +493,7 @@ function summarizeLiveOperatorStatus(latestBlock, recentAttestations) {
         return {
             state: 'ok',
             value: 'Working',
-            detail: `Last round 0 block OK · ${recentAttestations.detail}`
+            detail: `Made its last block · ${recentAttestations.detail}`
         };
     }
 
@@ -953,13 +952,12 @@ function renderBakerActivityRows(rows, type) {
         return `
             <a class="drawer-activity-row" href="https://tzkt.io/${address}" target="_blank" rel="noopener">
                 <span class="drawer-activity-main">
-                    <span class="drawer-activity-name">${name}</span>
-                    <span class="drawer-activity-address">${address}</span>
+                    <span class="drawer-activity-name" title="${address}">${name}</span>
                 </span>
                 <span class="drawer-activity-meta">${meta}<span>${time ? ` · ${time}` : ''}</span></span>
             </a>
         `;
-    }).join('');
+    });
 }
 
 function renderBakerActivity(activity, loading = false) {
@@ -977,14 +975,14 @@ function renderBakerActivity(activity, loading = false) {
     }
     const delegators = activity?.delegators || [];
     const stakers = activity?.stakers || [];
+    const list = renderChamberRows('my-baker-new', [...renderBakerActivityRows(delegators, 'delegator'), ...renderBakerActivityRows(stakers, 'staker')], { limit: 5, noun: 'accounts' });
     const html = `<div class="drawer-activity-panel" aria-busy="${loading}">
-        <div class="drawer-activity-header"><div><h3>Latest reward accounts</h3><p>New delegators and stakers in the last ${RECENT_BAKER_ACTIVITY_DAYS} days</p></div><span>${loading ? '—' : delegators.length + stakers.length}</span></div>
-        <div class="drawer-activity-group-head"><span>Latest delegators · ${loading ? '—' : delegators.length}</span><span>Latest stakers · ${loading ? '—' : stakers.length}</span></div>
-        <div class="drawer-activity-list">${renderBakerActivityRows(delegators, 'delegator')}${renderBakerActivityRows(stakers, 'staker')}</div>
-        ${!delegators.length && !stakers.length ? `<p>${loading ? 'Reading recent reward accounts…' : 'No recent reward-account records returned for this account.'}</p>` : ''}
+        <div class="drawer-activity-header"><div><h3>New delegators and stakers</h3><p>In the last ${RECENT_BAKER_ACTIVITY_DAYS} days</p></div><span>${loading ? '—' : delegators.length + stakers.length}</span></div>
+        <div class="drawer-activity-list">${list.rows}</div>${list.more}
+        ${!delegators.length && !stakers.length ? `<p>${loading ? 'Reading recent accounts' : 'Nobody new in this time.'}</p>` : ''}
     </div>`;
     quietlySyncHtml(container, html);
-    setPendingFields(container, '.drawer-activity-header > span, .drawer-activity-group-head span, .drawer-activity-panel > p', loading);
+    setPendingFields(container, '.drawer-activity-header > span, .drawer-activity-panel > p', loading);
     quietlyMutate(container, () => { container.hidden = false; });
 }
 
@@ -1042,7 +1040,7 @@ function renderBakerSchedule(receipt) {
     const clock = fresh ? now : snapshot?.observedAt;
     const next = Array.from({ length: 3 }, (_, index) => {
         const right = assignments[index];
-        const label = ['Next round 0', 'Following round 0', 'Third round 0'][index];
+        const label = ['Next block', 'Then', 'After that'][index];
         return `<div class="drawer-operator-tile drawer-schedule-right" data-quiet-key="schedule-slot-${index}">
             <span class="drawer-operator-label">${label}</span>
             <strong class="drawer-operator-value">${right ? escapeHtml(`${fresh ? '≈' : ''}${formatDuration(right.at - clock)}`) : '—'}</strong>
@@ -1067,31 +1065,35 @@ function renderBakerSchedule(receipt) {
     const rewardNotice = thresholds
         ? `Cycle rewards stay intact if you reach at least ${thresholds.consensus.numerator}/${thresholds.consensus.denominator} of expected consensus attestation activity and ${(100 * thresholds.dal.numerator / thresholds.dal.denominator).toLocaleString('en-US', { maximumFractionDigits: 2 })}% of eligible DAL slots, and meet the other reward conditions.`
         : 'Missing some duties need not reduce cycle rewards if participation thresholds and other reward conditions are met. Current thresholds are unavailable.';
-    return `<section class="drawer-operator-next drawer-baker-schedule" data-quiet-key="baker-schedule" data-schedule-state="${!snapshot && receipt?.state === 'loading' ? 'loading' : fresh ? 'fresh' : 'stale'}" data-schedule-checked="${snapshot?.observedAt || ''}" aria-label="Upcoming baking rights and maintenance planning">
+    const nextIn = assignments[0] ? `Next in ${fresh ? '≈' : ''}${formatDuration(assignments[0].at - clock)}` : pending ? 'Reading…' : '';
+    return `<details class="my-tezos-fold" data-chamber-disclosure data-quiet-key="baker-schedule-fold"><summary>Upcoming blocks<small>${escapeHtml(nextIn)}</small></summary><section class="drawer-operator-next drawer-baker-schedule" data-quiet-key="baker-schedule" data-schedule-state="${!snapshot && receipt?.state === 'loading' ? 'loading' : fresh ? 'fresh' : 'stale'}" data-schedule-checked="${snapshot?.observedAt || ''}" aria-label="Upcoming baking rights and maintenance planning">
         <div class="drawer-schedule-upcoming">${next}</div>
         <div class="drawer-maintenance" data-quiet-key="maintenance">
-            <h4 class="drawer-operator-label">MAINTENANCE GAP</h4>
+            <h4>Best time for maintenance</h4>
+            <label for="baker-maintenance-duration">Time needed
+                <select id="baker-maintenance-duration">${MAINTENANCE_DURATIONS.map(minutes => `<option value="${minutes}"${minutes === _maintenanceDurationMinutes ? ' selected' : ''}>${minutes} min</option>`).join('')}</select>
+            </label>
             <div class="drawer-maintenance-result" data-quiet-key="maintenance-result">
                 <strong${pending}>${earliest ? (availableNow ? 'Available now' : `In ≈${formatDuration(earliest.start - now)}`) : (fresh ? 'No fitting gap' : 'Waiting for a fresh schedule')}</strong>
                 <span class="drawer-maintenance-window"${pending}>${escapeHtml(windowText || (fresh ? 'Try a shorter outage or check the schedule again later.' : 'Awaiting confirmed timing.'))}</span>
                 <span class="drawer-maintenance-between"${pending}>${earliest ? `${earliest.afterLevel == null ? 'Current gap' : `After level ${formatLevel(earliest.afterLevel)}`} · back before ${formatLevel(earliest.beforeLevel)}` : 'No confirmed outage window'}</span>
             </div>
-            <span class="drawer-maintenance-buffer">Earliest fit · ${MAINTENANCE_BUFFER_MINUTES}m buffers around scheduled rights</span>
+            <span class="drawer-maintenance-buffer">Leaves ${MAINTENANCE_BUFFER_MINUTES} minutes on each side</span>
         </div>
         <div class="drawer-schedule-notes">
-            <p class="drawer-maintenance-longest"${pending}>${longest ? `Longest buffered gap: ${longestMinutes < 1 ? '<1' : longestMinutes}m · ${escapeHtml(formatScheduleWindow(longest.start, longest.end))}` : 'Longest buffered gap: awaiting a confirmed schedule.'}</p>
-            <p class="drawer-schedule-reward-note"><strong>Maintenance &amp; rewards.</strong> ${escapeHtml(rewardNotice)} Missed baking rewards and fees are separate.</p>
-            <details data-chamber-disclosure data-quiet-key="schedule-method"><summary>Schedule coverage &amp; timing</summary>
+            <p class="drawer-maintenance-longest"${pending}>${longest ? `Longest quiet stretch: ${longestMinutes < 1 ? '<1' : longestMinutes}m · ${escapeHtml(formatScheduleWindow(longest.start, longest.end))}` : 'Longest quiet stretch: waiting for the schedule.'}</p>
+            <p class="drawer-schedule-reward-note">${escapeHtml(rewardNotice)} Missed baking rewards and fees are separate.</p>
+            <details data-chamber-disclosure data-quiet-key="schedule-method"><summary>How this is worked out</summary>
                 <p>${escapeHtml(coverage)}. No gap is inferred after the last returned right.</p>
                 <p>${escapeHtml(status)}</p>
                 <p>The current gap starts now when the selected outage fits. Future gaps leave ${MAINTENANCE_BUFFER_MINUTES} minutes after the preceding scheduled assignment; all gaps end at least ${MAINTENANCE_BUFFER_MINUTES} minutes before the next. Allow additional time for your node to catch up.</p>
                 <p>Attestation and DAL duties continue; later-round baking is possible. This planner does not forecast your end-of-cycle participation. Consensus reward eligibility also requires nonce revelations; DAL rewards require consensus rewards and no DAL denunciation.</p>
                 <p><a href="https://octez.tezos.com/docs/active/consensus.html#rewards" target="_blank" rel="noopener noreferrer">Consensus reward rules</a> · <a href="https://octez.tezos.com/docs/active/dal_support.html#minimal-participation" target="_blank" rel="noopener noreferrer">DAL reward rules</a></p>
-                <a href="https://tzkt.io/${escapeHtml(receipt?.bakerAddr || '')}/schedule" target="_blank" rel="noopener noreferrer">Verify baker schedule on TzKT ↗</a>
+                <a href="https://tzkt.io/${escapeHtml(receipt?.bakerAddr || '')}/schedule" target="_blank" rel="noopener noreferrer">The full schedule on TzKT ↗</a>
             </details>
-            <span class="drawer-schedule-freshness"${pending}>${fresh ? `${assignments.length} rights checked · approximate times` : (snapshot ? 'Last confirmed data · timing unavailable' : 'Schedule unavailable')}</span>
+            <span class="drawer-schedule-freshness"${pending}>${fresh ? `${assignments.length} blocks checked. Times are approximate.` : (snapshot ? 'Showing the last schedule read.' : 'Schedule unavailable')}</span>
         </div>
-    </section>`;
+    </section></details>`;
 }
 
 function upgradeAlertCopy(alert, bakerName, isBaker) {
@@ -1106,8 +1108,8 @@ function renderBakerOperatorStatus(status, isBaker, bakerName = '', loading = fa
     if (!status) {
         _latestOperatorSignal = null;
         renderBakerSignalMessage(localStorage.getItem(STORAGE_KEY)
-            ? 'This account has no baker. Choose another wallet above or manage the account in Overview.'
-            : 'Add a Tezos account in Overview to follow its baker.');
+            ? 'This wallet has not chosen a baker, so it earns no rewards.'
+            : 'Add an address in Overview to see its baker.');
         if (!container.hidden) quietlyMutate(container, () => {
             container.hidden = true;
             container.innerHTML = '';
@@ -1123,43 +1125,33 @@ function renderBakerOperatorStatus(status, isBaker, bakerName = '', loading = fa
         if (copy) copy.textContent = '';
     });
 
-    const next = renderBakerSchedule(status.schedule);
-    const live = renderOperatorTile(
-        'Baker working?',
-        status.live.value,
-        status.live.detail,
-        status.live.state
-    );
-    const attest = renderOperatorTile('Attestation', status.attestation.value, status.attestation.detail, status.attestation.state);
-    const dal = renderOperatorTile('DAL', status.dal.value, status.dal.detail, status.dal.state);
+    const attest = renderOperatorTile('Votes on blocks', status.attestation.value, status.attestation.detail, status.attestation.state);
+    const dal = renderOperatorTile('Shared data', status.dal.value, status.dal.detail, status.dal.state);
     const octez = renderOperatorTile(
-        'Octez',
+        'Software',
         status.octez?.version || 'Unknown',
         status.octez?.detail || 'TzKT delegate software',
         status.octez?.state || (status.octez?.known ? 'ok' : 'unknown')
     );
 
     const wasHidden = container.hidden;
-    const signalHeading = !isBaker && bakerName && bakerName !== 'None'
-        ? `Your baker signal · ${bakerName}`
-        : (isBaker ? 'Baker signal' : 'Your baker signal');
+    const name = !isBaker && bakerName && bakerName !== 'None' ? bakerName : 'Your baker';
+    const verdict = loading ? 'Checking your baker' : {
+        ok: `${name} is working.`, watch: `${name} needs a look.`, issue: `${name} has a problem.`
+    }[status.live.state] || `${name}: ${status.live.value}`;
     const html = `
         <div class="drawer-operator-panel" aria-busy="${loading}">
-            <div class="drawer-operator-header">
-                <h3>${escapeHtml(signalHeading)}</h3>
-                <p>Live consensus, upcoming rights, and baker software</p>
-                <label for="baker-maintenance-duration">Outage
-                    <select id="baker-maintenance-duration">${MAINTENANCE_DURATIONS.map(minutes => `<option value="${minutes}"${minutes === _maintenanceDurationMinutes ? ' selected' : ''}>${minutes} min</option>`).join('')}</select>
-                </label>
-            </div>
+            <header class="drawer-operator-header my-tezos-lead">
+                <h3>${escapeHtml(verdict)}</h3>
+                <p>${escapeHtml(loading ? 'One moment.' : status.live.detail || '')}</p>
+            </header>
             ${status.octez?.upgradeAlert ? `<p class="drawer-upgrade-alert" role="note"><strong>Not ready for the next upgrade.</strong> ${escapeHtml(upgradeAlertCopy(status.octez.upgradeAlert, bakerName, isBaker))} <a href="/leaderboard/?view=upgrade">See every baker</a></p>` : ''}
             <div class="drawer-operator-grid">
-                ${next}
-                ${octez}
-                ${live}
                 ${attest}
                 ${dal}
+                ${octez}
             </div>
+            ${renderBakerSchedule(status.schedule)}
         </div>
     `;
     if (container.children.length) quietlySyncHtml(container, html);
@@ -1174,14 +1166,6 @@ function renderBakerOperatorStatus(status, isBaker, bakerName = '', loading = fa
         renderBakerOperatorStatus(status, isBaker, bakerName);
     };
 }
-
-function getGreeting() {
-    const h = new Date().getHours();
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    return 'Good evening';
-}
-
 
 function getProtocolEra(firstActivityLevel) {
     let era = PROTOCOL_ERAS[0];
@@ -1216,41 +1200,12 @@ function formatStoryTenure(days) {
     return `${Math.max(1, Math.trunc(n)).toLocaleString()} days`;
 }
 
-function getStoryPersona(data) {
-    const story = data.story;
-    const traits = [];
-    if (story.proposalsInjected > 0) traits.push('protocol author');
-    else if (story.bakerProposalsInjected > 0) traits.push('governance-linked');
-    if (data.isBaker) traits.push('baker');
-    else if (data.bakerAddr) traits.push('delegator');
-    if (hasCreatorStats(story.creatorStats)) traits.push('creator');
-    if ((Number(story.nftAssetsCollected) || 0) > 0) traits.push('collector');
-    if (data.isStaker) traits.push('staker');
-    if (!traits.length) traits.push('on-chain participant');
-
-    const era = story.upgradesSeen >= 15
-        ? 'deep-history'
-        : story.upgradesSeen >= 8
-            ? 'seasoned'
-            : 'new-era';
-    return `${era} ${traits.slice(0, 3).join(' · ')}`;
-}
-
 function renderStoryMetric(label, value, detail, tone = 'default') {
     return `
         <div class="tezos-story-metric tezos-story-metric-${safeTone(tone)}">
             <span>${escapeHtml(label)}</span>
             <strong>${escapeHtml(value)}</strong>
             <small>${escapeHtml(detail)}</small>
-        </div>
-    `;
-}
-
-function renderStoryBadge(text, detail, tone = 'default') {
-    return `
-        <div class="tezos-story-badge tezos-story-badge-${safeTone(tone)}">
-            <strong>${text}</strong>
-            <span>${escapeHtml(detail)}</span>
         </div>
     `;
 }
@@ -1304,74 +1259,18 @@ function getStoryNextSignal(data) {
     }
     if (data.rewardStreak > 1) {
         return {
-            label: 'Now compounding',
+            label: 'Your streak',
             value: Number.isFinite(data.apyRate)
-                ? `${data.rewardStreak} reward cycles in a row with ${data.apyRate}% APY context.`
-                : `${data.rewardStreak} reward cycles in a row. The current APY estimate is unavailable.`,
+                ? `${data.rewardStreak} ${Number(data.rewardStreak) === 1 ? 'cycle' : 'cycles in a row'} with rewards, at about ${data.apyRate}% a year.`
+                : `${data.rewardStreak} ${Number(data.rewardStreak) === 1 ? 'cycle' : 'cycles in a row'} with rewards.`,
             tone: 'rewards'
         };
     }
     return {
         label: 'Now watching',
-        value: 'Quiet governance, live rewards, and the next cycle pulse.',
+        value: 'No open vote. The next rewards arrive at the end of this cycle.',
         tone: 'default'
     };
-}
-
-function buildStoryBadges(data) {
-    const story = data.story;
-    const badges = [];
-    if (story.domainAlias) {
-        badges.push(renderStoryBadge(`Known as ${escapeHtml(story.domainAlias)}`, 'Tezos Domains identity', 'identity'));
-    }
-    badges.push(renderStoryBadge(
-        `Joined under ${escapeHtml(story.joinedEra)} · ${escapeHtml(String(story.upgradesSeen))} upgrades witnessed`,
-        'Named protocol upgrades in your on-chain arc',
-        'era'
-    ));
-    if (story.proposalsInjected > 0) {
-        const names = story.proposalNames.length <= 4 ? ` · ${story.proposalNames.map(escapeHtml).join(', ')}` : '';
-        badges.push(renderStoryBadge(
-            `Injected ${escapeHtml(String(story.proposalsInjected))} accepted proposal${story.proposalsInjected > 1 ? 's' : ''}${names}`,
-            'Direct protocol authorship',
-            'governance'
-        ));
-    }
-    if (story.bakerProposalsInjected > 0) {
-        const names = story.bakerProposalNames.length <= 4 ? ` · ${story.bakerProposalNames.map(escapeHtml).join(', ')}` : '';
-        badges.push(renderStoryBadge(
-            `Baker injected ${escapeHtml(String(story.bakerProposalsInjected))} accepted proposal${story.bakerProposalsInjected > 1 ? 's' : ''}${names}`,
-            'Governance lineage through your baker',
-            'governance'
-        ));
-    }
-    if (Number.isFinite(story.nftAssetsCollected)) {
-        badges.push(renderStoryBadge(
-            `Collected ${escapeHtml(fmtCount(story.nftAssetsCollected))} ${pluralize(story.nftAssetsCollected, 'NFT')}`,
-            'Objkt collector trail',
-            'collector'
-        ));
-    }
-    if (hasCreatorStats(story.creatorStats)) {
-        badges.push(renderStoryBadge(
-            escapeHtml(getCreatorSummaryText(story.creatorStats)),
-            'Creator footprint',
-            'creator'
-        ));
-    }
-    if (data.isBaker) {
-        badges.push(renderStoryBadge('Baker account', 'Blocks, attestations, and delegators matter here', 'baker'));
-    } else if (data.bakerAddr) {
-        badges.push(renderStoryBadge(`Delegating to ${escapeHtml(data.bakerName || shortAddress(data.bakerAddr))}`, 'Your rewards depend on this baker lane', 'baker'));
-    }
-    if (data.isStaker) {
-        badges.push(renderStoryBadge(
-            'Staker',
-            Number.isFinite(data.apyRate) ? `${data.apyRate}% APY context` : 'Current APY unavailable',
-            'rewards'
-        ));
-    }
-    return badges;
 }
 
 function renderTezosStoryBody(data) {
@@ -1393,41 +1292,33 @@ function renderTezosStoryBody(data) {
     const governanceCount = story.proposalsInjected + story.bakerProposalsInjected;
     const governanceValue = governanceCount > 0
         ? `${governanceCount} accepted`
-        : (data.activeProposal ? 'active' : 'quiet');
+        : (data.activeProposal ? 'Open now' : 'None open');
     const governanceDetail = story.proposalsInjected > 0
         ? `${story.proposalsInjected} direct proposal${story.proposalsInjected > 1 ? 's' : ''}`
         : story.bakerProposalsInjected > 0
             ? `${story.bakerProposalsInjected} via baker`
-            : data.activeProposal || 'No live proposal';
+            : data.activeProposal || '';
     const next = getStoryNextSignal(data);
-    const badges = buildStoryBadges(data);
 
     return `
         <div class="tezos-story-dossier">
             <div class="tezos-story-identity">
-                <span class="tezos-story-persona">${escapeHtml(getStoryPersona(data))}</span>
-                <div class="tezos-story-name">${identity}</div>
-                <div class="tezos-story-summary">
-                    Joined under <strong>${escapeHtml(story.joinedEra)}</strong> · <strong>${escapeHtml(String(story.upgradesSeen))} named upgrades</strong> witnessed
-                </div>
+                <h3 class="tezos-story-persona">${escapeHtml(formatStoryTenure(story.daysSinceJoin))} on Tezos.</h3>
+                <div class="tezos-story-summary">${identity} arrived during <strong>${escapeHtml(story.joinedEra)}</strong>${story.upgradesSeen ? ` and has seen <strong>${escapeHtml(String(story.upgradesSeen))} ${pluralize(story.upgradesSeen, 'upgrade')}</strong> since` : ''}.</div>
             </div>
             <div class="tezos-story-metrics">
-                ${renderStoryMetric('On-chain since', formatStoryTenure(story.daysSinceJoin), `first seen ${since}`, 'time')}
-                ${renderStoryMetric('Protocol arc', story.joinedEra, `now ${story.currentEra}`, 'era')}
-                ${renderStoryMetric('Culture', nftValue, nftDetail, 'collector')}
-                ${renderStoryMetric('Governance', governanceValue, governanceDetail, 'governance')}
-            </div>
-            <div class="tezos-story-badges">
-                ${badges.join('')}
-            </div>
-            <div class="tezos-story-actions">
-                <button class="tezos-era-share-btn" type="button">Share era card</button>
-                <a href="/anthology/">Protocol Anthology</a>
+                ${renderStoryMetric('First seen', since, '', 'time')}
+                ${renderStoryMetric('Art', nftValue, '', 'collector')}
+                ${renderStoryMetric('Proposals', governanceValue, governanceDetail, 'governance')}
             </div>
             ${renderStoryEraRail(story)}
             <div class="tezos-story-next tezos-story-next-${safeTone(next.tone)}">
                 <span>${escapeHtml(next.label)}</span>
                 <strong>${escapeHtml(next.value)}</strong>
+            </div>
+            <div class="tezos-story-actions">
+                <button class="tezos-era-share-btn glass-button" type="button">Share your era</button>
+                <a href="/anthology/">Every upgrade →</a>
             </div>
         </div>
     `;
@@ -1667,16 +1558,16 @@ function buildMorningBrief(data) {
             : '';
         cards.push({
             icon: '🏛️',
-            title: 'Vote Check',
-            body: `<strong>${escapeHtml(data.bakerName || 'Your baker')}</strong> ${action} on ${proposal}.${timeLeft ? ` <span class="brief-sub">${timeLeft} left.</span>` : ''}${quorum}<br><span class="brief-sub"><a href="#chamber">Open Chamber</a> · <a href="/feed.xml" type="application/rss+xml">RSS feed</a></span>`,
+            title: 'Voting',
+            body: `<strong>${escapeHtml(data.bakerName || 'Your baker')}</strong> ${action} on ${proposal}.${timeLeft ? ` <span class="brief-sub">${timeLeft} left.</span>` : ''}${quorum}<br><span class="brief-sub"><a href="#chamber">See the vote</a></span>`,
             accent: 'governance',
         });
     }
 
     if (data.bakerAddr && !cards.some(card => card.accent === 'governance')) {
-        cards.push({ icon: '🏛️', title: 'Vote Check', accent: 'governance', body: data.bakerVote?.voted
-            ? `Your baker has voted this period.<br><span class="brief-sub"><a href="#chamber">Open Chamber</a> · <a href="/feed.xml">RSS feed</a></span>`
-            : 'Baker participation unknown. No current vote receipt is available.' });
+        cards.push({ icon: '🏛️', title: 'Voting', accent: 'governance', body: data.bakerVote?.voted
+            ? `Your baker has voted this period.<br><span class="brief-sub"><a href="#chamber">See the vote</a></span>`
+            : 'No vote is open, or its result is not known yet.' });
     }
 
     const upgradeAlert = data.operatorStatus?.octez?.upgradeAlert;
@@ -1690,16 +1581,16 @@ function buildMorningBrief(data) {
     const bakerInactive = data.bakerInactive;
     let earningsLine, dailyLine;
     if (!data.hasRewardRole) {
-        earningsLine = `<strong>${fmtCompact(data.totalXTZ)} ꜩ</strong> — not currently baking, staking, or delegating`;
-        dailyLine = 'No active reward estimate';
+        earningsLine = `<strong>${fmtCompact(data.totalXTZ)} ꜩ</strong> is not staked or delegated`;
+        dailyLine = 'It earns no rewards yet';
     } else if (bakerInactive) {
         earningsLine = `<strong>${fmtCompact(data.totalXTZ)} ꜩ</strong> — <strong style="color:#ef4444">baker inactive</strong>`;
         dailyLine = `<span style="color:#ef4444">${myTezosDot('#ef4444')}No forward reward estimate shown; review or re-delegate</span>`;
     } else if (data.rewardsLastCycle > 0) {
         const cycle = Number.isFinite(data.latestRewardCycle) ? ` in cycle ${data.latestRewardCycle}` : '';
-        earningsLine = `<strong>+${data.rewardsLastCycle.toFixed(2)} ꜩ</strong> recorded${cycle}.${usdNote}`;
+        earningsLine = `<strong>+${data.rewardsLastCycle.toFixed(2)} ꜩ</strong> earned${cycle}.${usdNote}`;
         dailyLine = data.activeRewardEstimate && Number.isFinite(data.estDaily) && Number.isFinite(data.apyRate)
-            ? `~${data.estDaily.toFixed(2)} XTZ/day · ${data.apyRate}% APY estimate`
+            ? `About ${data.estDaily.toFixed(2)} XTZ a day, ${data.apyRate}% a year`
             : data.apyBasis === 'gross-delegation-context' && Number.isFinite(data.apyRate)
                 ? `${data.apyRate}% gross protocol context; baker payout policy varies`
                 : 'Current APY estimate unavailable';
@@ -1715,7 +1606,7 @@ function buildMorningBrief(data) {
     }
     cards.push({
         icon: '💰',
-        title: `${getGreeting()}.`,
+        title: 'Rewards',
         body: `${earningsLine}<br><span class="brief-sub">${dailyLine}</span>`,
         accent: 'earnings',
     });
@@ -2345,7 +2236,7 @@ async function renderRewardsChart({ retry = false } = {}) {
     if (!isCurrent()) return;
     const { values } = receipt;
     const label = canvas.closest('.drawer-rewards-spark')?.querySelector('.spark-label');
-    if (label) label.textContent = `Earnings Trend (${values.length} cycles)`;
+    if (label) label.textContent = `Your last ${values.length} cycles`;
     const previous = window._drawerRewardsChart;
     if (previous && previous.canvas !== canvas) {
         previous.destroy();
@@ -2445,7 +2336,7 @@ async function fetchDelegationGuidanceState() {
 }
 
 function guidanceBlockedReason({ baker, capacity, wallet, account }) {
-    if (!wallet?.address) return 'Connect a wallet above to delegate.';
+    if (!wallet?.address) return 'Connect a wallet in Overview to delegate.';
     if (wallet.network?.type && wallet.network.type !== 'mainnet') return 'Switch the connected wallet to Tezos Mainnet.';
     if (account?.type === 'delegate') return 'Registered baker accounts are not handled by this delegator action.';
     if (account?.delegate?.address === BAKING_BENJAMINS_DELEGATE_ADDRESS) return 'This wallet already delegates to Baking Benjamins.';
@@ -2498,11 +2389,10 @@ async function renderDelegationGuidance(data, requestSeq) {
     container.hidden = false;
     const loadingHtml = `
         <section class="my-tezos-delegation-guide" data-quiet-key="my-tezos-delegation-guide">
-            <span class="feature-kicker">Choose your baker</span>
-            <h3>Delegate to an active baker you trust</h3>
-            <p>Compare current capacity and source-backed signals. Verify fees, payout timing, and service policy with the baker.</p>
+            <h3>Choose a baker to start earning.</h3>
+            <p>You keep your tez. Compare room and track record, then ask the baker about fees and payouts.</p>
             <a class="glass-button my-tezos-directory-action" href="/leaderboard/?view=directory">
-                <span class="my-tezos-directory-label">Compare all active bakers</span>
+                <span class="my-tezos-directory-label">Compare bakers</span>
                 <span aria-hidden="true">→</span>
             </a>
             <div class="my-tezos-builder-baker" role="status">Reading Baking Benjamins capacity…</div>
@@ -2525,20 +2415,19 @@ async function renderDelegationGuidance(data, requestSeq) {
         const free = formatGuidanceXtz(state.capacity.freeDelegationCapacity);
         const html = `
             <section class="my-tezos-delegation-guide" data-quiet-key="my-tezos-delegation-guide">
-                <span class="feature-kicker">Choose your baker</span>
-                <h3>Delegate to an active baker you trust</h3>
-                <p>Compare current capacity and source-backed signals. Verify fees, payout timing, and service policy with the baker.</p>
+                <h3>Choose a baker to start earning.</h3>
+                <p>You keep your tez. Compare room and track record, then ask the baker about fees and payouts.</p>
                 <a class="glass-button my-tezos-directory-action" href="/leaderboard/?view=directory">
-                    <span class="my-tezos-directory-label">Compare all active bakers</span>
+                    <span class="my-tezos-directory-label">Compare bakers</span>
                     <span aria-hidden="true">→</span>
                 </a>
                 <div class="my-tezos-builder-baker">
-                    <span class="my-tezos-builder-disclosure">Delegate to the builder of this site</span>
+                    <span class="my-tezos-builder-disclosure">Baker run by the maker of this site</span>
                     <strong>${BAKING_BENJAMINS_NAME}</strong>
-                    <span>${free} XTZ reported delegation room</span>
+                    <span>${free} XTZ of room</span>
                     <div class="my-tezos-builder-actions">
-                        <a href="/leaderboard/?view=directory&baker=${encodeURIComponent(BAKING_BENJAMINS_DELEGATE_ADDRESS)}">Review baker facts</a>
-                        <button type="button" data-my-tezos-bb-delegate ${blocked ? 'disabled' : ''}>Delegate connected wallet</button>
+                        <a href="/leaderboard/?view=directory&baker=${encodeURIComponent(BAKING_BENJAMINS_DELEGATE_ADDRESS)}">See its record</a>
+                        <button type="button" data-my-tezos-bb-delegate ${blocked ? 'disabled' : ''}>Delegate to it</button>
                     </div>
                     ${blocked ? `<p class="my-tezos-delegation-blocked">${escapeHtml(blocked)}</p>` : ''}
                     <p data-my-tezos-delegation-status role="status" aria-live="polite"></p>
@@ -2588,11 +2477,10 @@ async function renderDelegationGuidance(data, requestSeq) {
         if (container.querySelector('.my-tezos-builder-baker strong')) return;
         const fallback = `
             <section class="my-tezos-delegation-guide" data-quiet-key="my-tezos-delegation-guide">
-                <span class="feature-kicker">Choose your baker</span>
-                <h3>Delegate to an active baker you trust</h3>
-                <p>Live capacity is temporarily unavailable. Compare current baker facts before taking action.</p>
+                <h3>Choose a baker to start earning.</h3>
+                <p>You keep your tez. Compare bakers before you choose.</p>
                 <a class="glass-button my-tezos-directory-action" href="/leaderboard/?view=directory">
-                    <span class="my-tezos-directory-label">Open the Baker Directory</span>
+                    <span class="my-tezos-directory-label">Compare bakers</span>
                     <span aria-hidden="true">→</span>
                 </a>
             </section>
@@ -2605,7 +2493,7 @@ function renderBriefCards(items) {
     return items.map(card => {
         const accent = safeTone(card.accent);
         return `<div class="brief-section brief-section-${accent}" data-brief-accent="${accent}">
-            <h4 class="brief-section-title">${myTezosDot(`var(--my-tezos-${card.accent}, var(--accent-cyan))`)}${card.title}</h4>
+            <h4 class="brief-section-title">${card.title}</h4>
             <div class="brief-body">${card.body}</div>
         </div>`;
     }).join('');
@@ -2628,15 +2516,15 @@ function renderBakerGrade(data, loading = false) {
     const missed = data.participation?.missed_slots;
     const retained = grade ? ((1 - missed / expected) * 100).toFixed(1) : '—';
     return `<section class="brief-section drawer-baker-grade${loading ? ' drawer-loading-card' : ''}" ${loading ? 'aria-busy="true"' : ''} data-quiet-key="baker-grade" data-grade-state="${loading ? 'loading' : data.participationStale ? 'stale' : grade ? 'current' : 'unavailable'}">
-        <h4 class="brief-section-title">Baker Grade <span class="drawer-grade-basis" title="${data.participationObservedAt ? escapeHtml(new Date(data.participationObservedAt).toLocaleString()) : 'No participation receipt'}">${data.participationStale ? 'Last confirmed' : 'Cycle participation'}</span></h4>
+        <h4 class="brief-section-title">Grade <span class="drawer-grade-basis" title="${data.participationObservedAt ? escapeHtml(new Date(data.participationObservedAt).toLocaleString()) : 'No participation receipt'}">${data.participationStale ? 'Last confirmed' : 'This cycle'}</span></h4>
         <div class="drawer-grade-heading">
             <strong class="grade-letter" style="color:${grade ? healthLabel(score).color : 'var(--text-secondary)'}">${grade?.grade || '—'}</strong>
             <div><strong class="grade-score">${grade ? `${score}<small>/100</small>` : loading ? 'Checking…' : 'Unavailable'}</strong>
-                <span class="drawer-grade-summary">${grade ? `${retained}% cycle power retained` : loading ? 'Reading cycle participation' : 'Waiting for usable participation data'}</span></div>
+                <span class="drawer-grade-summary">${grade ? `${retained}% of its duties done` : loading ? 'Reading cycle participation' : 'Not enough votes to grade yet'}</span></div>
         </div>
         <dl class="drawer-grade-facts">
-            <div><dt>Missed power so far</dt><dd>${grade ? fmtCount(missed) : '—'}</dd></div>
-            <div><dt>Expected cycle power</dt><dd>${grade ? fmtCount(expected) : '—'}</dd></div>
+            <div><dt>Missed so far</dt><dd>${grade ? fmtCount(missed) : '—'}</dd></div>
+            <div><dt>Expected</dt><dd>${grade ? fmtCount(expected) : '—'}</dd></div>
         </dl>
         <details class="drawer-grade-method" data-chamber-disclosure data-quiet-key="baker-grade-method">
             <summary>How this grade works</summary>
@@ -2644,7 +2532,7 @@ function renderBakerGrade(data, loading = false) {
             <p>Retained power → score: ≥99% → 100; ≥97% → 95; ≥95% → 90; ≥90% → 75; ≥67% → 50; below 67% → 25. No grade without usable expected power.</p>
             <p>The full report separately scores completed-cycle participation, community, capacity, and consensus-key readiness.</p>
         </details>
-        <button type="button" class="report-card-btn glass-button" ${loading ? 'disabled' : ''} title="Open the broader, shareable baker report">📋 Full Baker Report <span aria-hidden="true">↗</span></button>
+        <button type="button" class="report-card-btn glass-button" ${loading ? 'disabled' : ''} title="Open the full, shareable baker report">Full baker report</button>
     </section>`;
 }
 
@@ -2657,8 +2545,8 @@ function renderBakerStatusCard(data, loading = false) {
     const allowance = readAttestationAllowance(data.participation);
     const status = loading ? 'Reading baker status…' : `${data.bakerName || 'Baker'} — ${data.bakerInactive ? 'Inactive' : live?.value || 'Status unavailable'}`;
     const freshness = snapshot ? `Cycle ${snapshot.cycle}` : loading ? 'Reading cycle…' : 'Unavailable';
-    const message = loading ? 'Checking finalized attestation rights…' : snapshot
-        ? `No missed attestations in cycle ${snapshot.cycle} through the checked level.` : 'Missed-attestation receipts unavailable.';
+    const message = loading ? 'Checking for missed votes…' : snapshot
+        ? `None in cycle ${snapshot.cycle} so far.` : 'Missed votes are unavailable.';
     const rows = incidents.map(incident => {
         const time = new Date(incident.timestamp);
         const shortTime = time.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -2667,20 +2555,19 @@ function renderBakerStatusCard(data, loading = false) {
         </a>`;
     }).join('');
     return `<section class="brief-section brief-section-baker${loading ? ' drawer-loading-card drawer-loading-card-baker' : ''}" data-brief-accent="baker" data-quiet-key="baker-status" aria-busy="${loading}">
-        <h4 class="brief-section-title">${myTezosDot('var(--my-tezos-baker, var(--accent-cyan))')}Baker Status</h4>
         <div class="drawer-status-summary">
-            <strong>${loading ? 'Reading reward history…' : data.rewardStreak > 0 ? `${data.rewardStreak}-cycle streak` : 'No consecutive rewarded cycles'}</strong>
-            <span title="${escapeHtml(status)}" data-state="${data.bakerInactive ? 'issue' : live?.state || 'unknown'}">${escapeHtml(status)}</span>
+            <strong>${loading ? 'Reading reward history…' : data.rewardStreak > 0 ? `${data.rewardStreak} ${Number(data.rewardStreak) === 1 ? 'cycle' : 'cycles in a row'} with rewards` : 'No rewards in the latest cycle'}</strong>
+            <span ${loading || (live?.state === 'ok' && !data.bakerInactive) ? 'hidden ' : ''}title="${escapeHtml(status)}" data-state="${data.bakerInactive ? 'issue' : live?.state || 'unknown'}">${escapeHtml(status)}</span>
         </div>
         <div class="drawer-baker-incidents" data-quiet-key="baker-incidents" data-incident-state="${state}">
-            <div class="drawer-incidents-heading"><strong>Latest missed attestations</strong><span>${freshness}</span></div>
+            <div class="drawer-incidents-heading"><strong>Missed block votes</strong><span>${freshness}</span></div>
             <div class="drawer-incident-list">${rows || `<p class="drawer-incidents-empty">${message}</p>`}</div>
-            <div class="drawer-incidents-coverage"><span>${snapshot ? `${incidents.length === BAKER_INCIDENT_LIMIT ? 'Latest 3 · ' : ''}Checked through ${formatLevel(snapshot.throughLevel)}` : 'Finalized rights only'}</span><span>${state === 'stale' ? 'Saved receipts · refresh unavailable' : 'TzKT · local time'}</span></div>
+            <div class="drawer-incidents-coverage"><span>${snapshot ? `${state === 'stale' ? 'Not updated since' : `${incidents.length === BAKER_INCIDENT_LIMIT ? 'Latest 3. ' : ''}Checked to`} block ${formatLevel(snapshot.throughLevel)}` : 'Not checked yet'}</span></div>
         </div>
         <div class="drawer-attestation-allowance" data-state="${data.participationStale ? 'unknown' : allowance?.state || 'unknown'}">
-            <span>${data.participationStale ? 'Last confirmed allowance' : 'Attestation allowance left'}</span>
+            <span>${data.participationStale ? 'Could still miss, last we checked' : 'Can still miss'}</span>
             <strong>${allowance ? `${fmtCount(allowance.remaining)} power` : 'Unavailable'}</strong>
-            <small>Power, not outage time. <a href="https://octez.tezos.com/docs/active/consensus.html#rewards" target="_blank" rel="noopener noreferrer">Reward conditions ↗</a></small>
+            <small>before losing this cycle’s rewards. <a href="https://octez.tezos.com/docs/active/consensus.html#rewards" target="_blank" rel="noopener noreferrer">The rule ↗</a></small>
         </div>
     </section>`;
 }
@@ -2728,11 +2615,10 @@ function renderStoryPanel(card, data) {
     if (!container) return;
     const html = card
         ? `<div class="brief-section brief-section-story my-tezos-story-card" data-brief-accent="story">
-            <h4 class="brief-section-title">${myTezosDot(`var(--my-tezos-${card.accent}, var(--accent-cyan))`)}${card.title}</h4>
             <div class="brief-body">${card.body}</div>
-            ${card.shareBtn ? '<button class="glass-button drawer-share-btn story-share-btn">Share Your Story</button>' : ''}
+            ${card.shareBtn ? '<button class="glass-button drawer-share-btn story-share-btn">Share your story</button>' : ''}
         </div>`
-        : '<div class="portfolio-memory-empty"><strong>No on-chain story yet</strong><span>This address does not have enough public history to build a story.</span></div>';
+        : '<div class="portfolio-memory-empty"><strong>No story yet</strong><span>This address has too little history so far.</span></div>';
     if (container.children.length) quietlySyncHtml(container, html);
     else container.innerHTML = html;
 
@@ -2964,17 +2850,16 @@ async function renderMorningBrief(address, force = false) {
                 if (!sparkContainer) {
                     sparkContainer = document.createElement('div');
                     sparkContainer.className = 'drawer-rewards-spark';
-                    sparkContainer.style.cssText = 'position:relative;width:100%;height:80px;margin-top:12px;';
                     sparkContainer.innerHTML = `
-                        <div class="spark-label" style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px;"></div>
-                        <div style="position:relative;height:60px;">
+                        <div class="spark-label"></div>
+                        <div>
                             <canvas id="drawer-rewards-sparkline"></canvas>
                         </div>
                     `;
                     rewardsSection.appendChild(sparkContainer);
                 }
                 const sparkLabel = sparkContainer.querySelector('.spark-label');
-                if (sparkLabel && !sparkLabel.querySelector('[data-chart-retry]')) sparkLabel.textContent = `Earnings Trend (${rewards.length} cycles)`;
+                if (sparkLabel && !sparkLabel.querySelector('[data-chart-retry]')) sparkLabel.textContent = `Your last ${rewards.length} cycles`;
 
                 latestRewardsChart = { address, values: rewards.map(r => getRecordedRewardAmount(r)).reverse() };
                 renderRewardsChart();
@@ -2984,7 +2869,7 @@ async function renderMorningBrief(address, force = false) {
         setTextPending(document.querySelector('#drawer-rewards .spark-label'), false);
         if (!rewards || rewards.length < 2) {
             const label = document.querySelector('#drawer-rewards .spark-label');
-            if (label) label.textContent = rewards ? 'Earnings trend needs at least two recorded cycles.' : 'Earnings trend unavailable.';
+            if (label) label.textContent = rewards ? 'The chart starts after two cycles with rewards.' : 'Reward history unavailable.';
         }
 
         // Feature 10: Freshness indicator
@@ -3047,10 +2932,10 @@ function updateFreshness({ signalLive = false } = {}) {
     const el = document.getElementById('drawer-freshness');
     if (!el) return;
     const now = new Date();
-    const source = signalLive ? 'Operator signal' : 'My Tezos';
+    const source = signalLive ? 'Baker' : 'Updated';
     const html = `
-        <span class="freshness-time" title="Operator signal checks every 15 seconds; drawer totals refresh every 30 seconds.">${formatFreshnessStamp(now, { source })}</span>
-        <button id="drawer-refresh" class="freshness-refresh">↻ Refresh</button>
+        <span class="freshness-time" title="Your baker is checked every 15 seconds, balances every 30.">${formatFreshnessStamp(now, { source })}</span>
+        <button id="drawer-refresh" class="freshness-refresh">Refresh</button>
     `;
     if (el.children.length) quietlySyncHtml(el, html);
     else el.innerHTML = html;
@@ -3058,17 +2943,17 @@ function updateFreshness({ signalLive = false } = {}) {
     if (refreshButton) refreshButton.onclick = (e) => {
         const btn = e.currentTarget;
         btn.disabled = true;
-        btn.textContent = '↻ Refreshing…';
+        btn.textContent = 'Refreshing';
         const addr = localStorage.getItem(STORAGE_KEY);
         if (addr) {
             _briefRenderedAddr = null;
             renderMorningBrief(addr, true).finally(() => {
                 btn.disabled = false;
-                btn.textContent = '↻ Refresh';
+                btn.textContent = 'Refresh';
             });
         } else {
             btn.disabled = false;
-            btn.textContent = '↻ Refresh';
+            btn.textContent = 'Refresh';
         }
     };
 }
@@ -3247,16 +3132,13 @@ function drawerLoadingCard(label, size = '') {
 
 function storyLoadingCard() {
     return `<div class="brief-section brief-section-story my-tezos-story-card" aria-busy="true">
-        <h4 class="brief-section-title">Your Tezos Story</h4>
         <div class="brief-body"><div class="tezos-story-dossier">
-            <div class="tezos-story-identity"><span class="tezos-story-persona">Reading your on-chain story</span><div class="tezos-story-name">—</div><div class="tezos-story-summary">Checking account history…</div></div>
-            <div class="tezos-story-metrics">${['On-chain since', 'Protocol arc', 'Culture', 'Governance'].map(label => renderStoryMetric(label, '—', 'Reading history…')).join('')}</div>
-            <div class="tezos-story-badges">${renderStoryBadge('Reading milestones…', 'Public on-chain history')}</div>
-            <div class="tezos-story-actions"><button class="tezos-era-share-btn" type="button" disabled>Share era card</button><a href="/anthology/">Protocol Anthology</a></div>
+            <div class="tezos-story-identity"><h3 class="tezos-story-persona">Reading your story</h3><div class="tezos-story-summary">Reading when this account first appeared and what it has seen since</div></div>
+            <div class="tezos-story-metrics">${['First seen', 'Art', 'Proposals'].map(label => renderStoryMetric(label, '—', label === 'Proposals' ? 'Reading history…' : '')).join('')}</div>
             ${renderStoryEraRail({ joinedEra: '', currentEra: '' })}
             <div class="tezos-story-next"><span>Now watching</span><strong>Reading your next signal…</strong></div>
         </div></div>
-        <button class="glass-button drawer-share-btn story-share-btn" disabled>Share Your Story</button>
+        <button class="glass-button drawer-share-btn story-share-btn" disabled>Share your story</button>
     </div>`;
 }
 
@@ -3271,26 +3153,26 @@ function seedDrawerLoadingState() {
     if (activity && !activity.children.length) renderBakerActivity(null, true);
     const brief = document.getElementById('drawer-brief');
     if (brief && !brief.children.length) {
-        brief.innerHTML = drawerLoadingCard('Reading your account');
+        brief.innerHTML = '<div class="drawer-brief-waiting" role="status" aria-label="Reading your account"><span class="drawer-loading-line"></span><span class="drawer-loading-line"></span></div>';
     }
     const bakerBrief = document.getElementById('drawer-baker-brief');
     if (bakerBrief && !bakerBrief.children.length) {
         bakerBrief.hidden = false;
         bakerBrief.innerHTML = renderBakerStatusCard({}, true) + renderBakerGrade({}, true)
-            + '<div class="brief-section brief-section-governance drawer-loading-card"><h4 class="brief-section-title">Vote Check</h4><span class="drawer-loading-line"></span></div>';
+            + '<div class="brief-section brief-section-governance drawer-loading-card"><h4 class="brief-section-title">Voting</h4><span class="drawer-loading-line"></span></div>';
         setPendingFields(bakerBrief, '.drawer-grade-heading strong, .drawer-grade-summary, .drawer-grade-facts dd, .drawer-status-summary > *, .drawer-incidents-heading > span, .drawer-incidents-empty, .drawer-attestation-allowance > strong', true);
     }
 
     const history = document.getElementById('drawer-baker-history');
     if (history && !history.children.length) {
         history.hidden = false;
-        history.innerHTML = `<div class="rt-calendar" aria-busy="true"><div class="rt-cal-title">📅 30-Cycle Baker History</div><div class="rt-cal-grid">${Array.from({ length: 30 }, () => '<span class="rt-cal-block drawer-loading-line"></span>').join('')}</div></div>`;
+        history.innerHTML = `<div class="rt-calendar" aria-busy="true"><div class="rt-cal-title">&nbsp;</div><div class="rt-cal-grid">${Array.from({ length: 30 }, () => '<span class="rt-cal-block drawer-loading-line"></span>').join('')}</div></div>`;
     }
 
     const story = document.getElementById('my-tezos-story-content');
     if (story && !story.querySelector('.tezos-story-dossier')) {
         story.innerHTML = storyLoadingCard();
-        setPendingFields(story, '.tezos-story-persona, .tezos-story-name, .tezos-story-summary, .tezos-story-metric strong, .tezos-story-metric small, .tezos-story-badge, .tezos-story-next strong', true);
+        setPendingFields(story, '.tezos-story-persona, .tezos-story-summary, .tezos-story-metric strong, .tezos-story-metric small, .tezos-story-next strong', true);
     }
 
     const rewards = document.getElementById('drawer-rewards');
@@ -3304,65 +3186,24 @@ function seedDrawerLoadingState() {
     }
 }
 
-function organizeDrawerJourneys() {
-    const connected = document.getElementById('drawer-connected');
-    const share = connected?.querySelector('.drawer-share-section');
-    const rewards = document.getElementById('drawer-rewards');
-    const brief = document.getElementById('drawer-brief');
-    const network = document.getElementById('drawer-network');
-    const more = document.getElementById('drawer-more-section');
-    const actions = document.getElementById('drawer-more-actions');
-    if (!connected || !share || !rewards || !brief || !network || !more || !actions) return;
-
-    let columns = connected.querySelector('.drawer-live-columns');
-    if (!columns) {
-        columns = document.createElement('div');
-        columns.className = 'drawer-live-columns';
-        columns.innerHTML = `
-            <div class="drawer-live-column drawer-live-column-primary"></div>
-            <div class="drawer-live-column drawer-live-column-secondary"></div>
-        `;
-        connected.insertBefore(columns, more);
-    }
-
-    const primary = columns.querySelector('.drawer-live-column-primary');
-    const secondary = columns.querySelector('.drawer-live-column-secondary');
-    if (!primary || !secondary) return;
-
-    primary.appendChild(rewards);
-    secondary.appendChild(brief);
-    columns.appendChild(network);
-    if (more.parentElement !== connected) connected.insertBefore(more, share);
-    connected.querySelector('#drawer-more-section-secondary')?.remove();
-
-    const ledger = document.getElementById('my-tezos-ledger-flow-link');
-    const passport = document.getElementById('my-tezos-maxi-passport-link');
-    if (ledger && ledger.parentElement !== actions) actions.appendChild(ledger);
-    if (passport && passport.parentElement !== actions) actions.appendChild(passport);
-}
-
 function activeMyTezosView() {
     return document.querySelector('[data-my-tezos-view][aria-selected="true"]')?.dataset.myTezosView || 'overview';
 }
 
+/** The two onward links and the notes close whichever tab is open. */
 function placeJourneySection(view = activeMyTezosView()) {
     const section = document.getElementById('drawer-more-section');
     const guide = document.querySelector('.my-tezos-reading');
-    if (!section) return;
-    const tails = { collection: '#collection-grid', transactions: '#portfolio-activity-list', 'baker-signal': '#drawer-baker-activity', 'tezos-x': '#tezosx-details', overview: '#drawer-network' };
-    const tail = tails[view] ? document.querySelector(tails[view]) : null;
-    if (tail?.parentElement) {
-        if (view === 'overview') {
-            const connected = document.getElementById('drawer-connected');
-            for (const control of connected.querySelectorAll('.drawer-share-section, .drawer-footer')) tail.before(control);
-        }
-        tail.before(section);
-        if (guide) tail.before(guide);
+    const footer = document.querySelector('.drawer-footer');
+    const panel = document.querySelector(`[data-my-tezos-panel="${view}"]`);
+    if (!section || !panel) return;
+    if (view === 'overview' && footer) {
+        footer.before(section);
+        if (guide) section.before(guide);
         return;
     }
-    const panel = document.querySelector(`[data-my-tezos-panel="${view}"]`);
-    if (panel && section.parentElement !== panel) panel.appendChild(section);
-    if (panel && guide) panel.appendChild(guide);
+    if (guide) panel.appendChild(guide);
+    panel.appendChild(section);
 }
 
 function updateJourneyCard(link, journey, slot, view) {
@@ -3376,7 +3217,7 @@ function updateJourneyCard(link, journey, slot, view) {
 
     const from = view === 'overview' ? 'my-tezos' : `my-tezos-${view}`;
     link.hidden = false;
-    link.style.display = 'grid';
+    link.style.display = '';
     link.href = journey.href;
     link.title = `Open ${journey.title}`;
     link.setAttribute('aria-label', `Open ${journey.title}`);
@@ -3394,14 +3235,8 @@ function updateJourneyCard(link, journey, slot, view) {
     else delete link.dataset.journeyReturn;
     link.classList.toggle('drawer-account-journey-passport', journey.tone === 'passport');
 
-    const icon = link.querySelector('.drawer-account-journey-icon');
-    const kicker = link.querySelector('.drawer-account-journey-kicker');
-    const title = link.querySelector('.drawer-account-journey-copy strong');
-    const detail = link.querySelector('.drawer-account-journey-copy small');
-    if (icon) icon.textContent = journey.icon;
-    if (kicker) kicker.textContent = journey.kicker;
+    const title = link.querySelector('strong');
     if (title) title.textContent = journey.title;
-    if (detail) detail.textContent = journey.detail || 'Continue through Tezos Systems.';
 }
 
 function renderMyTezosJourneys({ place = false } = {}) {
@@ -3438,18 +3273,17 @@ function renderActiveAccountSignal(data = window._myTezosData, delayed = false) 
     if (!target) return;
     const address = localStorage.getItem(STORAGE_KEY);
     const ready = address && data?.fullAddress === address && !data.loading;
-    const role = !ready ? (delayed ? 'Role unavailable' : 'Checking role') : data.isBaker ? 'Baker' : data.isStaker ? 'Staker' : data.bakerAddr ? 'Delegator' : 'No reward role';
+    const role = !ready ? (delayed ? 'Role unavailable' : 'Checking role') : data.isBaker ? 'Baker' : data.isStaker ? 'Staking' : data.bakerAddr ? 'Delegating' : 'Not earning rewards';
     let signal = '';
     if (ready) {
         if (data.bakerInactive) signal = 'Baker inactive';
-        else if (data.operatorStatus?.live?.value && data.operatorStatus.live.state !== 'unknown') signal = data.operatorStatus.live.value;
-        else if (data.bakerVote?.voted === true) signal = 'Baker voted';
+        else if (['watch', 'issue'].includes(data.operatorStatus?.live?.state)) signal = `Baker: ${data.operatorStatus.live.value}`;
+        else if (data.bakerAddr && !data.isBaker && data.bakerName) signal = `with ${data.bakerName}`;
         else if (data.bakerVote?.voted === false) signal = 'Baker vote pending';
-        else if (Number.isFinite(data.totalXTZ)) signal = `${fmtCompact(data.totalXTZ)} ꜩ`;
     }
     const freshness = delayed && ready && data.lastReadAt
         ? `last read ${new Date(data.lastReadAt).toISOString().slice(11, 19)} UTC` : '';
-    const text = address ? [shortAddress(address), role, signal, freshness].filter(Boolean).join(' · ') : '';
+    const text = address ? [role, signal, freshness].filter(Boolean).join(' · ') : '';
     if (target.textContent !== text) quietlyMutate(target, () => { target.textContent = text; });
 }
 
@@ -3457,13 +3291,10 @@ export function initMyTezos() {
     const drawer = document.getElementById('my-tezos-drawer');
     if (!drawer || drawer.dataset.personalInitialized === '1') return;
     drawer.dataset.personalInitialized = '1';
-    const reading = document.getElementById('my-tezos-reading-verdict');
-    if (reading) reading.innerHTML = renderChamberVerdict({ key: 'my', state: 'guide', sentence: 'This room follows your selected wallet scope; activity does not establish a person’s identity or link an L2 account.', receipts: [['Scope', 'Selected wallets'], ['Linked accounts', 'Explicit only']] });
     const connected = document.getElementById('drawer-connected');
     if (connected) {
         renderActiveAccountSignal();
     }
-    organizeDrawerJourneys();
     initMyTezosPortfolio();
     initMyTezosScope();
     registerMyTezosView('overview', () => activateMyTezosMemory({ activityOnly: true }));

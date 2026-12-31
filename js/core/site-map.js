@@ -409,8 +409,8 @@ export const SITE_MAP = [
         keywords: ['whales', 'whale watch', 'large transfers', 'large tez movement', 'mini whale', 'transfer feed', 'source aliases', 'sleeping giants', 'dormant accounts', 'awakenings'],
         searchIntents: [
             { id: 'whales-live', title: 'Whale Watch Live Tape', href: '/whales/?view=live', detail: 'Inspect the latest large tez operations with amount, operation, and text filters', keywords: ['whale live tape', 'large transfer feed'], directory: true },
-            { id: 'whales-flows', title: 'Whale Flow Stories', href: '/whales/?view=flows', detail: 'Collapse related operation-group hops into readable, receipt-backed flow stories', keywords: ['whale flows', 'operation groups', 'transfer stories'], directory: true },
-            { id: 'whales-dormant', title: 'Deep Sleep', href: '/whales/?view=dormant', detail: 'Inspect large accounts that have remained inactive for at least one year', keywords: ['sleeping giants', 'dormant accounts', 'deep sleep'], directory: true },
+            { id: 'whales-flows', title: 'Whale transfers, grouped', href: '/whales/?view=flows', detail: 'Collapse related operation-group hops into readable, receipt-backed flow stories', keywords: ['whale flows', 'operation groups', 'transfer stories'], directory: true },
+            { id: 'whales-dormant', title: 'Sleeping whales', href: '/whales/?view=dormant', detail: 'Inspect large accounts that have remained inactive for at least one year', keywords: ['sleeping giants', 'dormant accounts', 'deep sleep'], directory: true },
             { id: 'whales-awakenings', title: 'Whale Awakenings', href: '/whales/?view=awakenings', detail: 'Inspect verified post-dormancy operations and their actual moved amounts', keywords: ['giant awakenings', 'dormant account moved'], directory: true }
         ],
         fresh: true,

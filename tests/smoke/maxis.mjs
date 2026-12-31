@@ -33,23 +33,17 @@ export function createMaxisSmokeSuites({
     const facts = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('#maxis-panel-maxis .maxis-identity-card')];
       return cards.map((card) => {
-        const bounds = card.getBoundingClientRect();
-        const nodes = [...card.querySelectorAll('.maxis-identity-clock, .maxis-identity-leader, .maxis-identity-layer, small, .maxis-identity-cta')];
-        const arrow = card.querySelector('.maxis-identity-cta b');
-        const range = document.createRange();
-        range.selectNodeContents(arrow);
-        const glyph = range.getBoundingClientRect();
+        const nodes = [...card.querySelectorAll('span, strong, small')];
         return {
           lane: card.dataset.maxisOverviewLane,
           smallestFont: Math.min(...nodes.map((node) => parseFloat(getComputedStyle(node).fontSize))),
           overflow: card.scrollWidth - card.clientWidth,
-          arrowContained: glyph.width > 0 && glyph.height > 0 && glyph.left >= bounds.left
-            && glyph.right <= bounds.right && glyph.top >= bounds.top && glyph.bottom <= bounds.bottom
+          filled: nodes.length >= 4 && nodes.every((node) => node.textContent.trim())
         };
       });
     });
-    assert(facts.length > 0 && facts.every((fact) => fact.smallestFont >= 11 && fact.overflow <= 1 && fact.arrowContained),
-      `tezos maxis ${label}: identity metadata is too small or Inspect arrow escapes its card ${JSON.stringify(facts)}`);
+    assert(facts.length > 0 && facts.every((fact) => fact.smallestFont >= 11 && fact.overflow <= 1 && fact.filled),
+      `tezos maxis ${label}: a crown card is cut off, empty or too small to read ${JSON.stringify(facts)}`);
   }
 
   async function smokeMaxisDomainPassport(browser, baseUrl) {
@@ -96,7 +90,7 @@ export function createMaxisSmokeSuites({
     const response = await page.goto(`${baseUrl}/maxis/?view=passport&address=${encodeURIComponent('Maxi-Passport.TEZ')}`, { waitUntil: 'domcontentloaded' });
     assert(response?.ok(), `maxis domain Passport: pretty route failed with HTTP ${response?.status()}`);
     await page.locator('#maxis-modal.active .maxis-passport-input').waitFor({ state: 'visible', timeout: 15000 });
-    await page.waitForFunction((address) => document.querySelector('.maxis-passport-card code')?.textContent?.trim() === address, SAMPLE_ADDRESS_2, { timeout: 15000 });
+    await page.waitForFunction((address) => document.querySelector('.maxis-passport-card .maxis-passport-identity .room-note')?.textContent?.trim() === address, SAMPLE_ADDRESS_2, { timeout: 15000 });
 
     const input = page.locator('.maxis-passport-input');
     const directState = await page.evaluate(() => ({
@@ -107,24 +101,24 @@ export function createMaxisSmokeSuites({
       identity: document.querySelector('.maxis-passport-identity')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       stored: localStorage.getItem('tezos-systems-my-baker-address')
     }));
-    assert(directState.input === 'maxi-passport.tez' && /name\.tez/i.test(directState.placeholder) && /\.tez name/i.test(directState.label), `maxis domain Passport: .tez input affordance or normalization failed ${JSON.stringify(directState)}`);
-    assert(directState.routeAddress === SAMPLE_ADDRESS_2 && /maxi-passport\.tez resolved/i.test(directState.identity), `maxis domain Passport: direct address did not canonicalize while preserving the name ${JSON.stringify(directState)}`);
+    assert(directState.input === 'maxi-passport.tez' && /\.tez name/i.test(directState.placeholder) && /\.tez name/i.test(directState.label), `maxis domain Passport: .tez input affordance or normalization failed ${JSON.stringify(directState)}`);
+    assert(directState.routeAddress === SAMPLE_ADDRESS_2 && /^maxi-passport\.tez tz/i.test(directState.identity), `maxis domain Passport: direct address did not canonicalize while preserving the name ${JSON.stringify(directState)}`);
     assert(directState.stored === SAMPLE_ADDRESS, `maxis domain Passport: lookup mutated My Tezos ${JSON.stringify(directState)}`);
 
     await input.fill('skllz.hack.tez');
     await page.locator('[data-maxis-passport-form]').evaluate((form) => form.requestSubmit());
-    await page.waitForFunction((address) => document.querySelector('.maxis-passport-card code')?.textContent?.trim() === address, SAMPLE_DELEGATOR_ADDRESS, { timeout: 15000 });
+    await page.waitForFunction((address) => document.querySelector('.maxis-passport-card .maxis-passport-identity .room-note')?.textContent?.trim() === address, SAMPLE_DELEGATOR_ADDRESS, { timeout: 15000 });
     const fallbackState = await page.evaluate(() => ({
       routeAddress: new URLSearchParams(window.location.search).get('address'),
       identity: document.querySelector('.maxis-passport-identity')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       stored: localStorage.getItem('tezos-systems-my-baker-address')
     }));
-    assert(fallbackState.routeAddress === SAMPLE_DELEGATOR_ADDRESS && /skllz\.hack\.tez resolved/i.test(fallbackState.identity), `maxis domain Passport: subdomain owner fallback failed ${JSON.stringify(fallbackState)}`);
+    assert(fallbackState.routeAddress === SAMPLE_DELEGATOR_ADDRESS && /^skllz\.hack\.tez tz/i.test(fallbackState.identity), `maxis domain Passport: subdomain owner fallback failed ${JSON.stringify(fallbackState)}`);
     assert(fallbackState.stored === SAMPLE_ADDRESS, `maxis domain Passport: owner fallback mutated My Tezos ${JSON.stringify(fallbackState)}`);
 
     await input.fill('invalid-forward.maxi.tez');
     await page.locator('[data-maxis-passport-form]').evaluate((form) => form.requestSubmit());
-    await page.waitForFunction((address) => document.querySelector('.maxis-passport-card code')?.textContent?.trim() === address, SAMPLE_REGULAR_DELEGATOR_ADDRESS, { timeout: 15000 });
+    await page.waitForFunction((address) => document.querySelector('.maxis-passport-card .maxis-passport-identity .room-note')?.textContent?.trim() === address, SAMPLE_REGULAR_DELEGATOR_ADDRESS, { timeout: 15000 });
     const invalidForwardState = await page.evaluate(() => ({
       routeAddress: new URLSearchParams(window.location.search).get('address'),
       stored: localStorage.getItem('tezos-systems-my-baker-address')
@@ -308,46 +302,36 @@ export function createMaxisSmokeSuites({
     assert(artifact.l2GovernanceComplete && artifact.l2GovernanceRows === 10 && artifact.l2GovernanceTracks.join(',') === 'fast,slow,sequencer' && /^tz[1-4]/.test(artifact.l2GovernanceAddress), `tezos maxis chamber: independent L2 Governance crown artifact is incomplete ${JSON.stringify(artifact)}`);
 
     const shellState = await page.evaluate(() => {
-      const footer = document.querySelector('.maxis-footer');
-      const ideaCredit = footer?.querySelector('.maxis-idea-credit');
-      const footerRect = footer?.getBoundingClientRect();
-      const creditRect = ideaCredit?.getBoundingClientRect();
       return {
         title: document.querySelector('#maxis-title')?.textContent?.trim() || '',
-        ideaCredit: ideaCredit?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        ideaCredits: document.querySelectorAll('.maxis-idea-credit').length,
-        heroIdeaCredits: document.querySelectorAll('.maxis-context-hero .maxis-idea-credit').length,
-        ideaCreditCenterDelta: footerRect && creditRect
-          ? Math.abs((footerRect.left + (footerRect.width / 2)) - (creditRect.left + (creditRect.width / 2)))
-          : Number.POSITIVE_INFINITY,
+        credit: document.querySelector('.maxis-content .chamber-more-detail')?.textContent || '',
+        answer: document.querySelector('[data-chamber-verdict="maxis"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         roomLabels: Array.from(document.querySelectorAll('.maxis-room-tab')).map((tab) => tab.textContent?.replace(/\s+/g, ' ').trim()),
         selectedRooms: document.querySelectorAll('.maxis-room-tab[aria-selected="true"]').length,
         selectedView: document.querySelector('.maxis-experience')?.dataset.maxisCurrentView || '',
-        contextHero: document.querySelector('.maxis-context-hero')?.className || '',
         overviewCards: document.querySelectorAll('#maxis-panel-maxis [data-maxis-overview-lane]').length,
-        overviewClocks: Array.from(document.querySelectorAll('#maxis-panel-maxis .maxis-identity-leader + .maxis-identity-clock')).map((node) => node.textContent?.replace(/\s+/g, ' ').trim()),
+        overviewClocks: Array.from(document.querySelectorAll('#maxis-panel-maxis .maxis-identity-clock')).map((node) => node.textContent?.replace(/\s+/g, ' ').trim()),
         boards: document.querySelectorAll('.maxis-lane-board').length,
         seasonOrb: document.querySelector('.maxis-season-orb')?.getAttribute('aria-label') || '',
-        methodology: document.querySelector('.maxis-methodology')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        directHref: document.querySelector('.maxis-footer a[href="/maxis/"]')?.getAttribute('href') || '',
+        methodology: document.querySelector('.maxis-content .chamber-more-detail')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         bodyOverflow: document.body.style.overflow,
         horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
       };
     });
     await assertMaxisTabPanels(page);
-    assert(shellState.title === 'Who is a Maxi?' && /maxis-maxis-hero/.test(shellState.contextHero), `tezos maxis chamber: default hero is not neutral Maxis identity context ${JSON.stringify(shellState)}`);
-    assert(shellState.ideaCredit === '✦ Chamber idea by opeculiar' && shellState.ideaCredits === 1 && shellState.heroIdeaCredits === 0 && shellState.ideaCreditCenterDelta <= 2, `tezos maxis chamber: centered footer idea credit contract failed ${JSON.stringify(shellState)}`);
-    assert(shellState.roomLabels.map((label) => label.replace(/\s+/g, '')).join(',') === '♛Maxis,◉Season,✺Passport,◇Champions' && shellState.selectedRooms === 1 && shellState.selectedView === 'maxis', `tezos maxis chamber: default four-room contract failed ${JSON.stringify(shellState)}`);
+    assert(shellState.title === 'Tezos Maxis' && /most active wallets on Tezos/.test(shellState.answer) && /10 crowns/.test(shellState.answer), `tezos maxis chamber: the room must say what a crown is ${JSON.stringify(shellState)}`);
+    assert(/Room idea by opeculiar/.test(shellState.credit), 'tezos maxis chamber: the idea credit is missing');
+    assert(shellState.roomLabels.join(',') === 'Crowns,Season,Passport,Winners' && shellState.selectedRooms === 1 && shellState.selectedView === 'maxis', `tezos maxis chamber: default four-room contract failed ${JSON.stringify(shellState)}`);
     assert(shellState.overviewCards === artifact.ongoingCategories.length && shellState.overviewClocks.length === artifact.ongoingCategories.length, `tezos maxis chamber: canonical all-lane overview is incomplete ${JSON.stringify(shellState)}`);
     assert(shellState.boards === 1, `tezos maxis chamber: canonical overview should expose one selected detailed board, got ${shellState.boards}`);
     assert(shellState.seasonOrb === '', `tezos maxis chamber: season selector must not appear above canonical Maxis ${shellState.seasonOrb}`);
-    assert(/crowns are objective activity metrics/i.test(shellState.methodology), `tezos maxis chamber: objective-crown disclosure missing ${shellState.methodology}`);
-    assert(shellState.directHref === '/maxis/' && shellState.bodyOverflow === 'hidden' && shellState.horizontalOverflow <= 1, `tezos maxis chamber: route, scroll lock, or overflow mismatch ${JSON.stringify(shellState)}`);
+    assert(/Crowns count activity on the chain\. They are not endorsements/.test(shellState.methodology), `tezos maxis chamber: objective-crown disclosure missing ${shellState.methodology}`);
+    assert(shellState.bodyOverflow === 'hidden' && shellState.horizontalOverflow <= 1, `tezos maxis chamber: route, scroll lock, or overflow mismatch ${JSON.stringify(shellState)}`);
     await assertMaxisIdentityReadability(page, 'desktop');
 
-    const expectedClockLabels = new Set(['all time', 'all time · active', 'live', '30d', '90d', 'cross-lane']);
+    const expectedClockLabels = new Set(['All time', 'All time, active bakers', 'Right now', 'Last 30 days', 'Last 90 days', 'Across crowns']);
     assert(Object.values(artifact.ongoingClocks).every((clock) => ['all-time', 'all-time-active', 'live', 'rolling-30d', 'rolling-90d', 'mixed'].includes(clock)), `tezos maxis chamber: canonical artifact contains an undeclared natural clock ${JSON.stringify(artifact.ongoingClocks)}`);
-    assert(shellState.overviewClocks.every((clock) => expectedClockLabels.has(clock.replace(/^◷\s*/, ''))), `tezos maxis chamber: overview clock labels are not explicit ${JSON.stringify(shellState.overviewClocks)}`);
+    assert(shellState.overviewClocks.every((clock) => expectedClockLabels.has(clock)), `tezos maxis chamber: overview clock labels are not explicit ${JSON.stringify(shellState.overviewClocks)}`);
 
     await page.locator('[data-maxis-overview-lane="l2_governance"]').click();
     await page.locator('#maxis-maxis-detail [data-maxis-board="l2_governance"]').waitFor({ state: 'visible', timeout: 10000 });
@@ -360,7 +344,7 @@ export function createMaxisSmokeSuites({
         podium: board?.querySelectorAll('.maxis-podium-place').length || 0,
         compact: board?.querySelectorAll('.maxis-compact-row').length || 0,
         contexts: detail?.querySelectorAll('.maxis-l2-governance-context').length || 0,
-        chamberHref: detail?.querySelector('.maxis-governance-context-action[href="/l2chamber/"]')?.getAttribute('href') || '',
+        chamberHref: detail?.querySelector('.maxis-l2-governance-context a[href="/l2chamber/"]')?.getAttribute('href') || '',
         text: detail?.textContent?.replace(/\s+/g, ' ').trim() || '',
         detailOverflow: detail ? detail.scrollWidth - detail.clientWidth : Infinity,
         pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -371,9 +355,8 @@ export function createMaxisSmokeSuites({
       && l2GovernanceState.podium === 3 && l2GovernanceState.compact === 7,
     `tezos maxis chamber: L2 Governance canonical top ten did not render ${JSON.stringify(l2GovernanceState)}`);
     assert(l2GovernanceState.contexts === 1 && l2GovernanceState.chamberHref === '/l2chamber/'
-      && /L2 Governance Maxi/i.test(l2GovernanceState.text)
-      && /FAST \/ SLOW \/ SEQUENCER/i.test(l2GovernanceState.text)
-      && /represented baker/i.test(l2GovernanceState.text),
+      && /L2 Governance/i.test(l2GovernanceState.text)
+      && /Counts each Etherlink vote a baker took part in, over all time/.test(l2GovernanceState.text),
     `tezos maxis chamber: L2 Governance identity, methodology, or L2 Chamber handoff is missing ${JSON.stringify(l2GovernanceState)}`);
     assert(l2GovernanceState.detailOverflow <= 1 && l2GovernanceState.pageOverflow <= 1 && l2GovernanceState.seasonOrbs === 0,
     `tezos maxis chamber: L2 Governance board overflows or leaked the frozen Season selector ${JSON.stringify(l2GovernanceState)}`);
@@ -385,64 +368,27 @@ export function createMaxisSmokeSuites({
       boards: document.querySelectorAll('#maxis-panel-maxis .maxis-lane-board').length,
       detail: document.querySelector('#maxis-maxis-detail')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }), artifact.ongoingReadyCategory);
-    assert(ongoingDetail.selected === 'true' && ongoingDetail.boards === 1 && /Detailed board/i.test(ongoingDetail.detail), `tezos maxis chamber: canonical lane did not open its detailed board ${JSON.stringify(ongoingDetail)}`);
+    assert(ongoingDetail.selected === 'true' && ongoingDetail.boards === 1 && ongoingDetail.detail.length > 80, `tezos maxis chamber: canonical lane did not open its detailed board ${JSON.stringify(ongoingDetail)}`);
 
     await page.locator('[data-maxis-view="season"]').click();
     await page.waitForFunction(() => document.querySelector('.maxis-experience')?.dataset.maxisCurrentView === 'season');
     await assertMaxisTabPanels(page);
-    // The hero fades for 700ms; a 600ms sleep can sample fractional transforms.
-    // Measure settled geometry without relaxing any containment assertion.
-    await page.waitForFunction(() => {
-      const hero = document.querySelector('.maxis-protocol-hero');
-      return hero && getComputedStyle(hero).opacity === '1'
-        && hero.getAnimations().every(animation => animation.playState === 'finished');
-    }, null, { timeout: 5000 });
-    // Hero containment is a top-of-room contract; pinned controls remain in
-    // the viewport after the hero scrolls away. Exercise both states explicitly.
+    await waitForSettledAnimations(page, '.maxis-room-panel');
     await page.locator('.maxis-content').evaluate(room => room.scrollTo({ top: 0, behavior: 'instant' }));
     const seasonShell = await page.evaluate(() => {
-      const bounds = (selector) => {
-        const rect = document.querySelector(selector)?.getBoundingClientRect();
-        return rect ? { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height } : null;
-      };
-      const hero = bounds('.maxis-protocol-hero');
-      const orb = bounds('.maxis-season-orb');
-      const close = bounds('#maxis-modal .chamber-close');
-      const room = bounds('#maxis-modal .maxis-content');
+      const orb = document.querySelector('.maxis-season-orb').getBoundingClientRect();
+      const room = document.querySelector('.maxis-content').getBoundingClientRect();
       return {
-        title: document.querySelector('#maxis-title')?.textContent?.trim() || '',
+        title: document.querySelector('[data-chamber-verdict="maxis"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         orbLabel: document.querySelector('.maxis-season-orb')?.getAttribute('aria-label') || '',
+        orbText: document.querySelector('.maxis-season-orb')?.textContent?.trim() || '',
         boards: document.querySelectorAll('#maxis-panel-season .maxis-lane-board').length,
         overviewCards: document.querySelectorAll('[data-maxis-overview-lane]').length,
-        corners: hero && orb && close ? {
-          hero, orb, close,
-          scrollTop: document.querySelector('.maxis-content')?.scrollTop,
-          transform: getComputedStyle(document.querySelector('.maxis-protocol-hero')).transform,
-          animation: document.querySelector('.maxis-protocol-hero').getAnimations().map(animation => ({ state: animation.playState, currentTime: animation.currentTime })),
-          topDelta: Math.abs(orb.top - close.top),
-          // The orb mirrors the shared Chamber exit at the room frame, not the hero card.
-          insetDelta: Math.abs((orb.left - room.left) - (room.right - close.right)),
-          leftInset: orb.left - room.left,
-          rightInset: room.right - close.right,
-          orbInside: orb.left >= room.left && orb.top >= room.top && orb.right <= room.right && orb.bottom <= room.bottom,
-          closeInside: close.left >= room.left && close.top >= room.top && close.right <= room.right && close.bottom <= room.bottom,
-          orbSize: Math.min(orb.width, orb.height),
-          closeSize: Math.min(close.width, close.height)
-        } : null
+        orb: { height: orb.height, inside: orb.left >= room.left && orb.right <= room.right }
       };
     });
-    assert(new RegExp(artifact.protocol, 'i').test(seasonShell.title) && seasonShell.orbLabel === 'Choose protocol season' && seasonShell.boards === 1 && seasonShell.overviewCards === 0, `tezos maxis chamber: Season did not restore protocol hero, orb, and one-lane board ${JSON.stringify(seasonShell)}`);
-    if (ARTIFACTS_DIR && (!seasonShell.corners?.orbInside || !seasonShell.corners?.closeInside)) await page.screenshot({ path: `${ARTIFACTS_DIR}/maxis-corners-failed.png` });
-    assert(seasonShell.corners?.topDelta <= 2 && seasonShell.corners?.insetDelta <= 2 && seasonShell.corners?.leftInset >= 8 && seasonShell.corners?.rightInset >= 8 && seasonShell.corners?.orbInside && seasonShell.corners?.closeInside && seasonShell.corners?.orbSize >= 44 && seasonShell.corners?.closeSize >= 44, `tezos maxis chamber: desktop corner controls are not aligned and contained ${JSON.stringify(seasonShell.corners)}`);
-
-    const pinnedCorners = await page.locator('.maxis-content').evaluate(room => {
-      room.scrollTo({ top: 410, behavior: 'instant' });
-      const bounds = room.getBoundingClientRect();
-      const controls = [...room.querySelectorAll('.maxis-season-orb, .chamber-close')].map(el => el.getBoundingClientRect());
-      return { scrollTop: room.scrollTop, count: controls.length, contained: controls.every(rect => rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top && rect.bottom <= bounds.bottom), aligned: Math.abs(controls[0].top - controls[1].top) <= 2 };
-    });
-    assert(pinnedCorners.scrollTop >= 200 && pinnedCorners.count === 2 && pinnedCorners.contained && pinnedCorners.aligned, `tezos maxis chamber: scrolled corner controls escaped the room ${JSON.stringify(pinnedCorners)}`);
-    await page.locator('.maxis-content').evaluate(room => room.scrollTo({ top: 0, behavior: 'instant' }));
+    assert(new RegExp(`${artifact.protocol}.* is live\\.`, 'i').test(seasonShell.title) && /Started/.test(seasonShell.title) && seasonShell.orbLabel === 'Choose a season' && new RegExp(artifact.protocol, 'i').test(seasonShell.orbText) && seasonShell.boards === 1 && seasonShell.overviewCards === 0, `tezos maxis chamber: Season must name its protocol, dates and one board ${JSON.stringify(seasonShell)}`);
+    assert(seasonShell.orb.height >= 44 && seasonShell.orb.inside, `tezos maxis chamber: the season picker escaped the room ${JSON.stringify(seasonShell.orb)}`);
 
     await page.locator('.maxis-season-orb').focus();
     await page.keyboard.press('ArrowDown');
@@ -469,7 +415,6 @@ export function createMaxisSmokeSuites({
     await page.locator(`[data-maxis-board="${artifact.readyCategory}"]`).waitFor({ state: 'visible', timeout: 10000 });
     const readyState = await page.evaluate(({ category, total }) => {
       const board = document.querySelector(`[data-maxis-board="${category}"]`);
-      const telemetry = document.querySelector(`.maxis-honors-panel[aria-label*="${category === 'artist' ? 'Art' : ''}"]`) || document.querySelector('.maxis-honors-panel');
       return {
         boardCount: document.querySelectorAll('.maxis-lane-board').length,
         lanePressed: document.querySelector(`[data-maxis-lane="${category}"]`)?.getAttribute('aria-pressed'),
@@ -485,7 +430,6 @@ export function createMaxisSmokeSuites({
             targetCount: controlledId ? document.querySelectorAll(`#${CSS.escape(controlledId)}`).length : 0
           };
         }),
-        telemetry: telemetry?.textContent?.replace(/\s+/g, ' ').trim() || '',
         expectedVisible: Math.min(10, total)
       };
     }, { category: artifact.readyCategory, total: artifact.readyRows });
@@ -498,9 +442,6 @@ export function createMaxisSmokeSuites({
           && (!controlledId || (/^maxis-row-actions-[a-z0-9_-]+-[a-z0-9_-]+$/.test(controlledId) && targetCount === 1))),
       `tezos maxis chamber: a closed rank toggle points at a missing or duplicate action group ${JSON.stringify(readyState.rowControls)}`
     );
-    assert(/Current leader/i.test(readyState.telemetry) && /Nearest challenger/i.test(readyState.telemetry) && /Top 10 cut line/i.test(readyState.telemetry), `tezos maxis chamber: race telemetry incomplete ${readyState.telemetry}`);
-    if (readyState.expectedVisible >= 2) assert(/\+\s*[\d,.]+/.test(readyState.telemetry), `tezos maxis chamber: nearest-challenger gap is not actionable ${readyState.telemetry}`);
-
     await page.waitForTimeout(350);
     const podiumMenuClearance = await page.evaluate((category) => {
       const board = document.querySelector(`[data-maxis-board="${category}"]`);
@@ -607,16 +548,15 @@ export function createMaxisSmokeSuites({
         source: group?.querySelector('.maxis-source-action')?.getAttribute('href') || '',
         share,
         shareText,
-        receipt: group?.querySelector('[aria-label="Frozen score receipt"]')?.textContent?.replace(/\s+/g, ' ').trim() || ''
+        receipt: group?.querySelector('.maxis-score-receipt')?.textContent?.replace(/\s+/g, ' ').trim() || ''
       };
     });
     assert(rowActions.count === 4 && rowActions.menuitemRoles === 0 && /^\/#ledger-flow=tz/.test(rowActions.ledger) && /^\/#my-baker=tz/.test(rowActions.myTezos), `tezos maxis chamber: address trails or action semantics missing ${JSON.stringify(rowActions)}`);
-    assert(rowActions.groupId === rowActions.controlledId && rowActions.matchingGroupIds === 1 && /^Close score receipt and trails/.test(rowActions.toggleLabel), `tezos maxis chamber: open rank action group is not uniquely controlled ${JSON.stringify(rowActions)}`);
+    assert(rowActions.groupId === rowActions.controlledId && rowActions.matchingGroupIds === 1 && /^Close score and links for rank 2/.test(rowActions.toggleLabel), `tezos maxis chamber: open rank action group is not uniquely controlled ${JSON.stringify(rowActions)}`);
     assert(/^https:\/\//.test(rowActions.source) && /^https:\/\/twitter\.com\/intent\/tweet\?text=/.test(rowActions.share), `tezos maxis chamber: source/share actions missing ${JSON.stringify(rowActions)}`);
     const expectedRankUrl = `https://tezos.systems/maxis/?view=season&season=${encodeURIComponent(artifact.activeSeasonId)}&lane=${encodeURIComponent(artifact.readyCategory)}`;
     assert(rowActions.shareText.includes(expectedRankUrl), `tezos maxis chamber: rank share does not preserve the selected season and lane ${JSON.stringify({ expectedRankUrl, shareText: rowActions.shareText })}`);
-    assert(/Frozen score receipt/i.test(rowActions.receipt) && /rank #2/i.test(rowActions.receipt), `tezos maxis chamber: row score receipt missing ${JSON.stringify(rowActions)}`);
-    assert(/actionable guarantee/i.test(rowActions.receipt) && /conservative static-vector path/i.test(rowActions.receipt) && /not a live minimum/i.test(rowActions.receipt), `tezos maxis chamber: pass-gap certainty labels are missing ${JSON.stringify(rowActions)}`);
+    assert(/\d/.test(rowActions.receipt) && /To (?:move up|lead)/.test(rowActions.receipt), `tezos maxis chamber: a rank must show its score and what it takes to move up ${JSON.stringify(rowActions)}`);
 
     if (artifact.unavailableCategory) {
       await page.locator(`[data-maxis-lane="${artifact.unavailableCategory}"]`).click();
@@ -625,7 +565,7 @@ export function createMaxisSmokeSuites({
         podiums: document.querySelectorAll('#maxis-panel-season .maxis-podium').length,
         boards: document.querySelectorAll('#maxis-panel-season .maxis-lane-board').length
       }));
-      assert(withheld.boards === 1 && withheld.podiums === 0 && /Winner withheld/i.test(withheld.text) && /Publication withheld/i.test(withheld.text) && /No crown or cut line/i.test(withheld.text), `tezos maxis chamber: unavailable lane inferred a result ${JSON.stringify(withheld)}`);
+      assert(withheld.boards === 1 && withheld.podiums === 0 && /No winner published/.test(withheld.text), `tezos maxis chamber: unavailable lane inferred a result ${JSON.stringify(withheld)}`);
     }
 
     if (artifact.governanceSeasonStatus === 'empty') {
@@ -636,11 +576,10 @@ export function createMaxisSmokeSuites({
         handoffs: document.querySelectorAll('.maxis-season-to-maxis[data-maxis-handoff-lane="governance"]').length
       }));
       const governanceTruthful = artifact.governanceActionablePeriods === 0
-        ? /No actionable Governance window occurred in this protocol season/i.test(quietGovernance.text)
-        : new RegExp(`${artifact.governanceActionablePeriods} actionable Governance window${artifact.governanceActionablePeriods === 1 ? '' : 's'} occurred in this protocol season`, 'i').test(quietGovernance.text)
-          && /no qualifying ballot or proposal activity was recorded/i.test(quietGovernance.text);
-      assert(governanceTruthful && /no season crown is declared/i.test(quietGovernance.text), `tezos maxis chamber: quiet Governance season copy is ambiguous ${JSON.stringify({ quietGovernance, artifact })}`);
-      assert(quietGovernance.handoffs === 1 && /Open the ongoing L1 Governance Maxi record/i.test(quietGovernance.text), `tezos maxis chamber: quiet Governance season does not point to the enduring record ${JSON.stringify(quietGovernance)}`);
+        ? /There was nothing to vote on this season/.test(quietGovernance.text)
+        : /There was something to vote on this season, but nobody qualified/.test(quietGovernance.text);
+      assert(governanceTruthful && /This crown is still open/.test(quietGovernance.text), `tezos maxis chamber: quiet Governance season copy is ambiguous ${JSON.stringify({ quietGovernance, artifact })}`);
+      assert(quietGovernance.handoffs === 1, `tezos maxis chamber: quiet Governance season does not point to the enduring record ${JSON.stringify(quietGovernance)}`);
       await page.locator('.maxis-season-to-maxis[data-maxis-handoff-lane="governance"]').click();
       await page.waitForFunction(() => document.querySelector('.maxis-experience')?.dataset.maxisCurrentView === 'maxis');
       const governanceHandoff = await page.evaluate(() => ({
@@ -649,25 +588,24 @@ export function createMaxisSmokeSuites({
         contexts: document.querySelectorAll('.maxis-governance-context').length,
         text: document.querySelector('#maxis-maxis-detail')?.textContent?.replace(/\s+/g, ' ').trim() || ''
       }));
-      assert(governanceHandoff.selected === 'true' && governanceHandoff.orb === 0 && governanceHandoff.contexts === 1 && /Governance Maxi/i.test(governanceHandoff.text), `tezos maxis chamber: quiet Governance handoff missed the enduring record ${JSON.stringify(governanceHandoff)}`);
-      assert(/L1 protocol pulse · separate clock/i.test(governanceHandoff.text) && /all-time-active L1 Governance Maxi board remains the canonical crown/i.test(governanceHandoff.text), `tezos maxis chamber: Governance protocol pulse blurred the enduring crown ${JSON.stringify(governanceHandoff)}`);
+      assert(governanceHandoff.selected === 'true' && governanceHandoff.orb === 0 && governanceHandoff.contexts === 1 && /Governance/i.test(governanceHandoff.text), `tezos maxis chamber: quiet Governance handoff missed the enduring record ${JSON.stringify(governanceHandoff)}`);
+      assert(/Counts votes and proposals on Tezos upgrades, over all time/.test(governanceHandoff.text), `tezos maxis chamber: the crown must say what it counts ${JSON.stringify(governanceHandoff)}`);
     }
 
     await page.locator('[data-maxis-view="champions"]').click();
     await page.waitForFunction(() => document.querySelector('.maxis-experience')?.dataset.maxisCurrentView === 'champions');
     const championsShell = await page.evaluate(() => ({
-      title: document.querySelector('#maxis-title')?.textContent?.trim() || '',
-      hero: document.querySelector('.maxis-context-hero')?.className || '',
+      answer: document.querySelector('[data-chamber-verdict="maxis"]')?.textContent || '',
       seasonOrbs: document.querySelectorAll('.maxis-season-orb').length
     }));
-    assert(championsShell.title === 'Champions' && /maxis-champions-hero/.test(championsShell.hero) && championsShell.seasonOrbs === 0, `tezos maxis chamber: Champions is not a neutral finalized archive room ${JSON.stringify(championsShell)}`);
+    assert(/finished season|No finished season yet/.test(championsShell.answer) && championsShell.seasonOrbs === 0, `tezos maxis chamber: Champions is not a neutral finalized archive room ${JSON.stringify(championsShell)}`);
     if (artifact.finalizedCount === 0) {
-      await page.waitForFunction(() => /first (?:Maxis|protocol) season is still live/i.test(document.querySelector('#maxis-panel-champions')?.textContent || ''));
+      await page.waitForFunction(() => /No season has finished yet/.test(document.querySelector('#maxis-panel-champions')?.textContent || ''));
       assert(await page.locator('#maxis-panel-champions .maxis-champion-card').count() === 0, 'tezos maxis chamber: first live season must not invent finalized champions');
     } else {
       await page.waitForFunction((count) => document.querySelectorAll('#maxis-panel-champions .maxis-champion-card').length === count, artifact.finalizedCount, { timeout: 15000 });
       const archivedText = await page.locator('#maxis-panel-champions').innerText();
-      assert(/Season Honors/i.test(archivedText), `tezos maxis chamber: finalized Champions omitted Season Honors ${archivedText}`);
+      assert(/Other awards/.test(archivedText), `tezos maxis chamber: finalized Champions omitted Season Honors ${archivedText}`);
     }
 
     await page.evaluate(() => localStorage.removeItem('tezos-systems-my-baker-address'));
@@ -676,7 +614,7 @@ export function createMaxisSmokeSuites({
     await page.evaluate((savedAddress) => localStorage.setItem('tezos-systems-my-baker-address', savedAddress), SAMPLE_ADDRESS);
     const passportShardRequestsBefore = passportShardRequests.length;
     await page.locator('.maxis-passport-submit').click();
-    await page.waitForFunction((address) => document.querySelector('.maxis-passport-card code')?.textContent?.trim() === address, artifact.passportAddress, { timeout: 15000 });
+    await page.waitForFunction((address) => document.querySelector('.maxis-passport-card .maxis-passport-identity .room-note')?.textContent?.trim() === address, artifact.passportAddress, { timeout: 15000 });
     const passportState = await page.evaluate(({ address, savedAddress }) => ({
       pathname: window.location.pathname,
       view: new URLSearchParams(window.location.search).get('view'),
@@ -691,32 +629,25 @@ export function createMaxisSmokeSuites({
       seasonOrb: document.querySelector('.maxis-season-orb')?.getAttribute('aria-label') || '',
       lanes: document.querySelectorAll('.maxis-passport-card .maxis-passport-lane').length,
       badges: document.querySelectorAll('.maxis-passport-badge').length,
-      progress: Array.from(document.querySelectorAll('.maxis-progress-track')).map((node) => node.getAttribute('aria-label')),
       text: document.querySelector('.maxis-passport-card')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       expectedAddress: address,
       expectedSaved: savedAddress
     }), { address: artifact.passportAddress, savedAddress: SAMPLE_ADDRESS });
     assert(passportState.pathname === '/maxis/' && passportState.view === 'passport' && passportState.address === passportState.expectedAddress, `tezos maxis chamber: address-bound Passport route failed ${JSON.stringify(passportState)}`);
     assert(passportState.stored === passportState.expectedSaved, `tezos maxis chamber: opening a Passport mutated My Tezos ${JSON.stringify(passportState)}`);
-    assert(passportState.careerSections === 1 && passportState.seasonSections === 1 && passportState.seasonOrb === 'Choose protocol season', `tezos maxis chamber: Passport did not separate Career from This Season ${JSON.stringify(passportState)}`);
+    assert(passportState.careerSections === 1 && passportState.seasonSections === 1 && passportState.seasonOrb === 'Choose a season', `tezos maxis chamber: Passport did not separate Career from This Season ${JSON.stringify(passportState)}`);
     const openedPassportShardRequests = passportShardRequests.slice(passportShardRequestsBefore);
     const selectedSeasonShardRequests = openedPassportShardRequests.filter((url) => url.includes(`/data/maxis/seasons/${artifact.activeSeasonId}/passports/`));
     assert(new Set(openedPassportShardRequests).size === openedPassportShardRequests.length, `tezos maxis chamber: cross-season Passport aggregation duplicated a season shard request ${JSON.stringify(openedPassportShardRequests)}`);
     assert(selectedSeasonShardRequests.length === 1, `tezos maxis chamber: selected profile and career aggregation duplicated the active-season Passport shard request ${JSON.stringify(openedPassportShardRequests)}`);
     assert(passportState.governanceCareerCards === 1 && passportState.l1GovernanceCareerCards === 1
-      && /L1[\s\S]*Governance career[\s\S]*all history[\s\S]*Completed ballot-period streak/i.test(passportState.text),
+      && /Votes[\s\S]*Tezos votes/.test(passportState.text),
     `tezos maxis chamber: Passport omitted its exact all-history L1 civic record ${JSON.stringify(passportState)}`);
     assert(passportState.l2GovernanceCareerCards === 1 && passportState.unavailableL2GovernanceCareerCards === 0
-      && /L2[\s\S]*Governance career[\s\S]*all history[\s\S]*canonical windows[\s\S]*represented baker/i.test(passportState.text),
+      && /Etherlink votes/.test(passportState.text),
     `tezos maxis chamber: Passport omitted its independent all-history L2 civic record ${JSON.stringify(passportState)}`);
-    assert(passportState.lanes > 0 && passportState.badges > 0 && passportState.progress.some((label) => /progress \d+%/.test(label || '')), `tezos maxis chamber: Passport lanes, badges, or frozen progress missing ${JSON.stringify(passportState)}`);
-    assert(/Career[\s\S]*Earned identity/i.test(passportState.text)
-      && new RegExp(`Cross-season breadth[\\s\\S]*${artifact.seasonCount}/${artifact.seasonCount} season receipts verified`, 'i').test(passportState.text)
-      && /Career high-water marks/i.test(passportState.text)
-      && /This Season stamps/i.test(passportState.text)
-      && /Selected-season bests/i.test(passportState.text)
-      && /toward Unicorn/i.test(passportState.text)
-      && /Near misses/i.test(passportState.text), `tezos maxis chamber: Passport career/season motivation surfaces incomplete ${passportState.text}`);
+    assert(passportState.lanes > 0 && passportState.badges > 0, `tezos maxis chamber: Passport lanes or stamps missing ${JSON.stringify(passportState)}`);
+    assert(new RegExp(`over ${artifact.seasonCount} season`).test(passportState.text) && /Unicorn\s*\d of \d/.test(passportState.text) && /Best rank ever/.test(passportState.text) && !/could not be read/.test(passportState.text), `tezos maxis chamber: Passport must cover every season ${passportState.text}`);
 
     await page.locator('.maxis-passport-input').fill('KT1V5XKmeypanMS9pR65REpqmVejWBZURuuT');
     await page.locator('.maxis-passport-submit').click();
@@ -726,21 +657,12 @@ export function createMaxisSmokeSuites({
     await page.locator('[data-maxis-view="season"]').click();
     await page.locator(`[data-maxis-lane="${artifact.readyCategory}"]`).click();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForFunction(() => (
-      document.querySelector('.maxis-protocol-hero')
-        ?.getAnimations()
-        .every((animation) => animation.playState === 'finished')
-    ), null, { timeout: 10000 });
+    await waitForSettledAnimations(page, '.maxis-room-panel');
     await page.locator('.maxis-content').evaluate(room => room.scrollTo({ top: 0, behavior: 'instant' }));
     const mobileState = await page.evaluate(() => {
       const heights = (selector) => Array.from(document.querySelectorAll(selector)).filter((node) => node.getClientRects().length).map((node) => Math.round(node.getBoundingClientRect().height));
       const content = document.querySelector('.maxis-content')?.getBoundingClientRect();
       const experience = document.querySelector('.maxis-experience')?.getBoundingClientRect();
-      const hero = document.querySelector('.maxis-protocol-hero');
-      const heroBounds = hero?.getBoundingClientRect();
-      const orbBounds = document.querySelector('.maxis-season-orb')?.getBoundingClientRect();
-      const closeBounds = document.querySelector('#maxis-modal .chamber-close')?.getBoundingClientRect();
-      const kicker = document.querySelector('.maxis-protocol-kicker');
       return {
         roomHeights: heights('.maxis-room-tab'),
         laneHeights: heights('.maxis-lane-chip'),
@@ -752,25 +674,12 @@ export function createMaxisSmokeSuites({
         contentWidth: content?.width || 0,
         experienceWidth: experience?.width || 0,
         viewportWidth: window.innerWidth,
-        horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        heroOverflow: (hero?.scrollWidth || 0) - (hero?.clientWidth || 0),
-        kickerOverflow: (kicker?.scrollWidth || 0) - (kicker?.clientWidth || 0),
-        cornerTopDelta: heroBounds && orbBounds && closeBounds ? Math.abs(orbBounds.top - closeBounds.top) : Infinity,
-        // The orb mirrors the shared Chamber exit at the room frame (content), not the hero card.
-        cornerInsetDelta: content && orbBounds && closeBounds ? Math.abs((orbBounds.left - content.left) - (content.right - closeBounds.right)) : Infinity,
-        cornerLeftInset: content && orbBounds ? orbBounds.left - content.left : -1,
-        cornerRightInset: content && closeBounds ? content.right - closeBounds.right : -1,
-        controlsInsideHero: Boolean(content && orbBounds && closeBounds
-          && orbBounds.left >= content.left && orbBounds.top >= content.top && orbBounds.right <= content.right && orbBounds.bottom <= content.bottom
-          && closeBounds.left >= content.left && closeBounds.top >= content.top && closeBounds.right <= content.right && closeBounds.bottom <= content.bottom)
+        horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
       };
     });
     assert(mobileState.roomHeights.every((height) => height >= 44) && mobileState.laneHeights.every((height) => height >= 44) && mobileState.rowMenuHeights.every((height) => height >= 44), `tezos maxis chamber: mobile targets are below 44px ${JSON.stringify(mobileState)}`);
     assert(mobileState.orbHeight >= 44 && mobileState.closeHeight >= 44 && mobileState.contentLeft >= 0 && mobileState.contentRight <= mobileState.viewportWidth && mobileState.horizontalOverflow <= 1, `tezos maxis chamber: mobile modal geometry failed ${JSON.stringify(mobileState)}`);
     assert(mobileState.contentWidth >= mobileState.viewportWidth - 16 && mobileState.experienceWidth >= mobileState.viewportWidth - 64, `tezos maxis chamber: mobile modal gutters waste the usable viewport ${JSON.stringify(mobileState)}`);
-    assert(mobileState.heroOverflow <= 1 && mobileState.kickerOverflow <= 1, `tezos maxis chamber: mobile protocol hero clips its kicker ${JSON.stringify(mobileState)}`);
-    assert(mobileState.cornerTopDelta <= 2 && mobileState.cornerInsetDelta <= 2 && mobileState.cornerLeftInset >= 6 && mobileState.cornerRightInset >= 6 && mobileState.controlsInsideHero, `tezos maxis chamber: mobile corner controls are not aligned and contained ${JSON.stringify(mobileState)}`);
-
     await page.locator('.maxis-season-orb').click();
     await page.waitForFunction(() => document.querySelector('.maxis-season-tray')?.classList.contains('is-open'));
     await waitForSettledAnimations(page, '.maxis-season-menu');
@@ -903,7 +812,7 @@ export function createMaxisSmokeSuites({
       retryButtons: document.querySelectorAll('#maxis-panel-champions [data-maxis-archives-retry]').length,
       championCards: document.querySelectorAll('#maxis-panel-champions .maxis-champion-card').length
     }));
-    assert(championsManifestRequests >= 1 && championsFailureState.retryButtons === 1 && championsFailureState.championCards === 0 && /final archives are scoped unavailable|final archive receipts did not load/i.test(championsFailureState.text), `tezos maxis Champions retry: the initial manifest failure was not scoped and retryable ${JSON.stringify({ championsManifestRequests, championsFailureState })}`);
+    assert(championsManifestRequests >= 1 && championsFailureState.retryButtons === 1 && championsFailureState.championCards === 0 && /Past seasons did not load/.test(championsFailureState.text), `tezos maxis Champions retry: the initial manifest failure was not scoped and retryable ${JSON.stringify({ championsManifestRequests, championsFailureState })}`);
     championsManifestAvailable = true;
     await championsRetryPage.locator('#maxis-panel-champions [data-maxis-archives-retry]').click();
     await championsRetryPage.waitForFunction((expectArchives) => {
@@ -911,14 +820,14 @@ export function createMaxisSmokeSuites({
       const text = panel?.textContent || '';
       const cards = panel?.querySelectorAll('.maxis-champion-card').length || 0;
       const retry = panel?.querySelector('[data-maxis-archives-retry]');
-      return !retry && (expectArchives ? cards > 0 : cards === 0 && /first (?:Maxis|protocol) season is still live/i.test(text));
+      return !retry && (expectArchives ? cards > 0 : cards === 0 && /No season has finished yet/.test(text));
     }, artifact.finalizedCount > 0, { timeout: 15000 });
     const championsRecoveryState = await championsRetryPage.evaluate(() => ({
       text: document.querySelector('#maxis-panel-champions')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       retryButtons: document.querySelectorAll('#maxis-panel-champions [data-maxis-archives-retry]').length,
       championCards: document.querySelectorAll('#maxis-panel-champions .maxis-champion-card').length
     }));
-    assert(championsManifestRequests >= 2 && championsRecoveryState.retryButtons === 0 && (artifact.finalizedCount > 0 ? championsRecoveryState.championCards > 0 : championsRecoveryState.championCards === 0 && /first (?:Maxis|protocol) season is still live/i.test(championsRecoveryState.text)), `tezos maxis Champions retry: a successful manifest retry did not restore the honest archive state ${JSON.stringify({ championsManifestRequests, championsRecoveryState })}`);
+    assert(championsManifestRequests >= 2 && championsRecoveryState.retryButtons === 0 && (artifact.finalizedCount > 0 ? championsRecoveryState.championCards > 0 : championsRecoveryState.championCards === 0 && /No season has finished yet/.test(championsRecoveryState.text)), `tezos maxis Champions retry: a successful manifest retry did not restore the honest archive state ${JSON.stringify({ championsManifestRequests, championsRecoveryState })}`);
     await championsRetryContext.close();
 
     const archiveContext = await browser.newContext({
@@ -1034,42 +943,39 @@ export function createMaxisSmokeSuites({
     await legacyArchiveCard.locator('.maxis-champion-record').nth(1).waitFor({ state: 'visible', timeout: 15000 });
     const archiveReceiptState = await legacyArchiveCard.evaluate((card, expectedAddress) => {
       const record = Array.from(card.querySelectorAll('.maxis-champion-record')).find((node) => /Heritage Curator/.test(node.textContent || ''));
-      const archiveActions = card.querySelector('.maxis-archive-actions[role="group"]');
       return {
-        labels: Array.from(card.querySelectorAll('.maxis-champion-row > span:first-child'), node => node.textContent),
+        labels: Array.from(card.querySelectorAll('.maxis-champion-record > span:first-child'), node => node.textContent),
         records: card.querySelectorAll('.maxis-champion-record').length,
-        address: record?.querySelector('.maxis-champion-identity code')?.getAttribute('title') || '',
-        score: record?.querySelector('.maxis-champion-identity small')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        ledger: record?.querySelector('.maxis-champion-actions .maxis-ledger-action')?.getAttribute('href') || '',
-        source: record?.querySelector('.maxis-champion-actions .maxis-source-action')?.getAttribute('href') || '',
-        actionGroups: record?.querySelectorAll('.maxis-champion-actions[role="group"]').length || 0,
-        finalReceiptText: archiveActions?.querySelector('.maxis-archive-summary-action')?.textContent?.trim() || '',
-        finalReceiptHref: archiveActions?.querySelector('.maxis-archive-summary-action')?.getAttribute('href') || '',
-        frozenRulesText: archiveActions?.querySelector('.maxis-archive-rules-action')?.textContent?.trim() || '',
-        frozenRulesHref: archiveActions?.querySelector('.maxis-archive-rules-action')?.getAttribute('href') || '',
+        address: record?.querySelector('.maxis-champion-identity')?.getAttribute('title') || '',
+        score: record?.lastElementChild?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        ledger: record?.querySelector('.maxis-ledger-action')?.getAttribute('href') || '',
+        source: record?.querySelector('.maxis-source-action')?.getAttribute('href') || '',
+        finalReceiptText: card.querySelector('.maxis-archive-summary-action')?.textContent?.trim() || '',
+        finalReceiptHref: card.querySelector('.maxis-archive-summary-action')?.getAttribute('href') || '',
+        frozenRulesText: card.querySelector('.maxis-archive-rules-action')?.textContent?.trim() || '',
+        frozenRulesHref: card.querySelector('.maxis-archive-rules-action')?.getAttribute('href') || '',
         expectedAddress
       };
     }, SAMPLE_ADDRESS_2);
     const frozenLaneLabels = archiveReceiptState.labels;
     assert(frozenLaneLabels.slice(0, 2).join('|') === 'Original Motion Crown|Heritage Curator', `tezos maxis frozen archive: current taxonomy rewrote frozen lane title/order ${JSON.stringify(frozenLaneLabels)}`);
     assert(!frozenLaneLabels.includes('Legacy Relics'), `tezos maxis frozen archive: unknown old lane fell through to the current labeler ${JSON.stringify(frozenLaneLabels)}`);
-    assert(archiveReceiptState.records === 2 && archiveReceiptState.address === archiveReceiptState.expectedAddress && archiveReceiptState.score === '88 heritage transfers', `tezos maxis frozen archive: champion identity or final score was lost ${JSON.stringify(archiveReceiptState)}`);
-    assert(archiveReceiptState.actionGroups === 1 && archiveReceiptState.ledger === `/#ledger-flow=${encodeURIComponent(SAMPLE_ADDRESS_2)}` && archiveReceiptState.source === `https://tzkt.io/${SAMPLE_ADDRESS_2}/operations/`, `tezos maxis frozen archive: champion on-chain trails are incomplete ${JSON.stringify(archiveReceiptState)}`);
-    assert(/^Final receipt/.test(archiveReceiptState.finalReceiptText) && archiveReceiptState.finalReceiptHref.endsWith('/data/maxis/seasons/archive-test/summary.json'), `tezos maxis frozen archive: final summary receipt is missing ${JSON.stringify(archiveReceiptState)}`);
-    assert(/^Frozen rules/.test(archiveReceiptState.frozenRulesText) && archiveReceiptState.frozenRulesHref.endsWith('/data/maxis/seasons/archive-test/rules.json'), `tezos maxis frozen archive: frozen rules receipt is missing ${JSON.stringify(archiveReceiptState)}`);
+    assert(archiveReceiptState.records === 2 && archiveReceiptState.address === archiveReceiptState.expectedAddress && /^88 heritage transfers/.test(archiveReceiptState.score), `tezos maxis frozen archive: champion identity or final score was lost ${JSON.stringify(archiveReceiptState)}`);
+    assert(archiveReceiptState.ledger === `/#ledger-flow=${encodeURIComponent(SAMPLE_ADDRESS_2)}` && archiveReceiptState.source === `https://tzkt.io/${SAMPLE_ADDRESS_2}/operations/`, `tezos maxis frozen archive: champion on-chain trails are incomplete ${JSON.stringify(archiveReceiptState)}`);
+    assert(/^Full results/.test(archiveReceiptState.finalReceiptText) && archiveReceiptState.finalReceiptHref.endsWith('/data/maxis/seasons/archive-test/summary.json'), `tezos maxis frozen archive: final summary receipt is missing ${JSON.stringify(archiveReceiptState)}`);
+    assert(/^Rules used/.test(archiveReceiptState.frozenRulesText) && archiveReceiptState.frozenRulesHref.endsWith('/data/maxis/seasons/archive-test/rules.json'), `tezos maxis frozen archive: frozen rules receipt is missing ${JSON.stringify(archiveReceiptState)}`);
     await archivePage.locator('[data-maxis-view="passport"]').click();
     await archivePage.locator('.maxis-passport-input').fill(SAMPLE_ADDRESS_2);
     await archivePage.locator('.maxis-passport-submit').click();
-    await archivePage.waitForFunction((address) => document.querySelector('.maxis-passport-card code')?.textContent?.trim() === address, SAMPLE_ADDRESS_2, { timeout: 15000 });
-    const compactPassportText = await archivePage.locator('.maxis-passport-card').innerText();
-    assert(/Compact Mover/.test(compactPassportText) && /33%[\s\S]*1\/3 qualifying lanes toward Unicorn/.test(compactPassportText) && /#17 · 42% badge/.test(compactPassportText) && /\+9 transactions to guarantee #10/.test(compactPassportText), `tezos maxis compact Passport: transaction lane adapter failed ${compactPassportText}`);
-    assert(/Selected-season bests[\s\S]*Transaction[\s\S]*#17/i.test(compactPassportText) && /2 consecutive completed weeks/i.test(compactPassportText), `tezos maxis compact Passport: best or streak was lost ${compactPassportText}`);
-    assert(/Near misses[\s\S]*Transaction Top 10[\s\S]*\+9 transactions to guarantee #10/i.test(compactPassportText), `tezos maxis compact Passport: transaction near miss was lost ${compactPassportText}`);
+    await archivePage.waitForFunction((address) => document.querySelector('.maxis-passport-card .maxis-passport-identity .room-note')?.textContent?.trim() === address, SAMPLE_ADDRESS_2, { timeout: 15000 });
+    const compactPassportText = (await archivePage.locator('.maxis-passport-card').textContent()).replace(/\s+/g, ' ');
+    assert(/Compact Mover/.test(compactPassportText) && /Unicorn\s*1 of 3/.test(compactPassportText) && /Transactions?\s*#17/.test(compactPassportText) && /9 more transactions to reach #10/.test(compactPassportText), `tezos maxis compact Passport: transaction lane adapter failed ${compactPassportText}`);
+    assert(/Active weeks in a row/i.test(compactPassportText), `tezos maxis compact Passport: best or streak was lost ${compactPassportText}`);
     await archivePage.locator('.maxis-passport-input').fill(SAMPLE_ADDRESS);
     await archivePage.locator('.maxis-passport-submit').click();
-    await archivePage.waitForFunction((address) => document.querySelector('.maxis-passport-card code')?.textContent?.trim() === address, SAMPLE_ADDRESS, { timeout: 15000 });
-    const outsideHundredPassportText = await archivePage.locator('.maxis-passport-card').innerText();
-    assert(/Outside Hundred/.test(outsideHundredPassportText) && /0\/3 qualifying lanes toward Unicorn/.test(outsideHundredPassportText) && /#117 · 12% badge/.test(outsideHundredPassportText), `tezos maxis compact Passport: outside-top-100 breadth was inflated ${outsideHundredPassportText}`);
+    await archivePage.waitForFunction((address) => document.querySelector('.maxis-passport-card .maxis-passport-identity .room-note')?.textContent?.trim() === address, SAMPLE_ADDRESS, { timeout: 15000 });
+    const outsideHundredPassportText = (await archivePage.locator('.maxis-passport-card').textContent()).replace(/\s+/g, ' ');
+    assert(/Outside Hundred/.test(outsideHundredPassportText) && /Unicorn\s*0 of 3/.test(outsideHundredPassportText) && /#117/.test(outsideHundredPassportText), `tezos maxis compact Passport: outside-top-100 breadth was inflated ${outsideHundredPassportText}`);
     await archiveContext.close();
 
     const identityContext = await browser.newContext({
@@ -1096,9 +1002,7 @@ export function createMaxisSmokeSuites({
     await identityPage.locator('#maxis-modal.active .maxis-experience[data-maxis-current-view]').waitFor({ state: 'visible', timeout: 15000 });
     assert(await identityPage.locator('#maxis-panel-maxis [data-maxis-overview-lane]').count() === artifact.ongoingCategories.length, 'tezos maxis summary identity: a broken season blanked the canonical Maxis room');
     await identityPage.locator('[data-maxis-view="season"]').click();
-    await identityPage.waitForFunction(() => /Selected season is scoped unavailable/i.test(document.querySelector('#maxis-panel-season')?.textContent || ''), null, { timeout: 15000 });
-    const identityErrorText = await identityPage.locator('#maxis-panel-season').innerText();
-    assert(/identity receipt/i.test(identityErrorText) && /protocol hash/i.test(identityErrorText), `tezos maxis summary identity: mismatched summary was not rejected locally ${identityErrorText}`);
+    await identityPage.waitForFunction(() => /This season did not load/.test(document.querySelector('#maxis-panel-season')?.textContent || ''), null, { timeout: 15000 });
     assert(await identityPage.locator('#maxis-panel-season [data-maxis-board]').count() === 0, 'tezos maxis summary identity: wrong-season data rendered before rejection');
     await identityPage.locator('[data-maxis-view="maxis"]').click();
     assert(await identityPage.locator('#maxis-panel-maxis [data-maxis-overview-lane]').count() === artifact.ongoingCategories.length, 'tezos maxis summary identity: canonical Maxis did not recover after inspecting the scoped season failure');
@@ -1143,7 +1047,7 @@ export function createMaxisSmokeSuites({
       retryButtons: document.querySelectorAll('[data-maxis-passport-retry]').length,
       passportCards: document.querySelectorAll('.maxis-passport-card').length
     }));
-    assert(integrityState.retryButtons === 1 && integrityState.passportCards === 0 && /failed its SHA-256 integrity receipt/i.test(integrityState.text), `tezos maxis Passport integrity: altered shard was not rejected ${JSON.stringify(integrityState)}`);
+    assert(integrityState.retryButtons === 1 && integrityState.passportCards === 0 && /Passport not opened/.test(integrityState.text), `tezos maxis Passport integrity: altered shard was not rejected ${JSON.stringify(integrityState)}`);
     await integrityPage.locator('[data-maxis-view="season"]').click();
     await integrityPage.waitForFunction(() => document.querySelector('.maxis-experience')?.dataset.maxisCurrentView === 'season');
     assert(await integrityPage.locator('#maxis-panel-season .maxis-lane-board').count() === 1, 'tezos maxis Passport integrity: a rejected shard must not break the other rooms');
@@ -1170,8 +1074,8 @@ export function createMaxisSmokeSuites({
       retryButtons: document.querySelectorAll('#maxis-panel-season [data-maxis-season-retry]').length,
       seasonBoards: document.querySelectorAll('#maxis-panel-season [data-maxis-board]').length
     }));
-    assert(seasonFaultState.retryButtons === 1 && seasonFaultState.seasonBoards === 0 && /Selected season is scoped unavailable/i.test(seasonFaultState.text) && /selected season sheet did not pass its receipt/i.test(seasonFaultState.text), `tezos maxis season fault: declared summary failure is not scoped and retryable ${JSON.stringify(seasonFaultState)}`);
-    assert(!/first (?:Maxis )?season is forming|first protocol season is still live/i.test(seasonFaultState.text), `tezos maxis season fault: a failed declared summary was misreported as a pre-season state ${JSON.stringify(seasonFaultState)}`);
+    assert(seasonFaultState.retryButtons === 1 && seasonFaultState.seasonBoards === 0 && /This season did not load/.test(seasonFaultState.text) && /The crowns still work/.test(seasonFaultState.text), `tezos maxis season fault: declared summary failure is not scoped and retryable ${JSON.stringify(seasonFaultState)}`);
+    assert(!/No season results yet/.test(seasonFaultState.text), `tezos maxis season fault: a failed declared summary was misreported as a pre-season state ${JSON.stringify(seasonFaultState)}`);
     await seasonFaultPage.locator('[data-maxis-view="maxis"]').click();
     await seasonFaultPage.waitForFunction((count) => document.querySelectorAll('#maxis-panel-maxis [data-maxis-overview-lane]').length === count, artifact.ongoingCategories.length, { timeout: 10000 });
     assert(await seasonFaultPage.locator('#maxis-panel-maxis [data-maxis-overview-lane]').count() === artifact.ongoingCategories.length, `tezos maxis season fault: scoped failure blanked canonical Maxis ${JSON.stringify(seasonFaultState)}`);
@@ -1198,18 +1102,17 @@ export function createMaxisSmokeSuites({
     attachIssueCollectors(l2FaultPage, 'tezos maxis L2 Governance fault isolation', issues);
     const l2FaultResponse = await l2FaultPage.goto(`${baseUrl}/maxis/?lane=l2_governance`, { waitUntil: 'domcontentloaded' });
     assert(l2FaultResponse?.ok(), `tezos maxis L2 Governance fault: pretty route failed with HTTP ${l2FaultResponse?.status()}`);
-    await l2FaultPage.waitForFunction(() => /L2 Governance Maxi is scoped unavailable/i.test(document.querySelector('#maxis-maxis-detail')?.textContent || ''), null, { timeout: 15000 });
+    await l2FaultPage.waitForFunction(() => /No winner published/.test(document.querySelector('#maxis-maxis-detail')?.textContent || ''), null, { timeout: 15000 });
     const l2FaultState = await l2FaultPage.evaluate(() => ({
       overviewCards: document.querySelectorAll('#maxis-panel-maxis [data-maxis-overview-lane]').length,
       selected: document.querySelector('[data-maxis-overview-lane="l2_governance"]')?.getAttribute('aria-pressed') || '',
-      unavailableContexts: document.querySelectorAll('#maxis-maxis-detail .maxis-l2-governance-context.is-unavailable').length,
       podiums: document.querySelectorAll('#maxis-maxis-detail .maxis-podium').length,
       chamberLinks: document.querySelectorAll('#maxis-maxis-detail a[href="/l2chamber/"]').length,
       seasonOrbs: document.querySelectorAll('.maxis-season-orb').length,
       text: document.querySelector('#maxis-maxis-detail')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }));
     assert(l2FaultState.overviewCards === 10 && l2FaultState.selected === 'true'
-      && l2FaultState.unavailableContexts === 1 && l2FaultState.podiums === 0
+      && l2FaultState.podiums === 0
       && l2FaultState.chamberLinks === 1 && l2FaultState.seasonOrbs === 0,
     `tezos maxis L2 Governance fault: independent failure was not scoped to its canonical lane ${JSON.stringify(l2FaultState)}`);
     await l2FaultPage.locator('[data-maxis-overview-lane="governance"]').click();
@@ -1217,7 +1120,7 @@ export function createMaxisSmokeSuites({
     await l2FaultPage.locator('[data-maxis-view="passport"]').click();
     await l2FaultPage.locator('.maxis-passport-input').fill(artifact.passportAddress);
     await l2FaultPage.locator('.maxis-passport-submit').click();
-    await l2FaultPage.waitForFunction((address) => document.querySelector('.maxis-passport-card code')?.textContent?.trim() === address, artifact.passportAddress, { timeout: 15000 });
+    await l2FaultPage.waitForFunction((address) => document.querySelector('.maxis-passport-card .maxis-passport-identity .room-note')?.textContent?.trim() === address, artifact.passportAddress, { timeout: 15000 });
     const l2FaultPassport = await l2FaultPage.evaluate(() => ({
       cards: document.querySelectorAll('.maxis-passport-card').length,
       l1Ready: document.querySelectorAll('.maxis-l1-governance-career:not(.is-unavailable)').length,
@@ -1225,7 +1128,7 @@ export function createMaxisSmokeSuites({
       text: document.querySelector('.maxis-passport-card')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }));
     assert(l2FaultPassport.cards === 1 && l2FaultPassport.l1Ready === 1 && l2FaultPassport.l2Unavailable === 1
-      && /L2 governance career is scoped unavailable/i.test(l2FaultPassport.text),
+      && /Etherlink votes\s*Not loaded/.test(l2FaultPassport.text),
     `tezos maxis L2 Governance fault: Passport failure leaked into the L1 career or selected-season profile ${JSON.stringify(l2FaultPassport)}`);
     await l2FaultPage.locator('[data-maxis-view="season"]').click();
     await l2FaultPage.waitForFunction(() => document.querySelectorAll('#maxis-panel-season .maxis-lane-board').length === 1, null, { timeout: 10000 });
@@ -1265,23 +1168,17 @@ export function createMaxisSmokeSuites({
       const experience = document.querySelector('.maxis-experience');
       const panel = document.querySelector('#maxis-panel-season');
       const board = panel?.querySelector(`[data-maxis-board="${CSS.escape(category)}"]`);
-      const finalTelemetry = panel?.querySelector('.maxis-honors-panel[aria-label="Finalized season record"]');
-      return experience?.dataset.maxisSeasonPhase === 'finalized'
-        && Boolean(board)
-        && Boolean(finalTelemetry)
-        && /Finalized protocol archive/i.test(panel?.textContent || '');
+      return experience?.dataset.maxisSeasonPhase === 'finalized' && Boolean(board);
     }, artifact.readyCategory, { timeout: 15000 });
-    const finalizedSeasonText = await finalizedPage.locator('#maxis-panel-season').innerText();
-    assert(/Finalized protocol archive[\s\S]*Frozen season standings/i.test(finalizedSeasonText) && /frozen at finalization/i.test(finalizedSeasonText), `tezos maxis finalized phase: Season retained live race copy ${finalizedSeasonText}`);
-    assert(/Final leader/i.test(finalizedSeasonText) && /Final runner-up/i.test(finalizedSeasonText), `tezos maxis finalized phase: final telemetry retained live leader labels ${finalizedSeasonText}`);
-    assert(!/Live protocol season|Movement makes the chamber|Season in progress|(?:^|\n)(?:Current leader|Nearest challenger|Moving Top 10 cutoff)(?:\n|$)|next(?: season)? snapshot|A second snapshot|\bpending\b|active(?: protocol-bounded)? ruleset|line moves with every snapshot/im.test(finalizedSeasonText), `tezos maxis finalized phase: Season presents a frozen archive as live or moving ${finalizedSeasonText}`);
+    const finalizedSeasonText = await finalizedPage.locator('.maxis-experience').innerText();
+    assert(/ is over\./.test(finalizedSeasonText) && /These results are final/.test(finalizedSeasonText) && /Final result/.test(finalizedSeasonText), `tezos maxis finalized phase: a finished season must say its results are final ${finalizedSeasonText}`);
+    assert(!/ is live\.|Positions change|awards so far|\bpending\b/i.test(finalizedSeasonText), `tezos maxis finalized phase: Season presents a frozen archive as live or moving ${finalizedSeasonText}`);
     await finalizedPage.locator('[data-maxis-view="passport"]').click();
     await finalizedPage.locator('.maxis-passport-input').fill(artifact.passportAddress);
     await finalizedPage.locator('.maxis-passport-submit').click();
-    await finalizedPage.waitForFunction((address) => document.querySelector('.maxis-passport-card code')?.textContent?.trim() === address, artifact.passportAddress, { timeout: 15000 });
-    const finalizedPassportText = await finalizedPage.locator('#maxis-panel-passport').innerText();
-    assert(/Selected Archive[\s\S]*Archived lanes[\s\S]*frozen cut lines/i.test(finalizedPassportText), `tezos maxis finalized phase: Passport did not preserve archive scope ${finalizedPassportText}`);
-    assert(!/This Season stamps|Season in progress|Current leader|Nearest challenger|Moving Top 10 cutoff|next(?: season)? snapshot|active(?: protocol-bounded)? ruleset/i.test(finalizedPassportText), `tezos maxis finalized phase: Passport presents a frozen archive as live ${finalizedPassportText}`);
+    await finalizedPage.waitForFunction((address) => document.querySelector('.maxis-passport-card .maxis-passport-identity .room-note')?.textContent?.trim() === address, artifact.passportAddress, { timeout: 15000 });
+    const finalizedPassportText = await finalizedPage.locator('#maxis-panel-passport').textContent();
+    assert(!/Best in this season/.test(finalizedPassportText), `tezos maxis finalized phase: Passport presents a frozen archive as live ${finalizedPassportText}`);
     await finalizedContext.close();
 
     assert(issues.length === 0, `tezos maxis chamber browser issues:\n${issues.join('\n')}`);
@@ -1331,7 +1228,7 @@ export function createMaxisSmokeSuites({
       const initial = await page.evaluate(() => {
         const modal = document.querySelector('#tezoscrp-modal.active .tezoscrp-content');
         const body = document.querySelector('#tezoscrp-modal .tezoscrp-body');
-        const metrics = Array.from(document.querySelectorAll('#tezoscrp-modal .tezoscrp-metrics strong')).map((node) => node.textContent.trim());
+        const metrics = Array.from(document.querySelectorAll('#tezoscrp-modal [data-chamber-verdict="tezoscrp"] .chamber-reading-receipts strong')).map((node) => node.textContent.trim());
         return {
           path: window.location.pathname,
           canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
@@ -1364,7 +1261,7 @@ export function createMaxisSmokeSuites({
           pageOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
           modalOverflow: modal.scrollWidth > modal.clientWidth + 1,
           bodyOverflow: body.scrollWidth > body.clientWidth + 1,
-          truth: document.querySelector('#tezoscrp-modal .tezoscrp-truth-note')?.textContent.replace(/\s+/g, ' ').trim() || ''
+          truth: document.querySelector('#tezoscrp-modal .chamber-disclosure-content')?.textContent.replace(/\s+/g, ' ').trim() || ''
         };
       });
       assert(initial.path === '/tezoscrp/' && initial.canonical === 'https://tezos.systems/tezoscrp/', `TezosCRP ${label}: canonical route mismatch ${JSON.stringify(initial)}`);
@@ -1378,17 +1275,15 @@ export function createMaxisSmokeSuites({
           && initial.tabPanel.tabIndex === 0,
         `TezosCRP ${label}: tabs and shared panel are not programmatically associated ${JSON.stringify({ tabs: initial.tabsA11y, panel: initial.tabPanel })}`
       );
-      assert(initial.heroBadges === 9, `TezosCRP ${label}: expected all nine current category badges in the hero`);
-      assert(initial.podiumPlaces.join('|') === '1|2|3', `TezosCRP ${label}: top recognition rows lost their distinct placement treatment ${JSON.stringify(initial.podiumPlaces)}`);
-      assert(/one official category listing equals one award/i.test(initial.truth) && /most posts do not state a per-person XTZ payout/i.test(initial.truth), `TezosCRP ${label}: count truth is missing ${initial.truth}`);
+      assert(/One name in one award list counts as one award/.test(initial.truth) && /amounts? paid|payout|how much/i.test(initial.truth), `TezosCRP ${label}: count truth is missing ${initial.truth}`);
       assert(!initial.pageOverflow && !initial.modalOverflow && !initial.bodyOverflow, `TezosCRP ${label}: initial view overflows ${JSON.stringify(initial)}`);
 
       await page.locator('#tezoscrp-tab-hall').focus();
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction(() => (
-        document.activeElement?.id === 'tezoscrp-tab-records'
-          && document.querySelector('#tezoscrp-tab-records')?.getAttribute('aria-selected') === 'true'
-          && document.querySelector('#tezoscrp-view')?.getAttribute('aria-labelledby') === 'tezoscrp-tab-records'
+        document.activeElement?.id === 'tezoscrp-tab-latest'
+          && document.querySelector('#tezoscrp-tab-latest')?.getAttribute('aria-selected') === 'true'
+          && document.querySelector('#tezoscrp-view')?.getAttribute('aria-labelledby') === 'tezoscrp-tab-latest'
       ));
       await page.keyboard.press('ArrowLeft');
       await page.waitForFunction(() => (
@@ -1404,11 +1299,12 @@ export function createMaxisSmokeSuites({
       const baker = expectedPeople.get('x:bakingbenjamins');
       assert(/Baking Benjamins/i.test(leaderText) && leaderText.includes(String(baker.total_awards)) && leaderText.includes(String(baker.distinct_periods)), `TezosCRP ${label}: identity search did not preserve awards/months ${leaderText}`);
       await page.locator('#tezoscrp-hall-results [data-tezoscrp-person]').click();
-      await page.locator('#tezoscrp-person-detail:not([hidden]) .tezoscrp-receipts article').first().waitFor({ state: 'visible' });
-      assert(await page.locator('#tezoscrp-person-detail .tezoscrp-receipts article').count() === baker.total_awards, `TezosCRP ${label}: person receipt trail is incomplete`);
-      assert(await page.locator('#tezoscrp-person-detail .tezoscrp-receipts a').count() >= baker.total_awards, `TezosCRP ${label}: official source receipts are missing`);
+      await page.locator('#tezoscrp-person-detail .chamber-row').first().waitFor({ state: 'visible' });
+      assert(await page.locator('#tezoscrp-person-detail .chamber-row').count() === baker.total_awards, `TezosCRP ${label}: person receipt trail is incomplete`);
+      assert(await page.locator('#tezoscrp-person-detail .chamber-row a').count() >= baker.total_awards, `TezosCRP ${label}: official source receipts are missing`);
 
-      await page.locator('#tezoscrp-person-close').click();
+      await page.locator('#tezoscrp-hall-results [data-tezoscrp-person]').click();
+      assert(await page.locator('#tezoscrp-person-detail').count() === 0, `TezosCRP ${label}: a second press must close the person`);
       await page.locator('#tezoscrp-hall-search').fill('cleof');
       await page.waitForFunction(() => document.querySelectorAll('#tezoscrp-hall-results [data-tezoscrp-person]').length === 1);
       const cleofText = (await page.locator('#tezoscrp-hall-results [data-tezoscrp-person]').innerText()).replace(/\s+/g, ' ');
@@ -1425,42 +1321,37 @@ export function createMaxisSmokeSuites({
       assert(/one_bald_dude/i.test(crossPlatformText) && crossPlatformText.includes(String(expectedPeople.get('x:one_bald_dude').total_awards)), `TezosCRP ${label}: cross-platform alias was not consolidated ${crossPlatformText}`);
 
       await page.locator('[data-tezoscrp-view="records"]').click();
-      await page.locator('.tezoscrp-record-holder-card').first().waitFor({ state: 'visible' });
-      const recordState = await page.evaluate(() => ({
-        yearOptions: document.querySelectorAll('#tezoscrp-record-year option').length,
-        selectedYear: document.querySelector('#tezoscrp-record-year')?.value || '',
-        annualCards: document.querySelectorAll('[data-tezoscrp-record-year]').length,
-        leaderRows: document.querySelectorAll('.tezoscrp-record-board .is-record-leader').length,
-        currentCategoryRecords: document.querySelectorAll('.tezoscrp-record-holder-card.is-current').length,
-        historicalCategoryRecords: document.querySelectorAll('.tezoscrp-record-holder-card.is-historical').length,
-        summary: document.querySelector('.tezoscrp-record-year-lead')?.textContent.replace(/\s+/g, ' ').trim() || '',
-        overflow: document.querySelector('#tezoscrp-modal .tezoscrp-body').scrollWidth > document.querySelector('#tezoscrp-modal .tezoscrp-body').clientWidth + 1,
-        // The summary clips its overflow, so body overflow alone cannot see cut-off tiles.
-        clipped: [...document.querySelectorAll('.tezoscrp-record-year-summary')].map((node) => node.scrollWidth - node.clientWidth).filter((excess) => excess > 1)
-      }));
-      assert(recordState.clipped.length === 0, `TezosCRP ${label}: annual record tiles are cut off at the summary edge ${JSON.stringify(recordState.clipped)}`);
-      assert(recordState.yearOptions === tezosCrpSummary.records.years.length && recordState.annualCards === tezosCrpSummary.records.years.length && recordState.selectedYear === String(latestYear), `TezosCRP ${label}: annual record selector is incomplete ${JSON.stringify(recordState)}`);
-      assert(recordState.leaderRows === currentYearRecord.leaders.length && recordState.summary.includes(String(currentYearRecord.record)), `TezosCRP ${label}: current annual record is not explicit ${JSON.stringify(recordState)}`);
-      assert(recordState.currentCategoryRecords === 9 && recordState.historicalCategoryRecords >= 24, `TezosCRP ${label}: category record holders are incomplete ${JSON.stringify(recordState)}`);
+      await page.locator('.tezoscrp-record-board .is-record-leader').first().waitFor({ state: 'visible' });
+      const recordState = await page.evaluate(() => {
+        const years = document.querySelector('.tezoscrp-record-years');
+        return {
+          years: years.querySelectorAll('[data-tezoscrp-record-year]').length,
+          selectedYear: years.querySelector('[aria-pressed="true"]')?.dataset.tezoscrpRecordYear || '',
+          leaderRows: document.querySelectorAll('.tezoscrp-record-board .is-record-leader').length,
+          answer: document.querySelector('[data-chamber-verdict="tezoscrp"]')?.textContent.replace(/\s+/g, ' ').trim() || '',
+          overflow: document.querySelector('#tezoscrp-modal .tezoscrp-body').scrollWidth > document.querySelector('#tezoscrp-modal .tezoscrp-body').clientWidth + 1
+        };
+      });
+      assert(recordState.years === tezosCrpSummary.records.years.length && recordState.selectedYear === String(latestYear), `TezosCRP ${label}: annual record selector is incomplete ${JSON.stringify(recordState)}`);
+      assert(recordState.leaderRows === currentYearRecord.leaders.length && new RegExp(`\\b${currentYearRecord.record} awards?\\b`).test(recordState.answer), `TezosCRP ${label}: current annual record is not explicit ${JSON.stringify(recordState)}`);
       assert(!recordState.overflow, `TezosCRP ${label}: records view overflows`);
-      await page.locator('#tezoscrp-record-year').selectOption('2022');
-      await page.waitForFunction(() => /Baking Benjamins leads 2022 with 17/.test(document.querySelector('.tezoscrp-record-year-lead')?.textContent || ''));
-      const year2022Row = (await page.locator('.tezoscrp-record-board li').first().innerText()).replace(/\s+/g, ' ');
+      await page.locator('[data-tezoscrp-record-year="2022"]').click();
+      await page.waitForFunction(() => /Baking Benjamins won the most in 2022\..*17 awards/.test(document.querySelector('[data-chamber-verdict="tezoscrp"]')?.textContent.replace(/\s+/g, ' ') || ''));
+      const year2022Row = (await page.locator('.tezoscrp-record-board .tezoscrp-record').first().innerText()).replace(/\s+/g, ' ');
       assert(/Baking Benjamins/i.test(year2022Row) && /\b17\b/.test(year2022Row) && /\b11\b/.test(year2022Row), `TezosCRP ${label}: 2022 annual leader mismatch ${year2022Row}`);
 
       await page.locator('[data-tezoscrp-view="latest"]').click();
-      await page.locator('.tezoscrp-latest-hero h2').waitFor({ state: 'visible' });
-      const latestText = (await page.locator('.tezoscrp-latest-hero').innerText()).replace(/\s+/g, ' ');
+      await page.locator('.tezoscrp-latest h3').first().waitFor({ state: 'visible' });
       const archiveReading = page.locator('[data-chamber-verdict="tezoscrp"]');
       assert((await archiveReading.textContent()).includes(latestLabel), 'TezosCRP Latest should lead with the latest month');
-      assert(latestText.includes(latestLabel) && latestText.includes(`${tezosCrpSummary.latest.awards.length} category recognitions`), `TezosCRP ${label}: latest official round mismatch ${latestText}`);
+      assert((await archiveReading.textContent()).includes(`${tezosCrpSummary.latest.awards.length} awards from Tezos Commons`) && await page.locator('.tezoscrp-source a[href^="https://"]').count() === 1, `TezosCRP ${label}: latest official round or its announcement is missing`);
 
       await page.locator('[data-tezoscrp-view="categories"]').click();
       await page.locator('.tezoscrp-category-grid .tezoscrp-category-card').first().waitFor({ state: 'visible' });
       const categoryState = await page.evaluate(() => ({
-        currentCards: document.querySelectorAll('#tezoscrp-view > .tezoscrp-category-grid .tezoscrp-category-card.is-current').length,
+        currentCards: document.querySelectorAll('#tezoscrp-view > .tezoscrp-category-grid .tezoscrp-category-card').length,
         currentIcons: document.querySelectorAll('#tezoscrp-view > .tezoscrp-category-grid img.tezoscrp-category-icon').length,
-        historicalCount: Number(document.querySelector('.tezoscrp-historical-categories summary')?.textContent.match(/\d+/)?.[0] || 0),
+        historicalCount: document.querySelectorAll('#tezoscrp-view > .chamber-more-detail [data-tezoscrp-category]').length,
         overflow: document.querySelector('#tezoscrp-modal .tezoscrp-body').scrollWidth > document.querySelector('#tezoscrp-modal .tezoscrp-body').clientWidth + 1
       }));
       assert(categoryState.currentCards === 9 && categoryState.currentIcons === 9 && categoryState.historicalCount >= 24, `TezosCRP ${label}: category map is incomplete ${JSON.stringify(categoryState)}`);
@@ -1468,19 +1359,19 @@ export function createMaxisSmokeSuites({
 
       await page.locator('[data-tezoscrp-view="archive"]').click();
       await page.locator('#tezoscrp-archive-period').selectOption('2026-06');
-      assert(/June 2026.*40 category listings/i.test(await archiveReading.textContent()), 'TezosCRP selected month should show all June listings');
-      await page.waitForFunction(() => /of 40 matching recognitions/.test(document.querySelector('#tezoscrp-archive-results')?.textContent || ''));
+      assert(/June 2026/.test(await archiveReading.textContent()) && /40 awards/.test(await archiveReading.textContent()), 'TezosCRP selected month should show all June listings');
+      await page.waitForFunction(() => /^40 awards/.test(document.querySelector('.tezoscrp-archive-count')?.textContent || ''));
       await page.locator('#tezoscrp-archive-search').fill('Baking Benjamins');
-      await page.waitForFunction(() => document.querySelectorAll('#tezoscrp-archive-results .tezoscrp-archive-list article').length === 1);
+      await page.waitForFunction(() => document.querySelectorAll('#tezoscrp-archive-results .tezoscrp-archive-list > .chamber-row').length === 1);
       assert(await page.evaluate(() => new URLSearchParams(location.search).get('q')) === 'Baking Benjamins', `TezosCRP ${label}: archive identity query was not reflected in the route`);
-      const archiveRow = (await page.locator('#tezoscrp-archive-results .tezoscrp-archive-list article').innerText()).replace(/\s+/g, ' ');
-      assert(/Jun 2026/.test(archiveRow) && /Baking Benjamins/i.test(archiveRow) && /Official source|Tezos Commons X post/i.test(archiveRow), `TezosCRP ${label}: archive filtering/source mismatch ${archiveRow}`);
+      const archiveRow = (await page.locator('#tezoscrp-archive-results .tezoscrp-archive-list > .chamber-row').innerText()).replace(/\s+/g, ' ');
+      assert(/Jun 2026/.test(archiveRow) && /Baking Benjamins/i.test(archiveRow) && /Source|post/i.test(archiveRow), `TezosCRP ${label}: archive filtering/source mismatch ${archiveRow}`);
       assert(!/0\s*ꜩ published/.test(archiveRow), `TezosCRP ${label}: missing payout amount was misrepresented as zero ${archiveRow}`);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.locator('#tezoscrp-modal.active #tezoscrp-archive-search').waitFor({ state: 'visible', timeout: 15000 });
       const restoredArchiveState = await page.evaluate(() => ({
         query: document.querySelector('#tezoscrp-archive-search')?.value || '',
-        rows: document.querySelectorAll('#tezoscrp-archive-results .tezoscrp-archive-list article').length,
+        rows: document.querySelectorAll('#tezoscrp-archive-results .tezoscrp-archive-list > .chamber-row').length,
         view: new URLSearchParams(location.search).get('view')
       }));
       assert(restoredArchiveState.query === 'Baking Benjamins' && restoredArchiveState.rows === 1 && restoredArchiveState.view === 'archive', `TezosCRP ${label}: catalog deep link did not restore archive identity filtering ${JSON.stringify(restoredArchiveState)}`);

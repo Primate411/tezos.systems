@@ -275,8 +275,7 @@ export function createDataStaticChecks({
       'fetchSupabaseHistoryFreshness',
       'DOMAIN_HISTORY_TABLES',
       'history-freshness-strip',
-      'history-digest',
-      'renderHistoryDigest',
+      'renderCycleHistoryLead',
       'DOMAIN_HISTORY_CHARTS',
       'CORE_HISTORY_CHARTS',
       'chart-total-staked',
@@ -287,8 +286,6 @@ export function createDataStaticChecks({
       'chart-governance-participation',
       'market_cap_usd',
       'missed_attestation_slots',
-      'tvl_share_pct',
-      'voting_power_voted',
       'staking-apy-sparkline',
       'delegated-sparkline',
       'total-burned-sparkline',
@@ -419,10 +416,9 @@ export function createDataStaticChecks({
     for (const required of [
       'id="rt-countdown" data-magic="off"',
       "status: 'no-current-record'",
-      'Latest historical record: cycle',
+      'Last reward: ',
       'Not currently baking, staking, or delegating.',
-      'No baker-efficiency score applies to a staker reward.',
-      'Estimate from baker rewards; payout policies vary.'
+      'Estimated. Your baker decides what it pays.'
     ]) {
       if (!rewardsTracker.includes(required)) fail(`rewards tracker truth state missing: ${required}`);
     }
@@ -434,7 +430,7 @@ export function createDataStaticChecks({
     }
     const bakerEarnedBlock = rewardsTracker.match(/function sumBakerEarned\(row\) \{([\s\S]*?)\n\}/)?.[1] || '';
     if (/StakedShared/.test(bakerEarnedBlock)
-        || !rewardsTracker.includes('Gross on-chain baker receipts before delegator payouts; external-staker shared rewards excluded')) {
+        || !rewardsTracker.includes('Before paying your delegators. What your stakers earned is not included.')) {
       fail('rewards tracker baker-owned totals must exclude external-staker shared rewards and disclose gross pre-payout scope');
     }
 
@@ -447,7 +443,7 @@ export function createDataStaticChecks({
         fail(`${label} must not restore hard-coded APY fallbacks`);
       }
     }
-    if (!myTezos.includes('No active reward estimate') || !calculator.includes('APY unavailable — retry shortly') || !myBaker.includes("'Reward Status'")) {
+    if (!myTezos.includes('Current APY estimate unavailable') || !calculator.includes('APY unavailable — retry shortly') || !myBaker.includes("'Not active'")) {
       fail('personal reward surfaces must render explicit inactive or unavailable states');
     }
     const missedRightsBlock = myBaker.match(/async function fetchMissedRights[\s\S]*?\n\}/)?.[0] || '';
@@ -459,7 +455,7 @@ export function createDataStaticChecks({
     if (!api.includes('gross * (1 - edge)')
         || !api.includes('edge_of_staking_over_delegation')
         || !myTezos.includes('activeRewardEstimate')
-        || !myBaker.includes('Gross APY (Delegation)')) {
+        || !myBaker.includes('Yearly rate (delegated, before fees)')) {
       fail('personal reward surfaces must use the live delegation divisor, apply the external-staker edge as gross times one minus edge, and withhold gross delegation projections');
     }
     if (!api.includes('parsedProtocolRate > 0')
@@ -637,7 +633,7 @@ export function createDataStaticChecks({
       fail('staking guide must distinguish off-chain delegation terms from the on-chain direct-staking edge');
     }
     if (!stakingChamber.includes('STAKING_GUIDE_COPY')
-        || !stakingChamber.includes("${renderPanels('rest')}")
+        || !stakingChamber.includes("toolRows('rest'")
         || !stakingChamber.includes('fetchStakingAPY()')
         || !stakingChamber.includes('fetchIssuance()')
         || !stakingChamber.includes("id: 'staking-guide', view: 'guide'")

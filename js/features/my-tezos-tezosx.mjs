@@ -115,8 +115,8 @@ function renderLinkedAccounts() {
     if (!entries.length) {
         quietlySyncHtml(target, `
             <div class="tezosx-empty">
-                <strong>No linked Etherlink accounts</strong>
-                <span>Add a public 0x address manually. The link is local to this browser and is not an ownership proof.</span>
+                <strong>No Etherlink accounts yet</strong>
+                <span>Add a public 0x address above.</span>
             </div>
         `);
         return;
@@ -140,16 +140,16 @@ function renderLinkedAccounts() {
                         <strong>${escapeHtml(linkName(entry))}</strong>
                         <code>${escapeHtml(shortAddress(entry.address))}</code>
                     </button>
-                    <span class="tezosx-account-links">${linked.length ? `Linked with ${escapeHtml(linked.join(', '))}` : 'Unlinked from saved L1 accounts'}${removedLinks ? ` · ${removedLinks} removed L1 link${removedLinks === 1 ? '' : 's'} retained` : ''} · this device only</span>
+                    <span class="tezosx-account-links">${linked.length ? `Linked with ${escapeHtml(linked.join(', '))}` : 'Not linked to a Tezos wallet'}${removedLinks ? ` · ${removedLinks} removed L1 link${removedLinks === 1 ? '' : 's'} retained` : ''} · this device only</span>
                     <details>
-                        <summary>Edit L1 associations</summary>
+                        <summary>Change linked wallets</summary>
                         <div class="tezosx-l1-associations">
                             ${savedL1Entries.length ? savedL1Entries.map((l1) => `
                                 <label>
                                     <input type="checkbox" data-tezosx-l1-link="${escapeHtml(entry.address)}" value="${escapeHtml(l1.address)}" ${entry.linkedL1Addresses.includes(l1.address) ? 'checked' : ''}>
                                     <span>${escapeHtml(l1.label || shortAddress(l1.address))}</span>
                                 </label>
-                            `).join('') : '<span>No saved L1 accounts are available. This L2 account remains intact.</span>'}
+                            `).join('') : '<span>No Tezos wallets saved yet.</span>'}
                         </div>
                     </details>
                 </div>
@@ -217,9 +217,9 @@ function renderSummary() {
     });
     const coverage = document.getElementById('tezosx-coverage');
     if (coverage) {
-        const nativeLoaded = rows.filter((row) => row.nativeAvailable !== false).length;
-        const assetLoaded = rows.filter((row) => row.detailsLoaded).length;
-        coverage.textContent = `${rows.length}/${included.size} included L2 accounts loaded · ${nativeLoaded}/${included.size} native RPC balances · ${assetLoaded}/${included.size} saved asset pages; select an account to complete its detail`;
+        const waiting = included.size - rows.filter((row) => row.detailsLoaded).length;
+        coverage.textContent = !included.size ? 'Add an account to see its balance.'
+            : waiting && accountReadState !== 'loading' ? `${waiting} of ${included.size} account${included.size === 1 ? '' : 's'} still to read. Open one to see its details.` : '';
     }
 }
 
@@ -235,7 +235,7 @@ function renderDetails() {
     }
     if (!selectedAddress) {
         const hasLinks = readLinkedAccounts().length > 0;
-        quietlySyncHtml(target, `<div class="tezosx-empty"><strong>${hasLinks ? 'No Etherlink account in this wallet scope' : 'Link an Etherlink account'}</strong><span>${hasLinks ? 'Edit an L2 account’s L1 associations above, or switch the shared wallet scope back to all included wallets.' : 'Account activity stays separate from Tezos L1 and is labeled L2 throughout.'}</span></div>`);
+        quietlySyncHtml(target, hasLinks ? '<div class="tezosx-empty"><strong>No account for this wallet</strong><span>Change which wallet an account belongs to above, or choose all wallets.</span></div>' : '');
         return;
     }
     const row = accountRows.find((item) => item.address === selectedAddress) || {};
@@ -252,43 +252,43 @@ function renderDetails() {
             <div class="portfolio-section-heading">
                 <div>
                     <h4>${escapeHtml(readLinkedAccounts().find((entry) => entry.address === selectedAddress)?.label || shortAddress(selectedAddress))}</h4>
-                    <p>Etherlink L2 · chain 42793 · <a href="https://explorer.etherlink.com/address/${escapeHtml(selectedAddress)}" target="_blank" rel="noopener">Blockscout receipt ↗</a></p>
+                    <p><a href="https://explorer.etherlink.com/address/${escapeHtml(selectedAddress)}" target="_blank" rel="noopener">See it on Etherlink ↗</a></p>
                 </div>
                 <strong${pending && row.nativeXtz == null ? ' data-text-pending="true"' : ''}>${row.nativeXtz == null ? '—' : Number(row.nativeXtz).toLocaleString('en-US', { maximumFractionDigits: 6 })} ꜩ</strong>
             </div>
             <div class="tezosx-assets-grid">
-                <article><span>ERC-20 balances</span><strong${tokensPending && tokenCount == null ? ' data-text-pending="true"' : ''}>${tokenCount ?? '—'}</strong><small>No fiat valuation</small></article>
-                <article><span>NFT holdings</span><strong${pending ? ' data-text-pending="true"' : ''}>${unavailable ? '—' : nfts.length}</strong><small>Current indexed holdings</small></article>
+                <article><span>Tokens</span><strong${tokensPending && tokenCount == null ? ' data-text-pending="true"' : ''}>${tokenCount ?? '—'}</strong><small></small></article>
+                <article><span>Art</span><strong${pending ? ' data-text-pending="true"' : ''}>${unavailable ? '—' : nfts.length}</strong><small></small></article>
                 <article><span>Transactions</span><strong${pending ? ' data-text-pending="true"' : ''}>${unavailable ? '—' : Number(row.transactions || 0).toLocaleString()}</strong><small>${row.lastActivity ? `Last ${escapeHtml(new Date(row.lastActivity).toLocaleString())}` : 'Last activity unavailable'}</small></article>
             </div>
         </section>
-        <div class="my-tezos-pill-group tezosx-detail-tabs" role="group" aria-label="Etherlink receipts">
-            ${[['transactions', 'Transactions'], ['tokens', 'ERC-20 assets'], ['nfts', 'NFT holdings']].map(([key, label]) => `<button class="my-tezos-pill" type="button" data-tezosx-detail-tab="${key}" data-quiet-key="l2-tab-${key}" aria-pressed="${detailView === key}">${label}</button>`).join('')}
+        <div class="my-tezos-pill-group tezosx-detail-tabs" role="group" aria-label="Etherlink activity">
+            ${[['transactions', 'Transactions'], ['tokens', 'Tokens'], ['nfts', 'Art']].map(([key, label]) => `<button class="my-tezos-pill" type="button" data-tezosx-detail-tab="${key}" data-quiet-key="l2-tab-${key}" aria-pressed="${detailView === key}">${label}</button>`).join('')}
         </div>
         <section class="tezosx-detail-section" data-tezosx-detail-view="tokens" ${detailView === 'tokens' ? '' : 'hidden'}>
-            <h4>ERC-20 assets</h4>
+            <h4>Tokens</h4>
             <div class="tezosx-token-list">
                 ${tokens.length ? tokens.map((token) => `
                     <article><strong>${escapeHtml(token.symbol)}</strong><span>${Number(token.balance).toLocaleString('en-US', { maximumFractionDigits: 8 })}</span><small>${escapeHtml(token.name)}</small></article>
-                `).join('') : (tokensPending ? loadingRows('Reading Etherlink receipts') : !Array.isArray(details?.tokens) ? '<span>Token balances unavailable.</span>' : '<span>No ERC-20 balances returned for the selected account.</span>')}
+                `).join('') : (tokensPending ? loadingRows('Reading Etherlink activity') : !Array.isArray(details?.tokens) ? '<span>Tokens could not be read just now.</span>' : '<span>No tokens in this account.</span>')}
             </div>
         </section>
         <section class="tezosx-detail-section" data-tezosx-detail-view="transactions" ${detailView === 'transactions' ? '' : 'hidden'}>
-            <h4>Recent transactions and transfers</h4>
+            <h4>Latest transactions</h4>
             <div class="tezosx-transaction-list">
                 ${transactions.length ? transactions.map((tx) => `
                     <a href="https://explorer.etherlink.com/tx/${escapeHtml(tx.operationHash)}" target="_blank" rel="noopener">
                         <span data-status="${escapeHtml(tx.status)}">${tx.status === 'ok' ? '✓' : tx.status === 'error' ? '!' : '•'}</span>
-                        <div><strong>${escapeHtml(tx.summary || 'Contract call')}</strong><small>${escapeHtml(new Date(tx.timestamp).toLocaleString())} · ${escapeHtml(tx.status)} · fee ${(Number(tx.fee || 0) / 1e18).toLocaleString('en-US', { maximumFractionDigits: 8 })} ꜩ</small></div>
+                        <div><strong>${escapeHtml(tx.summary || 'Contract call')}</strong><small>${escapeHtml(new Date(tx.timestamp).toLocaleString())} · ${tx.status === 'error' ? 'failed · ' : tx.status === 'ok' ? '' : 'waiting · '}fee ${(Number(tx.fee || 0) / 1e18).toLocaleString('en-US', { maximumFractionDigits: 8 })} ꜩ</small></div>
                         <span>↗</span>
                     </a>
-                `).join('') : (pending ? loadingRows('Reading Etherlink receipts') : unavailable ? '<span>Etherlink receipts unavailable.</span>' : '<span>No recent transactions returned for the selected account.</span>')}
+                `).join('') : (pending ? loadingRows('Reading Etherlink activity') : unavailable ? '<span>Activity could not be read just now.</span>' : '<span>No transactions yet.</span>')}
             </div>
         </section>
         <section class="tezosx-detail-section" data-tezosx-detail-view="nfts" ${detailView === 'nfts' ? '' : 'hidden'}>
-            <h4>NFT holdings</h4>
+            <h4>Art</h4>
             <div class="tezosx-nft-list">
-                ${nfts.length ? nfts.slice(0, 24).map((nft) => `<article><strong>${escapeHtml(nft.name)}</strong><span>${escapeHtml(nft.collection?.name || 'Etherlink NFT')}</span><small>#${escapeHtml(nft.tokenId)}</small></article>`).join('') : (pending ? loadingRows('Reading Etherlink receipts') : unavailable ? '<span>Etherlink receipts unavailable.</span>' : '<span>No NFT holdings returned for the selected account.</span>')}
+                ${nfts.length ? nfts.slice(0, 24).map((nft) => `<article><strong>${escapeHtml(nft.name)}</strong><span>${escapeHtml(nft.collection?.name || 'Etherlink NFT')}</span><small>#${escapeHtml(nft.tokenId)}</small></article>`).join('') : (pending ? loadingRows('Reading Etherlink activity') : unavailable ? '<span>Activity could not be read just now.</span>' : '<span>No NFT holdings returned for the selected account.</span>')}
             </div>
         </section>
     `);
@@ -369,16 +369,16 @@ export async function refreshMyTezosTezosX({ force = false, loadMore = false, ba
         setStatus(
             entries.length
                 ? readMyTezosScope() === MY_TEZOS_SCOPE_ALL
-                    ? 'No linked accounts are included.'
-                    : 'No included Etherlink account is linked to the selected L1 wallet.'
-                : 'Link an Etherlink account to begin.',
+                    ? 'No account is ticked.'
+                    : 'No ticked account belongs to this wallet.'
+                : '',
             'empty'
         );
         return null;
     }
     if (!selectedAddress) selectedAddress = included[0].address;
     paginationBusy = !background;
-    setStatus('Reading Etherlink RPC and Blockscout…', 'loading');
+    setStatus('Reading Etherlink…', 'loading');
     const controller = new AbortController();
     refreshController = controller;
     const pending = (async () => {
@@ -481,7 +481,7 @@ export async function refreshMyTezosTezosX({ force = false, loadMore = false, ba
             renderDetails();
             const partial = Boolean(overviewError) || details.receipt.coverage.state !== 'complete';
             setStatus(
-                `${loadMore ? 'Earlier L2 activity loaded' : partial ? 'Partial selected-account read' : 'Complete selected-account read'}${overviewError ? ' · Blockscout address summary unavailable' : ''} · ${formatFreshnessStamp(new Date(), { source: 'Etherlink' })}`,
+                `${partial ? 'Some details are missing' : 'Up to date'} · ${formatFreshnessStamp(new Date(), { source: 'Etherlink' })}`,
                 partial ? 'partial' : 'complete'
             );
             return { overview, details };
@@ -489,7 +489,7 @@ export async function refreshMyTezosTezosX({ force = false, loadMore = false, ba
             if (requestGeneration !== generation || !isVisible()) return null;
             renderSummary();
             renderDetails();
-            setStatus(`${error.message || 'Etherlink data unavailable'} · showing saved device-local state`, 'error');
+            setStatus(`${error.message || 'Etherlink data unavailable'} · showing the saved copy`, 'error');
             return null;
         } finally {
             if (refreshInFlight === pending) {
@@ -580,6 +580,6 @@ export async function activateMyTezosTezosX({ force = false } = {}) {
     if (force || readLinkedAccounts().length) return refreshMyTezosTezosX({ force });
     renderSummary();
     renderDetails();
-    setStatus('Link an Etherlink account to begin.', 'empty');
+    setStatus('', 'empty');
     return null;
 }

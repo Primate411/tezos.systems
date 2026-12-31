@@ -66,7 +66,7 @@ const [
   readText('js/core/app.js'),
   readText('js/core/site-map.js'),
   readText('js/ui/wayfinder.js'),
-  readText('scripts/generate-chamber-og-images.mjs'),
+  readText('scripts/lib/preview-cards.mjs'),
   readText('scripts/refresh-generated-surfaces.mjs'),
   readText('sw.js'),
   readText('.well-known/openapi.json'),
@@ -489,7 +489,7 @@ for (const snippet of [
 assert.match(css, /\[data-quiet-refreshing="true"\]/);
 assert.match(css, /\[data-quiet-refresh-settled="true"\]/);
 assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
-for (const selector of ['.metals-entry-card', '.metals-content', '.metals-body', '.metals-assay-grid', '.metals-clock-pair', '.metals-chain-grid', '.metals-proof-grid']) {
+for (const selector of ['.metals-entry-card', '.metals-content', '.metals-body', '.metals-assay-card', '.metals-chart', '.metals-element']) {
   assert.ok(css.includes(selector), `CSS selector missing ${selector}`);
 }
 assert.ok(feature.includes('metals-tabs market-room-tabs') && marketCss.includes('.market-room-tabs'), 'shared Metals tab structure missing');
@@ -522,7 +522,7 @@ for (const snippet of [
   assert.ok(app.includes(snippet), `app integration missing ${snippet}`);
 }
 assert.ok(wayfinder.includes("'metals-modal': 'metals'"));
-assert.ok(ogGenerator.includes('metals: {'));
+assert.ok(ogGenerator.includes('metals: (facts)'));
 assert.ok(routeHtml.includes('data-chamber-route="metals"'));
 assert.ok(routeHtml.includes('<link rel="canonical" href="https://tezos.systems/metals/">'));
 assert.ok(routeHtml.includes('/og/metals.png'));

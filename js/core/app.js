@@ -6,7 +6,7 @@ import { publishDashboardContinuity } from './chain-continuity.js';
 
 import './tzkt-throttle.js';
 import { beginLoadIntent, scheduleViewportLoad } from './load-priority.js';
-import { renderChamberVerdict, startChamberReading, stopChamberReading } from '../ui/chamber-reading.js';
+import { renderChamberDisclosure, renderChamberVerdict, startChamberReading, stopChamberReading } from '../ui/chamber-reading.js';
 import { initShellLifecycle } from './shell-lifecycle.js';
 import { startChamberPolling } from './chamber-polling.js';
 import { CHAMBER_FEATURES } from './chamber-features.mjs';
@@ -1289,12 +1289,6 @@ async function updateStats(newStats) {
 
     // Update network health pulse
     updateNetworkPulse();
-
-    const statusEl = document.getElementById('upgrade-status');
-    if (statusEl) {
-        statusEl.classList.remove('active');
-        statusEl.innerHTML = '';
-    }
 
     window.dispatchEvent(new CustomEvent('stats-updated', {
         detail: { stats: state.currentStats }
@@ -2616,36 +2610,6 @@ function mergeProtocolLore(protocols, loreData) {
     });
 }
 
-function summarizeProtocolSpan(protocols) {
-    const dates = protocols.map(protocolDate).filter(Boolean).sort((a, b) => a - b);
-    if (!dates.length) return 'dates syncing';
-    const first = dates[0].getUTCFullYear();
-    const last = dates[dates.length - 1].getUTCFullYear();
-    return first === last ? String(first) : `${first}-${last}`;
-}
-
-function renderProtocolAlphabetMarch(protocols = [], currentProtocol = null) {
-    const root = document.getElementById('protocol-alphabet-march');
-    if (!root) return;
-    const currentLetter = String(currentProtocol?.name || protocols[protocols.length - 1]?.name || 'A').charAt(0).toUpperCase();
-    const usedLetters = new Set(protocols.map((protocol) => String(protocol?.name || '').charAt(0).toUpperCase()).filter(Boolean));
-    const letters = Array.from({ length: 26 }, (_, index) => String.fromCharCode(65 + index));
-    const remaining = Math.max(0, 90 - currentLetter.charCodeAt(0));
-
-    quietlySyncHtml(root, `
-        <div class="protocol-alphabet-row" aria-label="Protocol alphabet march">
-            ${letters.map((letter) => {
-                const classes = ['protocol-alphabet-letter'];
-                if (letter === currentLetter) classes.push('is-current');
-                else if (usedLetters.has(letter)) classes.push('is-past');
-                else classes.push('is-unused');
-                return `<span class="${classes.join(' ')}">${letter}</span>`;
-            }).join('<span class="protocol-alphabet-dot" aria-hidden="true">·</span>')}
-        </div>
-        <p>${remaining} letter${remaining === 1 ? '' : 's'} left in this alphabet. The chain will outlive it.</p>
-    `);
-}
-
 function anthologyChapterSearchText(protocol) {
     return [
         protocol?.name,
@@ -2658,26 +2622,8 @@ function anthologyChapterSearchText(protocol) {
     ].filter(Boolean).join(' ').toLowerCase();
 }
 
-const ANTHOLOGY_LENS_META = Object.freeze({
-    governance: {
-        eyebrow: 'Rules & power',
-        title: 'How Tezos decides',
-        copy: 'Proposal thresholds, ballot mechanics, rejections, and governance flashpoints.',
-        trail: 'Babylon · Granada · Oxford · Quebec'
-    },
-    scaling: {
-        eyebrow: 'Speed & scale',
-        title: 'How Tezos got faster',
-        copy: 'Shorter blocks, rollups, the DAL, and the infrastructure behind Tezos X.',
-        trail: 'Granada · Mumbai · Paris · Ushuaia'
-    },
-    economics: {
-        eyebrow: 'Money & incentives',
-        title: 'How the economics moved',
-        copy: 'Liquidity Baking, staking, issuance, rewards, and the arguments around them.',
-        trail: 'Granada · Ithaca · Oxford · Quebec'
-    }
-});
+const ANTHOLOGY_TOPICS = [['all', 'All'], ['governance', 'Voting'], ['scaling', 'Speed'], ['economics', 'Money']];
+const ANTHOLOGY_PREVIEW = 8;
 
 function protocolAnthologyTopics(protocol) {
     const text = [
@@ -2696,241 +2642,91 @@ function protocolAnthologyTopics(protocol) {
     return topics.length ? topics : ['protocol'];
 }
 
-function protocolAnthologyEra(protocol) {
-    const year = protocolDate(protocol)?.getUTCFullYear() || 0;
-    if (year <= 2020) return { id: 'foundations', title: 'Foundations', span: '2019–2020', copy: 'The first amendments proved the chain could change itself.' };
-    if (year <= 2022) return { id: 'expansion', title: 'Expansion & finality', span: '2021–2022', copy: 'Economic experiments, faster blocks, and Tenderbake reshaped the network.' };
-    if (year <= 2024) return { id: 'rollups', title: 'The rollup era', span: '2023–2024', copy: 'Smart Rollups, the DAL, and staking economics moved toward production.' };
-    return { id: 'scale', title: 'Tezos X runway', span: '2025–now', copy: 'Faster consensus and more data capacity opened the current scaling chapter.' };
-}
-
-function protocolAnthologyTone(protocol) {
-    const ordinal = Number(getProtocolUpgradeOrdinal(protocol, [])) || Number(protocol?.number) || 1;
-    return ['mint', 'violet', 'coral'][Math.abs(ordinal) % 3];
-}
-
-function protocolBriefExcerpt(value, maxLength = 260) {
-    const text = String(value || '').replace(/\s+/g, ' ').trim();
-    if (text.length <= maxLength) return text;
-    const clipped = text.slice(0, maxLength + 1);
-    const boundary = clipped.lastIndexOf(' ');
-    return `${clipped.slice(0, boundary > maxLength * 0.7 ? boundary : maxLength).trim()}…`;
-}
-
-function buildAnthologyChapterLink(protocol, protocols, { featured = false } = {}) {
-    const ordinal = getProtocolUpgradeOrdinal(protocol, protocols);
-    const longRead = Boolean(protocol?.history?.sections?.length);
-    const debated = Boolean(protocol?.debate || protocol?.contention || protocol?.history);
-    const classes = ['protocol-anthology-chapter'];
-    if (featured) classes.push('is-featured');
-    if (protocol?.isCurrent) classes.push('is-current');
-    const topics = protocolAnthologyTopics(protocol);
-    const badges = topics.slice(0, 3).map((topic) => `<span>${escapeHtml(topic)}</span>`).join('');
-    const ordinalLabel = ordinal === null ? 'Follow-up' : `Chapter ${String(ordinal).padStart(2, '0')}`;
-    return `
-        <a class="${classes.join(' ')}"
-           href="${escapeHtml(protocolStoryPath(protocol))}"
-           data-protocol-open="${escapeHtml(protocol.name)}"
-           data-anthology-topics="${escapeHtml(topics.join(' '))}"
-           data-anthology-tone="${protocolAnthologyTone(protocol)}"
-           data-anthology-long-read="${longRead ? 'true' : 'false'}"
-           data-anthology-debated="${debated ? 'true' : 'false'}"
+function buildAnthologyChapterLink(protocol, protocols) {
+    const mark = protocol?.isCurrent ? 'Running now' : getProtocolUpgradeOrdinal(protocol, protocols) === null ? 'Small follow-up' : '';
+    return `<a class="chamber-row protocol-anthology-chapter" href="${escapeHtml(protocolStoryPath(protocol))}"
+           data-protocol-open="${escapeHtml(protocol.name)}" data-quiet-key="chapter-${escapeHtml(protocol.name)}"
+           data-anthology-topics="${escapeHtml(protocolAnthologyTopics(protocol).join(' '))}"
            data-anthology-search="${escapeHtml(anthologyChapterSearchText(protocol))}">
-            <span class="protocol-anthology-chapter-number"><small>${escapeHtml(ordinalLabel)}</small><b>${escapeHtml(String(protocolDate(protocol)?.getUTCFullYear() || ''))}</b></span>
-            <span class="protocol-anthology-chapter-copy">
-                <span class="protocol-anthology-chapter-heading">
-                    <strong>${escapeHtml(protocol.name)}</strong>
-                    <time datetime="${escapeHtml(protocol.date || '')}">${escapeHtml(formatProtocolDate(protocol))}</time>
-                </span>
-                <span class="protocol-anthology-chapter-summary">${escapeHtml(protocol.history?.title || protocol.headline || 'Open protocol context')}</span>
-                ${protocol?.changes?.[0] ? `<span class="protocol-anthology-chapter-move"><b>Key move</b> ${escapeHtml(protocol.changes[0])}</span>` : ''}
-                ${badges ? `<span class="protocol-anthology-chapter-badges">${badges}</span>` : ''}
-            </span>
-            <span class="protocol-anthology-chapter-open" aria-hidden="true"><small>${longRead ? 'Deep read' : 'Quick read'}</small><b>Open →</b></span>
-        </a>
-    `;
+            <span>${escapeHtml(protocol.name)}</span><strong>${escapeHtml(formatProtocolDate(protocol))}</strong>
+            <small>${escapeHtml(protocol.history?.title || protocol.headline || '')}</small>${mark ? `<small>${mark}</small>` : ''}
+        </a>`;
 }
 
+/** Search and topic look through every chapter; otherwise the newest few lead. */
 function applyAnthologyLibraryFilters(board) {
-    const input = board.querySelector('#protocol-anthology-search');
-    const activeFilter = board.querySelector('[data-anthology-filter].is-active')?.dataset.anthologyFilter || 'all';
-    const activeLens = board.dataset.anthologyLens || 'all';
-    const query = String(input?.value || '').trim().toLowerCase();
-    let visible = 0;
-    board.querySelectorAll('.protocol-anthology-list .protocol-anthology-chapter').forEach((chapter) => {
-        const filterMatch = activeFilter === 'all'
-            || (activeFilter === 'long' && chapter.dataset.anthologyLongRead === 'true')
-            || (activeFilter === 'debate' && chapter.dataset.anthologyDebated === 'true');
-        const lensMatch = activeLens === 'all'
-            || String(chapter.dataset.anthologyTopics || '').split(/\s+/).includes(activeLens);
-        const searchMatch = !query || chapter.dataset.anthologySearch.includes(query);
-        chapter.hidden = !(filterMatch && lensMatch && searchMatch);
-        if (!chapter.hidden) visible += 1;
-    });
-    board.querySelectorAll('.protocol-anthology-era').forEach((era) => {
-        era.hidden = !era.querySelector('.protocol-anthology-chapter:not([hidden])');
-    });
-    const count = board.querySelector('#protocol-anthology-results');
-    if (count) count.textContent = `${visible} chapter${visible === 1 ? '' : 's'}`;
-    const empty = board.querySelector('.protocol-anthology-empty');
-    if (empty) empty.hidden = visible !== 0;
+    const query = String(board.querySelector('#protocol-anthology-search')?.value || '').trim().toLowerCase();
+    const topic = board.dataset.anthologyTopic || 'all';
+    const chapters = [...board.querySelectorAll('.protocol-anthology-chapter')];
+    const matches = chapters.filter((chapter) => (topic === 'all' || chapter.dataset.anthologyTopics.split(' ').includes(topic))
+        && (!query || chapter.dataset.anthologySearch.includes(query)));
+    const short = topic === 'all' && !query && board.dataset.anthologyAll !== '1';
+    const shown = new Set(short ? matches.slice(0, ANTHOLOGY_PREVIEW) : matches);
+    chapters.forEach((chapter) => { chapter.hidden = !shown.has(chapter); });
+    board.querySelectorAll('[data-anthology-filter]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.anthologyFilter === topic)));
+    board.querySelector('#protocol-anthology-results').textContent = topic === 'all' && !query ? '' : `${matches.length} found`;
+    const more = board.querySelector('[data-anthology-more]');
+    more.hidden = topic !== 'all' || Boolean(query) || chapters.length <= ANTHOLOGY_PREVIEW;
+    more.textContent = short ? `Show all ${chapters.length}` : 'Show fewer';
+    more.setAttribute('aria-expanded', String(!short));
 }
 
-async function renderProtocolAnthologyBoard(protocols, currentProtocol = null) {
+async function renderProtocolAnthologyBoard(protocols) {
     const board = document.getElementById('protocol-history-anthology-board');
     if (!board) return;
 
     const data = await loadProtocolData();
     const enriched = mergeProtocolLore(protocols, data);
     if (!enriched.length) {
-        board.innerHTML = '<div class="protocol-anthology-loading">Protocol archive is still syncing.</div>';
+        board.innerHTML = '<p class="room-note">The list of upgrades is not here yet.</p>';
         return;
     }
 
     const ordered = [...enriched].reverse();
-    const current = currentProtocol
-        ? enriched.find((protocol) => protocol.name === currentProtocol.name) || currentProtocol
-        : enriched.find((protocol) => protocol.isCurrent) || enriched[enriched.length - 1];
-
-    const debated = enriched.filter((protocol) => protocol.debate || protocol.contention || protocol.history);
     const chapterCount = countProtocolUpgrades(enriched);
-    const eras = [];
-    ordered.forEach((protocol) => {
-        const era = protocolAnthologyEra(protocol);
-        let group = eras.find((candidate) => candidate.id === era.id);
-        if (!group) {
-            group = { ...era, protocols: [] };
-            eras.push(group);
-        }
-        group.protocols.push(protocol);
-    });
     const signature = JSON.stringify(ordered.map((protocol) => [
         protocol.name,
         protocol.date,
         protocol.headline,
         protocol.history?.title,
         protocol.isCurrent,
-        protocol.changes,
-        anthologyChapterSearchText(protocol),
-        Boolean(protocol.history?.sections?.length),
-        Boolean(protocol.debate || protocol.contention)
+        anthologyChapterSearchText(protocol)
     ]));
     if (board.dataset.anthologySignature === signature && board.querySelector('.protocol-anthology-library')) return;
 
+    // Emergency fixes and follow-ups are listed but were not voted in on their own.
+    const latest = ordered.find((protocol) => getProtocolUpgradeOrdinal(protocol, enriched) !== null);
+    const live = formatProtocolDate(latest);
     const html = `
         <div class="protocol-anthology-library">
-            <section class="protocol-anthology-cover" aria-labelledby="protocol-anthology-cover-title">
-                <div class="protocol-anthology-cover-copy">
-                    <span class="feature-kicker">The living constitution of Tezos</span>
-                    <h3 id="protocol-anthology-cover-title">A chain that<br><em>keeps rewriting itself.</em></h3>
-                    <p>Follow the decisions, breakthroughs, reversals, and arguments that turned on-chain governance into a running history.</p>
-                    <div class="protocol-anthology-cover-actions">
-                        <a href="${escapeHtml(protocolStoryPath(current))}" data-protocol-open="${escapeHtml(current?.name || '')}">Read today’s chapter <span aria-hidden="true">→</span></a>
-                        <button type="button" data-anthology-jump>Browse every chapter</button>
-                    </div>
-                    <p class="protocol-anthology-cover-meta"><strong>${chapterCount} adopted upgrades</strong> · ${ordered.length} chapters including follow-ups · ${escapeHtml(summarizeProtocolSpan(enriched))}</p>
-                </div>
-                <a class="protocol-anthology-current-cover" href="${escapeHtml(protocolStoryPath(current))}" data-protocol-open="${escapeHtml(current?.name || '')}" data-anthology-tone="violet">
-                    <span class="protocol-anthology-current-spine"><small>Now running</small><b>${escapeHtml(String(getProtocolUpgradeOrdinal(current, enriched) || ''))}</b></span>
-                    <span class="protocol-anthology-current-copy">
-                        <small>Current protocol · ${escapeHtml(formatProtocolDate(current))}</small>
-                        <strong>${escapeHtml(current?.name || 'Current protocol')}</strong>
-                        <span>${escapeHtml(current?.history?.title || current?.headline || 'The current operating chapter of Tezos.')}</span>
-                        <em>${escapeHtml(current?.changes?.[0] || 'Open the chapter')} <b aria-hidden="true">↗</b></em>
-                    </span>
-                </a>
+            ${renderChamberVerdict({
+                key: 'anthology', state: 'archive',
+                sentence: `Tezos has upgraded itself ${chapterCount} times.`,
+                note: `Each one was chosen by a vote. The latest, ${latest?.name || 'the current one'}, went live${live ? ` in ${live}` : ''}.`
+            })}
+            <section class="room-panel" aria-labelledby="protocol-anthology-index-title">
+                <h3 id="protocol-anthology-index-title">Every upgrade, newest first</h3>
+                <div class="room-filters"><input id="protocol-anthology-search" type="search" aria-label="Search the upgrades" placeholder="Try rollups or liquidity" autocomplete="off"></div>
+                <div class="room-range" role="group" aria-label="Topic">${ANTHOLOGY_TOPICS.map(([id, label]) => `<button type="button" data-anthology-filter="${id}" aria-pressed="${id === 'all'}">${label}</button>`).join('')}<span id="protocol-anthology-results" role="status" aria-live="polite"></span></div>
+                <div class="protocol-anthology-list">${ordered.map((protocol) => buildAnthologyChapterLink(protocol, enriched)).join('')}</div>
+                <button type="button" class="chamber-more" data-anthology-more>Show all ${ordered.length}</button>
             </section>
-            <section class="protocol-anthology-ways" aria-labelledby="protocol-anthology-ways-title">
-                <div class="protocol-anthology-section-head">
-                    <div><span class="feature-kicker">Three ways in</span><h3 id="protocol-anthology-ways-title">Pick the question you care about.</h3></div>
-                    <p>Each lens reshuffles the same factual archive. Chapters can belong to more than one story.</p>
-                </div>
-                <div class="protocol-anthology-lenses">
-                    ${Object.entries(ANTHOLOGY_LENS_META).map(([id, lens], index) => `
-                        <button type="button" data-anthology-lens="${id}" data-anthology-tone="${['mint', 'violet', 'coral'][index]}">
-                            <span>${escapeHtml(lens.eyebrow)}</span>
-                            <strong>${escapeHtml(lens.title)}</strong>
-                            <small>${escapeHtml(lens.copy)}</small>
-                            <em>${escapeHtml(lens.trail)}</em>
-                        </button>
-                    `).join('')}
-                </div>
-            </section>
-            <section class="protocol-anthology-index" aria-labelledby="protocol-anthology-index-title">
-                <div class="protocol-anthology-index-head">
-                    <div>
-                        <span class="feature-kicker">The complete field guide · newest first</span>
-                        <h3 id="protocol-anthology-index-title">Find a protocol</h3>
-                    </div>
-                    <span id="protocol-anthology-results" role="status" aria-live="polite">${ordered.length} chapters</span>
-                </div>
-                <div class="protocol-anthology-toolbar">
-                    <label class="protocol-anthology-search">
-                        <span class="sr-only">Search Protocol Anthology</span>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-                        <input id="protocol-anthology-search" type="search" placeholder="Try ‘block time’, ‘rollups’, or ‘liquidity’" autocomplete="off">
-                    </label>
-                    <div class="protocol-anthology-filters" role="group" aria-label="Filter protocol chapters">
-                        <button class="is-active" type="button" data-anthology-filter="all" aria-pressed="true">All</button>
-                        <button type="button" data-anthology-filter="long" aria-pressed="false">Deep reads</button>
-                        <button type="button" data-anthology-filter="debate" aria-pressed="false">Debate files</button>
-                    </div>
-                </div>
-                <div class="protocol-anthology-list">
-                    ${eras.map((era) => `
-                        <section class="protocol-anthology-era" data-anthology-era="${era.id}" aria-labelledby="protocol-era-${era.id}">
-                            <header><span>${escapeHtml(era.span)}</span><div><h4 id="protocol-era-${era.id}">${escapeHtml(era.title)}</h4><p>${escapeHtml(era.copy)}</p></div></header>
-                            <div>${era.protocols.map((protocol) => buildAnthologyChapterLink(protocol, enriched)).join('')}</div>
-                        </section>
-                    `).join('')}
-                </div>
-                <p class="protocol-anthology-empty" hidden>No chapters match that search.</p>
-            </section>
-            <p class="protocol-anthology-library-status" role="status" aria-live="polite"></p>
+            <p class="room-note protocol-anthology-library-status" role="status" aria-live="polite"></p>
         </div>
     `;
-    const filter = board.querySelector('[data-anthology-filter].is-active')?.dataset.anthologyFilter || 'all';
-    renderProtocolAlphabetMarch(enriched, current);
     quietlyMutate(board, () => {
         quietlySyncHtml(board, html);
-        for (const button of board.querySelectorAll('[data-anthology-lens], [data-anthology-filter]')) {
-            const active = button.dataset.anthologyFilter === filter
-                || Boolean(board.dataset.anthologyLens && button.dataset.anthologyLens === board.dataset.anthologyLens);
-            button.classList.toggle('is-active', active);
-            button.setAttribute('aria-pressed', String(active));
-        }
         applyAnthologyLibraryFilters(board);
     });
     board.dataset.anthologySignature = signature;
 
     if (!board.dataset.protocolAnthologyWired) {
         board.addEventListener('click', (event) => {
-            const jump = event.target.closest('[data-anthology-jump]');
-            if (jump) {
-                board.querySelector('#protocol-anthology-index-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                window.setTimeout(() => board.querySelector('#protocol-anthology-search')?.focus({ preventScroll: true }), 260);
-                return;
-            }
-            const lens = event.target.closest('[data-anthology-lens]');
-            if (lens) {
-                const nextLens = board.dataset.anthologyLens === lens.dataset.anthologyLens ? 'all' : lens.dataset.anthologyLens;
-                board.dataset.anthologyLens = nextLens;
-                board.querySelectorAll('[data-anthology-lens]').forEach((button) => {
-                    const active = nextLens !== 'all' && button.dataset.anthologyLens === nextLens;
-                    button.classList.toggle('is-active', active);
-                    button.setAttribute('aria-pressed', active ? 'true' : 'false');
-                });
-                applyAnthologyLibraryFilters(board);
-                board.querySelector('#protocol-anthology-index-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                return;
-            }
-            const filter = event.target.closest('[data-anthology-filter]');
-            if (filter) {
-                board.querySelectorAll('[data-anthology-filter]').forEach((button) => {
-                    const active = button === filter;
-                    button.classList.toggle('is-active', active);
-                    button.setAttribute('aria-pressed', active ? 'true' : 'false');
-                });
+            const topic = event.target.closest('[data-anthology-filter]');
+            if (topic) board.dataset.anthologyTopic = topic.dataset.anthologyFilter;
+            const more = event.target.closest('[data-anthology-more]');
+            if (more) board.dataset.anthologyAll = board.dataset.anthologyAll === '1' ? '' : '1';
+            if (topic || more) {
                 applyAnthologyLibraryFilters(board);
                 return;
             }
@@ -5509,8 +5305,6 @@ function renderProtocolTimeline(protocols, { quiet = false } = {}) {
     };
     updateProtocolHistoryEntryCard(protocols);
 
-    const countEl = document.getElementById('upgrade-count');
-    if (countEl) countEl.textContent = upgradeCount;
     const aboutUpgrades = document.getElementById('about-upgrades');
     if (aboutUpgrades) aboutUpgrades.textContent = upgradeCount;
     publishToolStats({ ...latestToolStats, protocolCount: upgradeCount, upgradeCount, currentProtocolName });
@@ -5532,7 +5326,7 @@ function renderProtocolTimeline(protocols, { quiet = false } = {}) {
             headerProtocolEl.textContent = currentProtocol.name;
         }
     }
-    renderProtocolAnthologyBoard(protocols, currentProtocol);
+    renderProtocolAnthologyBoard(protocols);
 
     const timelineEl = document.getElementById('upgrade-timeline');
     if (!timelineEl) return;
@@ -6177,25 +5971,13 @@ function showProtocolHistoryModal(history, protocolName, { opener = null, protoc
     ]).filter(Boolean).join(' ');
     const wordCount = storyWords.split(/\s+/).filter(Boolean).length;
     const readMinutes = Math.max(1, Math.ceil(wordCount / 220));
-    const sectionLinks = [];
-    const topics = protocolAnthologyTopics(record);
     const ordinal = getProtocolUpgradeOrdinal(record, records);
-    const whySection = (history.sections || []).find((section) => /why (it )?matter/i.test(section.heading || ''));
-    const definingMove = record?.headline || history.subtitle || 'Protocol amendment';
-    const whyItMatters = protocolBriefExcerpt(
-        String(whySection?.content || '').split(/\n{2,}/)[0]
-    );
-    const showWhy = Boolean(whyItMatters && whyItMatters !== definingMove);
-    const nextStep = newerProtocol
-        ? `${newerProtocol.name} followed with ${String(newerProtocol.headline || newerProtocol.changes?.[0] || 'the next amendment').replace(/\.$/, '')}.`
-        : 'This is the current operating chapter of Tezos.';
-    const keyMoves = Array.isArray(record?.changes) ? record.changes.slice(0, 4) : [];
+    const keyMoves = Array.isArray(record?.changes) ? record.changes.slice(0, 5) : [];
 
     let sectionsHtml = '';
     for (const [sectionIndex, section] of history.sections.entries()) {
         const sectionSlug = protocolRouteSlug(section.heading || `section-${sectionIndex + 1}`);
         const sectionId = `story-${sectionSlug || `section-${sectionIndex + 1}`}`;
-        sectionLinks.push({ id: sectionId, label: section.heading || 'Protocol context' });
         if (section.type === 'timeline') {
             sectionsHtml += `<section class="protocol-story-section" aria-labelledby="${sectionId}"><h3 id="${sectionId}">${escapeHtml(section.heading)}</h3>`;
             sectionsHtml += '<ol class="protocol-story-timeline">';
@@ -6244,7 +6026,7 @@ function showProtocolHistoryModal(history, protocolName, { opener = null, protoc
     ].filter(Boolean);
     const sourcesHtml = receipts.length ? `
         <section class="protocol-story-sources" aria-labelledby="protocol-story-sources-title">
-            <h3 id="protocol-story-sources-title">Receipts & sources</h3>
+            <h3 id="protocol-story-sources-title">Sources</h3>
             <div>${receipts.map((source) => `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)} <span aria-hidden="true">↗</span></a>`).join('')}</div>
         </section>
     ` : '';
@@ -6253,61 +6035,31 @@ function showProtocolHistoryModal(history, protocolName, { opener = null, protoc
     modal.id = 'protocol-history-modal';
     modal.className = 'protocol-history-story-overlay';
     modal.setAttribute('aria-hidden', 'true');
-    modal.dataset.anthologyTone = protocolAnthologyTone(record);
     modal.style.setProperty('--protocol-story-accent', accent);
     modal.style.setProperty('--protocol-story-accent-rgb', accentRgb);
     modal.innerHTML = `
         <div class="modal-large protocol-history-story-modal" role="dialog" aria-modal="true" aria-labelledby="protocol-history-story-title" tabindex="-1">
             <div class="protocol-story-topbar">
-                <a class="protocol-story-back" href="/anthology/"><span aria-hidden="true">←</span> All chapters</a>
-                <span class="protocol-story-topbar-title">${ordinal === null ? 'Follow-up' : `Chapter ${String(ordinal).padStart(2, '0')}`} · ${escapeHtml(record?.name || protocolName)}</span>
+                <a class="protocol-story-back" href="/anthology/"><span aria-hidden="true">←</span> All upgrades</a>
                 <button id="history-modal-close" type="button" aria-label="Close protocol history">×</button>
                 <span class="protocol-story-progress-rule" aria-hidden="true"><i></i></span>
             </div>
-            <header class="protocol-story-header" data-anthology-tone="${protocolAnthologyTone(record)}">
-                <div class="protocol-story-cover-number" aria-hidden="true"><small>${ordinal === null ? 'Follow-up' : 'Chapter'}</small><b>${ordinal === null ? '—' : String(ordinal).padStart(2, '0')}</b></div>
-                <div class="protocol-story-cover-copy">
-                    <span class="feature-kicker">Protocol Anthology · ${escapeHtml(protocolAnthologyEra(record).title)}</span>
-                    <h2 class="protocol-history-story-title" id="protocol-history-story-title">${escapeHtml(history.title)}</h2>
-                    <p class="protocol-story-subtitle">${escapeHtml(history.subtitle)}</p>
-                    <div class="protocol-story-meta" aria-label="Story details">
-                        ${record?.date ? `<time datetime="${escapeHtml(record.date)}">${escapeHtml(formatProtocolDate(record))}</time>` : ''}
-                        <span>${readMinutes} min read</span>
-                        ${record?.block ? `<span>Block ${Number(record.block).toLocaleString('en-US')}</span>` : ''}
-                    </div>
-                    <div class="protocol-story-topic-row">${topics.map((topic) => `<span>${escapeHtml(topic)}</span>`).join('')}</div>
+            <header class="protocol-story-header">
+                <p class="protocol-story-meta">${escapeHtml([protocolName, ordinal === null ? 'a small follow-up' : `upgrade ${ordinal}`, formatProtocolDate(record), `${readMinutes} min read`].filter(Boolean).join(', '))}</p>
+                <h2 class="protocol-history-story-title" id="protocol-history-story-title">${escapeHtml(history.title)}</h2>
+                ${history.subtitle ? `<p class="protocol-story-subtitle">${escapeHtml(history.subtitle)}</p>` : ''}
+                <div class="protocol-history-story-actions" role="group" aria-label="Share this chapter">
+                    <button class="chamber-more" id="history-modal-native-share" type="button">Share</button>
+                    <button class="chamber-more" id="history-modal-copy-link" type="button">Copy link</button>
+                    <button class="chamber-more" id="history-modal-share" type="button">Make image</button>
+                    <button class="chamber-more" id="history-modal-print" type="button">Print</button>
                 </div>
+                <p class="protocol-story-share-status" id="protocol-story-share-status" role="status" aria-live="polite"></p>
             </header>
-            <div class="protocol-story-layout">
-                <aside class="protocol-story-rail" aria-label="Chapter tools">
-                    <div class="protocol-story-reading-progress"><span>Reading progress</span><strong><b>0</b>%</strong></div>
-                    <div class="protocol-history-story-actions" aria-label="Share and export this chapter">
-                        <button class="protocol-story-share-primary" id="history-modal-native-share" type="button"><span aria-hidden="true">↗</span> Share chapter</button>
-                        <button id="history-modal-copy-link" type="button"><span aria-hidden="true">⌁</span> Copy link</button>
-                        <button id="history-modal-share" type="button"><span aria-hidden="true">▧</span> Make image</button>
-                        <button id="history-modal-print" type="button"><span aria-hidden="true">↓</span> Print / PDF</button>
-                    </div>
-                    <p class="protocol-story-share-status" id="protocol-story-share-status" role="status" aria-live="polite"></p>
-                    ${sectionLinks.length > 1 ? `
-                        <nav class="protocol-story-contents" aria-label="In this chapter">
-                            <span>In this chapter</span>
-                            <div>${sectionLinks.map((section, index) => `<a href="#${section.id}" data-story-section-link="${section.id}"><b>${String(index + 1).padStart(2, '0')}</b>${escapeHtml(section.label)}</a>`).join('')}</div>
-                        </nav>
-                    ` : ''}
-                </aside>
-                <main class="protocol-story-main">
-                    <section class="protocol-story-brief" aria-labelledby="protocol-story-brief-title">
-                        <div class="protocol-story-brief-head"><span class="feature-kicker">The fast take</span><h3 id="protocol-story-brief-title">60-second brief</h3></div>
-                        <div>
-                            <article><span>01 · Defining move</span><p>${escapeHtml(definingMove)}</p></article>
-                            ${showWhy ? `<article><span>02 · Why it mattered</span><p>${escapeHtml(whyItMatters)}</p></article>` : ''}
-                            <article><span>${showWhy ? '03' : '02'} · What came next</span><p>${escapeHtml(nextStep)}</p></article>
-                        </div>
-                    </section>
+            <main class="protocol-story-main">
                     ${keyMoves.length ? `
-                        <section class="protocol-story-key-moves" aria-labelledby="protocol-story-key-moves-title">
-                            <span class="feature-kicker">At a glance</span>
-                            <h3 id="protocol-story-key-moves-title">Key moves</h3>
+                        <section class="protocol-story-brief" aria-labelledby="protocol-story-brief-title">
+                            <h3 id="protocol-story-brief-title">What changed</h3>
                             <ul>${keyMoves.map((change) => `<li>${escapeHtml(change)}</li>`).join('')}</ul>
                         </section>
                     ` : ''}
@@ -6316,11 +6068,10 @@ function showProtocolHistoryModal(history, protocolName, { opener = null, protoc
                         ${sourcesHtml}
                     </article>
                     <nav class="protocol-story-pagination" aria-label="Adjacent protocol chapters">
-                        ${olderProtocol ? `<a href="${escapeHtml(protocolStoryPath(olderProtocol))}" data-protocol-story-nav="${escapeHtml(olderProtocol.name)}"><span>← Older chapter</span><strong>${escapeHtml(olderProtocol.name)}</strong><small>${escapeHtml(olderProtocol.headline || '')}</small></a>` : '<span></span>'}
-                        ${newerProtocol ? `<a href="${escapeHtml(protocolStoryPath(newerProtocol))}" data-protocol-story-nav="${escapeHtml(newerProtocol.name)}"><span>Newer chapter →</span><strong>${escapeHtml(newerProtocol.name)}</strong><small>${escapeHtml(newerProtocol.headline || '')}</small></a>` : '<a href="/anthology/"><span>Back to</span><strong>All chapters</strong><small>Choose another trail through the archive.</small></a>'}
+                        ${olderProtocol ? `<a href="${escapeHtml(protocolStoryPath(olderProtocol))}" data-protocol-story-nav="${escapeHtml(olderProtocol.name)}"><span>← Before</span><strong>${escapeHtml(olderProtocol.name)}</strong></a>` : '<span></span>'}
+                        ${newerProtocol ? `<a href="${escapeHtml(protocolStoryPath(newerProtocol))}" data-protocol-story-nav="${escapeHtml(newerProtocol.name)}"><span>Next →</span><strong>${escapeHtml(newerProtocol.name)}</strong></a>` : '<a href="/anthology/"><span>Back to</span><strong>All upgrades</strong></a>'}
                     </nav>
-                </main>
-            </div>
+            </main>
         </div>
     `;
     document.body.appendChild(modal);
@@ -6378,23 +6129,14 @@ function showProtocolHistoryModal(history, protocolName, { opener = null, protoc
     });
     const storyScroller = modal.querySelector('.protocol-history-story-modal');
     const storyProgressFill = modal.querySelector('.protocol-story-progress-rule i');
-    const storyProgressText = modal.querySelector('.protocol-story-reading-progress b');
     const updateStoryProgress = () => {
         if (!storyScroller) return;
         const max = Math.max(1, storyScroller.scrollHeight - storyScroller.clientHeight);
         const percent = Math.max(0, Math.min(100, Math.round((storyScroller.scrollTop / max) * 100)));
         if (storyProgressFill) storyProgressFill.style.transform = `scaleX(${percent / 100})`;
-        if (storyProgressText) storyProgressText.textContent = String(percent);
     };
     storyScroller?.addEventListener('scroll', updateStoryProgress, { passive: true });
     updateStoryProgress();
-    modal.querySelectorAll('[data-story-section-link]').forEach((link) => {
-        link.addEventListener('click', (event) => {
-            event.preventDefault();
-            const target = modal.querySelector(`#${CSS.escape(link.dataset.storySectionLink)}`);
-            target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-    });
     modal.querySelector('#history-modal-print').addEventListener('click', (e) => {
         e.stopPropagation();
         printProtocolHistory(history, protocolName, record);
@@ -6491,20 +6233,26 @@ async function refreshAnthology({ isCurrent }) {
         saveProtocols(protocols);
         renderProtocolTimeline(protocols, { quiet: true });
     } catch {
-        if (isCurrent() && status) status.textContent = 'Update delayed · showing the last archive';
+        if (isCurrent() && status) status.textContent = 'The check for new upgrades is late. This is the last full list.';
     }
 }
 
 let anthologyFrame = () => '';
+let anthologyHeader = () => '';
 
 async function ensureProtocolAnthologyCss() {
     try {
-        const [frame, plan] = await Promise.all([
+        const [frame, plan, { renderChamberHeader }] = await Promise.all([
             import('../ui/chamber-frame.js'),
             import('../ui/chamber-plans/anthology.mjs'),
+            import('../ui/chamber-header.js'),
             ensureChamberStylesheet('protocol-anthology-css', versionedAsset('/css/protocol-anthology.min.css'))
         ]);
         anthologyFrame = () => frame.chamberFrame(plan.default, { label: 'Reading the protocol archive' });
+        anthologyHeader = () => renderChamberHeader({
+            room: 'anthology', glyph: '§', title: 'Protocol Anthology', titleId: 'protocol-history-chamber-title',
+            actions: '<button class="chamber-share-btn" type="button" data-anthology-share aria-label="Share the Anthology">Share</button>'
+        });
         return true;
     } catch (error) {
         console.warn('Protocol Anthology styles unavailable; open again to retry:', error);
@@ -6541,49 +6289,16 @@ function renderProtocolHistoryChamberShell(overlay) {
     const body = overlay?.querySelector('.protocol-history-body');
     if (!body) return;
     body.innerHTML = `
-        <div class="chamber-header protocol-history-chamber-header">
-            <div class="chamber-title-row">
-                <h2 class="chamber-title" id="protocol-history-chamber-title">Protocol Anthology</h2>
-            </div>
-            <p class="protocol-history-chamber-lede">
-                Read Tezos one amendment at a time. Search every adopted chapter, open the governance arguments, and share the exact page you are reading.
-            </p>
-            <div class="protocol-alphabet-march" id="protocol-alphabet-march" aria-live="polite"></div>
-
-            <div class="protocol-history-chamber-actions">
-                <button class="protocol-history-chamber-link protocol-history-chamber-action" type="button" data-anthology-share>Share anthology</button>
-                <button class="protocol-history-chamber-link" type="button" data-copy-hash="#protocol-history">Copy anthology link</button>
-            </div>
-            <div class="protocol-history-anthology-host" id="protocol-history-anthology-board">
-                ${anthologyFrame()}
-            </div>
+        ${anthologyHeader()}
+        <div class="protocol-history-anthology-host" id="protocol-history-anthology-board">${anthologyFrame()}</div>
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('anthology-tools', 'Timeline and effects', `
+                <div class="protocol-history-chamber-panel protocol-history-feature-panel">
+                    <div class="upgrade-count"></div>
+                    <div class="upgrade-timeline" id="upgrade-timeline"><p class="room-note chamber-loading">Reading the timeline</p></div>
+                </div>`, { id: 'anthology-tools' })}
+            ${renderChamberDisclosure('anthology-record', 'About this list', '<p>It holds the upgrades that went live, with the arguments around them. Proposals that lost are under past votes in Tezos Governance.</p>')}
         </div>
-        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="anthology-record"><summary>About the adopted amendment record</summary>            ${renderChamberVerdict({ key: 'anthology', state: 'archive', sentence: 'Each adopted protocol chapter keeps its governance arguments and historical outcome; it is not a current vote.', receipts: [['Record', 'Adopted amendments'], ['Context', 'Sources and debate by chapter']] })}</details>
-        <details class="protocol-anthology-tools">
-            <summary>
-                <span><strong>Technical timeline & impact</strong><small>Activation rail, network impacts, and metric-by-metric comparison.</small></span>
-                <span aria-hidden="true">⌄</span>
-            </summary>
-            <div class="protocol-history-chamber-panel protocol-history-feature-panel">
-                <div class="upgrade-count">
-                    <span class="upgrade-number" id="upgrade-count">--</span>
-                    <span class="upgrade-label">Upgrades</span>
-                </div>
-                <div class="protocol-history-feature-copy">
-                    <span class="feature-kicker">Self-amendment archive</span>
-                    <p>Use the technical view when you want the complete activation rail or a metric-by-metric impact comparison.</p>
-                </div>
-                <div class="upgrade-status" id="upgrade-status">
-                    <!-- Voting status will be inserted here -->
-                </div>
-                <div class="upgrade-timeline" id="upgrade-timeline">
-                    <div class="chamber-loading">
-                        <div class="chamber-loading-text">Reading the protocol timeline</div>
-                        <div class="chamber-loading-bar"><div class="chamber-loading-fill"></div></div>
-                    </div>
-                </div>
-            </div>
-        </details>
     `;
     wireProtocolHistoryChamberActions(overlay);
 }
@@ -6591,7 +6306,7 @@ function renderProtocolHistoryChamberShell(overlay) {
 function revealProtocolHistorySection(section, attempt = 0) {
     const overlay = document.getElementById('protocol-history-chamber-modal');
     if (!overlay) return;
-    const tools = overlay.querySelector('.protocol-anthology-tools');
+    const tools = overlay.querySelector('#anthology-tools');
     if (tools) tools.open = true;
 
     const isTimeline = section === 'timeline';
@@ -6771,11 +6486,6 @@ async function updateUpgradeClock() {
             if (aboutDays) aboutDays.textContent = daysLive.toLocaleString();
         }
         
-        const statusEl = document.getElementById('upgrade-status');
-        if (statusEl) {
-            statusEl.classList.remove('active');
-            statusEl.innerHTML = '';
-        }
         
         debugLog('Upgrade clock updated');
     } catch (error) {
@@ -7363,7 +7073,7 @@ window.TezosStats = { refresh };
 //   #compare           → show comparison section
 //   #leaderboard       → open Baker Directory Chamber
 //   #whales            → open Whale Watch Chamber
-//   #giants            → open Whale Watch Deep Sleep
+//   #giants            → open Whale Watch’s sleeping accounts
 //   #history           → open Cycle History Chamber
 //   #chamber           → open Tezos L1 Governance modal
 //   #pulse             -> open Network Pulse Chamber
@@ -7380,7 +7090,7 @@ window.TezosStats = { refresh };
 //   #lb                → open Liquidity Baking monitor
 //   #lb-tile           → scroll to the Liquidity Baking dashboard tile
 //   #tz4               → open tz4 Adoption Chamber
-//   #ctez              → open ctez Oven Guide
+//   #ctez              → open ctez recovery
 //   #maxis             → open Tezos Maxis Chamber
 //   #tezoscrp          → open TezosCRP Recognition Hall
 //   #funding           → open Community Funding
@@ -8200,11 +7910,11 @@ function applyDeepLink() {
         );
     }
 
-    // #giants — legacy alias for Whale Watch Deep Sleep
+    // #giants — legacy alias for Whale Watch’s sleeping accounts
     if (params.has('giants') || hash === 'giants') {
         openHashModal(
             () => openChamberFeature('whales', 'dormant'),
-            'Failed to open Whale Watch Deep Sleep'
+            'Failed to open Whale Watch’s sleeping accounts'
         );
     }
 
@@ -8575,7 +8285,7 @@ function initKeyboardShortcuts() {
         { key: 'k', desc: 'Open Compare Chains' },
         { key: 'l', desc: 'Open Baker Directory' },
         { key: 'w', desc: 'Open Whale Watch' },
-        { key: 'g', desc: 'Open Whale Watch Deep Sleep' },
+        { key: 'g', desc: 'Open Whale Watch’s sleeping accounts' },
         { key: '?', desc: 'Show this help' },
         { key: 'Esc', desc: 'Close modals/help' },
     ];
@@ -8682,7 +8392,7 @@ function initKeyboardShortcuts() {
             case 'g': {
                 e.preventDefault();
                 openChamberFeature('whales', 'dormant')
-                    .catch((error) => console.warn('Failed to open Whale Watch Deep Sleep', error));
+                    .catch((error) => console.warn('Failed to open Whale Watch’s sleeping accounts', error));
                 break;
             }
             case 'k': {

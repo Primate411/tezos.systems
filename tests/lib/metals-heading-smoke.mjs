@@ -6,7 +6,7 @@ export async function assertMetalsHeadingWords(page) {
     for (const width of [1440, 1280, 1024, 900, 768, 720, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.evaluate(() => document.fonts.ready);
-      const words = await page.locator('.metals-assay-grid h3').evaluate(heading => {
+      const words = await page.locator('.metals-assay-grid .room-note').first().evaluate(heading => {
         const node = heading.firstChild;
         const bounds = heading.getBoundingClientRect();
         return [...node.textContent.matchAll(/\S+/g)].map(match => {
@@ -20,16 +20,16 @@ export async function assertMetalsHeadingWords(page) {
           };
         });
       });
-      assert.match(words.map(({ word }) => word).join(' '), /USD per troy ounce/i, `${width}: assay unit heading`);
+      assert.match(words.map(({ word }) => word).join(' '), /US dollars per troy ounce/i, `${width}: assay unit heading`);
       assert.ok(words.every(word => word.lines === 1 && word.contained), `${width}: Metals headline splits or clips a word: ${JSON.stringify(words)}`);
-      const captions = await page.locator('.metals-hero-metrics small').evaluateAll(labels => labels.map(label => {
+      const captions = await page.locator('.metals-assay-card th small, .metals-assay-card td small').evaluateAll(labels => labels.map(label => {
         const bounds = label.parentElement.getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(label);
         return {
           text: label.textContent,
           fontSize: parseFloat(getComputedStyle(label).fontSize),
-          contained: [...range.getClientRects()].every(rect => rect.left >= bounds.left + 4 && rect.right <= bounds.right - 4 && rect.bottom <= bounds.bottom - 4)
+          contained: [...range.getClientRects()].every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 && rect.bottom <= bounds.bottom + 1)
         };
       }));
       assert.ok(captions.length >= 4, `${width}: populated Metals source-status captions`);

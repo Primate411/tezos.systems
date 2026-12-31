@@ -108,7 +108,7 @@ export function createStakingSmokeSuites({
     await page.locator('#staking-entry-card .chamber-expand-cue').click();
     await page.locator('#staking-chamber-modal.active .staking-chamber-content').waitFor({ state: 'visible', timeout: 10000 });
     const answer = page.locator('#staking-chamber-modal [data-chamber-verdict="staking-chamber"]');
-    await answer.filter({ hasText: /In the last 24 hours 1 stake and 1 unstake moved/ }).waitFor({ timeout: 10000 });
+    await answer.filter({ hasText: /27\.62% of all tez is staked/ }).waitFor({ timeout: 10000 });
     const early = await page.evaluate(() => ({
       tape: Boolean(document.querySelector('#staking-archive-rows')),
       readable: [...document.querySelectorAll('.staking-chamber-body [data-text-pending]')].filter((node) => !node.closest('[aria-hidden="true"]')).map((node) => node.textContent.trim())
@@ -116,7 +116,7 @@ export function createStakingSmokeSuites({
     assert(!early.tape && early.readable.length === 0, `${label}: placeholders can be read aloud as facts, or the tape was not held ${JSON.stringify(early)}`);
     releaseTape();
     await assertNormalizedChamberShell(page, '#staking-chamber-modal.active', '.staking-chamber-content', 'standard', label);
-    await page.waitForFunction(() => /Showing 4 of 4 complete >10K moves/.test(document.querySelector('#staking-archive-count')?.textContent || ''), null, { timeout: 30000 });
+    await page.waitForFunction(() => /^4 of 4 moves$/.test(document.querySelector('#staking-archive-count')?.textContent || ''), null, { timeout: 30000 });
 
     assert(!(await page.locator('#staking-guide').evaluate((guide) => guide.open)), `${label}: live movement room should keep the explanatory guide collapsed by default`);
     await page.locator('#staking-guide > summary').click();
@@ -144,10 +144,8 @@ export function createStakingSmokeSuites({
       actionIds: Array.from(document.querySelectorAll('#staking-archive-rows .staking-operation-row')).map((row) => Number(row.dataset.stakingOperation)),
       amounts: Array.from(document.querySelectorAll('#staking-archive-rows .staking-operation-amount')).map((node) => node.textContent?.trim()),
       archiveHead: document.querySelector('.staking-archive-panel .staking-panel-head')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      currentRatio: document.querySelector('.staking-overview-card.is-primary > strong')?.textContent?.trim() || '',
-      directHref: document.querySelector('.staking-method-panel a[href="/stake/"]')?.getAttribute('href') || '',
-      flow: Object.fromEntries(Array.from(document.querySelectorAll('[data-staking-flow]')).map((node) => [node.dataset.stakingFlow, node.textContent?.replace(/\s+/g, ' ').trim()])),
-      method: document.querySelector('.staking-method-panel')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      currentRatio: document.querySelector('[data-chamber-verdict="staking-chamber"]')?.textContent?.match(/[\d.]+%/)?.[0] || '',
+      method: document.querySelector('[data-quiet-key="staking-method"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       title: document.querySelector('#staking-chamber-title')?.textContent?.trim() || '',
       wayfinderLinks: document.querySelectorAll('[data-staking-wayfinder] .site-wayfinder-link').length,
       wayfinderDestinations: Array.from(document.querySelectorAll('[data-staking-wayfinder] .site-wayfinder-link')).map((link) => ({
@@ -156,14 +154,11 @@ export function createStakingSmokeSuites({
       })),
       wayfinderActions: Array.from(document.querySelectorAll('[data-staking-wayfinder] .site-wayfinder-actions a')).map((link) => link.getAttribute('href'))
     }));
-    assert(roomState.title === 'Staking Chamber' && roomState.currentRatio === '27.62%', `${label}: opened room is missing its title or current ratio ${JSON.stringify(roomState)}`);
+    assert(roomState.title === 'Staking' && roomState.currentRatio === '27.62%', `${label}: opened room is missing its title or current ratio ${JSON.stringify(roomState)}`);
     assert(roomState.actionIds.length === 4 && new Set(roomState.actionIds).size === 4, `${label}: complete archive should contain the four unique strict-threshold fixtures ${JSON.stringify(roomState.actionIds)}`);
     assert(!roomState.amounts.includes('10,000 ꜩ') && !roomState.amounts.includes('9,000 ꜩ') && !roomState.amounts.includes('7,000 ꜩ'), `${label}: exact 10K or requestedAmount-only moves leaked into the archive ${JSON.stringify(roomState.amounts)}`);
-    assert(/4 matching receipts · 2 stakes \/ 2 unstakes/.test(roomState.archiveHead), `${label}: complete archive receipt summary is wrong ${roomState.archiveHead}`);
-    assert(/25\.5K ꜩ.*1 operation/.test(roomState.flow.stake || '') && /32\.0K ꜩ.*1 operation/.test(roomState.flow.unstake || '') && /−6\.5K ꜩ.*Explicit operations only/.test(roomState.flow.net || ''), `${label}: 24h gross/net operation flow is wrong ${JSON.stringify(roomState.flow)}`);
-    assert(/Strictly over 10,000 ꜩ/.test(roomState.method) && /actual processed amount/.test(roomState.method) && /saved high-water mark/.test(roomState.method) && /Exactly 10,000 ꜩ is excluded/.test(roomState.method), `${label}: strict actual-amount method disclosure is incomplete ${roomState.method}`);
-    assert(roomState.directHref === '/stake/', `${label}: direct pretty route link is wrong ${roomState.directHref}`);
-    assert(roomState.wayfinderLinks === 4 && roomState.wayfinderActions.join(',') === '/#chambers,/#search', `${label}: compact semantic wayfinder is wrong ${JSON.stringify(roomState)}`);
+    assert(/strictly over 10,000 ꜩ/.test(roomState.method) && /finalized unstakes are left out/.test(roomState.method), `${label}: what counts as a big move is missing ${roomState.method}`);
+    assert(roomState.wayfinderLinks === 4 && roomState.wayfinderActions.join(',') === '/#site-map,/#search', `${label}: compact semantic wayfinder is wrong ${JSON.stringify(roomState)}`);
     assert(roomState.wayfinderDestinations[0]?.id === 'my-tezos' && roomState.wayfinderDestinations[0]?.href === '/my/?view=portfolio', `${label}: Staking must continue first into My Tezos Portfolio ${JSON.stringify(roomState.wayfinderDestinations)}`);
 
     const compactRequests = requests.filter((entry) => entry.select === 'id,timestamp,amount');
@@ -182,7 +177,7 @@ export function createStakingSmokeSuites({
       count: document.querySelector('#staking-archive-count')?.textContent || '',
       text: document.querySelector('#staking-archive-rows')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }));
-    assert(/Showing 1 of 1 complete >10K move/.test(filteredArchiveState.count) && /Unstake QA/.test(filteredArchiveState.text), `${label}: alias search did not narrow the complete archive ${JSON.stringify(filteredArchiveState)}`);
+    assert(/^1 of 1 move$/.test(filteredArchiveState.count) && /Unstake QA/.test(filteredArchiveState.text), `${label}: alias search did not narrow the complete archive ${JSON.stringify(filteredArchiveState)}`);
     const csvDownload = page.waitForEvent('download');
     await page.locator('#staking-export-csv').click();
     const download = await csvDownload;
@@ -191,13 +186,13 @@ export function createStakingSmokeSuites({
     await page.waitForFunction(() => document.querySelectorAll('#staking-archive-rows .staking-operation-row').length === 4);
 
     await page.locator(`#staking-archive-rows [data-staking-mover="${SAMPLE_LARGE_STAKER_ADDRESS}"]`).first().click();
-    await page.waitForFunction(() => /Operations\s*7/.test(document.querySelector('#staking-mover-panel')?.textContent?.replace(/\s+/g, ' ') || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Moves\s*7/.test(document.querySelector('#staking-mover-panel')?.textContent?.replace(/\s+/g, ' ') || ''), null, { timeout: 10000 });
     const moverState = await page.evaluate((address) => ({
       flowHref: document.querySelector('#staking-mover-panel .staking-mover-summary > a')?.getAttribute('href') || '',
       rows: document.querySelectorAll('#staking-mover-panel .staking-operation-row').length,
       text: document.querySelector('#staking-mover-panel')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }), SAMPLE_LARGE_STAKER_ADDRESS);
-    assert(moverState.rows === 7 && /Gross staked\s*94\.5K ꜩ/.test(moverState.text) && /Gross unstaked\s*49\.0K ꜩ/.test(moverState.text), `${label}: complete mover trail did not include this actor's full explicit history ${JSON.stringify(moverState)}`);
+    assert(moverState.rows === 7 && /Staked\s*94\.5K ꜩ/.test(moverState.text) && /Unstaked\s*49\.0K ꜩ/.test(moverState.text), `${label}: complete mover trail did not include this actor's full explicit history ${JSON.stringify(moverState)}`);
     assert(moverState.flowHref === `#ledger-flow=${SAMPLE_LARGE_STAKER_ADDRESS}`, `${label}: mover Ledger Flow route is wrong ${moverState.flowHref}`);
     assert(requests.some((entry) => entry.staker === SAMPLE_LARGE_STAKER_ADDRESS && entry.action === 'stake') && requests.some((entry) => entry.staker === SAMPLE_LARGE_STAKER_ADDRESS && entry.action === 'unstake'), `${label}: mover trail did not scan both explicit actions`);
 
@@ -252,7 +247,7 @@ export function createStakingSmokeSuites({
       if (new URL(route.request().url()).searchParams.get('limit') === '10000') await held;
       await route.fallback();
     });
-    // If that quick read fails, its two cards keep their place until the scan fills them.
+    // If that quick read fails, its two figures keep their place until the full list fills them.
     const throttled = await context.newPage();
     let latestFailed = 0;
     await throttled.route('**/operations/staking?**', async route => {
@@ -261,36 +256,34 @@ export function createStakingSmokeSuites({
       return route.fulfill({ status: 429, body: '' });
     });
     await throttled.goto(`${baseUrl}/stake/`, { waitUntil: 'domcontentloaded' });
-    const latestCards = throttled.locator('#staking-latest .staking-latest-card');
-    await latestCards.nth(1).waitFor({ timeout: 15000 });
+    const throttledAnswer = throttled.locator('[data-chamber-verdict="staking-chamber"]');
+    await throttledAnswer.filter({ hasText: /27\.62% of all tez is staked/ }).waitFor({ timeout: 15000 });
     while (!latestFailed) await throttled.waitForTimeout(50);
     await throttled.waitForTimeout(500);
-    const kept = await throttled.locator('#staking-latest').evaluate(grid => ({
-      cards: grid.querySelectorAll('.staking-latest-card').length, waiting: grid.querySelectorAll('[data-text-pending]').length, text: grid.innerText.slice(0, 120)
-    }));
-    assert(kept.cards === 2 && kept.waiting > 0, `${label}: a failed quick read collapsed the two latest-move cards ${JSON.stringify(kept)}`);
+    const kept = await throttledAnswer.innerText();
+    assert(/Latest big stake\s*…/i.test(kept) && /Latest big unstake\s*…/i.test(kept), `${label}: a failed quick read dropped the two latest figures ${kept}`);
     await throttled.close();
     const prettyResponse = await page.goto(`${baseUrl}/stake/`, { waitUntil: 'domcontentloaded' });
     assert(prettyResponse?.ok(), `${label}: /stake/ failed with HTTP ${prettyResponse?.status()}`);
     await page.locator('#staking-chamber-modal.active').waitFor({ state: 'visible', timeout: 15000 });
     try {
-      await page.locator('#staking-latest .staking-latest-card [data-staking-mover]').first().waitFor({ timeout: 10000 });
-      const latest = await page.locator('#staking-latest').innerText();
-      assert(/25,500/.test(latest) && /32,000/.test(latest) && await page.locator('#staking-archive-progress').isVisible()
-        && !await page.locator('#staking-archive-count').count(), `${label}: latest receipts should precede the archive ${latest}`);
+      const quick = page.locator('[data-chamber-verdict="staking-chamber"]');
+      await quick.filter({ hasText: /Latest big stake\s*25\.5K/ }).waitFor({ timeout: 10000 });
+      const latest = await quick.innerText();
+      assert(/32\.0K/.test(latest) && await page.locator('#staking-archive-progress').isVisible()
+        && !await page.locator('#staking-archive-count').count(), `${label}: the latest moves should not wait for the full list ${latest}`);
       await page.evaluate(() => {
-        window.__earlyStake = document.querySelector('#staking-latest [data-staking-mover]');
-        window.__earlyStake.focus({ preventScroll: true });
+        window.__earlyGuide = document.querySelector('#staking-guide > summary');
+        window.__earlyGuide.focus({ preventScroll: true });
       });
     } finally {
       releaseArchive();
     }
-    await page.waitForFunction(() => /Showing 4 of 4 complete >10K moves/.test(document.querySelector('#staking-archive-count')?.textContent || ''), null, { timeout: 30000 });
-    assert(await page.evaluate(() => document.activeElement === window.__earlyStake && window.__earlyStake.isConnected),
-      `${label}: completing the scan displaced a reader of the first staking move`);
-    assert(/Observed .*UTC/.test(await page.locator('#staking-ratio-card').innerText()), `${label}: ratio observation time missing`);
+    await page.waitForFunction(() => /^4 of 4 moves$/.test(document.querySelector('#staking-archive-count')?.textContent || ''), null, { timeout: 30000 });
+    assert(await page.evaluate(() => document.activeElement === window.__earlyGuide && window.__earlyGuide.isConnected),
+      `${label}: completing the list moved the reader’s focus`);
     const prettyState = await page.evaluate(() => ({ guideOpen: document.querySelector('#staking-guide')?.open, hash: location.hash, pathname: location.pathname, search: location.search, title: document.querySelector('#staking-chamber-title')?.textContent?.trim() || '' }));
-    assert(prettyState.pathname === '/stake/' && prettyState.search === '' && prettyState.hash === '' && prettyState.title === 'Staking Chamber' && prettyState.guideOpen === false, `${label}: pretty route should open the live room with its guide collapsed and no hash redirection ${JSON.stringify(prettyState)}`);
+    assert(prettyState.pathname === '/stake/' && prettyState.search === '' && prettyState.hash === '' && prettyState.title === 'Staking' && prettyState.guideOpen === false, `${label}: pretty route should open the live room with its guide collapsed and no hash redirection ${JSON.stringify(prettyState)}`);
     const revisitArchiveRequests = requests.slice(requestMarker).filter((entry) => entry.limit === 10000 && !entry.staker);
     assert(revisitArchiveRequests.length === 2 && revisitArchiveRequests.every((entry) => entry.afterId && !entry.cursor), `${label}: persisted archive revisit should request only IDs above each saved high-water mark ${JSON.stringify(revisitArchiveRequests)}`);
 
@@ -366,9 +359,12 @@ export function createStakingSmokeSuites({
       `Baker Directory: raw delegation use above 100% must remain visible instead of being clamped ${JSON.stringify(overCapacityState)}`
     );
 
+    // Badges live in their own view; the full list stays one line a baker.
+    await page.locator('#baker-directory-tab-signals').click();
+    await page.locator('.baker-directory-badge-row').first().waitFor({ state: 'visible', timeout: 5000 });
     const signalState = await page.evaluate(({ og, veteran, postCutoff }) => {
       const readRow = (address) => {
-        const row = document.querySelector(`#baker-directory-panel .baker-directory-table tr[data-address="${address}"]`);
+        const row = document.querySelector(`.baker-directory-badge-row[data-address="${address}"]`);
         return {
           exists: Boolean(row),
           badges: Array.from(row?.querySelectorAll('.lb-badge') || []).map((badge) => ({
@@ -382,9 +378,9 @@ export function createStakingSmokeSuites({
         og: readRow(og),
         veteran: readRow(veteran),
         postCutoff: readRow(postCutoff),
-        footer: document.querySelector('#baker-directory-modal .baker-directory-footer')?.textContent || '',
-        observed: document.querySelector('#baker-directory-modal .baker-directory-receipt small')?.textContent?.trim() || '',
-        setCopy: document.querySelector('#baker-directory-panel .baker-directory-section-heading')?.textContent || '',
+        footer: document.querySelector('#baker-directory-modal .chamber-more-detail')?.textContent || '',
+        observed: document.querySelector('#baker-directory-modal .baker-directory-receipt')?.textContent?.trim() || '',
+        setCopy: document.querySelector('#baker-directory-modal [data-chamber-verdict="leaderboard"]')?.textContent || '',
         launcherFreshness: document.querySelector('#baker-directory-entry-card')?.dataset.updatedLabel || '',
         launcherFooter: document.querySelector('#baker-directory-entry-card .chamber-entry-freshness')?.textContent?.trim() || ''
       };
@@ -400,8 +396,8 @@ export function createStakingSmokeSuites({
       && badge.text === 'Governance unavailable'
       && /outside the frozen governance-signal source cohort/i.test(badge.title)
       && /Missing is not interpreted as zero history/i.test(badge.title)), `Baker Directory: a baker missing from the source cohort must remain unavailable rather than becoming a zero-governance baker ${JSON.stringify(signalState.postCutoff)}`);
-    assert(/^Observed TzKT · /.test(signalState.observed), `Baker Directory: source-aware observation stamp missing ${JSON.stringify(signalState)}`);
-    assert(/Complete funded set/.test(signalState.setCopy)
+    assert(/^Updated .*(?:now|ago)$/.test(signalState.observed), `Baker Directory: source-aware observation stamp missing ${JSON.stringify(signalState)}`);
+    assert(/None of them is a score/.test(signalState.setCopy)
       && /governance receipts \d{4}-\d{2}-\d{2} UTC/.test(signalState.footer)
       && /\b2\/502 current bakers covered\b/.test(signalState.footer), `Baker Directory: set, source receipt, or explicit governance coverage copy drifted ${JSON.stringify(signalState)}`);
     assert(mockState.bakerGovernanceSignalRequests >= 1
@@ -409,7 +405,7 @@ export function createStakingSmokeSuites({
     `Baker Directory: expected only the compact governance signal receipt, got ${mockState.bakerGovernanceSignalRequests} compact and ${mockState.bakerGovernanceHeavyRequests} heavy requests`);
 
     await page.evaluate((address) => {
-      const row = document.querySelector(`#baker-directory-panel .baker-directory-table tr[data-address="${address}"]`);
+      const row = document.querySelector(`.baker-directory-badge-row[data-address="${address}"]`);
       window.__bakerAcceptedBadge = row?.querySelector('[data-badge="accepted"]');
       window.__bakerVotingBadge = row?.querySelector('[data-badge="voting"]');
     }, SAMPLE_ADDRESS);
@@ -424,16 +420,16 @@ export function createStakingSmokeSuites({
       const feature = await import(loadedModuleUrl);
       for (let attempt = 0; attempt < 4; attempt += 1) {
         await feature.refreshBakerDirectoryChamber({ quiet: true });
-        const footer = document.querySelector('#baker-directory-modal .baker-directory-footer')?.textContent || '';
+        const footer = document.querySelector('#baker-directory-modal .chamber-more-detail')?.textContent || '';
         if (/last-good governance receipts/i.test(footer)) break;
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      const row = document.querySelector(`#baker-directory-panel .baker-directory-table tr[data-address="${address}"]`);
+      const row = document.querySelector(`.baker-directory-badge-row[data-address="${address}"]`);
       const accepted = row?.querySelector('[data-badge="accepted"]');
       const voting = row?.querySelector('[data-badge="voting"]');
       return {
         acceptedText: accepted?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        footer: document.querySelector('#baker-directory-modal .baker-directory-footer')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        footer: document.querySelector('#baker-directory-modal .chamber-more-detail')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         sameAccepted: accepted === window.__bakerAcceptedBadge,
         sameVoting: voting === window.__bakerVotingBadge,
         votingText: voting?.textContent?.replace(/\s+/g, ' ').trim() || ''
@@ -458,16 +454,16 @@ export function createStakingSmokeSuites({
       await feature.refreshBakerDirectoryChamber({ quiet: true });
     });
     await page.waitForFunction(() => {
-      const footer = document.querySelector('#baker-directory-modal .baker-directory-footer')?.textContent || '';
+      const footer = document.querySelector('#baker-directory-modal .chamber-more-detail')?.textContent || '';
       return /governance receipts/i.test(footer) && !/last-good/i.test(footer);
     }, null, { timeout: 5000 });
 
     await page.locator('#baker-directory-tab-discover').click();
     await page.locator('#baker-directory-panel .baker-directory-match').first().waitFor({ state: 'visible', timeout: 5000 });
     const communityFit = await page.evaluate(() => ({
-      method: document.querySelector('.baker-directory-method')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      names: Array.from(document.querySelectorAll('.baker-directory-match h3')).slice(0, 3).map((node) => node.textContent?.trim()),
-      reasons: Array.from(document.querySelectorAll('.baker-directory-match p')).slice(0, 3).map((node) => node.textContent?.replace(/\s+/g, ' ').trim()),
+      method: document.querySelector('#baker-directory-modal .chamber-more-detail')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      names: Array.from(document.querySelectorAll('.baker-directory-match .baker-directory-name-button')).slice(0, 3).map((node) => node.textContent?.trim()),
+      reasons: Array.from(document.querySelectorAll('.baker-directory-match')).slice(0, 3).map((node) => node.textContent?.replace(/\s+/g, ' ').trim()),
       scoreNodes: document.querySelectorAll('#baker-directory-panel [data-score], #baker-directory-panel .baker-fit-score, #baker-directory-panel .baker-directory-match-score').length
     }));
     assert(
@@ -476,40 +472,39 @@ export function createStakingSmokeSuites({
     );
     assert(
       /strict filters/i.test(communityFit.method)
-        && /ties use the other fact, then baker name/i.test(communityFit.method)
-        && /No blended score or inferred quality grade is calculated/i.test(communityFit.method)
+        && /ties use the other fact, then the name/i.test(communityFit.method)
+        && /There is no quality score/i.test(communityFit.method)
         && communityFit.scoreNodes === 0
-        && communityFit.reasons.every((reason) => /XTZ room/.test(reason) && /delegators \+ stakers/.test(reason)),
+        && communityFit.reasons.every((reason) => /tez free/.test(reason) && /delegators and stakers/.test(reason)),
       `Baker Directory: Discover must disclose factual lexicographic ordering without a hidden score ${JSON.stringify(communityFit)}`
     );
 
     const fits = Number(await page.locator('[data-bdc-match-count]').getAttribute('data-bdc-match-count'));
-    assert(fits > 6 && await page.locator('.baker-directory-match').count() === 6, 'Baker Directory should distinguish its six suggestions from the complete set');
+    assert(fits > 8 && await page.locator('.baker-directory-match').count() === 8, 'Baker Directory should distinguish its eight suggestions from the complete set');
     await page.locator('[data-bdc-show-fits]').click();
     await expectCount(page, '.baker-directory-table tbody tr', fits, 'All Discover matches');
     await page.locator('[data-bdc-clear-fits]').click();
     await expectCount(page, '.baker-directory-table tbody tr', 502, 'Clearing Discover filters restores directory');
     await page.locator('#baker-directory-tab-discover').click();
     await page.locator('[data-fit-key="priority"][data-fit-value="capacity"]').click();
-    await page.waitForFunction(() => document.querySelector('.baker-directory-match h3')?.textContent?.trim() === 'Paged Baker Capacity', null, { timeout: 5000 });
-    const capacityFitNames = await page.locator('.baker-directory-match h3').allTextContents();
+    await page.waitForFunction(() => document.querySelector('.baker-directory-match .baker-directory-name-button')?.textContent?.trim() === 'Paged Baker Capacity', null, { timeout: 5000 });
+    const capacityFitNames = await page.locator('.baker-directory-match .baker-directory-name-button').allTextContents();
     assert(
       capacityFitNames.slice(0, 3).map((name) => name.trim()).join(',') === 'Paged Baker Capacity,Paged Baker Alpha Tie,Paged Baker Zulu Tie',
       `Baker Directory: Capacity must order by room, then community, then name ${JSON.stringify(capacityFitNames.slice(0, 6))}`
     );
     await page.locator('[data-fit-key="style"][data-fit-value="modern"]').click();
     await page.waitForFunction(() => document.querySelectorAll('.baker-directory-match').length === 1, null, { timeout: 5000 });
-    assert((await page.locator('.baker-directory-match h3').innerText()).trim() === 'QA Baker', 'Baker Directory: tz4-ready evidence must be a strict factual filter');
+    assert((await page.locator('.baker-directory-match .baker-directory-name-button').innerText()).trim() === 'QA Baker', 'Baker Directory: tz4-ready evidence must be a strict factual filter');
     await page.locator('[data-fit-key="style"][data-fit-value="balanced"]').click();
     await page.locator('[data-fit-key="priority"][data-fit-value="community"]').click();
 
     await page.locator('#baker-directory-tab-signals').click();
-    await page.locator('#baker-directory-panel .baker-directory-signal-grid').waitFor({ state: 'visible', timeout: 5000 });
-    const signalsCopy = await page.locator('#baker-directory-panel').innerText();
-    assert(/final TzKT status is accepted/.test(signalsCopy)
-      && /completed Exploration or Promotion period/.test(signalsCopy)
-      && /None is an uptime, payout, reliability, or overall performance score/.test(signalsCopy), `Baker Directory: factual signal rules drifted: ${signalsCopy}`);
+    await page.locator('#baker-directory-panel .baker-directory-filters').waitFor({ state: 'visible', timeout: 5000 });
+    await page.locator('[data-bdc-signal="voting"]').click();
+    assert(/Voted in the latest upgrade vote/.test(await page.locator('#baker-directory-panel .room-note').innerText()), 'Baker Directory: a chosen badge must say what it means');
     await page.locator('[data-bdc-signal="accepted"]').click();
+    assert(/Proposed at least one protocol upgrade that Tezos adopted/.test(await page.locator('#baker-directory-panel .room-note').innerText()), 'Baker Directory: the accepted badge must say what it means');
     await expectCount(page, '.baker-directory-signal-roster-grid article', 1, 'Baker Directory accepted proposal roster');
     assert((await page.locator('.baker-directory-signal-roster-grid').innerText()).includes('QA Baker'), 'Baker Directory: accepted proposal signal attributed to wrong baker');
     await page.locator('[data-bdc-signal="all"]').click();
@@ -578,7 +573,7 @@ export function createStakingSmokeSuites({
     await page.waitForTimeout(120);
     assert(Math.abs((await page.locator('#baker-directory-body').evaluate((body) => body.scrollTop)) - readerTop) < 1, 'Baker Directory: delayed restore overrode a reader scroll made after reconciliation');
 
-    await page.locator('[data-bdc-clear-search]').click();
+    await search.fill('');
     await page.waitForFunction(() => {
       const input = document.querySelector('#baker-directory-search-input');
       return input?.value === ''
@@ -612,14 +607,14 @@ export function createStakingSmokeSuites({
     const mobileState = await page.evaluate(() => {
       const overlay = document.querySelector('#baker-directory-modal');
       const content = document.querySelector('.baker-directory-content');
-      const wrap = document.querySelector('.baker-directory-table-wrap');
+      const wrap = document.querySelector('.baker-directory-table').parentElement;
       const badge = document.querySelector('.lb-badge-accepted');
       const badgeStyle = badge ? getComputedStyle(badge) : null;
       return {
         bodyOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         overlayActive: overlay?.classList.contains('active') || false,
         contentInsideViewport: Boolean(content && content.getBoundingClientRect().left >= -1 && content.getBoundingClientRect().right <= window.innerWidth + 1),
-        tableContained: Boolean(wrap && wrap.scrollWidth > wrap.clientWidth && wrap.getBoundingClientRect().right <= window.innerWidth + 1),
+        tableContained: Boolean(wrap && wrap.scrollWidth <= wrap.clientWidth + 1 && wrap.getBoundingClientRect().right <= window.innerWidth + 1),
         badgeVisible: Boolean(badge && badge.getBoundingClientRect().width > 0 && badgeStyle?.display !== 'none'),
         badgeColor: badgeStyle?.color || '',
         badgeBackground: badgeStyle?.backgroundColor || ''
@@ -680,6 +675,17 @@ export function createStakingSmokeSuites({
   }
 
   async function smokeBakerWalletActions(browser, baseUrl) {
+    // The list names each baker; its facts and both actions open under the row.
+    const chooseBaker = async (page, address, action) => {
+      const detail = page.locator(`.baker-directory-detail[data-address="${address}"]`);
+      if (!await detail.count()) {
+        const name = page.locator(`#baker-directory-panel tr[data-address="${address}"] [data-bdc-select]`);
+        if (!await name.isVisible()) await page.locator('#baker-directory-search-input').fill(address);
+        await name.click();
+      }
+      await expectCount(page, `.baker-directory-detail[data-address="${address}"] [data-baker-action]`, 2, 'Baker Directory actions in the open facts');
+      await detail.locator(`[data-baker-action="${action}"]`).click();
+    };
     const openDirectory = async (walletAddress, label) => {
       const issues = [];
       const context = await browser.newContext({
@@ -705,9 +711,7 @@ export function createStakingSmokeSuites({
 
     {
       const { context, issues, page } = await openDirectory(SAMPLE_IDLE_ADDRESS, 'Baker delegation action');
-      await expectCount(page, '#baker-directory-panel [data-baker-action="delegate"]', 502, 'Baker Directory delegation controls');
-      await expectCount(page, '#baker-directory-panel [data-baker-action="stake"]', 502, 'Baker Directory stake controls');
-      await page.locator(`#baker-directory-panel tr[data-address="${SAMPLE_ADDRESS}"] [data-baker-action="delegate"]`).click();
+      await chooseBaker(page, SAMPLE_ADDRESS, 'delegate');
       await page.locator('#baker-action-modal.active [data-baker-action-submit="delegate"]:not([disabled])').waitFor({ state: 'visible', timeout: 10000 });
       const delegateDialogText = await page.locator('#baker-action-modal').innerText();
       assert(delegateDialogText.includes('Temple') && delegateDialogText.includes('Review delegation in Temple'), `Baker delegation action: expected wallet name from getWalletInfo() in dialog: ${delegateDialogText}`);
@@ -729,7 +733,7 @@ export function createStakingSmokeSuites({
 
     {
       const { context, issues, page } = await openDirectory(SAMPLE_REGULAR_DELEGATOR_ADDRESS, 'Baker stake action');
-      await page.locator(`#baker-directory-panel tr[data-address="${SAMPLE_ADDRESS}"] [data-baker-action="stake"]`).click();
+      await chooseBaker(page, SAMPLE_ADDRESS, 'stake');
       await page.locator('#baker-action-modal.active [data-baker-action-submit="stake"]:not([disabled])').waitFor({ state: 'visible', timeout: 10000 });
       await page.locator('#baker-action-stake-amount').fill('2.5');
       await page.locator('#baker-action-risk-confirm').check();
@@ -750,7 +754,7 @@ export function createStakingSmokeSuites({
       assert(JSON.stringify(request) === JSON.stringify(expectedRequest), `Baker stake action: unexpected wallet request ${JSON.stringify(request)}`);
 
       await page.locator('#baker-action-modal .baker-action-close').click();
-      await page.locator(`#baker-directory-panel tr[data-address="${SAMPLE_ADDRESS_2}"] [data-baker-action="delegate"]`).click();
+      await chooseBaker(page, SAMPLE_ADDRESS_2, 'delegate');
       await page.locator('#baker-action-modal.active .baker-action-blocked').waitFor({ state: 'visible', timeout: 10000 });
       const blocked = await page.locator('#baker-action-modal .baker-action-blocked').innerText();
       assert(blocked.includes('already delegates to QA Baker') && blocked.includes('switching is intentionally not offered'), `Baker delegation action: existing delegation was not safely gated: ${blocked}`);
@@ -761,7 +765,7 @@ export function createStakingSmokeSuites({
 
     {
       const { context, issues, page } = await openDirectory(SAMPLE_HEAVY_STAKER_ADDRESS, 'Baker switch warning');
-      await page.locator(`#baker-directory-panel tr[data-address="${SAMPLE_ADDRESS}"] [data-baker-action="delegate"]`).click();
+      await chooseBaker(page, SAMPLE_ADDRESS, 'delegate');
       const warning = page.locator('#baker-action-modal.active .baker-action-warning', { hasText: 'Changing baker unstakes everything' });
       await warning.waitFor({ state: 'visible', timeout: 10000 });
       assert(/about 4 days.*finalize it/.test(await warning.innerText()), 'Baker switch warning: the wait and the finalize step must both be named');

@@ -58,7 +58,7 @@ export async function smokeBakerIncidents(browser, baseUrl, { installFeatureMock
             await page.locator('[data-incident-state="stale"]').waitFor();
             const retained = await page.evaluate(() => ({ same: document.querySelector('.drawer-incident-row') === window.__incidentRow, focus: document.activeElement === window.__incidentRow, scroll: document.getElementById('drawer-body').scrollTop, selection: document.getSelection().toString() }));
             assert(retained.same && retained.focus && retained.selection === before.selection && Math.abs(retained.scroll - before.scroll) <= 1, `Incident refresh disturbed the reader: ${JSON.stringify(retained)}`);
-            assert((await card.innerText()).includes('refresh unavailable') && await page.locator('.drawer-incident-row').count() === 3);
+            assert((await card.innerText()).includes('Not updated since') && await page.locator('.drawer-incident-row').count() === 3);
             assert(Math.abs(await card.evaluate(node => node.getBoundingClientRect().height) - initialHeight) <= 1, 'A stale log must retain the card canvas');
             mode = 'one';
             await page.waitForFunction(() => document.querySelector('[data-incident-state="current"]') && document.querySelectorAll('.drawer-incident-row').length === 1);
@@ -67,12 +67,13 @@ export async function smokeBakerIncidents(browser, baseUrl, { installFeatureMock
             mode = 'empty'; allowance = 0;
             await page.locator('[data-incident-state="current"] .drawer-incidents-empty').waitFor();
             await page.locator('.drawer-attestation-allowance[data-state="watch"]').waitFor();
-            assert((await card.innerText()).includes('No missed attestations') && (await card.innerText()).includes('0 power'));
-            assert(Math.abs(await card.evaluate(node => node.getBoundingClientRect().height) - initialHeight) <= 1, 'An empty log must retain the card canvas');
+            assert((await card.innerText()).includes('None in cycle') && (await card.innerText()).includes('0 power'));
+            const emptyCanvas = await card.evaluate(node => ({ height: node.getBoundingClientRect().height, children: [...node.querySelectorAll('*')].filter(n => n.getClientRects().length).map(n => [n.className, Math.round(n.getBoundingClientRect().height), n.children.length ? '' : n.textContent]) }));
+            assert(Math.abs(emptyCanvas.height - initialHeight) <= 1, `An empty log must retain the card canvas: ${initialHeight} → ${JSON.stringify(emptyCanvas)}`);
             // A failed read in a new cycle must not label the prior cycle's history current.
             mode = 'unavailable'; cycle++;
             await page.locator('[data-incident-state="unavailable"]').waitFor();
-            assert(!(await card.innerText()).includes('No missed attestations') && await page.locator('.drawer-incident-row').count() === 0);
+            assert(!(await card.innerText()).includes('None in cycle') && await page.locator('.drawer-incident-row').count() === 0);
             assert(Math.abs(await card.evaluate(node => node.getBoundingClientRect().height) - initialHeight) <= 1, 'An unavailable log must retain the card canvas');
             const wrongResponse = page.waitForResponse(response => response.url().includes('/rights?') && response.url().includes('status=missed'));
             mode = 'wrong-baker';

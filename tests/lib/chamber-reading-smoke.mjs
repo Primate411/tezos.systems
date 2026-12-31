@@ -34,10 +34,10 @@ export async function smokeChamberReading(browser, baseUrl, { installFeatureMock
       });
       assert(layout.left >= 0 && layout.right <= width + 1, `${width}: contained summary`);
       assert.equal(layout.opacity, '1');
-      assert.match(layout.text, /L1 DeFi TVL/);
-      assert.match(layout.text, /L2 DeFi TVL/);
+      assert.match(layout.text, /at work in Tezos DeFi/);
+      assert.match(layout.text, /on Tezos and .* on Etherlink/);
       const freshnessText = await page.locator('#capital-freshness').innerText();
-      assert.match(freshnessText, /Generated\s+\S/i, `Freshness label keeps a visible word boundary: ${freshnessText}`);
+      assert.match(freshnessText, /Updated\s+\S/i, `Freshness label keeps a visible word boundary: ${freshnessText}`);
       assert.equal(await page.evaluate(() => window.__readingTimers.size), 1, 'One room age timer');
       if (artifactsDir) {
         await mkdir(artifactsDir, { recursive: true });
@@ -65,11 +65,12 @@ export async function smokeChamberReading(browser, baseUrl, { installFeatureMock
         const stamp = body.querySelector('#capital-freshness time');
         stamp.dateTime = new Date(Date.now() - 1000).toISOString();
         api.updateChamberStamps(room);
-        const firstMinuteWidth = stamp.getBoundingClientRect().width;
+        const around = () => JSON.stringify([...room.querySelectorAll('.chamber-title, .chamber-reading-copy, .chamber-tabs')].map(node => node.getBoundingClientRect().toJSON()));
+        const firstMinute = around();
         stamp.dateTime = new Date(Date.now() - 120000).toISOString();
         api.updateChamberStamps(room);
         const firstAge = stamp.textContent;
-        const stableAgeWidth = firstMinuteWidth === stamp.getBoundingClientRect().width;
+        const stableAge = firstMinute === around();
         Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
         api.updateChamberStamps(room, Date.now() + 120000);
         const hiddenAge = stamp.textContent;
@@ -89,14 +90,14 @@ export async function smokeChamberReading(browser, baseUrl, { installFeatureMock
         scroll.scrollTop += 45;
         const readerScroll = scroll.scrollTop;
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        return { before, after, retained, statusGeometry, stableAgeWidth, animations, firstAge, hiddenAge, caughtUpAge, readerScroll, finalScroll: scroll.scrollTop, unknown: api.relativeChamberAge(null), future: api.relativeChamberAge(Date.now() + 120000), escaped: api.renderChamberVerdict({ key: 'safe', sentence: '<img onerror=alert(1)>', receipts: [['x', null]] }) };
+        return { before, after, retained, statusGeometry, stableAge, animations, firstAge, hiddenAge, caughtUpAge, readerScroll, finalScroll: scroll.scrollTop, unknown: api.relativeChamberAge(null), future: api.relativeChamberAge(Date.now() + 120000), escaped: api.renderChamberVerdict({ key: 'safe', sentence: '<img onerror=alert(1)>', receipts: [['x', null]] }) };
       });
       assert.deepEqual(result.after, result.before, `${width}: clock and data update preserve reading state`);
       assert.equal(result.retained, true);
       for (const status of result.statusGeometry) {
         assert.equal(status.stable, true, `${width}: ${status.state} does not shift or rewrap the sentence`);
       }
-      assert.equal(result.stableAgeWidth, true, 'The first-minute label and later ages reserve the same width');
+      assert.equal(result.stableAge, true, 'A ticking age moves neither the name, the tabs nor the answer');
       assert.equal(result.animations, 0, 'No background or cached replay');
       assert.equal(result.firstAge, '2m ago');
       assert.equal(result.hiddenAge, '2m ago');

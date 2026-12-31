@@ -1134,7 +1134,7 @@ export function createThemesSmokeSuites({
           .filter(Boolean);
         const typographyFixture = document.createElement('div');
         typographyFixture.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none';
-        typographyFixture.innerHTML = '<span class="calc-breakdown-value">123</span><span class="my-tezos-value">456</span>';
+        typographyFixture.innerHTML = '<span class="calc-breakdown-value">123</span>';
         document.body.appendChild(typographyFixture);
         const specialtyDataFonts = Array.from(typographyFixture.children, (node) => getComputedStyle(node).fontFamily);
         typographyFixture.remove();
@@ -1218,7 +1218,7 @@ export function createThemesSmokeSuites({
       assert(state.dataFont.includes(expected.data), `theme ${theme}: data font mismatch ${state.dataFont} (expected ${expected.data})`);
       assert(state.runtimeFont.includes(expected.runtime), `theme ${theme}: runtime font mismatch ${state.runtimeFont} (expected ${expected.runtime})`);
       assert(state.specialtyDisplayFonts.length === 2 && state.specialtyDisplayFonts.every((font) => font.includes(expected.display)), `theme ${theme}: specialty display font mismatch ${JSON.stringify(state.specialtyDisplayFonts)} (expected ${expected.display})`);
-      assert(state.specialtyDataFonts.length === 2 && state.specialtyDataFonts.every((font) => font.includes(specialtyDataExpected)), `theme ${theme}: specialty data font mismatch ${JSON.stringify(state.specialtyDataFonts)} (expected ${specialtyDataExpected})`);
+      assert(state.specialtyDataFonts.length === 1 && state.specialtyDataFonts.every((font) => font.includes(specialtyDataExpected)), `theme ${theme}: specialty data font mismatch ${JSON.stringify(state.specialtyDataFonts)} (expected ${specialtyDataExpected})`);
       assert(
         state.pillReadability.length === 22
           && state.pillReadability.every((pill) => (

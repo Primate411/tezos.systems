@@ -1232,35 +1232,28 @@ export function createMaxisStaticChecks({
       ['maxis unique row action ids', 'function rowActionId(entry, category)', maxis],
       ['maxis row toggle action ownership', 'aria-controls="${escapeHtml(actionsId)}"', maxis],
       ['maxis protocol-season selector', 'class="maxis-season-orb"', maxis],
-      ['maxis shared corner trays', 'maxis-corner-tray', maxis],
       ['maxis four-room tab set', "const VIEW_KEYS = ['maxis', 'season', 'passport', 'champions']", maxis],
       ['maxis default canonical room', "view: 'maxis'", maxis],
       ['maxis legacy Crown Hall route alias', "crown: 'maxis'", maxis],
-      ['maxis room-aware season selector', "seasonContext ? renderSeasonSelector() : ''", maxis],
-      ['maxis neutral canonical hero', 'maxis-context-hero maxis-maxis-hero', maxis],
-      ['maxis neutral Champions hero', 'maxis-context-hero maxis-champions-hero', maxis],
       ['maxis all-lane canonical overview', 'data-maxis-overview-lane=', maxis],
       ['maxis canonical detailed board', 'id="maxis-maxis-detail"', maxis],
       ['maxis single selected lane board', 'data-maxis-board=', maxis],
       ['maxis conservative pass-gap normalization', 'conservativeVectorPath', maxis],
       ['maxis archived pass-gap compatibility', ': gap.minimalKnownPath', maxis],
-      ['maxis pass-gap certainty disclosure', 'conservative static-vector path:', maxis],
       ['maxis frozen archive lane catalog', 'archiveLaneCatalog', maxis],
       ['maxis frozen archive lane title', 'frozenLaneTitle', maxis],
       ['maxis frozen archive lane order', 'frozenLaneOrder', maxis],
       ['maxis final champion identity receipt', 'maxis-champion-record', maxis],
-      ['maxis final champion on-chain trails', 'maxis-champion-actions', maxis],
       ['maxis final archive summary receipt', 'maxis-archive-summary-action', maxis],
       ['maxis frozen archive rules receipt', 'maxis-archive-rules-action', maxis],
       ['maxis compact transaction Passport adapter', "profile?.format === 'transaction-only-v1'", maxis],
       ['maxis compact transaction top-ten adapter', 'record?.topTenGap', maxis],
       ['maxis compact Unicorn progress adapter', 'profile?.unicornProgress?.breadth', maxis],
-      ['maxis compact transaction near-miss adapter', 'function profileNearMisses', maxis],
       ['maxis Passport SHA-256 shard routing', 'const digestHex = await sha256Text(address.trim())', maxis],
       ['maxis Passport in-flight shard deduplication', 'shardRequestCache.has(key)', maxis],
       ['maxis Passport explicit-address form', 'data-maxis-passport-form', maxis],
       ['maxis Passport Tezos Domains resolver import', 'resolveTezDomainAddress', maxis],
-      ['maxis Passport .tez input affordance', 'Tezos address or .tez name for Maxi Passport', maxis],
+      ['maxis Passport .tez input affordance', 'data-maxis-passport-form', maxis],
       ['shared Tezos Domains GraphQL endpoint', 'https://api.tezos.domains/graphql', tezosDomainsCore],
       ['shared Tezos Domains address validator export', 'export function isTezosAddress', tezosDomainsCore],
       ['shared Tezos Domains record resolver export', 'export async function resolveTezDomainRecord', tezosDomainsCore],
@@ -1274,9 +1267,6 @@ export function createMaxisStaticChecks({
       ['maxis cross-season Passport loader', 'function loadPassportCareer', maxis],
       ['maxis cross-season badge aggregation', 'function careerBadgeRecords', maxis],
       ['maxis cross-season personal best aggregation', 'function careerPersonalBestRecords', maxis],
-      ['maxis cross-season breadth receipt', 'Cross-season breadth', maxis],
-      ['maxis phase-aware selected-season badge separation', '${escapeHtml(scope.passportScope)} stamps', maxis],
-      ['maxis scoped season summary failure', 'Selected season is scoped unavailable', maxis],
       ['maxis scoped season retry', 'data-maxis-season-retry', maxis],
       ['maxis scoped final archive retry', 'data-maxis-archives-retry', maxis],
       ['maxis explicit season phase', 'data-maxis-season-phase=', maxis],
@@ -1291,26 +1281,15 @@ export function createMaxisStaticChecks({
       ['maxis L2 Chamber action', 'href="/l2chamber/"', maxis],
       ['maxis Passport separate L1 Governance career', 'maxis-l1-governance-career', maxis],
       ['maxis Passport separate L2 Governance career', 'maxis-l2-governance-career', maxis],
-      ['maxis L2 Governance scoped failure style', '.maxis-l2-governance-career.is-unavailable', maxisCss],
       ['maxis L2 Governance site-map child', "id: 'maxis-l2-governance'", siteMap],
       ['maxis L2 Governance direct intent', "href: '/maxis/?lane=l2_governance'", siteMap],
       ['maxis current protocol Governance context', 'maxis-governance-context', maxis],
-      ['maxis quiet Governance season truth', 'No actionable Governance window occurred in this protocol season, so no season crown is declared.', maxis],
-      ['maxis quiet Governance no-ballot truth', 'no qualifying ballot or proposal activity was recorded, so no season crown is declared.', maxis],
+      ['maxis quiet Governance no-ballot truth', 'There was nothing to vote on this season.', maxis],
       ['maxis quiet Governance enduring-record handoff', 'data-maxis-handoff-lane=', maxis],
-      ['maxis objective crown disclosure', 'Crowns are objective activity metrics, not endorsements.', maxis],
-      ['maxis opeculiar idea credit', 'Chamber idea by <strong>opeculiar</strong>', maxis],
-      ['maxis footer idea credit', '<span class="maxis-idea-credit">', maxis],
-      ['maxis centered footer idea credit styles', '.maxis-footer > .maxis-idea-credit', maxisCss],
-      ['maxis protocol-season stage', '.maxis-season-stage', maxisCss],
-      ['maxis mirrored corner inset', '--maxis-corner-inset', maxisCss],
-      ['maxis HEN circular corner exception', '[data-theme="hen"] #maxis-modal .maxis-season-orb', maxisCss],
-      ['maxis NERV circular corner exception', '[data-theme="nerv"] #maxis-modal .maxis-season-orb', maxisCss],
-      ['maxis four-room tabs', '.maxis-room-tabs', maxisCss],
+      ['maxis objective crown disclosure', 'Crowns count activity on the chain. They are not endorsements.', maxis],
+      ['maxis opeculiar idea credit', 'Room idea by opeculiar.', maxis],
       ['maxis podium', '.maxis-podium', maxisCss],
       ['maxis compact ranks four through ten', '.maxis-compact-ranking', maxisCss],
-      ['maxis Passport progress track', '.maxis-progress-track', maxisCss],
-      ['maxis Champions archive cards', '.maxis-champion-card', maxisCss],
       ['My Tezos Passport link', 'my-tezos-maxi-passport-link', myTezos]
     ];
     for (const [label, snippet, source] of contracts) {
@@ -1439,13 +1418,12 @@ export function createMaxisStaticChecks({
     }
 
     for (const copy of [
-      'one official category listing equals one award',
-      'most posts do not state a per-person XTZ payout',
-      'uncertain lookalikes remain separate',
-      'Ranked by category awards, with recognized months shown separately',
-      'Ties stay ties',
-      'after verified alias merges',
-      'Official source'
+      'One name in one award list counts as one award.',
+      'Most announcements do not say how much each winner was paid',
+      'Names that only look alike are kept apart.',
+      'Winning twice in a month is two awards and one month.',
+      'Names proven to be the same person share one record.',
+      'Every award comes from'
     ]) {
       if (!feature.includes(copy)) fail(`TezosCRP truth/source copy is missing: ${copy}`);
     }
@@ -1453,11 +1431,11 @@ export function createMaxisStaticChecks({
       fail('TezosCRP must distinguish an unpublished payout amount from an explicit numeric amount');
     }
     if (feature.includes('setInterval(')) fail('TezosCRP client must not poll; the committed archive is refreshed by the repository workflow');
-    for (const selector of ['.tezoscrp-entry-card', '.tezoscrp-entry-identity-strip', '.tezoscrp-entry-pulse', '.tezoscrp-hero-badges', '.tezoscrp-overlay', '.tezoscrp-tabs', '.tezoscrp-ranking', '.tezoscrp-record-board', '.tezoscrp-record-holder-grid', '.tezoscrp-category-grid', '.tezoscrp-archive-list']) {
+    for (const selector of ['.tezoscrp-entry-card', '.tezoscrp-entry-identity-strip', '.tezoscrp-entry-pulse', '.tezoscrp-overlay', '.tezoscrp-ranking', '.tezoscrp-category-grid', '.tezoscrp-archive-list']) {
       if (!css.includes(selector)) fail(`TezosCRP CSS is missing ${selector}`);
     }
     if (!feature.includes("renderChamberHeader({") || !feature.includes("room: 'tezoscrp'")) fail('TezosCRP must open with the shared Chamber header');
-    for (const contract of ['data-tezoscrp-place="${index + 1}"', 'Most recognized TezosCRP identities', 'Human identity archive', '${overviewMetrics()}', "records: 'Records'", 'function renderRecords()', 'data-tezoscrp-record-year']) {
+    for (const contract of ['data-tezoscrp-place="${index + 1}"', 'Most recognized TezosCRP identities', '${renderChamberVerdict(tezoscrpReading())}', "records: 'Years'", 'function renderRecords()', 'data-tezoscrp-record-year']) {
       if (!feature.includes(contract)) fail(`TezosCRP Maxis-inspired presentation contract is missing: ${contract}`);
     }
     if (!/#chambers-grid \.tezoscrp-entry-card\s*\{[^}]*height:\s*290px;[^}]*min-height:\s*290px;/s.test(css)) {

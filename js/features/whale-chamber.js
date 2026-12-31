@@ -1,8 +1,8 @@
 import { pendingText } from '../ui/text-loading.js';
 import { chamberFrame, framePlanFor } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/whales.mjs';
-import { renderChamberVerdict, renderChamberStamp, settleChamberArrival } from '../ui/chamber-reading.js';
-import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
+import { relativeChamberAge, renderAgeingLabel, renderChamberDisclosure, renderChamberRows, renderChamberVerdict, settleChamberArrival } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 import { createPageScrollLock, getChamberScrollContainer, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Whale Watch Chamber
@@ -52,11 +52,10 @@ const LIVE_REFRESH_MS = 20_000;
 const ARTIFACT_REFRESH_MS = 5 * 60_000;
 const GIANT_MONITOR_MS = 5 * 60_000;
 const VIEWS = Object.freeze([
-    { id: 'overview', label: 'Overview', detail: 'Complete shared 24-hour receipts and coverage.' },
-    { id: 'live', label: 'Live Tape', detail: 'A bounded current sample of large applied operations.' },
-    { id: 'flows', label: 'Flow Stories', detail: 'Related operation legs joined by operation-group hash.' },
-    { id: 'dormant', label: 'Deep Sleep', detail: 'Large accounts quiet for at least one year.' },
-    { id: 'awakenings', label: 'Awakenings', detail: 'Operation receipts observed after dormancy.' }
+    { id: 'overview', label: '24 hours' },
+    { id: 'live', label: 'Live' },
+    { id: 'dormant', label: 'Asleep' },
+    { id: 'awakenings', label: 'Woken up' }
 ]);
 const VIEW_IDS = new Set(VIEWS.map(({ id }) => id));
 const FILTER_TYPES = new Set(['all', 'transaction', 'stake', 'unstake', 'delegation']);
@@ -169,15 +168,6 @@ function ageLabel(value) {
     if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)}m ago`;
     if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)}h ago`;
     return `${Math.floor(elapsed / 86_400_000)}d ago`;
-}
-
-function archiveWindowLabel(transfer = lastArtifact?.transfers24h) {
-    const since = transfer?.window?.since;
-    const until = transfer?.window?.until;
-    if (!Number.isFinite(Date.parse(since || '')) || !Number.isFinite(Date.parse(until || ''))) {
-        return 'window unavailable';
-    }
-    return `${formatUtcDateTime(since)} → ${formatUtcDateTime(until)} UTC`;
 }
 
 function receiptHref(hash, address = '') {
@@ -303,6 +293,8 @@ function readRouteState() {
     const view = params.get('view');
     const minimum = Number(params.get('min'));
     const type = params.get('type');
+    // The old Flow Stories view is the list that now opens the room.
+    if (view === 'flows') currentView = 'overview';
     if (VIEW_IDS.has(view)) currentView = view;
     if (MINIMUMS.has(minimum)) minimumXtz = minimum;
     if (FILTER_TYPES.has(type)) operationType = type;
@@ -354,190 +346,141 @@ function filteredLiveOperations() {
     ));
 }
 
-function namedEndpointSample(operations) {
-    const endpoints = new Map();
-    let appliedTransactions = 0;
-    let labeledTransactions = 0;
-    operations.forEach((operation) => {
-        if (operation?.type !== 'transaction' || String(operation?.status || '').toLowerCase() !== 'applied') return;
-        appliedTransactions += 1;
-        let labeled = false;
-        for (const account of [operation?.sender, operation?.target]) {
-            if (!account?.address || !account?.alias) continue;
-            labeled = true;
-            endpoints.set(account.address, { address: account.address, alias: account.alias });
-        }
-        if (labeled) labeledTransactions += 1;
-    });
-    return {
-        appliedTransactions,
-        labeledTransactions,
-        unlabeledTransactions: Math.max(0, appliedTransactions - labeledTransactions),
-        endpoints: [...endpoints.values()].sort((left, right) => left.alias.localeCompare(right.alias))
-    };
-}
-
-function namedEndpointReceiptsMarkup(endpoints) {
-    if (!endpoints.length) return '<p>No TzKT alias appears on the endpoints in the current bounded transaction sample.</p>';
-    return `<details class="whale-watch-label-receipts"><summary>Inspect ${exact(endpoints.length)} current TzKT alias receipts</summary><div>${endpoints.map(({ address, alias }) => `
-        <a href="https://tzkt.io/${encodeURIComponent(address)}" target="_blank" rel="noopener" title="Inspect ${escapeHtml(alias)} on TzKT">
-            <span>📛 ${escapeHtml(alias)}</span>
-            <code>${escapeHtml(short(address, 10, 5))}</code>
-            <small>current live-sample label</small>
-        </a>`).join('')}</div></details>`;
-}
-
-function filtersMarkup({ showType = true } = {}) {
+function filtersMarkup({ showType = true, placeholder = 'Name, address or hash' } = {}) {
     return `
-        <div class="whale-watch-filters" aria-label="Whale Watch filters">
-            <label><span>Minimum</span><select id="whale-watch-minimum" data-whale-filter="minimum">
-                ${[1000, 10000, 100000, 1000000].map((value) => `<option value="${value}"${minimumXtz === value ? ' selected' : ''}>${compact(value)} ꜩ</option>`).join('')}
-            </select></label>
-            ${showType ? `<label><span>Operation</span><select id="whale-watch-type" data-whale-filter="type">
+        <div class="room-filters" aria-label="Whale Watch filters">
+            <input id="whale-watch-search" data-whale-filter="search" type="search" aria-label="Find a move" value="${escapeHtml(searchQuery)}" maxlength="80" autocomplete="off" placeholder="${escapeHtml(placeholder)}">
+            <select id="whale-watch-minimum" aria-label="Smallest move shown" data-whale-filter="minimum">
+                ${[1000, 10000, 100000, 1000000].map((value) => `<option value="${value}"${minimumXtz === value ? ' selected' : ''}>${compact(value)}+ tez</option>`).join('')}
+            </select>
+            ${showType ? `<select id="whale-watch-type" aria-label="Kind of move" data-whale-filter="type">
                 <option value="all"${operationType === 'all' ? ' selected' : ''}>All kinds</option>
                 <option value="transaction"${operationType === 'transaction' ? ' selected' : ''}>Transfers</option>
-                <option value="stake"${operationType === 'stake' ? ' selected' : ''}>Stake</option>
-                <option value="unstake"${operationType === 'unstake' ? ' selected' : ''}>Unstake</option>
-                <option value="delegation"${operationType === 'delegation' ? ' selected' : ''}>Delegation</option>
-            </select></label>` : ''}
-            <label class="whale-watch-search"><span>Find entity or receipt</span><input id="whale-watch-search" data-whale-filter="search" type="search" value="${escapeHtml(searchQuery)}" maxlength="80" autocomplete="off" placeholder="Address, alias, hash…"></label>
+                <option value="stake"${operationType === 'stake' ? ' selected' : ''}>Stakes</option>
+                <option value="unstake"${operationType === 'unstake' ? ' selected' : ''}>Unstakes</option>
+                <option value="delegation"${operationType === 'delegation' ? ' selected' : ''}>Delegations</option>
+            </select>` : ''}
         </div>`;
 }
 
-function sourceStripMarkup() {
-    const generatedAt = lastArtifact?.generatedAt;
-    const stale = artifactError ? ' is-stale' : '';
-    return `
-        <div class="whale-watch-source-strip${stale}" id="whale-watch-freshness" role="status" aria-live="polite">
-            <span class="whale-watch-live-dot" aria-hidden="true"></span>
-            <strong>Shared archive</strong>
-            <span>${generatedAt ? `${renderChamberStamp(generatedAt, 'Generated')} · ${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}` : 'not yet available'}</span>
-            <a href="${ARTIFACT_URL}" target="_blank" rel="noopener">JSON receipt</a>
-            <span class="whale-watch-cache-state">${artifactError ? (lastArtifact ? 'Last-good retained · refresh failed' : 'Archive unavailable · refresh failed') : savedArtifact ? 'Saved snapshot · update pending' : generatedAt ? 'Artifact validated' : 'Awaiting generated archive'}</span>
-        </div>`;
+/** The clock of whichever source the open view reads. */
+function freshnessMarkup() {
+    const live = getWhaleSnapshot();
+    const isLive = currentView === 'live';
+    const failed = isLive ? liveError || live.error : artifactError;
+    const readAt = isLive ? live.updatedAt : lastArtifact?.generatedAt;
+    const text = readAt
+        ? failed ? `Delayed, ${relativeChamberAge(readAt)}`
+            : `Updated ${relativeChamberAge(readAt)}`
+        : failed ? 'Unavailable' : '';
+    const label = text ? readAt ? renderAgeingLabel(text, readAt, relativeChamberAge(readAt)) : escapeHtml(text) : '<span data-text-pending="true">Updated 5h ago</span>';
+    return `<span id="whale-watch-freshness" class="whale-watch-freshness${failed ? ' is-stale' : ''}" role="status" aria-live="polite">${label}</span>`;
 }
 
 function whaleReading(transfer, live) {
     const key = 'whales';
     if (currentView === 'live') {
         const failed = Boolean(liveError || live.error);
-        const scope = {
-            key, note: 'The four feeds cover transfers, delegations, stakes and unstakes.',
-            timestamp: live.updatedAt || null, clockLabel: 'Last good read'
-        };
-        if (!live.updatedAt) return {
-            ...scope, state: failed ? 'unavailable' : 'partial',
-            sentence: failed ? 'Live Tape unavailable. A source failed.' : 'Live Tape · checking all four feeds.'
-        };
+        if (!live.updatedAt) return failed
+            ? { key, state: 'unavailable', sentence: 'The live feed is not answering.', note: 'Trying again automatically.' }
+            : { key, state: 'partial', pending: true, sentence: '00 large moves just now.', note: 'Reading the latest transfers, stakes and delegations.' };
         const count = filteredLiveOperations().length;
         return {
-            ...scope, state: failed ? 'watch' : 'observed',
-            sentence: `Live Tape · ${exact(count)} matching ${count === 1 ? 'operation' : 'operations'} in the bounded sample.${failed ? ' Refresh failed. Showing the last successful read.' : ''}`
+            key, state: failed ? 'watch' : 'observed',
+            sentence: `${exact(count)} recent large ${count === 1 ? 'move' : 'moves'}.`,
+            note: 'The latest transfers, stakes and delegations. Refreshes every 20 seconds.'
         };
     }
     if (!transfer) return artifactError
-        ? { key, state: 'unavailable', sentence: 'The shared archive is unavailable.' }
-        : { key, state: 'partial', pending: true, sentence: 'Reading every applied transfer of 1,000 ꜩ or more in the last 24 hours, UTC.',
-            note: 'One group can include several transfers. Gross amounts count every leg.',
-            receipts: [['Operation groups', '0,000'], ['Distinct recipients', '0,000'], ['Gross transfers', '00.00M ꜩ']] };
+        ? { key, state: 'unavailable', sentence: 'The last day of transfers is unavailable.' }
+        : { key, state: 'partial', pending: true, sentence: '000 large transfers in the last day.',
+            note: 'Every transfer of 1,000 tez or more.',
+            receipts: [['Moved in total', '00.00M ꜩ'], ['Biggest', '000.00K ꜩ'], ['Senders', '000'], ['Receivers', '000']] };
     const state = artifactError || savedArtifact ? 'watch' : 'archive';
-    if (currentView === 'dormant') return {
-        key, state, sentence: `${exact(lastArtifact.dormant.eligibleCount)} accounts meet the dormancy threshold.`,
-        note: 'The latest recorded activity time determines eligibility.'
-    };
-    if (currentView === 'awakenings') return {
-        key, state, sentence: `${exact(normalizedAwakenings().length)} awakening receipts across shared and local observations.`,
-        note: 'Only verified activity after dormancy counts.'
-    };
+    if (currentView === 'dormant') {
+        const { eligibleCount, eligibleBalanceMutez } = lastArtifact.dormant;
+        return {
+            key, state, sentence: `${exact(eligibleCount)} large ${eligibleCount === 1 ? 'account has' : 'accounts have'} gone quiet.`,
+            note: `No activity for ${exact(lastArtifact.methodology.minimumDormantDays)} days or more, holding ${xtz(eligibleBalanceMutez, 2)} together.`
+        };
+    }
+    if (currentView === 'awakenings') {
+        const count = normalizedAwakenings().length;
+        return {
+            key, state, sentence: count ? `${exact(count)} quiet ${count === 1 ? 'account' : 'accounts'} woke up.` : 'No quiet account has woken up.',
+            note: 'A large account moving again after at least a year.'
+        };
+    }
     const end = formatUtcDateTime(transfer.window?.until).replace(', ', ' at ');
     return {
         key, state,
-        sentence: `${exact(transfer.operationCount)} applied ${transfer.operationCount === 1 ? 'transfer' : 'transfers'} ≥ ${exact(transfer.minimumXtz)} ꜩ in the 24 hours ending ${end} UTC.`,
-        note: 'One group can include several transfers. Gross amounts count every leg.',
-        receipts: [['Operation groups', exact(transfer.operationGroupCount)], ['Distinct recipients', exact(transfer.uniqueTargets)], ['Gross transfers', xtz(transfer.grossObservedMutez, 2)]]
+        sentence: `${exact(transfer.operationCount)} large ${transfer.operationCount === 1 ? 'transfer' : 'transfers'} in the last day.`,
+        note: `Every transfer of ${exact(transfer.minimumXtz)} tez or more, up to ${end} UTC.`,
+        receipts: [
+            ['Moved in total', xtz(transfer.grossObservedMutez, 2), 'the same tez can move twice'],
+            ['Biggest', transfer.largestOperation ? xtz(transfer.largestOperation.amountMutez, 2) : 'None'],
+            ['Senders', exact(transfer.uniqueSenders)],
+            ['Receivers', exact(transfer.uniqueTargets)]
+        ]
     };
 }
 
 function headerMarkup() {
-    const active = VIEWS.find(({ id }) => id === currentView) || VIEWS[0];
-    const transfer = lastArtifact?.transfers24h;
-    const chip = artifactError
-        ? renderChamberChip(lastArtifact ? 'Last-good archive' : 'Archive unavailable', { tone: 'historical', widest: 'Last-good archive' })
-        : lastArtifact ? renderChamberChip('Archive ready', { tone: 'live', widest: 'Last-good archive' }) : renderChamberChip('Loading archive', { widest: 'Last-good archive' });
-    const live = getWhaleSnapshot();
-    const isLive = currentView === 'live';
-    const liveChip = liveError || live.error
-        ? renderChamberChip(live.updatedAt ? 'Last-good tape' : 'Tape unavailable', { tone: 'historical', widest: 'Tape unavailable' })
-        : live.updatedAt ? renderChamberChip('Live sample', { tone: 'live', widest: 'Tape unavailable' }) : renderChamberChip('Checking feeds', { widest: 'Tape unavailable' });
     return `
         <div class="whale-watch-header">
-            ${renderChamberHeader({
-                room: 'whales',
-                strip: ['Tezos.Systems', 'Whale Watch', 'Capital movement'],
-                glyph: 'whl',
-                title: 'Whale Watch',
-                titleId: 'whale-watch-title',
-                chips: isLive ? liveChip : `${chip}<span class="lb-live-pill lb-refresh-pill">${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}</span>`,
-                summary: active.detail,
-                meta: isLive ? 'Tezos L1 · bounded TzKT sample' : transfer ? escapeHtml(`Window ${archiveWindowLabel(transfer)}`) : artifactError
-                    ? 'Tezos L1 · public-source observation · no inferred ownership'
-                    : '<span data-text-pending="true">Window Jan 01, 00:00 → Jan 02, 00:00 UTC</span>',
-                actions: '<button class="whale-watch-refresh" type="button" data-whale-action="refresh" aria-label="Refresh Whale Watch data">Refresh</button>',
-                className: 'chamber-anim-fade'
-            })}
-            ${renderChamberVerdict(whaleReading(transfer, live))}
-
+            ${renderChamberHeader({ room: 'whales', glyph: 'whl', title: 'Whale Watch', titleId: 'whale-watch-title', meta: freshnessMarkup() })}
             ${VIEWS.filter((view) => view.id !== currentView).map((view) => `<div id="whale-watch-panel-${view.id}" role="tabpanel" aria-labelledby="whale-watch-tab-${view.id}" tabindex="0" hidden inert aria-hidden="true"></div>`).join('')}
-            ${isLive ? '' : sourceStripMarkup()}
         </div>
-            <nav class="whale-watch-tabs chamber-tabs" role="tablist" aria-label="Whale Watch views">
-                ${VIEWS.map((view) => `<button id="whale-watch-tab-${view.id}" class="chamber-tab" type="button" role="tab" aria-selected="${currentView === view.id}" aria-controls="whale-watch-panel-${view.id}" tabindex="${currentView === view.id ? '0' : '-1'}" data-whale-view="${view.id}">${escapeHtml(view.label)}</button>`).join('')}
-            </nav>`;
+        <nav class="whale-watch-tabs chamber-tabs" role="tablist" aria-label="Whale Watch views">
+            ${VIEWS.map((view) => `<button id="whale-watch-tab-${view.id}" class="chamber-tab" type="button" role="tab" aria-selected="${currentView === view.id}" aria-controls="whale-watch-panel-${view.id}" tabindex="${currentView === view.id ? '0' : '-1'}" data-whale-view="${view.id}">${escapeHtml(view.label)}</button>`).join('')}
+        </nav>
+        ${renderChamberVerdict(whaleReading(lastArtifact?.transfers24h, getWhaleSnapshot()))}`;
+}
+
+function viewMarkup(id, content) {
+    return `<section class="whale-watch-view" id="whale-watch-panel-${id}" role="tabpanel" aria-labelledby="whale-watch-tab-${id}" tabindex="0">${content}</section>`;
+}
+
+function emptyMarkup(text) {
+    return `<p class="whale-watch-empty">${escapeHtml(text)}</p>`;
 }
 
 function thresholdTableMarkup(rows = []) {
     return `
-        <div class="whale-watch-table-wrap"><table class="whale-watch-table chamber-table">
-            <thead><tr><th>Threshold</th><th>Operations</th><th>Groups</th><th>Gross observed legs</th></tr></thead>
-            <tbody>${rows.map((row) => `<tr><th>≥ ${compact(row.thresholdXtz)} ꜩ</th><td>${exact(row.operationCount)}</td><td>${exact(row.operationGroupCount)}</td><td>${xtz(row.grossObservedMutez, 2)}</td></tr>`).join('')}</tbody>
+        <div class="room-table-wrap"><table class="room-table chamber-table">
+            <thead><tr><th>At least</th><th class="is-number">Transfers</th><th class="is-number">Moved in total</th></tr></thead>
+            <tbody>${rows.map((row) => `<tr><td>${compact(row.thresholdXtz)} tez</td><td class="is-number">${exact(row.operationCount)}</td><td class="is-number">${xtz(row.grossObservedMutez, 2)}</td></tr>`).join('')}</tbody>
         </table></div>`;
 }
 
-function largestOperationMarkup(operation) {
-    if (!operation) return '<div class="whale-watch-empty">No qualifying operation receipt in this window.</div>';
-    return `
-        <a class="whale-watch-largest" href="${escapeHtml(receiptHref(operation.hash))}" target="_blank" rel="noopener">
-            <span><small>Largest single operation</small><strong>${xtz(operation.amountMutez, 2)}</strong></span>
-            <span><small>${escapeHtml(formatDate(operation.timestamp))}</small><strong>${escapeHtml(short(operation.sender))} → ${escapeHtml(short(operation.target))}</strong></span>
-            <span class="whale-watch-receipt-cue">Open receipt ↗</span>
-        </a>`;
+function overviewMarkup() {
+    if (!lastArtifact) return unavailableMarkup('The last day of transfers is unavailable.', artifactError);
+    const { topFlowStories, thresholds } = lastArtifact.transfers24h;
+    const query = searchQuery.trim().toLowerCase();
+    const stories = topFlowStories.filter((story) => (
+        number(story.grossObservedMutez) >= minimumXtz * 1e6
+        && (!query || storySearchText(story).includes(query))
+    ));
+    const list = renderChamberRows('whales-day', stories.map(flowStoryMarkup), { noun: 'moves' });
+    return viewMarkup('overview', `
+        <section class="room-panel whale-watch-stories">
+            <h3>Biggest moves</h3>
+            ${filtersMarkup({ showType: false })}
+            ${list.rows || emptyMarkup('No move matches.')}${list.more}
+        </section>
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('whales-sizes', 'Transfers by size', thresholdTableMarkup(thresholds))}
+            ${methodMarkup()}
+        </div>`);
 }
 
-function overviewMarkup() {
-    if (!lastArtifact) return unavailableMarkup('Shared 24-hour archive is unavailable.', artifactError);
-    const transfer = lastArtifact.transfers24h;
-    const dormant = lastArtifact.dormant;
-    const named = namedEndpointSample(liveOperations());
-    return `
-        <section class="whale-watch-view" id="whale-watch-panel-overview" role="tabpanel" aria-labelledby="whale-watch-tab-overview" tabindex="0">
-            <div class="whale-watch-view-heading"><div><p class="whale-watch-eyebrow">Complete paged window</p><h3>Twenty-four hours, counted end to end</h3></div><p>${escapeHtml(transfer.semantics)}</p></div>
-            <div class="whale-watch-metrics chamber-stats">
-                <article><span>Applied transfers</span><strong>${exact(transfer.operationCount)}</strong><small>${exact(transfer.operationGroupCount)} operation groups</small></article>
-                <article><span>Distinct endpoints</span><strong>${exact(transfer.uniqueSenders)} / ${exact(transfer.uniqueTargets)}</strong><small>senders / targets; sets may overlap</small></article>
-                <article><span>Gross observed legs</span><strong>${xtz(transfer.grossObservedMutez, 2)}</strong><small>not economic volume</small></article>
-                <article><span>Dormant cohort</span><strong>${exact(dormant.eligibleCount)}</strong><small>${xtz(dormant.eligibleBalanceMutez, 2)} observed holdings</small></article>
-            </div>
-            <div class="whale-watch-grid whale-watch-grid-overview">
-                <article class="whale-watch-panel"><div class="whale-watch-panel-title"><div><span>Receipt of scale</span><h4>Largest observed operation</h4></div><span class="whale-watch-chip">Archived window</span></div>${largestOperationMarkup(transfer.largestOperation)}</article>
-                <article class="whale-watch-panel"><div class="whale-watch-panel-title"><div><span>Source-native names</span><h4>TzKT-labeled endpoints</h4></div><span class="whale-watch-chip">Live tape</span></div>
-                    <div class="whale-watch-endpoint-sample"><div><span>Applied transfers</span><strong>${exact(named.appliedTransactions)}</strong></div><div><span>Touching an alias</span><strong>${exact(named.labeledTransactions)}</strong></div><div><span>Distinct named endpoints</span><strong>${exact(named.endpoints.length)}</strong></div></div>
-                    <p>${exact(named.unlabeledTransactions)} applied transaction rows have no endpoint alias in the bounded live sample. TzKT aliases are presented as source context only; Whale Watch does not infer exchange ownership or beneficial control.</p>
-                    ${namedEndpointReceiptsMarkup(named.endpoints)}
-                </article>
-            </div>
-            <article class="whale-watch-panel whale-watch-thresholds"><div class="whale-watch-panel-title"><div><span>Complete threshold ladder</span><h4>How the window changes with size</h4></div><span class="whale-watch-chip">TzKT</span></div>${thresholdTableMarkup(transfer.thresholds)}</article>
-            <aside class="whale-watch-method"><strong>How to read this</strong><p>One operation id is one tape row. One operation-group hash can connect several related hops. Adding those hops describes observed transfer legs; it does not prove unique capital, beneficial ownership, or economic volume.</p></aside>
-        </section>`;
+function methodMarkup() {
+    return renderChamberDisclosure('whales-method', 'How this is counted', `
+        <p>The day is a complete count from TzKT, rebuilt every six hours. The live feed is a sample of the latest moves, not a total.</p>
+        <p>One action can move tez through several accounts. Those steps are shown together, and each step counts toward the total, so the total is not economic volume.</p>
+        <p>Delegating does not move tez. Those rows show the balance behind the delegation.</p>
+        <p>Names come from TzKT. A name does not prove who owns an account.</p>
+        <p><a href="${ARTIFACT_URL}" target="_blank" rel="noopener">Full data file ↗</a></p>`);
 }
 
 function operationParties(operation) {
@@ -556,69 +499,58 @@ function liveOperationMarkup(operation) {
     const amount = whaleOperationAmountPresentation(operation);
     const amountValue = amount.value === null ? '—' : xtz(amount.value, 2);
     return `
-        <article class="whale-watch-tape-row" data-chamber-arrival="row" data-quiet-key="whale-watch-op-${escapeHtml(id)}">
-            <div class="whale-watch-tape-kind"><span>${escapeHtml(context.emoji)}</span><strong>${escapeHtml(context.label)}</strong><small>${escapeHtml(formatDate(operation.timestamp))}</small></div>
-            <div class="whale-watch-tape-amount"><strong>${amountValue}</strong><small>${escapeHtml(amount.label)} · TzKT operation ${escapeHtml(id)}</small></div>
-            <div class="whale-watch-tape-flow"><span title="${escapeHtml(parties.senderAddress)}">${escapeHtml(parties.sender.icon)} ${escapeHtml(parties.sender.name)}</span><b>→</b><span title="${escapeHtml(parties.targetAddress)}">${escapeHtml(parties.target.icon)} ${escapeHtml(parties.target.name)}</span></div>
-            <a href="${escapeHtml(receiptHref(hash, parties.senderAddress))}" target="_blank" rel="noopener" aria-label="Open operation ${escapeHtml(id)} receipt">Receipt ↗</a>
+        <article class="chamber-row whale-watch-tape-row" data-chamber-arrival="row" data-quiet-key="whale-watch-op-${escapeHtml(id)}">
+            <span><span title="${escapeHtml(parties.senderAddress)}">${escapeHtml(parties.sender.name)}</span> → <span title="${escapeHtml(parties.targetAddress)}">${escapeHtml(parties.target.name)}</span></span>
+            <strong>${amountValue}</strong>
+            <small>${escapeHtml(context.label)} · ${escapeHtml(formatDate(operation.timestamp))}</small>
+            <a href="${escapeHtml(receiptHref(hash, parties.senderAddress))}" target="_blank" rel="noopener" title="${escapeHtml(amount.label)}" aria-label="Open operation ${escapeHtml(id)} on TzKT">↗</a>
         </article>`;
 }
 
-const PENDING_TAPE = `<article class="whale-watch-tape-row" aria-hidden="true">
-            <div class="whale-watch-tape-kind"><span></span><strong><span data-text-pending="true">Transfer</span></strong><small><span data-text-pending="true">Jan 00, 00:00 AM</span></small></div>
-            <div class="whale-watch-tape-amount"><strong><span data-text-pending="true">00.00K ꜩ</span></strong><small><span data-text-pending="true">Transferred amount · TzKT operation 0000000000000000</span></small></div>
-            <div class="whale-watch-tape-flow"><span data-text-pending="true">tz1abc…defg</span><b>→</b><span data-text-pending="true">tz1abc…defg</span></div>
-            <span data-text-pending="true">Receipt ↗</span>
-        </article>`.repeat(12);
+const PENDING_TAPE = `<article class="chamber-row whale-watch-tape-row" aria-hidden="true">
+            <span data-text-pending="true">tz1abc…defg → tz1abc…defg</span>
+            <strong><span data-text-pending="true">00.00K ꜩ</span></strong>
+            <small><span data-text-pending="true">Transfer · Jan 00, 00:00 AM</span></small>
+            <span data-text-pending="true">↗</span>
+        </article>`.repeat(10);
 
 function liveMarkup() {
     const operations = filteredLiveOperations();
     const snapshot = getWhaleSnapshot();
     const failed = liveError || snapshot.error;
-    const empty = snapshot.updatedAt ? 'No operations match these filters in the bounded live sample.'
-        : failed ? 'Live sample unavailable.' : 'Waiting for all four feeds.';
-    return `
-        <section class="whale-watch-view" id="whale-watch-panel-live" role="tabpanel" aria-labelledby="whale-watch-tab-live" tabindex="0">
-            <div class="whale-watch-view-heading"><div><p class="whale-watch-eyebrow">Current bounded observation</p><h3>Live Tape</h3></div><p>Transfers and stake changes use the applied operation's actual amount. Delegation changes qualify by TzKT sender balance and are labeled as balance context, never tez moved. This tape is a sample, not a complete historical total.</p></div>
+    const list = renderChamberRows('whales-live', operations.map(liveOperationMarkup), { limit: 10, noun: 'moves' });
+    return viewMarkup('live', `
+        <section class="room-panel">
+            <h3>Latest moves</h3>
             ${filtersMarkup()}
-            <div class="whale-watch-result-line"><span>${snapshot.updatedAt ? `${exact(operations.length)} matching operations` : empty}</span><span>All four TzKT lanes required${snapshot.updatedAt ? ` · ${renderChamberStamp(snapshot.updatedAt, 'Last good read')}` : ''}${failed ? ' · refresh failed' : ''}</span></div>
-            <div class="whale-watch-tape" id="whale-watch-live-tape">${operations.length ? operations.map(liveOperationMarkup).join('') : snapshot.updatedAt || failed ? `<div class="whale-watch-empty">${escapeHtml(empty)}</div>` : PENDING_TAPE}</div>
-        </section>`;
+            <div class="whale-watch-tape" id="whale-watch-live-tape">${list.rows || (snapshot.updatedAt || failed ? emptyMarkup(snapshot.updatedAt ? 'No move matches.' : 'The live feed is not answering. Trying again automatically.') : PENDING_TAPE)}</div>
+            ${list.more}
+        </section>
+        <div class="chamber-more-detail">${methodMarkup()}</div>`);
 }
 
 function artifactOperationFlow(operation) {
     const sender = operation.senderAlias || short(operation.sender);
     const target = operation.targetAlias || short(operation.target);
-    return `<li data-quiet-key="flow-leg-${escapeHtml(String(operation.id || `${operation.hash}-${operation.timestamp}`))}"><span>${escapeHtml(sender)}</span><b>→</b><span>${escapeHtml(target)}</span><strong>${xtz(operation.amountMutez, 2)}</strong><small>op ${escapeHtml(String(operation.id || 'unavailable'))}</small></li>`;
+    return `<li data-quiet-key="flow-leg-${escapeHtml(String(operation.id || `${operation.hash}-${operation.timestamp}`))}"><span>${escapeHtml(sender)} → ${escapeHtml(target)}</span><strong>${xtz(operation.amountMutez, 2)}</strong></li>`;
 }
 
 function storySearchText(story) {
     return [story.hash, ...story.operations.flatMap((operation) => [operation.sender, operation.senderAlias, operation.target, operation.targetAlias])].filter(Boolean).join(' ').toLowerCase();
 }
 
-function flowStoryMarkup(story, rank) {
+function flowStoryMarkup(story) {
+    const [first] = story.operations;
+    const last = story.operations.at(-1);
+    const steps = story.operationCount;
     return `
-        <article class="whale-watch-story" data-quiet-key="flow-story-${escapeHtml(story.hash)}">
-            <div class="whale-watch-story-head"><span class="whale-watch-story-rank">${String(rank).padStart(2, '0')}</span><div><span>${escapeHtml(formatDate(story.timestamp))}</span><h4>${story.operationCount > 1 ? `${exact(story.operationCount)} related hops` : 'Single-operation flow'}</h4></div><strong>${xtz(story.grossObservedMutez, 2)}<small>gross observed legs</small></strong></div>
-            <ol>${story.operations.map(artifactOperationFlow).join('')}</ol>
-            <div class="whale-watch-story-foot"><span>${story.operationCount > 1 ? 'Grouped by shared operation hash; repeated capital is possible.' : 'One operation in this group.'}</span><a href="${escapeHtml(receiptHref(story.hash))}" target="_blank" rel="noopener">Group receipt ↗</a></div>
+        <article class="chamber-row whale-watch-story" data-quiet-key="flow-story-${escapeHtml(story.hash)}">
+            <span>${escapeHtml(first.senderAlias || short(first.sender))} → ${escapeHtml(last.targetAlias || short(last.target))}</span>
+            <strong>${xtz(story.grossObservedMutez, 2)}</strong>
+            <small>${escapeHtml(formatDate(story.timestamp))}</small>
+            <a href="${escapeHtml(receiptHref(story.hash))}" target="_blank" rel="noopener" aria-label="Open this move on TzKT">↗</a>
+            ${steps > 1 ? `<details class="whale-watch-legs" data-quiet-key="flow-steps-${escapeHtml(story.hash)}"><summary>${exact(steps)} linked steps</summary><ol>${story.operations.map(artifactOperationFlow).join('')}</ol></details>` : ''}
         </article>`;
-}
-
-function flowsMarkup() {
-    if (!lastArtifact) return unavailableMarkup('Shared flow stories are unavailable.', artifactError);
-    const query = searchQuery.trim().toLowerCase();
-    const stories = lastArtifact.transfers24h.topFlowStories.filter((story) => (
-        number(story.grossObservedMutez) >= minimumXtz * 1e6
-        && (!query || storySearchText(story).includes(query))
-    ));
-    return `
-        <section class="whale-watch-view" id="whale-watch-panel-flows" role="tabpanel" aria-labelledby="whale-watch-tab-flows" tabindex="0">
-            <div class="whale-watch-view-heading"><div><p class="whale-watch-eyebrow">Hash-level reconstruction</p><h3>Flow Stories</h3></div><p>Top complete-window groups. Related hops share an operation-group hash; operation ids remain distinct receipts.</p></div>
-            ${filtersMarkup({ showType: false })}
-            <div class="whale-watch-result-line"><span>${exact(stories.length)} published stories</span><span>Top ${exact(lastArtifact.transfers24h.topFlowStories.length)} by gross observed legs</span></div>
-            <div class="whale-watch-stories">${stories.length ? stories.map(flowStoryMarkup).join('') : '<div class="whale-watch-empty">No published story matches these filters.</div>'}</div>
-        </section>`;
 }
 
 function artifactAccountType(record) {
@@ -627,23 +559,26 @@ function artifactAccountType(record) {
 }
 
 function dormantMarkup() {
-    if (!lastArtifact) return unavailableMarkup('Shared dormant-account archive is unavailable.', artifactError);
+    if (!lastArtifact) return unavailableMarkup('The list of quiet accounts is unavailable.', artifactError);
     const query = searchQuery.trim().toLowerCase();
-    const rows = lastArtifact.dormant.records.filter((record) => (
+    const records = lastArtifact.dormant.records;
+    const rows = records.filter((record) => (
         !query || [record.address, record.alias, record.accountType, record.lastActivityLevel].filter(Boolean).join(' ').toLowerCase().includes(query)
     ));
-    return `
-        <section class="whale-watch-view" id="whale-watch-panel-dormant" role="tabpanel" aria-labelledby="whale-watch-tab-dormant" tabindex="0">
-            <div class="whale-watch-view-heading"><div><p class="whale-watch-eyebrow">Complete large-account scan</p><h3>Deep Sleep</h3></div><p>Accounts holding at least ${compact(lastArtifact.methodology.minimumDormantBalanceXtz)} ꜩ whose TzKT last-activity timestamp is at least ${exact(lastArtifact.methodology.minimumDormantDays)} days old.</p></div>
-            <div class="whale-watch-dormant-summary"><div><span>Eligible accounts</span><strong>${exact(lastArtifact.dormant.eligibleCount)}</strong></div><div><span>Observed holdings</span><strong>${xtz(lastArtifact.dormant.eligibleBalanceMutez, 2)}</strong></div><div><span>Coverage</span><strong>${lastArtifact.coverage.largeAccounts.complete ? 'Complete' : 'Partial'}</strong></div></div>
-            <div class="whale-watch-filters whale-watch-dormant-filter"><label class="whale-watch-search"><span>Find account</span><input id="whale-watch-search" data-whale-filter="search" type="search" value="${escapeHtml(searchQuery)}" maxlength="80" autocomplete="off" placeholder="Address, alias, type, level…"></label></div>
-            <div class="whale-watch-result-line"><span>${exact(rows.length)} displayed accounts</span><span>lastActivityTime drives dormancy · level retained as receipt</span></div>
-            <div class="whale-watch-dormant-list">${rows.length ? rows.map((record, index) => `
-                <a class="whale-watch-dormant-row" data-quiet-key="dormant-${escapeHtml(record.address)}" href="${escapeHtml(receiptHref('', record.address))}" target="_blank" rel="noopener">
-                    <span class="whale-watch-dormant-rank">${String(index + 1).padStart(2, '0')}</span><span><small>${escapeHtml(artifactAccountType(record))}${record.labelSource ? ` · ${escapeHtml(record.labelSource)}` : ''}</small><strong>${escapeHtml(record.alias || short(record.address, 14, 6))}</strong><em>${escapeHtml(short(record.address, 14, 6))}</em></span>
-                    <span><small>Observed holdings</small><strong>${xtz(record.balanceMutez, 2)}</strong></span><span><small>Quiet for</small><strong>${escapeHtml(formatDormancy(number(record.dormantDays)))}</strong></span><span><small>Last activity</small><strong>${escapeHtml(formatDate(record.lastActivityTime, false))}</strong><em>block ${exact(record.lastActivityLevel)}</em></span><b>Receipt ↗</b>
-                </a>`).join('') : '<div class="whale-watch-empty">No dormant account matches this search.</div>'}</div>
-        </section>`;
+    const list = renderChamberRows('whales-quiet', rows.map((record) => `
+        <a class="chamber-row whale-watch-dormant-row" data-quiet-key="dormant-${escapeHtml(record.address)}" href="${escapeHtml(receiptHref('', record.address))}" target="_blank" rel="noopener" title="Last active at block ${exact(record.lastActivityLevel)}">
+            <span>${escapeHtml(record.alias || short(record.address, 14, 6))}</span>
+            <strong>${xtz(record.balanceMutez, 2)}</strong>
+            <small>${escapeHtml(artifactAccountType(record))}, last active ${escapeHtml(formatDate(record.lastActivityTime, false))}</small>
+            <small>quiet for ${escapeHtml(formatDormancy(number(record.dormantDays)))}</small>
+        </a>`), { noun: 'accounts' });
+    return viewMarkup('dormant', `
+        <section class="room-panel">
+            <h3>Quiet accounts</h3>
+            ${records.length > 8 || query ? `<div class="room-filters"><input id="whale-watch-search" data-whale-filter="search" type="search" aria-label="Find an account" value="${escapeHtml(searchQuery)}" maxlength="80" autocomplete="off" placeholder="Name or address"></div>` : ''}
+            <div class="whale-watch-dormant-list">${list.rows || emptyMarkup('No account matches.')}</div>${list.more}
+        </section>
+        <div class="chamber-more-detail">${methodMarkup()}</div>`);
 }
 
 function normalizedAwakenings() {
@@ -672,62 +607,54 @@ function normalizedAwakenings() {
 
 function awakeningMarkup(event) {
     const moved = event.movedAmountMutez === null || event.movedAmountMutez === undefined
-        ? 'No transfer/stake amount for this activity'
+        ? 'No tez moved'
         : `${xtz(event.movedAmountMutez, 2)} moved`;
     const receipt = event.receipt || {};
     return `
-        <article class="whale-watch-awakening" data-quiet-key="awakening-${escapeHtml(String(event.id || receipt.id || receipt.hash))}">
-            <div><span class="whale-watch-awakening-pulse" aria-hidden="true"></span><small>${escapeHtml(event.source)} · ${escapeHtml(formatDate(event.awakenedAt))}</small><h4>${escapeHtml(moved)}</h4><p>${escapeHtml(event.alias || short(event.address, 14, 6))} became active after ${escapeHtml(formatDormancy(number(event.dormantDays)))} quiet.</p></div>
-            <dl><div><dt>Account type</dt><dd>${escapeHtml(artifactAccountType(event))}</dd></div><div><dt>Holding before</dt><dd>${xtz(event.balanceBeforeMutez, 2)}</dd></div><div><dt>Operation</dt><dd>${escapeHtml(String(receipt.type || receipt.kind || 'activity'))}</dd></div></dl>
-            <a href="${escapeHtml(receiptHref(receipt.hash || receipt.operationGroupHash, event.address))}" target="_blank" rel="noopener">Operation receipt ↗</a>
+        <article class="chamber-row whale-watch-awakening" data-quiet-key="awakening-${escapeHtml(String(event.id || receipt.id || receipt.hash))}">
+            <a href="${escapeHtml(receiptHref(receipt.hash || receipt.operationGroupHash, event.address))}" target="_blank" rel="noopener">${escapeHtml(event.alias || short(event.address, 14, 6))} ↗</a>
+            <strong>${escapeHtml(moved)}</strong>
+            <small>${escapeHtml(formatDate(event.awakenedAt))}, after ${escapeHtml(formatDormancy(number(event.dormantDays)))} quiet</small>
+            <small>held ${xtz(event.balanceBeforeMutez, 2)} before</small>
         </article>`;
 }
 
 function notificationMarkup() {
     const state = getAwakeningNotificationState();
-    if (!state.supported) return '<div class="whale-watch-notification"><div><strong>Browser alerts unavailable</strong><span>This browser does not expose the Notifications API.</span></div></div>';
+    if (!state.supported) return '';
     const denied = state.permission === 'denied';
     return `
-        <div class="whale-watch-notification">
-            <div><strong>${state.enabled ? 'Awakening alerts enabled' : denied ? 'Awakening alerts blocked by browser' : 'Awakening alerts are off'}</strong><span>Permission is requested only when you press the button. Monitoring runs while Whale Watch or the legacy tracker is active.</span></div>
+        <p class="whale-watch-notification">
+            <span>${state.enabled ? 'This browser will tell you when one wakes up, while the site is open.' : denied ? 'Alerts are blocked in your browser settings.' : 'Want to know when one wakes up?'}</span>
             ${state.enabled
                 ? '<button type="button" data-whale-action="disable-notifications">Turn off alerts</button>'
-                : `<button type="button" data-whale-action="enable-notifications"${denied ? ' disabled' : ''}>${denied ? 'Blocked in browser settings' : 'Enable browser alerts'}</button>`}
-        </div>`;
+                : denied ? '' : '<button type="button" data-whale-action="enable-notifications">Turn on alerts</button>'}
+        </p>`;
 }
 
 function awakeningsMarkup() {
-    if (!lastArtifact) return unavailableMarkup('Shared awakening archive is unavailable.', artifactError);
-    const events = normalizedAwakenings();
-    return `
-        <section class="whale-watch-view" id="whale-watch-panel-awakenings" role="tabpanel" aria-labelledby="whale-watch-tab-awakenings" tabindex="0">
-            <div class="whale-watch-view-heading"><div><p class="whale-watch-eyebrow">Verified post-dormancy activity</p><h3>Awakenings</h3></div><p>The trigger is the earliest applied operation after dormancy. A moved figure appears only for an applied transaction or the actual processed stake/unstake amount; balances, requests, deposits, and activation allocations are never substituted.</p></div>
-            ${notificationMarkup()}
-            <div class="whale-watch-result-line"><span>${exact(events.length)} awakening receipts</span><span>Shared archive plus deduplicated local observations</span></div>
-            <div class="whale-watch-awakenings">${events.length ? events.map(awakeningMarkup).join('') : '<div class="whale-watch-empty whale-watch-awakenings-empty"><span>🌊</span><strong>No shared awakenings recorded</strong><p>The generated archive has not observed a qualifying dormant account become active in its retained window.</p></div>'}</div>
-        </section>`;
+    if (!lastArtifact) return unavailableMarkup('The list of woken accounts is unavailable.', artifactError);
+    const list = renderChamberRows('whales-woken', normalizedAwakenings().map(awakeningMarkup), { noun: 'accounts' });
+    return viewMarkup('awakenings', `
+        ${list.rows ? `<section class="room-panel"><h3>Woken up</h3><div class="whale-watch-awakenings">${list.rows}</div>${list.more}</section>` : ''}
+        ${notificationMarkup()}
+        <div class="chamber-more-detail">${methodMarkup()}</div>`);
 }
 
 function unavailableMarkup(title, error = '') {
-    if (!error && !lastArtifact) return `<section class="whale-watch-view" id="whale-watch-panel-${escapeHtml(currentView)}" role="tabpanel" aria-labelledby="whale-watch-tab-${escapeHtml(currentView)}" tabindex="0">${chamberFrame(framePlanFor(framePlan, currentView, () => renderBody({ quiet: true })), { label: 'Reading whale archive' })}</section>`;
-    const local = getSleepingGiantsSnapshot();
-    return `
-        <section class="whale-watch-view whale-watch-unavailable" id="whale-watch-panel-${escapeHtml(currentView)}" role="tabpanel" aria-labelledby="whale-watch-tab-${escapeHtml(currentView)}" tabindex="0">
-            <div><span>🌫️</span><h3>${escapeHtml(title)}</h3><p>${escapeHtml(error || 'No last-good shared artifact is available in this session.')}</p><button type="button" data-whale-action="refresh">Retry shared snapshot</button></div>
-            ${local.giants.length ? `<p>A local cohort exists, but Whale Watch is withholding it here because the complete generated archive is the canonical shared source.</p>` : ''}
-        </section>`;
+    if (!error && !lastArtifact) return viewMarkup(escapeHtml(currentView), chamberFrame(framePlanFor(framePlan, currentView, () => renderBody({ quiet: true })), { label: 'Reading whale archive' }));
+    return viewMarkup(escapeHtml(currentView), `<div class="whale-watch-unavailable"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(error || 'No saved copy is available.')}</p><button type="button" data-whale-action="refresh">Try again</button></div>`);
 }
 
 function activeViewMarkup() {
     if (currentView === 'live') return liveMarkup();
-    if (currentView === 'flows') return flowsMarkup();
     if (currentView === 'dormant') return dormantMarkup();
     if (currentView === 'awakenings') return awakeningsMarkup();
     return overviewMarkup();
 }
 
 function chamberMarkup() {
-    return `${headerMarkup()}<main class="whale-watch-main">${activeViewMarkup()}</main>${currentView === 'live' ? sourceStripMarkup() : ''}<footer class="whale-watch-footer"><span>Source: complete generated TzKT archive + bounded live TzKT tape</span><span>Labels are source context, not beneficial-ownership claims.</span></footer>`;
+    return `${headerMarkup()}<main class="whale-watch-main">${activeViewMarkup()}</main>`;
 }
 
 function captureLiveTapeAnchor(body) {
@@ -793,7 +720,7 @@ function entryMarkup() {
         <div class="whale-watch-entry-copy">
             <div class="whale-watch-entry-title-line"><h2 class="stat-label" id="whale-watch-entry-title">Whale Watch</h2><span class="whale-watch-entry-chip">TzKT receipts</span></div>
             <div class="stat-value whale-watch-entry-value">${transfer ? `${exact(transfer.operationCount)} large transfers` : artifactError ? 'Unavailable' : pendingText('000 large transfers')}</div>
-            <div class="stat-description">Live tape, related flows, deep sleep, and awakenings</div>
+            <div class="stat-description">Large transfers, sleeping accounts and the ones that woke up</div>
         </div>
         <div class="whale-watch-entry-sonar" aria-hidden="true"><i></i><i></i><i></i><b>🐋</b></div>
         <div class="whale-watch-entry-metrics">
@@ -801,7 +728,7 @@ function entryMarkup() {
             <div><span>Operation groups</span><strong${!lastArtifact && !artifactError ? ' data-text-pending="true"' : ''}>${transfer ? exact(transfer.operationGroupCount) : '—'}</strong></div>
             <div><span>Dormant accounts</span><strong${!lastArtifact && !artifactError ? ' data-text-pending="true"' : ''}>${dormant ? exact(dormant.eligibleCount) : '—'}</strong></div>
         </div>
-        <div class="whale-watch-entry-rails"><span>Overview</span><span>Live Tape</span><span>Flow Stories</span><span>Deep Sleep</span><span>Awakenings</span></div>
+        <div class="whale-watch-entry-rails"><span>24 hours</span><span>Live</span><span>Asleep</span><span>Woken up</span></div>
         ${entryFooterMarkup()}`;
 }
 

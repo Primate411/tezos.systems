@@ -1,5 +1,6 @@
 // Browser workflows owned by governance. Shared dependencies remain explicit.
 import { waitForSettledAnimations } from '../lib/smoke-animation-ready.mjs';
+import { openFolds } from '../lib/open-folds.mjs';
 import { installChamberClock, smokeGovernanceBeacon, smokeL1Proposals } from '../lib/l1-proposals-smoke.mjs';
 import { installChamberClock as installPollingClock } from '../lib/chamber-clock.mjs';
 export function createGovernanceSmokeSuites({
@@ -40,7 +41,7 @@ export function createGovernanceSmokeSuites({
           const rect = (box) => ({ left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height });
           const tabs = [...rail.querySelectorAll('[role="tab"]')].map((tab) => {
             const box = tab.getBoundingClientRect();
-            const glyphOverflows = [...tab.querySelectorAll('span, strong')].flatMap((label) => {
+            const glyphOverflows = [...tab.querySelectorAll('span')].flatMap((label) => {
               const labelBox = label.getBoundingClientRect();
               const range = document.createRange();
               range.selectNodeContents(label);
@@ -69,6 +70,7 @@ export function createGovernanceSmokeSuites({
         assert(geometry.exitReserve >= 66 && geometry.pageOverflow <= 2 && geometry.modalOverflow <= 2, `Etherlink ${width}px: overflowing tabs must preserve the 68px exit column without widening the room: ${JSON.stringify(geometry)}`);
       }
     }
+    assert(await page.locator('#etherlink-gov-tab-fast i').getAttribute('aria-label') === 'Proposal quorum met', 'An open vote is named on its tab without widening it');
     await page.keyboard.press('Home');
   }
 
@@ -123,6 +125,7 @@ export function createGovernanceSmokeSuites({
         const ids = () => list.locator('.current-vote-row').evaluateAll(rows => rows.map(row => row.dataset.ballotId).join(','));
         await list.locator('[data-ballot-id="7"]').waitFor({ timeout: 8000 });
         await waitForSettledAnimations(page, '.chamber-live-ballots');
+        await openFolds(page, '#chamber-modal');
         assert(await ids() === '7,6,5,4,3,2' && await toggle.innerText() === 'Show all 7', `${kind} needs a newest-first preview`);
         const fit = await list.evaluate(el => ({
           clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 2,
@@ -155,14 +158,13 @@ export function createGovernanceSmokeSuites({
             ascending: points.length === 9 && points.every((x, i) => !i || x >= points[i - 1]),
             filtered: input.value === 'Ballot' && modal.querySelector('.voter-filter-btn.active')?.dataset.filter === 'voted_yay'
               && modal.querySelectorAll('.voter-row').length === 7,
-            current: modal.querySelector('.quorum-meta').textContent.includes('8 of 10')
-              && modal.querySelector('[data-chamber-arrival-key="chamber-Ballots cast"]').textContent === '8'
+            current: modal.querySelector('.vote-count').textContent.includes('8 of 10')
           };
           modal.scrollTop += 40;
           const moved = modal.scrollTop;
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           state.lateScroll = moved !== top && modal.scrollTop === moved;
-          state.settled = ['.chamber-gauge', '.heatmap-cell', '.chamber-live-ballots'].every(selector => {
+          state.settled = ['.vote-bar', '.voter-row', '.chamber-live-ballots'].every(selector => {
             const style = getComputedStyle(modal.querySelector(selector));
             return style.opacity === '1' && style.transform === 'none';
           });
@@ -207,7 +209,7 @@ export function createGovernanceSmokeSuites({
           const beforeEnd = reads;
           await page.evaluate(() => window.__chamberTick());
           const closedVote = await room.locator('.chamber-live-ballots .current-vote-context').innerText();
-          assert(closedVote === 'View current period' && reads === beforeEnd && await ids() === '9,8,7,6,5,4',
+          assert(closedVote === 'Closed' && await room.locator('.governance-phase-main .current-period').isVisible() && reads === beforeEnd && await ids() === '9,8,7,6,5,4',
             'A closed Promotion must retain observed ballots and offer an explicit way to open the new period');
         }
         await room.locator('.chamber-close').click();
@@ -248,8 +250,8 @@ export function createGovernanceSmokeSuites({
         const tick = () => page.evaluate(() => window.__pollChamber(60_000));
         await page.goto(`${baseUrl}/chamber/`, { waitUntil: 'domcontentloaded' });
         await page.locator('#chamber-current-vote-order .current-vote-row').first().waitFor();
+        await openFolds(page, '#chamber-modal');
         await page.locator('#chamber-vote-log .vote-log-row').first().waitFor();
-        await page.locator('#chamber-vote-log select').selectOption('oldest');
         await page.locator('[data-voter-search]').fill('Baker');
         await page.evaluate(() => {
           const input = document.querySelector('[data-voter-search]');
@@ -257,7 +259,7 @@ export function createGovernanceSmokeSuites({
           const modal = input.closest('.chamber-content');
           modal.scrollTop = 245;
           window.__phaseReader = { input, modal, top: modal.scrollTop, href: location.href, y: scrollY,
-            row: modal.querySelector('.vote-log-row'), chart: modal.querySelector('.gauge-svg') };
+            row: modal.querySelector('.vote-log-row') };
         });
         const ledgerReads = receipts;
         const before = checks;
@@ -267,10 +269,10 @@ export function createGovernanceSmokeSuites({
         const hero = page.locator('.governance-phase-main strong');
         assert(await hero.getAttribute('data-live-countdown') === period.endTime, kind + ' must update the estimated end');
         const preserved = await page.evaluate(async () => {
-          const { input, modal, top, href, y, row, chart } = window.__phaseReader;
+          const { input, modal, top, href, y, row } = window.__phaseReader;
           const kept = input === document.activeElement && input.selectionStart === 1 && input.selectionEnd === 4
-            && row === modal.querySelector('.vote-log-row') && chart === modal.querySelector('.gauge-svg')
-            && modal.querySelector('#chamber-vote-log select').value === 'oldest'
+            && row === modal.querySelector('.vote-log-row')
+            && modal.querySelector('#chamber-vote-log').closest('details').open
             && modal.scrollTop === top && top > 0 && href === location.href && y === scrollY;
           modal.scrollTop += 35;
           const after = modal.scrollTop;
@@ -286,14 +288,14 @@ export function createGovernanceSmokeSuites({
         assert(await tick() === 0, kind + ' polled in a hidden tab');
         period = { ...period, index: index + 1, kind: kind === 'testing' ? 'promotion' : 'proposal', epoch: kind === 'testing' ? 91 : 92 };
         await page.evaluate(() => window.__setChamberVisible(true));
-        await page.getByRole('button', { name: 'View current period' }).waitFor();
-        assert(/closed/.test(await hero.textContent()) && await tick() === 0 && checks === before + 3
+        await page.getByRole('button', { name: 'See what is happening now' }).waitFor();
+        assert(/closed/i.test(await hero.textContent()) && await tick() === 0 && checks === before + 3
           && receipts === ledgerReads && await page.locator('#chamber-modal [data-live-countdown]').count() === 0
           && await page.evaluate(() => window.__phaseReader.input === document.activeElement && window.__phaseReader.row.isConnected),
         kind + ' rollover must stop the clock and preserve the ledger until requested');
         assert(await page.locator('#chamber-share-vote').isDisabled(), kind + ' cannot be shared as current once it has closed');
-        await page.locator('#chamber-prev-epoch').click();
-        await page.locator('#chamber-modal .chamber-badge.historical').waitFor();
+        await page.locator('#chamber-vote-log .vote-log-row[data-vote-period="173"]').click();
+        await page.locator('#chamber-modal .vote-back .current-period').waitFor();
         assert(await tick() === 0 && checks === before + 3, kind + ' historical epoch must not poll the current period');
       } finally {
         await context.close();
@@ -922,12 +924,9 @@ export function createGovernanceSmokeSuites({
           };
         })(),
         phaseHero: compactText('#etherlink-governance-phase-hero'),
-        phaseSteps: document.querySelectorAll('#etherlink-governance-phase-hero .governance-phase-step').length,
-        activePhase: document.querySelector('#etherlink-governance-phase-hero .governance-phase-step.active')?.dataset.stage || '',
-        nowText: compactText('#etherlink-governance-now'),
-        nowCards: document.querySelectorAll('#etherlink-governance-now .chamber-now-card').length,
-        watchItems: document.querySelectorAll('#etherlink-governance-now .chamber-now-watch li').length,
-        sourceLinks: document.querySelectorAll('#etherlink-governance-now .etherlink-governance-source-links a').length,
+        phaseSteps: document.querySelectorAll('#etherlink-governance-phase-hero li').length,
+        activePhase: document.querySelector('#etherlink-governance-phase-hero li.active')?.dataset.stage || '',
+        reading: compactText('#etherlink-governance-modal [data-chamber-verdict]'),
         recentBakerTitle: compactText('#etherlink-governance-recent-bakers-title'),
         recentBakerRows: document.querySelectorAll('#etherlink-governance-recent-bakers .etherlink-gov-baker-vote-row').length,
         recentBakerText: compactText('#etherlink-governance-recent-bakers'),
@@ -937,7 +936,6 @@ export function createGovernanceSmokeSuites({
         historyRows: document.querySelectorAll('#etherlink-governance-modal .etherlink-gov-history-row').length,
         historyText: compactText('#etherlink-governance-modal .etherlink-gov-track-panel'),
         rules: compactText('#etherlink-governance-modal #etherlink-gov-rules'),
-        memory: compactText('#etherlink-governance-modal #etherlink-gov-memory'),
         timelineRows: document.querySelectorAll('#etherlink-governance-modal #etherlink-gov-timeline .etherlink-gov-timeline-row').length,
         timelineText: compactText('#etherlink-governance-modal #etherlink-gov-timeline'),
         timelineStyle: (() => {
@@ -954,44 +952,10 @@ export function createGovernanceSmokeSuites({
             width: box.width
           };
         })(),
-        activeVoteLayout: (() => {
-          const proposal = document.querySelector('#etherlink-governance-modal .etherlink-gov-proposal-hash')?.closest('.etherlink-gov-panel');
-          const timeline = document.querySelector('#etherlink-governance-modal #etherlink-gov-timeline');
-          const history = document.querySelector('#etherlink-governance-modal .etherlink-gov-history-panel');
-          const rect = (node) => {
-            if (!node) return null;
-            const box = node.getBoundingClientRect();
-            return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height };
-          };
-          const proposalRect = rect(proposal);
-          const timelineRect = rect(timeline);
-          const historyRect = rect(history);
-          return {
-            proposalRect,
-            timelineRect,
-            historyRect,
-            timelineBesideProposal: Boolean(
-              proposalRect
-              && timelineRect
-              && timelineRect.left >= proposalRect.right + 8
-              && Math.abs(timelineRect.top - proposalRect.top) <= 2
-            ),
-            historyBelowVotePair: Boolean(
-              proposalRect
-              && timelineRect
-              && historyRect
-              && historyRect.top >= Math.max(proposalRect.bottom, timelineRect.bottom) + 8
-            )
-          };
-        })(),
-        voterRows: document.querySelectorAll('#etherlink-governance-modal .etherlink-gov-voter-row').length,
-        activityRows: document.querySelectorAll('#etherlink-governance-modal #etherlink-gov-timeline .etherlink-gov-timeline-row').length,
-        footer: compactText('#etherlink-governance-modal .chamber-footer'),
+        folds: Array.from(document.querySelectorAll('#etherlink-governance-modal .chamber-more-detail > details')).map((fold) => [fold.dataset.quietKey, fold.open]),
         officialHref: document.querySelector('#etherlink-governance-modal .chamber-footer a[href*="governance.etherlink.com/governance/fast"]')?.href || '',
         storageHref: document.querySelector('#etherlink-governance-modal .chamber-footer a[href*="tzkt.io/KT19oUV"]')?.href || '',
         live: modal?.classList.contains('active') ? 'true' : '',
-        refreshState: compactText('#etherlink-governance-refresh-state'),
-        periodFacts: compactText('#etherlink-governance-modal .etherlink-gov-explainer .lb-explainer-facts'),
         intervalDelays: (window.__tezosSystemsIntervals || []).map((item) => item.timeout ?? item)
       };
     });
@@ -1026,41 +990,33 @@ export function createGovernanceSmokeSuites({
     ), ETHERLINK_FAST_PROPOSAL);
 
     assert(etherlinkState.phaseSteps === 4 && etherlinkState.activePhase === 'proposal', `governance testing period: Etherlink phase clock mismatch: ${JSON.stringify(etherlinkState)}`);
-    assert(/L2 governance clock/.test(etherlinkState.phaseHero) && /Threshold met/.test(etherlinkState.phaseHero) && /enters Promotion next/.test(etherlinkState.phaseHero), `governance testing period: Etherlink phase guidance missing: ${etherlinkState.phaseHero}`);
-    assert(etherlinkState.nowCards === 3 && etherlinkState.watchItems >= 3 && etherlinkState.sourceLinks === 3, `governance testing period: Etherlink current-state layout incomplete: ${JSON.stringify(etherlinkState)}`);
-    assert(/What is happening now/.test(etherlinkState.nowText) && /Who made up the quorum/.test(etherlinkState.nowText) && /QA Baker/.test(etherlinkState.nowText) && /UPVOTE/.test(etherlinkState.nowText) && /What to watch next/.test(etherlinkState.nowText) && /Compare L1 governance/.test(etherlinkState.nowText), `governance testing period: Etherlink current-state guidance missing: ${etherlinkState.nowText}`);
+    assert(/has enough support\./.test(etherlinkState.reading) && /goes to a vote/.test(etherlinkState.reading), `governance testing period: Etherlink answer or next step missing: ${etherlinkState.reading}`);
     assert(etherlinkState.recentBakerTitle === 'Full proposal window ledger · first to latest' && etherlinkState.recentBakerRows === 3, `governance testing period: Etherlink proposal baker contribution list missing ${JSON.stringify(etherlinkState)}`);
-    assert(/Who made up the quorum/.test(etherlinkState.recentBakerText) && /40\.0M XTZ/.test(etherlinkState.recentBakerText) && /Quorum recount/.test(etherlinkState.recentBakerText) && /quorum reached here/.test(etherlinkState.recentBakerText), `governance testing period: Etherlink proposal baker weights missing ${etherlinkState.recentBakerText}`);
+    assert(/40\.0M XTZ/.test(etherlinkState.recentBakerText) && /quorum reached here/.test(etherlinkState.recentBakerText), `governance testing period: Etherlink proposal baker weights missing ${etherlinkState.recentBakerText}`);
     assert(etherlinkState.proposalHash === ETHERLINK_FAST_PROPOSAL, `governance testing period: Etherlink proposal hash mismatch: ${etherlinkState.proposalHash}`);
     assert(/93\.2M XTZ upvotes/.test(etherlinkState.threshold) && /14\.2% \/ 5% required/.test(etherlinkState.threshold), `governance testing period: Etherlink threshold mismatch: ${etherlinkState.threshold}`);
-    assert(etherlinkState.proposalRows >= 2, `governance testing period: Etherlink proposal rows missing, saw ${etherlinkState.proposalRows}`);
+    assert(etherlinkState.proposalRows === 0, `governance testing period: a lone proposal needs no comparison table, saw ${etherlinkState.proposalRows}`);
     assert(etherlinkState.historyRows >= 3, `governance testing period: Etherlink FAST history rows missing, saw ${etherlinkState.historyRows}`);
     assert(/Etherlink 6\.1/.test(etherlinkState.historyText), `governance testing period: Etherlink FAST history should include older proposal: ${etherlinkState.historyText.slice(0, 320)}`);
-    assert(/Proposalquorum5%/.test(etherlinkState.rules.replace(/\s+/g, '')) && /Period length/.test(etherlinkState.rules), `governance testing period: Etherlink rules panel missing thresholds: ${etherlinkState.rules}`);
-    assert(/Track memory/.test(etherlinkState.memory) && /Last proposal/.test(etherlinkState.memory), `governance testing period: Etherlink memory panel missing: ${etherlinkState.memory}`);
+    assert(/Supporttoadvance5%/.test(etherlinkState.rules.replace(/\s+/g, '')) && /Each period lasts/.test(etherlinkState.rules), `governance testing period: Etherlink rules panel missing thresholds: ${etherlinkState.rules}`);
     assert(etherlinkState.timelineRows >= 3 && /submission/i.test(etherlinkState.timelineText), `governance testing period: Etherlink merged timeline missing: ${etherlinkState.timelineText}`);
     assert(etherlinkState.timelineStyle?.display === 'grid' && etherlinkState.timelineStyle.columnCount >= 4, `governance testing period: Etherlink timeline rows should use the themed grid, saw ${JSON.stringify(etherlinkState.timelineStyle)}`);
     assert(!/underline/i.test(etherlinkState.timelineStyle?.textDecorationLine || ''), `governance testing period: Etherlink timeline rows should not render as default underlined links: ${JSON.stringify(etherlinkState.timelineStyle)}`);
     assert(!/rgb\(0,\s*0,\s*238\)/.test(etherlinkState.timelineStyle?.color || ''), `governance testing period: Etherlink timeline rows should not render default browser link blue: ${JSON.stringify(etherlinkState.timelineStyle)}`);
-    assert(etherlinkState.activeVoteLayout.timelineBesideProposal, `governance testing period: Etherlink live action log should occupy the open column beside the proposal panel: ${JSON.stringify(etherlinkState.activeVoteLayout)}`);
-    assert(etherlinkState.activeVoteLayout.historyBelowVotePair, `governance testing period: Etherlink history should remain below the active vote/action pair: ${JSON.stringify(etherlinkState.activeVoteLayout)}`);
-    assert(etherlinkState.voterRows >= 3, `governance testing period: Etherlink upvoter rows missing, saw ${etherlinkState.voterRows}`);
-    assert(etherlinkState.activityRows >= 3, `governance testing period: Etherlink merged activity rows missing, saw ${etherlinkState.activityRows}`);
-    assert(/Direct: \/l2chamber\//.test(etherlinkState.footer), `governance testing period: Tezos X Governance direct footer missing: ${etherlinkState.footer}`);
+    assert(JSON.stringify(etherlinkState.folds) === JSON.stringify([['l2-vote-ledger', false], ['l2-actions', false], ['l2-rules', false]]), `governance testing period: Etherlink votes, actions and rules must start folded: ${JSON.stringify(etherlinkState.folds)}`);
     assert(etherlinkState.officialHref.includes('/governance/fast'), `governance testing period: Etherlink official track link missing: ${etherlinkState.officialHref}`);
     assert(etherlinkState.storageHref.includes(ETHERLINK_FAST_CONTRACT), `governance testing period: Etherlink TzKT storage link missing: ${etherlinkState.storageHref}`);
-    assert(/auto-refresh 60s/.test(etherlinkState.refreshState), `governance testing period: Etherlink refresh label mismatch: ${etherlinkState.refreshState}`);
-    assert(!/rolling over now/i.test(etherlinkState.periodFacts), `governance testing period: Etherlink period facts should not stick at rollover: ${etherlinkState.periodFacts}`);
+    assert(!/rolling over now/i.test(etherlinkState.reading), `governance testing period: Etherlink timing should not stick at rollover: ${etherlinkState.reading}`);
     assert(etherlinkState.intervalDelays.includes(60000), `governance testing period: Etherlink 60s refresh timer missing: ${etherlinkState.intervalDelays.join(', ')}`);
 
     await page.setViewportSize({ width: 390, height: 844 });
+    await openFolds(page, '#etherlink-governance-modal');
     const etherlinkMobileState = await page.evaluate(() => {
       const modal = document.querySelector('#etherlink-governance-modal .etherlink-gov-content');
       const panels = [
         document.querySelector('#etherlink-governance-phase-hero'),
-        document.querySelector('#etherlink-governance-now'),
-        document.querySelector('#etherlink-governance-now .chamber-now-grid'),
-        document.querySelector('#etherlink-governance-now .chamber-now-watch'),
+        document.querySelector('#etherlink-governance-modal [data-chamber-verdict]'),
+        document.querySelector('#etherlink-gov-timeline'),
         document.querySelector('#etherlink-governance-recent-bakers')
       ].filter(Boolean);
       return {
@@ -1069,17 +1025,11 @@ export function createGovernanceSmokeSuites({
         modalOverflow: modal ? modal.scrollWidth - modal.clientWidth : 0,
         panelOverflows: panels.map((panel) => panel.scrollWidth - panel.clientWidth),
         tabColumns: window.getComputedStyle(document.querySelector('#etherlink-governance-modal .etherlink-gov-tabs')).gridTemplateColumns.split(' ').filter(Boolean).length,
-        phaseColumns: window.getComputedStyle(document.querySelector('#etherlink-governance-phase-hero .governance-phase-stepper')).gridTemplateColumns.split(' ').filter(Boolean).length,
-        timelineBelowProposal: (() => {
-          const proposal = document.querySelector('#etherlink-governance-modal .etherlink-gov-proposal-hash')?.closest('.etherlink-gov-panel')?.getBoundingClientRect();
-          const timeline = document.querySelector('#etherlink-governance-modal #etherlink-gov-timeline')?.getBoundingClientRect();
-          return Boolean(proposal && timeline && timeline.top >= proposal.bottom + 8);
-        })()
+        phaseColumns: window.getComputedStyle(document.querySelector('#etherlink-governance-phase-hero')).gridTemplateColumns.split(' ').filter(Boolean).length
       };
     });
     assert(etherlinkMobileState.pageOverflow <= 2 && etherlinkMobileState.modalOverflow <= 2 && etherlinkMobileState.panelOverflows.every((value) => value <= 2), `governance testing period: Etherlink mobile current-state panels overflow: ${JSON.stringify(etherlinkMobileState)}`);
-    assert(etherlinkMobileState.tabColumns === 3 && etherlinkMobileState.phaseColumns === 4, `governance testing period: Etherlink mobile governance clock or tabs collapsed incorrectly: ${JSON.stringify(etherlinkMobileState)}`);
-    assert(etherlinkMobileState.timelineBelowProposal, `governance testing period: Etherlink mobile action log should stack directly after the proposal panel: ${JSON.stringify(etherlinkMobileState)}`);
+    assert(etherlinkMobileState.phaseColumns === 4, `governance testing period: Etherlink mobile governance clock or tabs collapsed incorrectly: ${JSON.stringify(etherlinkMobileState)}`);
     await assertEtherlinkTabGeometry(page);
 
     const promotionIssues = [];
@@ -1121,7 +1071,7 @@ export function createGovernanceSmokeSuites({
             rect: { width: rect.width, height: rect.height, top: rect.top, left: rect.left }
           };
         })(),
-        nowPanel: document.getElementById('etherlink-governance-now')?.textContent?.replace(/\s+/g, ' ').trim().slice(0, 1000) || '',
+        nowPanel: document.querySelector('#etherlink-governance-modal [data-chamber-verdict]')?.textContent?.replace(/\s+/g, ' ').trim().slice(0, 1000) || '',
         dataStatus: document.getElementById('data-status')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         route: document.documentElement.dataset.chamberRoute || '',
         activeOverlays: Array.from(document.querySelectorAll('.chamber-overlay.active')).map((node) => node.id)
@@ -1147,7 +1097,7 @@ export function createGovernanceSmokeSuites({
     }));
     assert(promotionBakerState.entryValue === 'PASSING', `Tezos X promotion baker quorum list: entry outcome mismatch ${promotionBakerState.entryValue}`);
     assert(promotionBakerState.title === 'Full Promotion vote ledger · first to latest', `Tezos X promotion baker quorum list: title mismatch ${promotionBakerState.title}`);
-    assert(/Who made up the quorum/.test(promotionBakerState.text) && /27 baker receipts · complete/.test(promotionBakerState.text) && /15% quorum \(98\.5M XTZ\)/.test(promotionBakerState.text), `Tezos X promotion baker quorum list: threshold context missing ${promotionBakerState.text}`);
+    assert(/27 baker receipts · complete/.test(promotionBakerState.text) && /15% quorum \(98\.5M XTZ\)/.test(promotionBakerState.text), `Tezos X promotion baker quorum list: threshold context missing ${promotionBakerState.text}`);
     assert(promotionBakerState.rows.length === 27 && promotionBakerState.rows[0].baker === 'Ledger Baker 1' && promotionBakerState.rows.at(-1).baker === 'QA Baker', `Tezos X promotion baker quorum list: first-to-latest order is wrong ${JSON.stringify(promotionBakerState.rows)}`);
     assert(promotionBakerState.rows.filter((row) => row.ballot === 'YEA').length === 22 && promotionBakerState.rows.filter((row) => row.ballot === 'PASS').length === 5, `Tezos X promotion baker quorum list: expanded ballots are wrong ${JSON.stringify(promotionBakerState.rows)}`);
     assert(promotionBakerState.rows[0].power === '6.0M XTZ' && promotionBakerState.rows[20].power === '6.5M XTZ' && promotionBakerState.rows[21].power === '17.6M XTZ' && promotionBakerState.rows.at(-1).power === '30.0M XTZ', `Tezos X promotion baker quorum list: voting powers are wrong ${JSON.stringify(promotionBakerState.rows)}`);
@@ -1200,9 +1150,7 @@ export function createGovernanceSmokeSuites({
         .find((metric) => /SLOW/.test(metric.textContent || ''));
       const badge = document.querySelector('#etherlink-governance-modal .chamber-badge');
       const slowGates = slow ? Array.from(slow.querySelectorAll('.etherlink-gov-entry-gates span')) : [];
-      const nowCards = Array.from(document.querySelectorAll('#etherlink-governance-now .chamber-now-card'));
-      const participationCard = nowCards.find((item) => /Participation/.test(item.textContent || ''));
-      const yeaCard = nowCards.find((item) => /Yea supermajority/.test(item.textContent || ''));
+      const receipts = Array.from(document.querySelectorAll('#etherlink-governance-modal .chamber-reading-receipts > *')).map((item) => item.textContent.replace(/\s+/g, ' ').trim());
       return {
         headline: value?.textContent?.trim() || '',
         headlineColor: value ? getComputedStyle(value).color : '',
@@ -1218,11 +1166,8 @@ export function createGovernanceSmokeSuites({
         slowGateColors: slowGates.map((gate) => getComputedStyle(gate).color),
         badge: badge?.textContent?.trim() || '',
         badgeColor: badge ? getComputedStyle(badge).color : '',
-        nowSummary: document.querySelector('#etherlink-governance-now .chamber-now-main p')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        participationOutcome: participationCard?.dataset.governanceOutcome || '',
-        participationColor: participationCard?.querySelector('strong') ? getComputedStyle(participationCard.querySelector('strong')).color : '',
-        yeaOutcome: yeaCard?.dataset.governanceOutcome || '',
-        yeaColor: yeaCard?.querySelector('strong') ? getComputedStyle(yeaCard.querySelector('strong')).color : '',
+        reading: document.querySelector('#etherlink-governance-modal [data-chamber-verdict]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        receipts,
         pageOverflow: document.documentElement.scrollWidth - window.innerWidth
       };
     });
@@ -1240,15 +1185,12 @@ export function createGovernanceSmokeSuites({
     assert(failedPromotionState.headlineColor === 'rgb(255, 107, 122)'
       && failedPromotionState.miniColor === 'rgb(255, 107, 122)'
       && failedPromotionState.slowGateColors.join(',') === 'rgb(53, 232, 148),rgb(255, 107, 122)'
-      && failedPromotionState.badgeColor === 'rgb(255, 107, 122)'
-      && failedPromotionState.participationOutcome === 'good'
-      && failedPromotionState.participationColor === 'rgb(53, 232, 148)'
-      && failedPromotionState.yeaOutcome === 'risk'
-      && failedPromotionState.yeaColor === 'rgb(255, 107, 122)',
+      && failedPromotionState.receipts.some((text) => /Taking part.*33\.0%/.test(text))
+      && failedPromotionState.receipts.some((text) => /Yea share.*0\.0%/.test(text)),
     `Tezos X failed Promotion outcome: failure red did not replace success green ${JSON.stringify(failedPromotionState)}`);
     assert(failedPromotionState.badge === 'Promotion cannot pass'
-      && /cannot pass this Promotion vote/.test(failedPromotionState.nowSummary)
-      && /at most 67\.0% against 75% required/.test(failedPromotionState.nowSummary),
+      && /cannot pass\./.test(failedPromotionState.reading)
+      && /at most 67\.0% against 75% required/.test(failedPromotionState.reading),
     `Tezos X failed Promotion outcome: detailed explanation is missing the terminal supermajority math ${JSON.stringify(failedPromotionState)}`);
     assert(failedPromotionState.pageOverflow <= 2, `Tezos X failed Promotion outcome: desktop card overflow ${JSON.stringify(failedPromotionState)}`);
 
@@ -1273,7 +1215,7 @@ export function createGovernanceSmokeSuites({
       text: document.querySelector('#etherlink-governance-modal')?.textContent || ''
     }));
     assert(etherlinkSlowState.activeTab === 'slow', `governance testing period: Etherlink SLOW tab did not activate, saw ${etherlinkSlowState.activeTab}`);
-    assert(/No active SLOW proposal/.test(etherlinkSlowState.text), `governance testing period: Etherlink SLOW empty state missing: ${etherlinkSlowState.text.slice(0, 240)}`);
+    assert(/No SLOW vote is open/.test(etherlinkSlowState.text), `governance testing period: Etherlink SLOW empty state missing: ${etherlinkSlowState.text.slice(0, 240)}`);
     assert(etherlinkSlowState.historyRows >= 2 && /Farfadet/.test(etherlinkSlowState.text), `governance testing period: Etherlink SLOW history missing: ${etherlinkSlowState.text.slice(0, 320)}`);
     // Retry is offered only while the last read of this track has failed.
     const retry = page.locator('[data-track-retry="slow"]'), slowStorage = /\/contracts\/KT1AXRU3wLc87WNhLhVGrgqDGubLACUMUgPb\/storage/;
@@ -1308,42 +1250,31 @@ export function createGovernanceSmokeSuites({
 
     await page.locator('#chamber-entry-card .card-front').click();
     await page.locator('.chamber-overlay.active .chamber-content').waitFor({ state: 'visible', timeout: 10000 });
-    await page.locator('#chamber-modal.active .chamber-badge').waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('#chamber-modal.active .vote-clock').waitFor({ state: 'visible', timeout: 10000 });
     await assertNormalizedChamberShell(page, '#chamber-modal.active', '.chamber-content', 'standard', 'L1 Governance chamber');
-    await page.locator('#chamber-modal.active .gauge-context-label').waitFor({ state: 'visible', timeout: 10000 });
     await page.waitForFunction(() => document.querySelectorAll('#chamber-current-vote-order .current-vote-row').length >= 2, null, { timeout: 10000 });
     const archiveLog = page.locator('#chamber-vote-log');
+    assert(await page.locator('#chamber-modal .chamber-more-detail > details[open], #chamber-modal .chamber-more-detail > div > details[open]').count() === 0, 'Every baker, the rules and past votes start folded');
+    await openFolds(page, '#chamber-modal');
     await archiveLog.locator('.vote-log-row').first().waitFor();
     assert(await archiveLog.locator('.vote-log-row').count() === 6, 'History previews six recent ballots');
-    await archiveLog.locator('.archive-vote-controls button').click();
+    await archiveLog.locator('.current-vote-toggle').click();
     assert(await archiveLog.locator('.vote-log-table').evaluate(el => el.clientHeight === el.scrollHeight), 'No nested vote log scrollbar');
     const chamberState = await page.evaluate(() => ({
-      badge: document.querySelector('#chamber-modal .chamber-badge')?.textContent?.trim() || '',
-      badgeClasses: document.querySelector('#chamber-modal .chamber-badge')?.className || '',
-      gaugeLabel: document.querySelector('#chamber-modal .gauge-context-label')?.textContent?.trim() || '',
-      gaugeMeta: document.querySelector('#chamber-modal .gauge-context-meta')?.textContent?.trim() || '',
-      thresholdNote: document.querySelector('#chamber-modal .gauge-threshold-note')?.textContent?.trim() || '',
-      svgTextCount: document.querySelectorAll('#chamber-modal .gauge-svg text').length,
-      footer: document.querySelector('#chamber-modal .chamber-footer')?.textContent || '',
-      proposalIntel: document.querySelector('#chamber-proposal-intel')?.textContent || '',
-      gapAnalysis: document.querySelector('#chamber-gap-analysis')?.textContent || '',
-      currentVoteTitle: document.querySelector('#chamber-current-vote-order .current-vote-title')?.textContent?.trim() || '',
+      reading: document.querySelector('#chamber-modal [data-chamber-verdict]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      stage: document.querySelector('#chamber-modal .vote-steps [aria-current="step"]')?.textContent?.trim() || '',
+      lastVote: document.querySelector('#chamber-modal .vote-last')?.textContent?.trim() || '',
+      bars: document.querySelector('#chamber-modal .chamber-grid')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       currentVoteContext: document.querySelector('#chamber-current-vote-order .current-vote-context')?.textContent?.trim() || '',
-      currentVoteCount: document.querySelector('#chamber-current-vote-order .current-vote-count')?.textContent?.trim() || '',
       currentVoteRows: document.querySelectorAll('#chamber-current-vote-order .current-vote-row').length,
       currentVoteFirstText: document.querySelector('#chamber-current-vote-order .current-vote-row')?.textContent || '',
       currentVoteChronological: Array.from(document.querySelectorAll('#chamber-current-vote-order .current-vote-row')).every((row, index, rows) => {
         if (index === 0) return true;
         return Number(rows[index - 1].dataset.ballotTime) >= Number(row.dataset.ballotTime);
       }),
-      chamberNow: document.querySelector('#chamber-now-panel')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      chamberNowCards: document.querySelectorAll('#chamber-now-panel .chamber-now-card').length,
-      chamberNowWatchItems: document.querySelectorAll('#chamber-now-panel .chamber-now-watch li').length,
       voteLogContext: document.querySelector('#chamber-vote-log .vote-log-context')?.textContent?.trim() || '',
-      voteLogCount: document.querySelector('#chamber-vote-log .vote-log-count')?.textContent?.trim() || '',
       voteLogRows: document.querySelectorAll('#chamber-vote-log .vote-log-row').length,
       voteLogFirstText: document.querySelector('#chamber-vote-log .vote-log-row')?.textContent || '',
-      voteLogFirstIndex: document.querySelector('#chamber-vote-log .vote-log-row .vote-log-index')?.textContent?.trim() || '',
       voteLogChronological: Array.from(document.querySelectorAll('#chamber-vote-log .vote-log-row')).every((row, index, rows) => {
         if (index === 0) return true;
         const prev = rows[index - 1];
@@ -1352,39 +1283,25 @@ export function createGovernanceSmokeSuites({
         return prevKey[0] > key[0] || (prevKey[0] === key[0] && prevKey[1] >= key[1]);
       })
     }));
-    assert(chamberState.badge === 'Cooldown', `governance testing period: Chamber badge should be Cooldown, saw ${chamberState.badge}`);
-    assert(chamberState.badgeClasses.includes('cooldown') && !chamberState.badgeClasses.includes('live'), `governance testing period: Chamber badge class mismatch: ${chamberState.badgeClasses}`);
-    assert(chamberState.gaugeLabel === 'Exploration result', `governance testing period: gauge should be a completed result, saw ${chamberState.gaugeLabel}`);
-    assert(/No ballots are open during Cooldown/.test(chamberState.gaugeMeta), `governance testing period: gauge meta mismatch: ${chamberState.gaugeMeta}`);
-    assert(/80% threshold/.test(chamberState.thresholdNote), `governance testing period: missing threshold note, saw ${chamberState.thresholdNote}`);
-    assert(chamberState.svgTextCount === 0, 'governance testing period: threshold label should not be drawn over the gauge arc');
-    assert(/Current Cooldown period; showing latest Exploration result/.test(chamberState.footer), `governance testing period: footer mismatch: ${chamberState.footer}`);
-    assert(/What is happening now/.test(chamberState.chamberNow) && /Cooldown/.test(chamberState.chamberNow) && /No baker ballots|no-ballot/i.test(chamberState.chamberNow), `governance testing period: current state panel missing quiet-state copy: ${chamberState.chamberNow}`);
-    assert(/Promotion opens after Cooldown/.test(chamberState.chamberNow) && /Latest vote/.test(chamberState.chamberNow), `governance testing period: current state panel missing next milestone/latest vote: ${chamberState.chamberNow}`);
-    assert(chamberState.chamberNowCards === 3, `governance testing period: current state panel should expose 3 summary cards, saw ${chamberState.chamberNowCards}`);
-    assert(chamberState.chamberNowWatchItems >= 3, `governance testing period: current state panel should expose watch items, saw ${chamberState.chamberNowWatchItems}`);
-    assert(/Proposal Intel/.test(chamberState.proposalIntel) && /activation window|Cooldown|window ends/i.test(chamberState.proposalIntel), `governance testing period: proposal intel missing: ${chamberState.proposalIntel}`);
-    assert(/Gap Analysis/.test(chamberState.gapAnalysis) && /Quorum gap/.test(chamberState.gapAnalysis) && /Largest non-voters/.test(chamberState.gapAnalysis), `governance testing period: gap analysis missing: ${chamberState.gapAnalysis}`);
-    assert(chamberState.currentVoteTitle === 'Exploration Vote Order', `governance testing period: current-stage vote order title mismatch: ${chamberState.currentVoteTitle}`);
-    assert(/Displayed Exploration result/.test(chamberState.currentVoteContext), `governance testing period: current-stage vote order context mismatch: ${chamberState.currentVoteContext}`);
-    assert(chamberState.currentVoteCount === '2 ballots', `governance testing period: current-stage vote count mismatch: ${chamberState.currentVoteCount}`);
+    assert(/is being tested\./.test(chamberState.reading) && /passed the first vote/.test(chamberState.reading), `governance testing period: the room must say what the Cooldown is for: ${chamberState.reading}`);
+    assert(chamberState.stage === 'Cooldown', `governance testing period: the stage line should mark Cooldown, saw ${chamberState.stage}`);
+    assert(/^Last vote: Exploration/.test(chamberState.lastVote), `governance testing period: a finished vote must be labelled as the last one, saw ${chamberState.lastVote}`);
+    assert(/Yes.*Needs 80\.0%/.test(chamberState.bars) && /Turnout.*Needs/.test(chamberState.bars), `governance testing period: both lines a vote must cross are missing: ${chamberState.bars}`);
+    assert(/^2 votes$/.test(chamberState.currentVoteContext), `governance testing period: current-stage vote count mismatch: ${chamberState.currentVoteContext}`);
     assert(chamberState.currentVoteChronological, 'governance testing period: current-stage votes should be newest first');
     assert(/Second Baker/.test(chamberState.currentVoteFirstText) && /Pass/i.test(chamberState.currentVoteFirstText), `governance testing period: current-stage first ballot mismatch: ${chamberState.currentVoteFirstText}`);
     assert(chamberState.voteLogRows >= 40, `governance testing period: chronological vote log should show the full local history, saw ${chamberState.voteLogRows}`);
     assert(chamberState.voteLogChronological, 'governance testing period: vote log should be newest first by epoch and period');
-    assert(await archiveLog.locator('select').inputValue() === 'newest', 'The default sort order is visible');
-    await archiveLog.locator('select').selectOption('oldest');
-    assert(/Athens/.test(await archiveLog.locator('.vote-log-row').first().innerText()), 'Oldest first still reaches Athens');
-    await archiveLog.locator('select').selectOption('newest');
-    await archiveLog.locator('.archive-vote-controls button').click();
+    await archiveLog.locator('[data-vote-log-search]').fill('Athens');
+    assert(/Athens/.test(await archiveLog.locator('.vote-log-row').first().innerText()), 'Search still reaches Athens');
+    await archiveLog.locator('[data-vote-log-search]').fill('');
+    assert(await archiveLog.locator('.vote-log-row').count() === 6, 'Clearing the search returns to the short list');
+    await archiveLog.locator('.current-vote-toggle').click();
+    await archiveLog.locator('.current-vote-toggle').click();
     assert(await archiveLog.locator('.vote-log-row').count() === 6, 'Show fewer collapses the historical list');
-    assert(chamberState.voteLogFirstIndex === '01', `governance testing period: vote log row numbering should start at 01, saw ${chamberState.voteLogFirstIndex}`);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => window.matchMedia('(max-width: 640px)').matches, null, { timeout: 5000 });
-    const picker = page.locator('#chamber-period-picker');
-    assert(await picker.locator('option[value="10/13"]').count() === 1, 'Direct Athens Promotion ballot missing from the period picker');
-    assert(await picker.evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth), 'Ballot picker must fit the mobile chamber');
     const chamberMobileRows = await page.evaluate(() => {
       const inspectRows = (selector) => Array.from(document.querySelectorAll(selector)).slice(0, 4).map((row, rowIndex) => {
         const rowBox = row.getBoundingClientRect();
@@ -1460,16 +1377,16 @@ export function createGovernanceSmokeSuites({
     await assertNormalizedChamberShell(page, '#liquidity-baking-modal.active', '.lb-content', 'standard', 'Liquidity Baking chamber');
     await page.waitForFunction(() => document.querySelectorAll('#lb-baker-vote-list .lb-table-row').length >= 4, null, { timeout: 10000 });
     assert(lbBlockRequests.length === lbRequestsBeforeOpen, `governance testing period: opening LB should reuse the shared card cache before the six-second cadence, saw ${lbBlockRequests.slice(lbRequestsBeforeOpen).map(String).join(', ')}`);
+    assert(await page.locator('#liquidity-baking-modal .chamber-more-detail > details[open]').count() === 0, 'governance testing period: LB detail must start folded');
+    await openFolds(page, '#liquidity-baking-modal');
     await page.waitForFunction(() => document.querySelectorAll('#lb-lore-body .lb-lore-item').length >= 3, null, { timeout: 10000 });
     const lbState = await page.evaluate(() => {
       const modal = document.querySelector('#liquidity-baking-modal');
       const card = document.querySelector('#lb-entry-card');
       return {
         title: modal?.querySelector('.chamber-title')?.textContent || '',
-        ema: modal?.querySelector('.lb-ema-value')?.textContent || '',
-        status: modal?.querySelector('.lb-status-banner')?.textContent || '',
+        reading: modal?.querySelector('[data-chamber-verdict]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         live: modal?.dataset.lbLive || '',
-        refreshState: modal?.querySelector('#lb-refresh-state')?.textContent || '',
         recentRows: modal?.querySelectorAll('.lb-recent-table .lb-table-row').length || 0,
         bakerRows: modal?.querySelectorAll('#lb-baker-vote-list .lb-table-row').length || 0,
         filters: modal?.querySelectorAll('.lb-filter-btn').length || 0,
@@ -1479,38 +1396,28 @@ export function createGovernanceSmokeSuites({
         bakerTzktLinks: modal?.querySelectorAll('#lb-baker-vote-list .lb-baker-source-link[href^="https://tzkt.io/"]').length || 0,
         firstSystemHref: modal?.querySelector('.lb-recent-table .lb-baker-name-link')?.getAttribute('href') || '',
         firstTzktHref: modal?.querySelector('.lb-recent-table .lb-baker-source-link')?.getAttribute('href') || '',
-        systemBrand: modal?.querySelector('.lb-system-brand')?.textContent?.trim() || '',
-        emaMeta: modal?.querySelector('#lb-ema-meta')?.textContent?.trim() || '',
         explainer: modal?.querySelector('.lb-explainer')?.textContent?.trim() || '',
-        helpCount: modal?.querySelectorAll('.lb-help').length || 0,
-        loreExpanded: modal?.querySelector('#lb-lore-toggle')?.getAttribute('aria-expanded') || '',
-        loreHidden: modal?.querySelector('#lb-lore-body-wrap')?.hidden ?? null,
-        loreCollapsed: modal?.querySelector('.lb-lore-panel')?.dataset.lbLoreCollapsed || '',
         lore: modal?.querySelector('#lb-lore-body')?.textContent?.trim() || '',
         loreItems: modal?.querySelectorAll('#lb-lore-body .lb-lore-item').length || 0,
         readMoreLinks: modal?.querySelectorAll('a[href*="liquidity_baking"], a[href*="liquidity-baking"]').length || 0,
         sparklineSpread: (() => {
-          const polyline = modal?.querySelector('#lb-ema-sparkline polyline');
+          const polyline = modal?.querySelector('#lb-ema-history polyline');
           const points = (polyline?.getAttribute('points') || '').trim().split(/\s+/)
             .map((point) => Number(point.split(',')[1]))
             .filter((value) => Number.isFinite(value));
           if (points.length < 2) return 0;
           return Math.max(...points) - Math.min(...points);
         })(),
-        sparklineLabel: modal?.querySelector('#lb-ema-sparkline svg')?.getAttribute('aria-label') || '',
-        forecast: modal?.querySelector('#lb-ema-forecast')?.textContent || '',
-        forecastMetricValues: Array.from(modal?.querySelectorAll('#lb-ema-forecast .lb-metric-grid strong') || []).map((el) => el.textContent?.trim() || ''),
+        sparklineLabel: modal?.querySelector('#lb-ema-history svg')?.getAttribute('aria-label') || '',
         history: modal?.querySelector('#lb-ema-history')?.textContent || '',
         changeFeed: modal?.querySelector('#lb-vote-change-feed')?.textContent || '',
         cardUpdatedLabel: card?.dataset.updatedLabel || '',
         intervalDelays: (window.__tezosSystemsIntervals || []).map((item) => item.timeout ?? item)
       };
     });
-    assert(/Liquidity Baking Monitor/.test(lbState.title), `governance testing period: LB modal title mismatch: ${lbState.title}`);
-    assert(lbState.ema === '51.5%', `governance testing period: LB EMA should show mocked value, saw ${lbState.ema}`);
-    assert(/SUBSIDY DISABLED/.test(lbState.status), `governance testing period: LB status mismatch: ${lbState.status}`);
+    assert(/Liquidity Baking/.test(lbState.title), `governance testing period: LB modal title mismatch: ${lbState.title}`);
+    assert(/Liquidity baking is off\./.test(lbState.reading) && /Running off vote\s*51\.5%/.test(lbState.reading), `governance testing period: LB answer mismatch: ${lbState.reading}`);
     assert(lbState.live === 'true', `governance testing period: LB live refresh should be active, saw ${lbState.live}`);
-    assert(/auto-refresh 6s/.test(lbState.refreshState), `governance testing period: LB refresh label mismatch: ${lbState.refreshState}`);
     assert(lbState.recentRows >= 4, `governance testing period: LB recent rows missing, saw ${lbState.recentRows}`);
     assert(lbState.bakerRows >= 4, `governance testing period: LB baker rows missing, saw ${lbState.bakerRows}`);
     assert(lbState.filters === 4, `governance testing period: LB filter count mismatch: ${lbState.filters}`);
@@ -1520,14 +1427,8 @@ export function createGovernanceSmokeSuites({
     assert(lbState.bakerTzktLinks >= lbState.bakerRows, `governance testing period: LB baker TzKT links missing, saw ${lbState.bakerTzktLinks}`);
     assert(lbState.firstSystemHref.includes(SAMPLE_ADDRESS), `governance testing period: LB baker profile href mismatch: ${lbState.firstSystemHref}`);
     assert(lbState.firstTzktHref.includes(SAMPLE_ADDRESS), `governance testing period: LB TzKT href mismatch: ${lbState.firstTzktHref}`);
-    assert(lbState.systemBrand === 'Tezos.Systems', `governance testing period: LB systems brand strip missing, saw ${lbState.systemBrand}`);
-    assert(/50% disable threshold/.test(lbState.emaMeta), `governance testing period: LB EMA threshold copy mismatch: ${lbState.emaMeta}`);
-    assert(!/1,000,000,000/.test(lbState.emaMeta), `governance testing period: LB EMA meta should not show raw protocol threshold: ${lbState.emaMeta}`);
+    assert(/50% or more/.test(lbState.reading) && !/1,000,000,000/.test(lbState.reading), `governance testing period: LB must state the 50% line in plain words: ${lbState.reading}`);
     assert(/What is LB/.test(lbState.explainer) && /Liquidity Baking/.test(lbState.explainer), `governance testing period: LB explainer missing, saw ${lbState.explainer}`);
-    assert(lbState.helpCount >= 5, `governance testing period: LB contextual tooltips missing, saw ${lbState.helpCount}`);
-    assert(lbState.loreExpanded === 'false', `governance testing period: LB lore should start collapsed, saw aria-expanded=${lbState.loreExpanded}`);
-    assert(lbState.loreHidden === true, 'governance testing period: LB lore body should be hidden by default');
-    assert(lbState.loreCollapsed === 'true', `governance testing period: LB lore collapsed flag mismatch: ${lbState.loreCollapsed}`);
     assert(lbState.loreItems >= 3, `governance testing period: LB protocol-history lore items missing, saw ${lbState.loreItems}`);
     assert(/Granada/.test(lbState.lore) && /Ithaca/.test(lbState.lore) && /Jakarta/.test(lbState.lore), `governance testing period: LB lore should expose Granada/Ithaca/Jakarta, saw ${lbState.lore}`);
     assert(lbState.sparklineSpread >= 12, `governance testing period: LB EMA sparkline should auto-scale recent movement, saw spread ${lbState.sparklineSpread}`);
@@ -1535,25 +1436,10 @@ export function createGovernanceSmokeSuites({
     assert(sparklineLabelRange
       && Number(sparklineLabelRange[1]) < Number(sparklineLabelRange[2])
       && Math.abs(Number(sparklineLabelRange[2]) - 51.5) < 0.001,
-    `governance testing period: LB EMA sparkline label should expose the canonical-window range, saw ${lbState.sparklineLabel}`);
-    assert(/EMA Forecast/.test(lbState.forecast) && /Drift/.test(lbState.forecast), `governance testing period: LB forecast panel missing: ${lbState.forecast}`);
-    assert(lbState.forecastMetricValues.some((value) => /pp\/d$/.test(value)), `governance testing period: LB drift metric should use compact pp/d unit: ${lbState.forecastMetricValues.join(', ')}`);
-    assert(lbState.forecastMetricValues.every((value) => value.length <= 11), `governance testing period: LB forecast metrics should stay compact: ${lbState.forecastMetricValues.join(', ')}`);
-    assert(!/pp\/day/.test(lbState.forecast), `governance testing period: LB forecast should avoid verbose pp/day unit: ${lbState.forecast}`);
-    assert(/EMA History Strip/.test(lbState.history) && /Sample/.test(lbState.history), `governance testing period: LB history strip missing: ${lbState.history}`);
-    assert(/Vote Change Feed/.test(lbState.changeFeed), `governance testing period: LB vote change feed missing: ${lbState.changeFeed}`);
+    `governance testing period: LB off-vote chart label should expose the canonical-window range, saw ${lbState.sparklineLabel}`);
+    assert(/over the latest 2,500 blocks/.test(lbState.history), `governance testing period: LB off-vote history missing: ${lbState.history}`);
+    assert(/Change/.test(lbState.changeFeed), `governance testing period: LB vote change feed missing: ${lbState.changeFeed}`);
     assert(/^TzKT blocks · /.test(lbState.cardUpdatedLabel), `governance testing period: LB freshness stamp mismatch: ${lbState.cardUpdatedLabel}`);
-    await page.locator('#lb-lore-toggle').click();
-    const lbLoreExpandedState = await page.evaluate(() => ({
-      expanded: document.querySelector('#liquidity-baking-modal #lb-lore-toggle')?.getAttribute('aria-expanded') || '',
-      hidden: document.querySelector('#liquidity-baking-modal #lb-lore-body-wrap')?.hidden ?? null,
-      collapsed: document.querySelector('#liquidity-baking-modal .lb-lore-panel')?.dataset.lbLoreCollapsed || '',
-      items: document.querySelectorAll('#liquidity-baking-modal #lb-lore-body .lb-lore-item').length
-    }));
-    assert(lbLoreExpandedState.expanded === 'true', `governance testing period: LB lore did not expand, saw aria-expanded=${lbLoreExpandedState.expanded}`);
-    assert(lbLoreExpandedState.hidden === false, 'governance testing period: LB lore body stayed hidden after expand');
-    assert(lbLoreExpandedState.collapsed === 'false', `governance testing period: LB lore expanded flag mismatch: ${lbLoreExpandedState.collapsed}`);
-    assert(lbLoreExpandedState.items >= 3, `governance testing period: LB expanded lore items missing, saw ${lbLoreExpandedState.items}`);
     assert(lbState.readMoreLinks >= 2, `governance testing period: LB read-more links missing, saw ${lbState.readMoreLinks}`);
     assert(lbState.intervalDelays.includes(6000), `governance testing period: LB modal 6s refresh timer was not registered: ${lbState.intervalDelays.join(', ')}`);
 
@@ -1600,22 +1486,18 @@ export function createGovernanceSmokeSuites({
     }, SAMPLE_ADDRESS);
     await page.locator('#tz4-adoption-modal.active .tz4-content').waitFor({ state: 'visible', timeout: 10000 });
     await page.waitForFunction(() => document.querySelectorAll('#tz4-baker-status-list .tz4-table-row').length >= 3, null, { timeout: 10000 });
+    await openFolds(page, '#tz4-adoption-modal');
     const tz4State = await page.evaluate(() => ({
       title: document.querySelector('#tz4-adoption-modal .chamber-title')?.textContent || '',
-      badge: document.querySelector('#tz4-adoption-modal .chamber-badge')?.textContent || '',
+      reading: document.querySelector('#tz4-adoption-modal [data-chamber-verdict]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       live: document.querySelector('#tz4-adoption-modal')?.dataset.tz4Live || '',
-      refreshState: document.querySelector('#tz4-refresh-state')?.textContent || '',
-      hero: document.querySelector('#tz4-adoption-modal .tz4-hero-number')?.textContent || '',
-      heroCopy: document.querySelector('#tz4-adoption-modal .tz4-hero-copy')?.textContent || '',
-      coverage: document.querySelector('#tz4-adoption-modal .tz4-explainer')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      legend: document.querySelector('#tz4-adoption-modal .tz4-adoption-legend')?.textContent || '',
+      coverage: document.querySelector('#tz4-adoption-modal [data-quiet-key="tz4-guide"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       saved: document.querySelector('#tz4-adoption-modal .tz4-saved-baker')?.textContent || '',
       latestSwitches: document.querySelector('#tz4-adoption-modal .tz4-latest-panel')?.textContent || '',
       latestSwitchRows: document.querySelectorAll('#tz4-adoption-modal [data-tz4-latest-switch]').length,
       pendingQueue: document.querySelector('#tz4-adoption-modal .tz4-pending-panel')?.textContent || '',
       pendingQueueRows: document.querySelectorAll('#tz4-adoption-modal [data-tz4-pending-queue]').length,
       firstMovers: document.querySelector('#tz4-adoption-modal .tz4-first-list')?.textContent || '',
-      projection: document.querySelector('#tz4-projection-panel')?.textContent || '',
       holdouts: document.querySelector('#tz4-holdouts-panel')?.textContent || '',
       holdoutNameWhiteSpace: getComputedStyle(document.querySelector('#tz4-holdouts-panel .lb-baker-name-link') || document.body).whiteSpace,
       momentum: document.querySelector('#tz4-switch-momentum')?.textContent || '',
@@ -1648,29 +1530,23 @@ export function createGovernanceSmokeSuites({
       filters: document.querySelectorAll('#tz4-adoption-modal [data-tz4-filter]').length,
       systemLinks: document.querySelectorAll('#tz4-adoption-modal .lb-baker-name-link[href^="#baker="]').length,
       tzktLinks: document.querySelectorAll('#tz4-adoption-modal .lb-baker-source-link[href^="https://tzkt.io/"]').length,
-      footer: document.querySelector('#tz4-adoption-modal .chamber-footer')?.textContent || '',
       cardUpdatedLabel: document.querySelector('[data-stat="tz4-adoption"]')?.dataset.updatedLabel || '',
       chambersLauncherCopy: document.querySelector('.feature-copy-link[data-copy-hash="#chambers"]')?.getAttribute('aria-label') || '',
       intervalDelays: (window.__tezosSystemsIntervals || []).map((item) => item.timeout ?? item)
     }));
-    assert(/tz4 Adoption Chamber/.test(tz4State.title), `governance testing period: tz4 modal title mismatch: ${tz4State.title}`);
-    assert(/33\.3% active/.test(tz4State.badge), `governance testing period: tz4 badge mismatch: ${tz4State.badge}`);
+    assert(/tz4 Adoption/.test(tz4State.title), `governance testing period: tz4 modal title mismatch: ${tz4State.title}`);
+    assert(/33% of bakers have moved to tz4 keys\./.test(tz4State.reading) && /Bakers switched\s*1\s*of 3/.test(tz4State.reading) && /Waiting to activate\s*1/.test(tz4State.reading) && /Halfway point/.test(tz4State.reading), `governance testing period: tz4 answer mismatch: ${tz4State.reading}`);
     assert(tz4State.live === 'true', `governance testing period: tz4 modal live refresh should be active, saw ${tz4State.live}`);
-    assert(/auto-refresh 60s/.test(tz4State.refreshState), `governance testing period: tz4 refresh label mismatch: ${tz4State.refreshState}`);
-    assert(tz4State.hero === '33.3%', `governance testing period: tz4 hero adoption mismatch: ${tz4State.hero}`);
-    assert(/1 of 3 active bakers/.test(tz4State.heroCopy), `governance testing period: tz4 hero copy mismatch: ${tz4State.heroCopy}`);
-    assert(/Coverage:.*2 applied BLS updates.*3 active funded bakers/.test(tz4State.coverage), `governance testing period: tz4 paged-history coverage is missing or dishonest: ${tz4State.coverage}`);
-    assert(/1 active/.test(tz4State.legend) && /1 pending/.test(tz4State.legend) && /1 not yet/.test(tz4State.legend), `governance testing period: tz4 legend mismatch: ${tz4State.legend}`);
+    assert(/2 updates across 3 active bakers/.test(tz4State.coverage), `governance testing period: tz4 paged-history coverage is missing or dishonest: ${tz4State.coverage}`);
     assert(/QA Baker/.test(tz4State.saved) && /Active/.test(tz4State.saved), `governance testing period: tz4 saved baker status mismatch: ${tz4State.saved}`);
     assert(tz4State.latestSwitchRows === 1, `governance testing period: tz4 latest switch row count mismatch: ${tz4State.latestSwitchRows}`);
     assert(/Latest Switches/.test(tz4State.latestSwitches) && /QA Baker/.test(tz4State.latestSwitches) && /cycle 1,136/.test(tz4State.latestSwitches), `governance testing period: tz4 latest switch panel mismatch: ${tz4State.latestSwitches}`);
     assert(tz4State.pendingQueueRows === 1, `governance testing period: tz4 pending queue row count mismatch: ${tz4State.pendingQueueRows}`);
     assert(/Pending Queue/.test(tz4State.pendingQueue) && /Pending Baker/.test(tz4State.pendingQueue) && /Activates cycle 1,284/.test(tz4State.pendingQueue), `governance testing period: tz4 pending queue panel mismatch: ${tz4State.pendingQueue}`);
     assert(/QA Baker/.test(tz4State.firstMovers) && /cycle 1,136/.test(tz4State.firstMovers), `governance testing period: tz4 first mover list mismatch: ${tz4State.firstMovers}`);
-    assert(/Projection to 50%/.test(tz4State.projection) && /Bakers/.test(tz4State.projection), `governance testing period: tz4 projection panel missing: ${tz4State.projection}`);
-    assert(/Largest Holdouts/.test(tz4State.holdouts) && /Second Baker/.test(tz4State.holdouts), `governance testing period: tz4 holdouts panel missing: ${tz4State.holdouts}`);
+    assert(/Largest bakers still to switch/.test(tz4State.holdouts) && /Second Baker/.test(tz4State.holdouts), `governance testing period: tz4 holdouts panel missing: ${tz4State.holdouts}`);
     assert(tz4State.holdoutNameWhiteSpace !== 'nowrap', `governance testing period: tz4 holdout baker names should be allowed to wrap, saw ${tz4State.holdoutNameWhiteSpace}`);
-    assert(/Switches per Month/.test(tz4State.momentum) && /Momentum/.test(tz4State.momentum), `governance testing period: tz4 momentum panel missing: ${tz4State.momentum}`);
+    assert(/Bakers switching each month/.test(tz4State.momentum), `governance testing period: tz4 momentum panel missing: ${tz4State.momentum}`);
     assert(tz4State.monthBarStyle?.count >= 1 && tz4State.monthBarStyle.railDisplay === 'grid' && tz4State.monthBarStyle.barDisplay === 'grid' && tz4State.monthBarStyle.fillDisplay === 'block' && /^\d/.test(tz4State.monthBarStyle.countText) && /px$/.test(tz4State.monthBarStyle.fillHeightVar) && tz4State.monthBarStyle.fillWidth > 0 && tz4State.monthBarStyle.fillHeight >= 8, `governance testing period: tz4 switches-per-month bars should render visible columns with count labels, saw ${JSON.stringify(tz4State.monthBarStyle)}`);
     assert(/Power Milestones/.test(tz4State.milestones) && /40% power/.test(tz4State.milestones), `governance testing period: tz4 milestone panel missing: ${tz4State.milestones}`);
     assert(tz4State.rows >= 3, `governance testing period: tz4 table rows missing, saw ${tz4State.rows}`);
@@ -1680,7 +1556,6 @@ export function createGovernanceSmokeSuites({
     assert(tz4State.filters === 4, `governance testing period: tz4 filter count mismatch: ${tz4State.filters}`);
     assert(tz4State.systemLinks >= 3, `governance testing period: tz4 Tezos.Systems baker links missing, saw ${tz4State.systemLinks}`);
     assert(tz4State.tzktLinks >= 3, `governance testing period: tz4 TzKT links missing, saw ${tz4State.tzktLinks}`);
-    assert(/Direct: \/tz4\//.test(tz4State.footer), `governance testing period: tz4 direct footer missing: ${tz4State.footer}`);
     assert(/^TzKT oldest receipt · /.test(tz4State.cardUpdatedLabel), `governance testing period: tz4 freshness stamp mismatch: ${tz4State.cardUpdatedLabel}`);
     assert(/Copy Chambers link/.test(tz4State.chambersLauncherCopy), `governance testing period: combined Chambers launcher copy link missing: ${tz4State.chambersLauncherCopy}`);
     assert(tz4State.intervalDelays.includes(60000), `governance testing period: tz4 modal 60s refresh timer was not registered: ${tz4State.intervalDelays.join(', ')}`);
@@ -1859,9 +1734,9 @@ export function createGovernanceSmokeSuites({
     assert(/No vote changes in this 2,500-block · .* sample/.test(quietSizing.lbSwitcherText), `quiet governance sizing: zero-switch LB sample must remain bounded and explicit, saw ${quietSizing.lbSwitcherText}`);
     await quietPage.locator('#chamber-entry-card .chamber-expand-cue').click();
     await quietPage.locator('#chamber-modal.active').waitFor({ state: 'visible', timeout: 10000 });
-    await quietPage.waitForFunction(() => /No proposals submitted yet/.test(document.querySelector('#chamber-modal .chamber-body')?.textContent || ''), null, { timeout: 15000 });
+    await quietPage.waitForFunction(() => /No upgrade proposed yet/.test(document.querySelector('#chamber-modal .chamber-body')?.textContent || ''), null, { timeout: 15000 });
     const quietChamberText = await quietPage.locator('#chamber-modal .chamber-body').textContent();
-    assert(/No proposals submitted yet/.test(quietChamberText || '') && /waiting for the first submission/.test(quietChamberText || '') && /Prior epoch proposals remain available below as historical receipts/.test(quietChamberText || ''), `quiet governance sizing: empty live proposal window borrowed stale proposal lore ${quietChamberText}`);
+    assert(/No upgrade proposed yet/.test(quietChamberText || '') && /Past votes/.test(quietChamberText || ''), `quiet governance sizing: empty live proposal window borrowed stale proposal lore ${quietChamberText}`);
     await quietContext.close();
     }
 
@@ -1893,6 +1768,8 @@ export function createGovernanceSmokeSuites({
     await page.waitForFunction(() => document.querySelectorAll('#tezlink-modal .tezlink-protocol-row').length >= 2, null, { timeout: 10000 });
     await page.waitForFunction(() => document.querySelectorAll('#tezlink-modal .tezlink-tx-row').length >= 2, null, { timeout: 10000 });
 
+    assert(await page.locator('#tezlink-modal .chamber-more-detail > details[open]').count() === 0, 'tezlink chamber: detail must start folded');
+    await openFolds(page, '#tezlink-modal');
     const tezlinkState = await page.evaluate(() => {
       const card = document.querySelector('#tezlink-entry-card');
       const modal = document.querySelector('#tezlink-modal');
@@ -1914,21 +1791,17 @@ export function createGovernanceSmokeSuites({
         dialogLabelledBy: modal?.querySelector('.tezlink-content')?.getAttribute('aria-labelledby') || '',
         focusInsideDialog: Boolean(modal?.querySelector('.tezlink-content')?.contains(document.activeElement)),
         badge: modal?.querySelector('.chamber-badge')?.textContent || '',
-        proposalInfo: modal?.querySelector('.chamber-proposal-info')?.textContent || '',
-        facts: modal?.querySelector('.tezlink-explainer')?.textContent || '',
+        reading: modal?.querySelector('[data-chamber-verdict]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         protocolRows: modal?.querySelectorAll('.tezlink-protocol-row').length || 0,
         protocolText: modal?.querySelector('.tezlink-protocol-table')?.textContent || '',
         txRows: modal?.querySelectorAll('.tezlink-tx-row').length || 0,
         txText: modal?.querySelector('.tezlink-tx-table')?.textContent || '',
         trendText: modal?.querySelector('#tezlink-trend-panel')?.textContent || '',
-        trendMetricValues: Array.from(modal?.querySelectorAll('#tezlink-trend-panel .lb-metric-grid strong') || []).map((el) => el.textContent?.trim() || ''),
         anchorText: modal?.querySelector('#tezlink-anchor-panel')?.textContent || '',
         gasText: modal?.querySelector('#tezlink-gas-oracle')?.textContent || '',
         tokenRows: modal?.querySelectorAll('#tezlink-token-panel .lb-table-row').length || 0,
         tokenText: modal?.querySelector('#tezlink-token-panel')?.textContent || '',
         sparklinePoints: modal?.querySelector('#tezlink-trend-panel .tezlink-mini-sparkline polyline')?.getAttribute('points')?.trim().split(/\s+/).length || 0,
-        footer: modal?.querySelector('.chamber-footer')?.textContent || '',
-        directHref: modal?.querySelector('.panel-direct-link')?.getAttribute('href') || '',
         sourceLinks: modal?.querySelectorAll('a[href*="defillama.com"], a[href*="explorer.etherlink.com"]').length || 0
       };
     });
@@ -1943,11 +1816,10 @@ export function createGovernanceSmokeSuites({
     assert(/credit|swap/.test(tezlinkState.cardTape), `tezlink chamber: card transaction tape missing: ${tezlinkState.cardTape}`);
     assert(tezlinkState.cardRole === 'article' && tezlinkState.cardTabIndex === null, `tezlink chamber: entry card must be a non-focusable article: ${JSON.stringify(tezlinkState)}`);
     assert(tezlinkState.openTag === 'BUTTON' && /Open Tezos X Chamber/.test(tezlinkState.openLabel), `tezlink chamber: explicit Open button missing: ${JSON.stringify(tezlinkState)}`);
-    assert(/Tezos X Chamber/.test(tezlinkState.title), `tezlink chamber: title mismatch: ${tezlinkState.title}`);
+    assert(/Tezos X/.test(tezlinkState.title), `tezlink chamber: title mismatch: ${tezlinkState.title}`);
     assert(tezlinkState.dialogRole === 'dialog' && tezlinkState.dialogModal === 'true' && tezlinkState.dialogLabelledBy === 'tezlink-title' && tezlinkState.focusInsideDialog, `tezlink chamber: modal semantics or initial focus missing: ${JSON.stringify(tezlinkState)}`);
-    assert(/Live L2/.test(tezlinkState.badge), `tezlink chamber: badge mismatch: ${tezlinkState.badge}`);
-    assert(/\$18\.1M/.test(tezlinkState.proposalInfo), `tezlink chamber: header TVL missing: ${tezlinkState.proposalInfo}`);
-    assert(/Atomic L2|atomic L2/i.test(tezlinkState.facts), `tezlink chamber: explainer missing atomic L2 context: ${tezlinkState.facts}`);
+    assert(/Tezos X holds \$18\.1M\./.test(tezlinkState.reading) && /\+46\.8% in \d+ days/.test(tezlinkState.reading), `tezlink chamber: answer or activity direction missing: ${tezlinkState.reading}`);
+    assert(/fast layer built on Tezos/.test(tezlinkState.reading) && /Cost of a transfer\s*~[\d.]+ XTZ/.test(tezlinkState.reading), `tezlink chamber: what it is or what it costs is missing: ${tezlinkState.reading}`);
     assert(tezlinkState.protocolRows >= 2, `tezlink chamber: protocol rows missing, saw ${tezlinkState.protocolRows}`);
     // The generic lb-table template once won on desktop: the # column took the
     // protocol column's width and the four-column tape wrapped Age to a new line.
@@ -1966,14 +1838,10 @@ export function createGovernanceSmokeSuites({
     assert(/Curve DEX/.test(tezlinkState.protocolText), `tezlink chamber: protocol TVL missing Curve DEX: ${tezlinkState.protocolText}`);
     assert(tezlinkState.txRows >= 2, `tezlink chamber: transaction rows missing, saw ${tezlinkState.txRows}`);
     assert(/Bankroll|Smoke DEX/.test(tezlinkState.txText), `tezlink chamber: transaction tape target missing: ${tezlinkState.txText}`);
-    assert(/30d Direction/.test(tezlinkState.trendText) && /TVL/.test(tezlinkState.trendText) && tezlinkState.sparklinePoints >= 20, `tezlink chamber: trend panel missing: ${tezlinkState.trendText}`);
-    assert(/Active accounts/.test(tezlinkState.trendText) && !/total addresses/i.test(tezlinkState.trendText), `tezlink chamber: active-account direction must not fall back to a lifetime total ${tezlinkState.trendText}`);
-    assert(tezlinkState.trendMetricValues.length === 3 && tezlinkState.trendMetricValues[1] === '+46.8%' && tezlinkState.trendMetricValues[2] === '+38.9%', `tezlink chamber: 30d direction cells should not render empty dash placeholders: ${tezlinkState.trendMetricValues.join(', ')}`);
-    assert(/L1 Anchor/.test(tezlinkState.anchorText) && /sr1Ghq6/.test(tezlinkState.anchorText), `tezlink chamber: anchor panel missing rollup: ${tezlinkState.anchorText}`);
-    assert(/Gas Oracle/.test(tezlinkState.gasText) && /Average/.test(tezlinkState.gasText) && /21,000-gas transfer.*XTZ/.test(tezlinkState.gasText) && !/gas units/.test(tezlinkState.gasText), `tezlink chamber: gas oracle estimate is unclear ${tezlinkState.gasText}`);
+    assert(/Value over the last \d+ days/.test(tezlinkState.trendText) && /in tracked value/.test(tezlinkState.trendText) && tezlinkState.sparklinePoints >= 20, `tezlink chamber: trend panel missing: ${tezlinkState.trendText}`);
+    assert(/How it connects to Tezos/.test(tezlinkState.anchorText) && /sr1Ghq6/.test(tezlinkState.anchorText), `tezlink chamber: anchor panel missing rollup: ${tezlinkState.anchorText}`);
+    assert(/Gas prices/.test(tezlinkState.gasText) && /Average/.test(tezlinkState.gasText) && /21,000 gas/.test(tezlinkState.gasText), `tezlink chamber: gas prices are unclear ${tezlinkState.gasText}`);
     assert(tezlinkState.tokenRows >= 3 && /USDC\.e|WXTZ/.test(tezlinkState.tokenText), `tezlink chamber: token holder panel missing: ${tezlinkState.tokenText}`);
-    assert(/Direct: \/tezosx\//.test(tezlinkState.footer), `tezlink chamber: direct footer missing: ${tezlinkState.footer}`);
-    assert(tezlinkState.directHref === '/tezosx/', `tezlink chamber: direct href mismatch: ${tezlinkState.directHref}`);
     assert(tezlinkState.sourceLinks >= 2, `tezlink chamber: source links missing, saw ${tezlinkState.sourceLinks}`);
 
     await page.locator('#tezlink-modal.active .chamber-close').click();
@@ -1983,7 +1851,7 @@ export function createGovernanceSmokeSuites({
     await openButton.focus();
     await openButton.click();
     await page.locator('#tezlink-modal.active .tezlink-content').waitFor({ state: 'visible', timeout: 10000 });
-    await page.waitForFunction(() => document.querySelector('#tezlink-refresh-state')?.textContent?.startsWith('auto-refresh'), null, { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelector('#tezlink-modal [data-chamber-verdict]'), null, { timeout: 10000 });
     await page.evaluate(() => {
       const dialog = document.querySelector('#tezlink-modal.active .tezlink-content');
       const focusable = Array.from(dialog?.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])') || [])
@@ -2033,19 +1901,18 @@ export function createGovernanceSmokeSuites({
         badge: modal?.querySelector('.chamber-badge')?.textContent || '',
         text,
         hasConsoleShell: Boolean(modal?.querySelector('.ctez-console-shell')),
-        hasSunsetBanner: Boolean(modal?.querySelector('.ctez-sunset-banner')),
+        reading: modal?.querySelector('[data-chamber-verdict="ctez"]')?.innerText || '',
         hasSummaryStrip: Boolean(modal?.querySelector('#ctez-summary-strip')),
-        hasConnectControl: Boolean(modal?.querySelector('.ctez-console-toolbar #ctez-wallet-connect')),
+        hasConnectControl: Boolean(modal?.querySelector('#ctez-wallet-connect')),
         hasCloseControl: Boolean(modal?.querySelector('#ctez-wallet-close')),
         hasOvenPanel: Boolean(modal?.querySelector('.ctez-oven-panel #ctez-oven-list')),
         hasRefresh: Boolean(modal?.querySelector('#ctez-wallet-refresh')),
         hasReadonlyScan: Boolean(modal?.querySelector('#ctez-readonly-scan #ctez-readonly-address')),
-        initialSummary: modal?.querySelector('#ctez-summary-strip')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        ovensHidden: Boolean(modal?.querySelector('#ctez-oven-panel')?.hidden),
         manualFields: Boolean(modal?.querySelector('#ctez-wallet-oven-id, #ctez-tez-input, #ctez-outstanding-input, #ctez-wallet-withdraw-to, #ctez-wallet-withdraw-amount, .ctez-action-card, .ctez-guide-grid, .ctez-exit-workspace')),
         bcdLinks,
         communityLinks: Array.from(modal?.querySelectorAll('a[href*="purplematter.com/ctez-tool"], a[href*="x.com/webidente"]') || []).length,
-        directHref: modal?.querySelector('a[aria-label="Direct link to ctez End of Life"]')?.getAttribute('href') || '',
-        footer: modal?.querySelector('.chamber-footer')?.textContent || '',
+        otherWay: modal?.querySelector('[data-quiet-key="ctez-other"], .chamber-more-detail')?.textContent || '',
         hasDefaultCard: Boolean(document.querySelector('#ctez-entry-card')),
         hasTopLeftLauncher: Boolean(document.querySelector('#ctez-launcher')),
         hasTzSafeTopLeftLauncher: Boolean(document.querySelector('#tzsafe-launcher[href="https://tzsafe.tez.page/"]')),
@@ -2057,20 +1924,17 @@ export function createGovernanceSmokeSuites({
       };
     });
 
-    assert(/ctez End of Life/.test(ctezState.title), `ctez chamber: title mismatch: ${ctezState.title}`);
-    assert(/Oven recovery/.test(ctezState.badge), `ctez chamber: badge mismatch: ${ctezState.badge}`);
-    assert(ctezState.hasConsoleShell && ctezState.hasSunsetBanner && ctezState.hasSummaryStrip && ctezState.hasConnectControl && ctezState.hasCloseControl && ctezState.hasOvenPanel && ctezState.hasRefresh && ctezState.hasReadonlyScan, `ctez chamber: console shell missing: ${JSON.stringify(ctezState)}`);
-    assert(/Total balance —/.test(ctezState.initialSummary) && /Ovens found —/.test(ctezState.initialSummary), `ctez chamber: pre-scan summary must not present hard zeroes ${ctezState.initialSummary}`);
+    assert(/ctez recovery/.test(ctezState.title), `ctez chamber: title mismatch: ${ctezState.title}`);
+    assert(ctezState.hasConsoleShell && ctezState.hasSummaryStrip && ctezState.hasConnectControl && ctezState.hasCloseControl && ctezState.hasOvenPanel && ctezState.hasRefresh && ctezState.hasReadonlyScan, `ctez chamber: console shell missing: ${JSON.stringify(ctezState)}`);
+    assert(ctezState.ovensHidden, 'ctez chamber: nothing about ovens may show before a check, least of all a zero');
     assert(!ctezState.manualFields, `ctez chamber: manual/guide controls should not render: ${JSON.stringify(ctezState)}`);
     assert(ctezState.bcdLinks.length === 0, `ctez chamber: Better Call Dev links should not render: ${ctezState.bcdLinks.join(', ')}`);
     assert(!/Better Call Dev|ctez_outstanding|tez_balance|oven ID/i.test(ctezState.text), `ctez chamber: raw recovery instructions leaked into UI: ${ctezState.text}`);
-    assert(ctezState.communityLinks >= 2 && /Purple Matter tool/.test(ctezState.footer) && /@webidente/.test(ctezState.footer), `ctez chamber: community reference links missing: ${JSON.stringify(ctezState)}`);
+    assert(ctezState.communityLinks >= 2 && /Purple Matter/.test(ctezState.otherWay) && /@webidente/.test(ctezState.otherWay), `ctez chamber: community reference links missing: ${JSON.stringify(ctezState)}`);
     assert(/KT1GWnsoFZVHGh7roXEER3qeCcgJgrXT3de2/.test(ctezState.text), 'ctez chamber: contract address missing');
-    assert(/Close old ovens and recover remaining tez/.test(ctezState.text), `ctez chamber: recovery console header missing: ${ctezState.text}`);
-    assert(/Ctez is sunsetting, please close your ovens/.test(ctezState.text), `ctez chamber: sunset banner missing: ${ctezState.text}`);
+    assert(/Get your tez out of ctez/.test(ctezState.reading), `ctez chamber: the answer is missing: ${ctezState.reading}`);
+    assert(/ctez is closing down/.test(ctezState.reading), `ctez chamber: the reason to act is missing: ${ctezState.reading}`);
     assert(/Never share your seed phrase/.test(ctezState.text), 'ctez chamber: safety copy missing');
-    assert(/Direct: \/ctez\//.test(ctezState.footer), `ctez chamber: direct footer missing: ${ctezState.footer}`);
-    assert(ctezState.directHref === '/ctez/', `ctez chamber: direct href mismatch: ${ctezState.directHref}`);
     assert(!ctezState.hasDefaultCard, `ctez chamber: should be off by default in Chambers: ${JSON.stringify(ctezState)}`);
     assert(ctezState.hasTopLeftLauncher, `ctez chamber: top-left launcher missing: ${JSON.stringify(ctezState)}`);
     assert(ctezState.hasTzSafeTopLeftLauncher, `TzSafe external launcher missing from gift tray: ${JSON.stringify(ctezState)}`);
@@ -2114,11 +1978,10 @@ export function createGovernanceSmokeSuites({
       walletAddress: localStorage.getItem('tezos-systems-octez-wallet-address') || '',
       status: document.querySelector('#ctez-oven-status')?.textContent || '',
       closeDisabled: document.querySelector('#ctez-wallet-close')?.disabled ?? false,
-      closeText: document.querySelector('#ctez-wallet-close')?.textContent?.trim() || '',
-      badge: document.querySelector('#ctez-selected-badge')?.textContent?.trim() || ''
+      closeText: document.querySelector('#ctez-wallet-close')?.textContent?.trim() || ''
     }));
-    assert(!readonlyState.walletAddress && /read-only mode/.test(readonlyState.status), `ctez read-only scan should not mutate wallet state ${JSON.stringify(readonlyState)}`);
-    assert(readonlyState.closeDisabled && /Connect matching wallet/.test(readonlyState.closeText) && readonlyState.badge === 'Read-only scan', `ctez read-only scan must keep close actions disabled ${JSON.stringify(readonlyState)}`);
+    assert(!readonlyState.walletAddress && /You are only looking/.test(readonlyState.status), `ctez read-only scan should not mutate wallet state ${JSON.stringify(readonlyState)}`);
+    assert(readonlyState.closeDisabled && /Connect the wallet that owns it/.test(readonlyState.closeText), `ctez read-only scan must keep close actions disabled ${JSON.stringify(readonlyState)}`);
 
     await page.locator('#ctez-wallet-connect').click();
     await page.waitForFunction((address) => localStorage.getItem('tezos-systems-octez-wallet-address') === address, SAMPLE_ADDRESS, { timeout: 5000 });
@@ -2134,13 +1997,13 @@ export function createGovernanceSmokeSuites({
       closeText: document.querySelector('#ctez-wallet-close')?.textContent?.trim() || '',
       review: document.querySelector('#ctez-wallet-review')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }));
-    assert(walletConnectState.status.includes('Wallet tz1aWX…T1Z9'), `ctez wallet: status mismatch ${JSON.stringify(walletConnectState)}`);
+    assert(walletConnectState.status.includes('Connected as tz1aWX…T1Z9'), `ctez wallet: status mismatch ${JSON.stringify(walletConnectState)}`);
     assert(walletConnectState.savedMyTezos === SAMPLE_ADDRESS, `ctez wallet: should sync My Tezos address ${JSON.stringify(walletConnectState)}`);
-    assert(/2 ctez ovens found/.test(walletConnectState.ovenStatus), `ctez wallet: oven status mismatch ${JSON.stringify(walletConnectState)}`);
-    assert(/Oven Summary/.test(walletConnectState.summaryStrip) && /Total balance 7\.530864 tez/.test(walletConnectState.summaryStrip) && /0\.123456 ctez/.test(walletConnectState.summaryStrip) && /Potential recovery 7\.530864 tez/.test(walletConnectState.summaryStrip) && /Ovens found 2/.test(walletConnectState.summaryStrip), `ctez wallet: oven summary mismatch ${JSON.stringify(walletConnectState)}`);
-    assert(walletConnectState.ovenCards.length === 2 && /ID/.test(walletConnectState.ovenCards[0]) && /Oven address/.test(walletConnectState.ovenCards[0]) && /6\.54321 tez/.test(walletConnectState.ovenCards[0]) && /0\.987654 tez/.test(walletConnectState.ovenCards[1]), `ctez wallet: detected oven rows mismatch ${JSON.stringify(walletConnectState)}`);
-    assert(/Oven Stats/.test(walletConnectState.selectedSummary) && /Collateral Overview/.test(walletConnectState.selectedSummary) && /Mintable Overview/.test(walletConnectState.selectedSummary) && /Close Plan/.test(walletConnectState.selectedSummary) && /Owner/.test(walletConnectState.selectedSummary) && /0\.123456 ctez/.test(walletConnectState.selectedSummary) && /Raw burn quantity -123456/.test(walletConnectState.selectedSummary) && /Raw withdraw amount 6543210/.test(walletConnectState.selectedSummary), `ctez wallet: selected debt summary mismatch ${JSON.stringify(walletConnectState)}`);
-    assert(!walletConnectState.closeDisabled && /one wallet batch/i.test(walletConnectState.closeText) && /burn 0\.123456 ctez, then withdraw 6\.54321 tez/.test(walletConnectState.review), `ctez wallet: debt oven should enable one-batch close ${JSON.stringify(walletConnectState)}`);
+    assert(/2 ovens for tz1aWX…T1Z9/.test(walletConnectState.ovenStatus), `ctez wallet: oven status mismatch ${JSON.stringify(walletConnectState)}`);
+    assert(/7\.530864 tez inside/.test(walletConnectState.summaryStrip) && /0\.123456 ctez to pay back/.test(walletConnectState.summaryStrip), `ctez wallet: oven summary mismatch ${JSON.stringify(walletConnectState)}`);
+    assert(walletConnectState.ovenCards.length === 2 && /Oven 42/.test(walletConnectState.ovenCards[0]) && /Owes 0\.123456 ctez/.test(walletConnectState.ovenCards[0]) && /6\.54321 tez/.test(walletConnectState.ovenCards[0]) && /0\.987654 tez/.test(walletConnectState.ovenCards[1]), `ctez wallet: detected oven rows mismatch ${JSON.stringify(walletConnectState)}`);
+    assert(/You pay back\s*0\.123456 ctez/.test(walletConnectState.selectedSummary) && /You get out\s*6\.54321 tez/.test(walletConnectState.selectedSummary) && /Sent to\s*tz1aWX/.test(walletConnectState.selectedSummary), `ctez wallet: selected debt summary mismatch ${JSON.stringify(walletConnectState)}`);
+    assert(!walletConnectState.closeDisabled && /Close this oven/i.test(walletConnectState.closeText) && /burn 0\.123456 ctez, then withdraw 6\.54321 tez/.test(walletConnectState.review), `ctez wallet: debt oven should enable one-batch close ${JSON.stringify(walletConnectState)}`);
 
     await page.locator('#ctez-wallet-close').click();
     await page.waitForFunction(() => window.__octezConnectRequests?.length >= 1, null, { timeout: 5000 });
@@ -2148,7 +2011,7 @@ export function createGovernanceSmokeSuites({
     await page.locator('#ctez-oven-list .ctez-oven-card[data-oven-index="1"]').click();
     await page.waitForFunction(() => {
       const close = document.querySelector('#ctez-wallet-close');
-      return close?.disabled === false && /Withdraw tez/.test(close.textContent || '');
+      return close?.disabled === false && /Take the tez out/.test(close.textContent || '');
     }, null, { timeout: 5000 });
     await page.locator('#ctez-wallet-close').click();
     await page.waitForFunction(() => window.__octezConnectRequests?.length >= 2, null, { timeout: 5000 });
@@ -2229,7 +2092,7 @@ export function createGovernanceSmokeSuites({
         closeVisible: Boolean(document.querySelector('#ctez-modal .chamber-close')?.getBoundingClientRect().width)
       };
     });
-    assert(/ctez End of Life/.test(mobileState.title), `ctez chamber mobile: title mismatch: ${mobileState.title}`);
+    assert(/ctez recovery/.test(mobileState.title), `ctez chamber mobile: title mismatch: ${mobileState.title}`);
     assert(mobileState.closeVisible, 'ctez chamber mobile: close button should remain visible');
     assert(mobileState.modalWidth <= mobileState.viewportWidth, `ctez chamber mobile: modal wider than viewport: ${JSON.stringify(mobileState)}`);
     assert(mobileState.pageOverflow <= 2 && mobileState.modalOverflow <= 2 && mobileState.gridOverflows.every((value) => value <= 2), `ctez chamber mobile: horizontal overflow: ${JSON.stringify(mobileState)}`);
@@ -2238,7 +2101,7 @@ export function createGovernanceSmokeSuites({
     await address.fill('bad');
     await address.press('Enter');
     const feedback = mobilePage.locator('#ctez-wallet-feedback[role="status"]');
-    assert(await feedback.isVisible() && /valid tz1/i.test(await feedback.innerText()) && scanBox.y + scanBox.height <= 844,
+    assert(await feedback.isVisible() && /not a full tz1/i.test(await feedback.innerText()) && scanBox.y + scanBox.height <= 844,
       `ctez invalid scan feedback must be visible with input on first screen ${JSON.stringify(scanBox)}`);
     // Only the ctez ledger: the header's L2 vote check reads other big maps and
     // must not spend these one-shot replies.
@@ -2255,12 +2118,12 @@ export function createGovernanceSmokeSuites({
     await mobilePage.locator('#ctez-oven-panel[data-state="loading"]').waitFor();
     const pending = await summary.textContent();
     release();
-    await mobilePage.locator('#ctez-oven-panel[data-state="error"]').waitFor({ timeout: 5000 });
+    await mobilePage.locator('#ctez-oven-panel[data-state="error"]').waitFor({ state: 'attached', timeout: 5000 });
     assert(!pending.includes('0 tez') && !(await summary.textContent()).includes('0 tez'), 'unknown ctez balances must stay unknown');
     await mobilePage.route(ctezLedger, route => route.fulfill({ json: [] }), { times: 1 });
     await address.press('Enter');
-    await mobilePage.locator('#ctez-oven-panel[data-state="empty"]').waitFor({ timeout: 5000 });
-    assert((await summary.textContent()).includes('0 tez'), 'a successful empty read reports zero');
+    await mobilePage.locator('#ctez-oven-panel[data-state="empty"]').waitFor({ state: 'attached', timeout: 5000 });
+    assert(/has no ovens/.test(await mobilePage.locator('#ctez-oven-status').textContent()), 'a successful empty read says there is nothing to recover');
     await mobileContext.close();
 
     assert(issues.length === 0, `ctez chamber browser issues:\n${issues.join('\n')}`);

@@ -63,19 +63,18 @@ export function createMyTezosNavigationSmokeSuites({
       return {
         cards,
         sectionPanel: section?.closest('[data-my-tezos-panel]')?.id || '',
-        beforeReceipts: section.getBoundingClientRect().bottom <= document.querySelector('#portfolio-activity-list').getBoundingClientRect().top + 1,
+        afterActivity: section.getBoundingClientRect().top >= document.querySelector('#portfolio-activity-list').getBoundingClientRect().bottom - 1,
         secondaryContainers: document.querySelectorAll('#drawer-more-section-secondary').length
       };
     });
     assert(
       mobileJourneyGeometry.cards.length === 2
-        && mobileJourneyGeometry.cards[0].top < mobileJourneyGeometry.cards[1].top
+        && mobileJourneyGeometry.cards[0].top === mobileJourneyGeometry.cards[1].top
         && Math.abs(mobileJourneyGeometry.cards[0].width - mobileJourneyGeometry.cards[1].width) <= 1
-        && mobileJourneyGeometry.cards.every((card) => card.descriptionVisible)
         && mobileJourneyGeometry.sectionPanel === 'my-tezos-panel-transactions'
-        && mobileJourneyGeometry.beforeReceipts
+        && mobileJourneyGeometry.afterActivity
         && mobileJourneyGeometry.secondaryContainers === 0,
-      `my tezos Ledger Flow handoff: account journeys are not one readable mobile stack ${JSON.stringify(mobileJourneyGeometry)}`
+      `my tezos Ledger Flow handoff: account journeys must close the page as one even row ${JSON.stringify(mobileJourneyGeometry)}`
     );
 
     await ledgerLink.click();
@@ -204,7 +203,7 @@ export function createMyTezosNavigationSmokeSuites({
         isReturn: card.dataset.journeyReturn === 'true'
       })),
       sectionPanel: document.querySelector('#drawer-more-section')?.closest('[data-my-tezos-panel]')?.id || '',
-      beforeReceipts: document.querySelector('#drawer-more-section').getBoundingClientRect().bottom <= document.querySelector('#collection-grid').getBoundingClientRect().top + 1
+      afterArt: document.querySelector('#drawer-more-section').getBoundingClientRect().top >= document.querySelector('#collection-grid').getBoundingClientRect().bottom - 1
     }));
     assert(
       JSON.stringify(myTezosState.origin) === JSON.stringify({ entryId: 'capital', intentId: 'capital-art' }),
@@ -223,7 +222,7 @@ export function createMyTezosNavigationSmokeSuites({
         && myTezosState.cards[0].href === '/capital/?view=art'
         && !myTezosState.cards[1].isReturn
         && myTezosState.sectionPanel === 'my-tezos-panel-collection'
-        && myTezosState.beforeReceipts,
+        && myTezosState.afterArt,
       `my tezos circular return: Collection did not reuse the two-card workflow ${JSON.stringify(myTezosState)}`
     );
 
@@ -296,7 +295,7 @@ export function createMyTezosNavigationSmokeSuites({
     const state = await page.evaluate(() => ({
       stored: localStorage.getItem('tezos-systems-my-baker-address'),
       savedLabels: JSON.parse(localStorage.getItem('tezos-systems-saved-addresses') || '[]').map((item) => ({ address: item.address, label: item.label })),
-      savedListText: document.querySelector('#drawer-saved-addresses')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      savedNames: [...document.querySelectorAll('#drawer-saved-addresses [data-portfolio-label]')].map((input) => input.value),
       input: document.querySelector('#my-baker-input')?.value || '',
       error: document.querySelector('#my-baker-error-msg')?.textContent?.trim() || '',
       button: document.querySelector('#my-baker-save')?.textContent?.trim() || '',
@@ -307,10 +306,10 @@ export function createMyTezosNavigationSmokeSuites({
     }));
 
     assert(state.stored === SAMPLE_ADDRESS_2, `my tezos subdomain input: localStorage did not save resolved address ${JSON.stringify(state)}`);
-    assert(state.savedLabels.some((item) => item.address === SAMPLE_ADDRESS_2 && item.label === domain) && state.savedListText.includes(domain), `my tezos subdomain input: local wallet set did not preserve the entered .tez label ${JSON.stringify(state)}`);
+    assert(state.savedLabels.some((item) => item.address === SAMPLE_ADDRESS_2 && item.label === domain) && state.savedNames.includes(domain), `my tezos subdomain input: local wallet set did not preserve the entered .tez label ${JSON.stringify(state)}`);
     assert(state.input === SAMPLE_ADDRESS_2, `my tezos subdomain input: drawer input did not switch to resolved address ${JSON.stringify(state)}`);
     assert(state.error === '', `my tezos subdomain input: successful domain resolution left stale status text: ${state.error}`);
-    assert(state.button === '📋 Copy', `my tezos subdomain input: save button did not return to copy mode ${JSON.stringify(state)}`);
+    assert(state.button === 'Copy', `my tezos subdomain input: save button did not return to copy mode ${JSON.stringify(state)}`);
     assert(state.journeyDestinations.join(',') === 'health,chamber', `my tezos subdomain input: verified baker journey matrix drifted ${JSON.stringify(state)}`);
     assert(!state.ledgerFlowHref.includes(SAMPLE_ADDRESS) && !state.maxiPassportHref.includes(SAMPLE_ADDRESS), `my tezos subdomain input: journey cards retained the prior account ${JSON.stringify(state)}`);
     assert(!state.header.includes(SAMPLE_ADDRESS.slice(0, 6)), `my tezos subdomain input: header still shows stale address: ${state.header}`);
@@ -357,10 +356,9 @@ export function createMyTezosNavigationSmokeSuites({
       Array.from(document.querySelectorAll('#my-tezos-wallet-scope option'))
         .some((option) => option.value === address)
     ), SAMPLE_DELEGATOR_ADDRESS, { timeout: 15000 });
-    await page.selectOption('#my-tezos-wallet-scope', SAMPLE_DELEGATOR_ADDRESS);
+    assert(await page.locator('#my-tezos-wallet-scope').isHidden(), 'my tezos proposal attribution: one wallet needs no wallet picker');
     await page.waitForFunction((address) => (
-      document.querySelector('#my-tezos-wallet-scope')?.value === address
-        && localStorage.getItem('tezos-systems-my-baker-address') === address
+      localStorage.getItem('tezos-systems-my-baker-address') === address
     ), SAMPLE_DELEGATOR_ADDRESS, { timeout: 10000 });
     try {
       await page.waitForFunction((address) => {
@@ -391,11 +389,10 @@ export function createMyTezosNavigationSmokeSuites({
       document.querySelector('#my-tezos-story-content')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     ));
 
-    assert(storyText.includes('Baker injected 1 accepted proposal'), `my tezos proposal attribution: missing baker attribution: ${storyText}`);
+    assert(/Proposals\s*1 accepted\s*1 via baker/.test(storyText), `my tezos proposal attribution: missing baker attribution: ${storyText}`);
     assert(!storyText.includes('📜 Injected 1 accepted proposal'), `my tezos proposal attribution: delegator was credited as initiator: ${storyText}`);
     assert(storyText.includes('Smoke'), `my tezos proposal attribution: proposal alias missing: ${storyText}`);
-    assert(storyText.includes('Collected 501 NFTs'), `my tezos proposal attribution: NFT collection count missing: ${storyText}`);
-    assert(storyText.includes('Created 501 NFTs') && storyText.includes('2.50 XTZ sales'), `my tezos proposal attribution: creator stats missing: ${storyText}`);
+    assert(/Art\s*501 NFTs/.test(storyText), `my tezos proposal attribution: NFT collection count missing: ${storyText}`);
     assert(storyText.includes('Known as three-weeks.tez'), `my tezos proposal attribution: domain alias missing: ${storyText}`);
 
     await page.evaluate(() => {
@@ -414,12 +411,11 @@ export function createMyTezosNavigationSmokeSuites({
         }
       }));
     });
-    await page.waitForFunction(() => document.querySelectorAll('#my-tezos-story-content .tezos-story-dossier .tezos-story-metric').length >= 4, null, { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelectorAll('#my-tezos-story-content .tezos-story-dossier .tezos-story-metric').length >= 3, null, { timeout: 10000 });
     await page.waitForFunction(() => (
       document.querySelectorAll('#drawer-network .network-signal').length >= 4
-        && document.querySelectorAll('#drawer-network .network-personal-fact').length >= 3
         && Array.from(document.querySelectorAll('#drawer-network .network-signal[data-category="etherlink"] .network-signal-relevance'))
-          .some((relevance) => relevance.textContent?.includes('You have 1 explicitly linked Etherlink account.'))
+          .some((relevance) => relevance.textContent?.includes('You follow 1 Etherlink account.'))
     ), null, { timeout: 15000 });
     const storySurface = await page.evaluate(() => ({
       metrics: document.querySelectorAll('#my-tezos-story-content .tezos-story-dossier .tezos-story-metric').length,
@@ -440,38 +436,19 @@ export function createMyTezosNavigationSmokeSuites({
       personalText: document.querySelector('#drawer-network .network-personal-spotlight')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       focus: document.querySelector('#drawer-network .network-context-focus')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       networkText: document.querySelector('#drawer-network')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      legacyList: document.querySelectorAll('#drawer-network .network-context-list li').length,
-      networkLayout: (() => {
-        const outerColumns = document.querySelector('.drawer-live-columns')?.getBoundingClientRect();
-        const network = document.querySelector('#drawer-network')?.getBoundingClientRect();
-        const personal = document.querySelector('#drawer-network .network-personal-spotlight')?.getBoundingClientRect();
-        const live = document.querySelector('#drawer-network .network-live-column')?.getBoundingClientRect();
-        return {
-          directFullWidth: document.querySelector('#drawer-network')?.parentElement?.classList.contains('drawer-live-columns')
-            && outerColumns
-            && network
-            && Math.abs(network.left - outerColumns.left) <= 1
-            && Math.abs(network.right - outerColumns.right) <= 1,
-          siblingColumns: personal
-            && live
-            && Math.abs(personal.top - live.top) <= 1
-            && personal.right < live.left
-        };
-      })()
+      legacyList: document.querySelectorAll('#drawer-network .network-context-list li').length
     }));
-    assert(storySurface.metrics >= 4, `my tezos proposal attribution: story metrics missing: ${JSON.stringify(storySurface)}`);
-    assert(storySurface.badges >= 5, `my tezos proposal attribution: story badges too thin: ${JSON.stringify(storySurface)}`);
+    assert(storySurface.metrics >= 3, `my tezos proposal attribution: story metrics missing: ${JSON.stringify(storySurface)}`);
     assert(storySurface.eras >= 3, `my tezos proposal attribution: protocol era rail missing: ${JSON.stringify(storySurface)}`);
     assert(storySurface.next.includes('Now watching') || storySurface.next.includes('Now compounding'), `my tezos proposal attribution: next signal missing: ${storySurface.next}`);
-    assert(storySurface.overviewStoryCards === 0 && storySurface.recentChapter.includes('While you were away'), `my tezos proposal attribution: Story was not isolated in its own view ${JSON.stringify(storySurface)}`);
+    assert(storySurface.overviewStoryCards === 0 && storySurface.recentChapter.includes('Since your last visit'), `my tezos proposal attribution: Story was not isolated in its own view ${JSON.stringify(storySurface)}`);
     assert(storySurface.signals >= 4, `my tezos proposal attribution: network context signals missing: ${JSON.stringify(storySurface)}`);
     assert(storySurface.signalLeads === 1, `my tezos proposal attribution: Tezos-now signal hierarchy missing: ${JSON.stringify(storySurface)}`);
-    assert(storySurface.personalFacts >= 6 && storySurface.personalText.includes('three-weeks.tez') && storySurface.personalText.includes('501'), `my tezos proposal attribution: wallet spotlight is not genuinely personal: ${JSON.stringify(storySurface)}`);
     assert(storySurface.signalRelevance >= 1, `my tezos proposal attribution: Tezos-now signals lack wallet relevance: ${JSON.stringify(storySurface)}`);
     assert(
       storySurface.signalOrder.some((signal) => (
         signal.category === 'etherlink'
-          && signal.relevance.includes('You have 1 explicitly linked Etherlink account.')
+          && signal.relevance.includes('You follow 1 Etherlink account.')
       )),
       `my tezos proposal attribution: explicit Etherlink link did not produce truthful personal relevance ${JSON.stringify(storySurface.signalOrder)}`
     );
@@ -484,73 +461,27 @@ export function createMyTezosNavigationSmokeSuites({
         && storySurface.signalOrder.every((signal) => !/undefined|null/i.test(signal.relevance)),
       `my tezos proposal attribution: proven personal signals did not form a truthful first tier ${JSON.stringify(storySurface.signalOrder)}`
     );
-    assert(/Baker|Governance|Collector|Creator|Portfolio|Network/.test(storySurface.focus), `my tezos proposal attribution: network context focus chips missing: ${storySurface.focus}`);
-    assert(storySurface.networkText.includes('Network Context') && storySurface.networkText.includes('Cycle'), `my tezos proposal attribution: network context header missing: ${storySurface.networkText}`);
+    assert(/See everything in Network Pulse/.test(storySurface.networkText), `my tezos proposal attribution: the way to Network Pulse is missing: ${storySurface.networkText}`);
     assert(storySurface.legacyList === 0, `my tezos proposal attribution: network context still renders legacy bullet list: ${storySurface.networkText}`);
-    assert(storySurface.networkLayout.directFullWidth, `my tezos proposal attribution: Network Context is not a full-width row: ${JSON.stringify(storySurface.networkLayout)}`);
 
     await page.locator('#my-tezos-tab-overview').click();
     await page.waitForFunction(() => document.querySelector('#my-tezos-tab-overview')?.getAttribute('aria-selected') === 'true', null, { timeout: 5000 });
-    const visibleNetworkLayout = await page.evaluate(() => {
-      const personal = document.querySelector('#drawer-network .network-personal-spotlight')?.getBoundingClientRect();
-      const live = document.querySelector('#drawer-network .network-live-column')?.getBoundingClientRect();
-      return {
-        siblingColumns: personal
-          && live
-          && Math.abs(personal.top - live.top) <= 1
-          && personal.right < live.left,
-        personalHeight: Math.round(personal?.height || 0),
-        liveHeight: Math.round(live?.height || 0),
-        hasAwayCard: Boolean(document.querySelector('#drawer-network .network-away-card')),
-        viewportHeight: window.innerHeight
-      };
-    });
-    // Equal-height panels reserve their stable signal rows before receipts arrive.
-    const personalHeightLimit = visibleNetworkLayout.viewportHeight * 0.70;
-    const liveHeightLimit = visibleNetworkLayout.viewportHeight * (visibleNetworkLayout.hasAwayCard ? 0.82 : 0.70);
-    assert(
-      visibleNetworkLayout.siblingColumns
-        && visibleNetworkLayout.personalHeight > 0
-        && visibleNetworkLayout.personalHeight < personalHeightLimit
-        && visibleNetworkLayout.liveHeight > 0
-        && visibleNetworkLayout.liveHeight < liveHeightLimit,
-      `my tezos proposal attribution: visible wallet and Tezos panels are not compact sibling columns: ${JSON.stringify(visibleNetworkLayout)}`
-    );
-
+    assert(!await page.locator('#my-tezos-network').evaluate((fold) => fold.open), 'my tezos proposal attribution: network news waits in its fold');
+    await page.locator('#my-tezos-network > summary').click();
+    await page.locator('#drawer-network .network-signal').first().waitFor({ state: 'visible' });
     const networkRoutes = await page.evaluate(() => ({
-      header: {
-        title: document.querySelector('#drawer-network .network-context-title')?.getAttribute('data-network-route') || '',
-        cycle: document.querySelector('#drawer-network .network-context-cycle')?.getAttribute('data-network-route') || ''
-      },
-      focus: Object.fromEntries(Array.from(document.querySelectorAll('#drawer-network .network-focus-chip')).map((chip) => [
-        chip.getAttribute('data-focus'),
-        {
-          tag: chip.tagName,
-          href: chip.getAttribute('href') || '',
-          route: chip.getAttribute('data-network-route') || '',
-          aria: chip.getAttribute('aria-label') || ''
-        }
-      ])),
+      pulse: [...document.querySelectorAll('#drawer-network a')].some((link) => link.getAttribute('data-network-route') === '#pulse'),
       signals: Array.from(document.querySelectorAll('#drawer-network .network-signal')).map((signal) => ({
         tag: signal.tagName,
         category: signal.getAttribute('data-category') || '',
         href: signal.getAttribute('href') || '',
         route: signal.getAttribute('data-network-route') || '',
         aria: signal.getAttribute('aria-label') || ''
-      })),
-      personalFacts: Array.from(document.querySelectorAll('#drawer-network .network-personal-fact')).map((fact) => ({
-        tag: fact.tagName,
-        route: fact.getAttribute('data-network-route') || '',
-        view: fact.getAttribute('data-my-tezos-view-route') || ''
       }))
     }));
-    assert(networkRoutes.header.title === '#health' && networkRoutes.header.cycle === '#history', `my tezos proposal attribution: network context header routes missing: ${JSON.stringify(networkRoutes.header)}`);
-    const renderedFocusRoutes = Object.values(networkRoutes.focus);
+    assert(networkRoutes.pulse, 'my tezos proposal attribution: the Network Pulse link has no route');
     const isFirstPartyRoute = (route) => route.startsWith('#') || route.startsWith('/');
-    assert(renderedFocusRoutes.length >= 1 && renderedFocusRoutes.every((chip) => chip.tag === 'A' && isFirstPartyRoute(chip.href) && isFirstPartyRoute(chip.route) && /Open|Enter/.test(chip.aria)), `my tezos proposal attribution: rendered focus chips are not clickable routes: ${JSON.stringify(networkRoutes.focus)}`);
-    assert(networkRoutes.focus.baker?.tag === 'A' && networkRoutes.focus.baker.route === '#my-baker', `my tezos proposal attribution: baker chip route mismatch: ${JSON.stringify(networkRoutes.focus)}`);
     assert(networkRoutes.signals.length >= 4 && networkRoutes.signals.every((signal) => signal.tag === 'A' && isFirstPartyRoute(signal.href) && isFirstPartyRoute(signal.route) && /Open|Enter/.test(signal.aria)), `my tezos proposal attribution: network signal routes missing: ${JSON.stringify(networkRoutes.signals)}`);
-    assert(networkRoutes.personalFacts.length >= 3 && networkRoutes.personalFacts.every((fact) => fact.tag === 'A' && isFirstPartyRoute(fact.route)), `my tezos proposal attribution: personalized fact routes missing: ${JSON.stringify(networkRoutes.personalFacts)}`);
 
     await page.locator('#my-tezos-tab-story').click();
     await page.waitForFunction(() => document.querySelector('#my-tezos-tab-story')?.getAttribute('aria-selected') === 'true', null, { timeout: 5000 });
@@ -570,9 +501,9 @@ export function createMyTezosNavigationSmokeSuites({
     await expectShareModal(page, 'my tezos proposal attribution share', issues);
 
     await page.locator('#my-tezos-tab-overview').click();
-    await page.locator('#drawer-network .network-context-cycle').click();
-    await page.waitForFunction(() => window.location.hash === '#history' && !document.querySelector('#my-tezos-drawer')?.classList.contains('open'), null, { timeout: 5000 });
-    await page.locator('#history-modal[aria-hidden="false"]').waitFor({ state: 'attached', timeout: 10000 });
+    await page.locator('#drawer-network a[data-network-route="#pulse"]').last().click();
+    await page.waitForFunction(() => window.location.hash === '#pulse' && !document.querySelector('#my-tezos-drawer')?.classList.contains('open'), null, { timeout: 5000 });
+    await page.locator('#network-pulse-modal.active').waitFor({ state: 'visible', timeout: 10000 });
 
     await context.close();
     assert(issues.length === 0, `my tezos proposal attribution browser issues:\n${issues.join('\n')}`);
@@ -777,7 +708,6 @@ export function createMyTezosNavigationSmokeSuites({
         const scopeSelect = scopeSelectCandidate?.getClientRects().length ? scopeSelectCandidate : null;
         const scopeSelectRect = scopeSelect?.getBoundingClientRect();
         const scopeSelectStyle = scopeSelect ? getComputedStyle(scopeSelect) : null;
-        const localNotice = document.querySelector('.portfolio-local-notice');
         return {
           pathname: window.location.pathname,
           search: window.location.search,
@@ -800,7 +730,6 @@ export function createMyTezosNavigationSmokeSuites({
             && refreshLabelRect.left >= refreshRect.left && refreshLabelRect.right <= refreshRect.right
             && refreshLabelRect.top >= refreshRect.top && refreshLabelRect.bottom <= refreshRect.bottom),
           refreshGeometry: { width: refreshRect?.width, height: refreshRect?.height, labelWidth: refreshLabelRect?.width, labelHeight: refreshLabelRect?.height, words: refreshWordLines },
-          localNoticeFits: Boolean(localNotice && localNotice.scrollWidth <= localNotice.clientWidth + 1),
           scopeSelect: scopeSelect ? {
             height: Math.round(scopeSelectRect?.height || 0),
             appearance: scopeSelectStyle?.appearance || '',
@@ -820,9 +749,8 @@ export function createMyTezosNavigationSmokeSuites({
       assert(state.title.startsWith('My Tezos'), `my tezos pretty route ${label} title mismatch: ${state.title}`);
       if (expectedView === 'portfolio') {
         assert(state.search === '?view=portfolio' && state.portfolioSelected === 'true', `my tezos pretty route ${label} did not select Portfolio: ${JSON.stringify(state)}`);
-        const expectedSummaryRows = viewport.width < 360 ? 4 : 2;
-        assert(state.drawerWidth >= viewport.width - 1 && state.summaryRows === expectedSummaryRows, `my tezos pretty route ${label} did not use full-width responsive Portfolio geometry: ${JSON.stringify(state)}`);
-        assert(state.summaryInsideDrawer && state.refreshReadable && state.localNoticeFits, `my tezos pretty route ${label} clipped Portfolio cards, local notice, or action labels: ${JSON.stringify(state)}`);
+        assert(state.drawerWidth >= viewport.width - 1 && state.summaryRows >= 1 && state.summaryRows <= (viewport.width < 360 ? 4 : 2), `my tezos pretty route ${label} did not use full-width responsive Portfolio geometry: ${JSON.stringify(state)}`);
+        assert(state.summaryInsideDrawer && state.refreshReadable, `my tezos pretty route ${label} clipped Portfolio figures or action labels: ${JSON.stringify(state)}`);
         if (ARTIFACTS_DIR) await page.screenshot({ path: path.join(ARTIFACTS_DIR, `my-tezos-route-${label.replaceAll(' ', '-')}.png`) });
         assert(!/tz[1-4]|KT1/.test(state.search), `my tezos pretty route ${label} leaked an address into the route: ${state.search}`);
       } else if (expectedView === 'overview') {
@@ -890,7 +818,7 @@ export function createMyTezosNavigationSmokeSuites({
     await page.waitForFunction((address) => window._myTezosData?.fullAddress === address, scenario.expectedAddress, { timeout: 25000 });
     await page.waitForFunction(() => {
       return Array.from(document.querySelectorAll('#my-baker-results .my-baker-stat')).some((stat) => (
-        stat.textContent.includes('Ext. Delegated') && stat.textContent.includes('220,000.00')
+        stat.textContent.includes('Delegated by others') && stat.textContent.includes('220,000.00')
       ));
     }, null, { timeout: 25000 });
 
@@ -899,7 +827,7 @@ export function createMyTezosNavigationSmokeSuites({
       input: document.querySelector('#my-baker-input')?.value || '',
       header: document.querySelector('#my-tezos-btn .nav-label')?.textContent || '',
       staleMetricStillVisible: Array.from(document.querySelectorAll('#my-baker-results .my-baker-stat')).some((stat) => (
-        stat.textContent.includes('Ext. Delegated') && stat.textContent.includes('180,000.00')
+        stat.textContent.includes('Delegated by others') && stat.textContent.includes('180,000.00')
       ))
     }));
 

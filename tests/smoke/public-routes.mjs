@@ -121,19 +121,11 @@ export function createPublicRoutesSmokeSuites({
     const defects = [];
     for (const slug of ['metals', 'tezoscrp', 'anthology']) {
       await page.goto(baseUrl + '/' + slug + '/');
-      const title = page.locator(slug === 'anthology' ? '.protocol-anthology-cover-actions a' : '.chamber-house-header .chamber-title').first();
+      const title = page.locator('.chamber-house-header .chamber-title').first();
       await title.waitFor({ state: 'visible' });
       await page.waitForFunction(() => !document.querySelector('.chamber-frame'));
       const result = await title.evaluate(async node => {
         await document.fonts.ready;
-        if (node.matches('a')) {
-          const { color, backgroundColor } = getComputedStyle(node);
-          const light = rgb => rgb.match(/\d+/g).slice(0, 3).map(value => Number(value) / 255)
-            .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
-            .reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
-          const [low, high] = [light(color), light(backgroundColor)].sort((a, b) => a - b);
-          return (high + .05) / (low + .05) < 4.5 ? 'primary link has low contrast' : '';
-        }
         const rect = node.closest('.chamber-room-shell').querySelector('.chamber-close, .modal-close').getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(node);
@@ -142,8 +134,8 @@ export function createPublicRoutesSmokeSuites({
       });
       if (result) defects.push(slug + ' ' + result);
     }
-    const controls = page.locator('.protocol-history-chamber-actions button');
-    assert(await controls.count() === 2, 'Anthology share and copy actions');
+    const controls = page.locator('.protocol-anthology-library .room-range button, .protocol-anthology-library [data-anthology-more]');
+    assert(await controls.count() >= 4, 'Anthology topic and show-all controls');
     for (const button of await controls.all()) {
       await button.focus();
       const reachable = await button.evaluate(node => {
@@ -151,11 +143,11 @@ export function createPublicRoutesSmokeSuites({
         return document.activeElement === node && node.contains(document.elementFromPoint(
           box.left + box.width / 2, box.top + box.height / 2));
       });
-      if (!reachable) defects.push('clipped Anthology keyboard action');
+      if (!reachable) defects.push('clipped Anthology keyboard control');
     }
     await page.goto(baseUrl + '/anthology/athens/');
-    await page.locator('.protocol-story-brief article').first().waitFor();
-    const facts = await page.locator('.protocol-story-brief article p').allTextContents();
+    await page.locator('.protocol-story-brief li').first().waitFor();
+    const facts = await page.locator('.protocol-story-brief li').allTextContents();
     if (facts.length < 2 || new Set(facts).size !== facts.length) defects.push('duplicate or missing chapter explanations');
     assert(!defects.length, 'Clean phone reading controls and chapter brief: ' + defects.join(', '));
     await context.close();

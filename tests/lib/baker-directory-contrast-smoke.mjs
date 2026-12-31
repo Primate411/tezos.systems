@@ -25,7 +25,7 @@ export async function assertBakerDirectoryContrast(browser, baseUrl, installFeat
             const c = v / 255;
             return sum + (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i];
           }, 0);
-          return [...document.querySelectorAll('.baker-directory-header h1, .baker-directory-header p, .baker-directory-header .feature-kicker, .baker-directory-receipt strong, .baker-directory-receipt small, #baker-directory-search-input, .baker-directory-table th')].flatMap(el => {
+          return [...document.querySelectorAll('.baker-directory-header h1, .baker-directory-receipt, .baker-directory-content [data-chamber-verdict] .chamber-reading-copy > p, .baker-directory-tabs [role="tab"], .baker-directory-table tbody tr:first-child td, #baker-directory-search-input, .baker-directory-table th')].flatMap(el => {
             const ancestors = [];
             for (let node = el; node; node = node.parentElement) ancestors.unshift(node);
             const bg = ancestors.reduce((back, node) => over(color(getComputedStyle(node).backgroundColor), back), [255, 255, 255]);

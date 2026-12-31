@@ -1,7 +1,8 @@
 import { settlePendingText } from '../ui/text-loading.js';
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/tezosx.mjs';
-import { renderChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberDisclosure, renderChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
 import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
@@ -334,16 +335,6 @@ function formatDirectionDelta(delta, fallback = 'tracking') {
     return `${delta.approximate ? '≈' : ''}${delta.pct >= 0 ? '+' : ''}${delta.pct.toFixed(1)}%`;
 }
 
-function renderTrendMetric(label, delta, fallback) {
-    const hasDelta = Number.isFinite(delta?.pct);
-    return `
-        <div>
-            <span>${escapeHtml(label)}</span>
-            <strong${hasDelta ? '' : ' class="muted"'}>${escapeHtml(formatDirectionDelta(delta, fallback))}</strong>
-        </div>
-    `;
-}
-
 function activeAccountsUrl(now = Date.now()) {
     const day = (daysAgo) => new Date(now - daysAgo * 86400000).toISOString().slice(0, 10);
     return new URL(`/stats-service/api/v1/lines/activeAccounts?resolution=DAY&from=${day(30)}&to=${day(1)}`, EXPLORER).href;
@@ -537,42 +528,12 @@ function renderTransactionRows(txs) {
     `).join('');
 }
 
-function renderPulsePanel(data) {
-    return `
-        <section class="lb-panel tezlink-panel chamber-anim-fade">
-            <div class="lb-panel-title">Atomic Rollup Pulse <span class="lb-live-pill">live</span></div>
-            <div class="tezlink-hero-number">${formatUsd(data.tvl)}</div>
-            <div class="health-hero-copy">DefiLlama chain TVL for the Tezos X L2 surface, sourced from current mainnet rollup data.</div>
-            <div class="lb-metric-grid health-metric-grid">
-                <div><span>Tx today</span><strong>${compactNumber(data.transactionsToday)}</strong></div>
-                <div><span>Addresses</span><strong>${compactNumber(data.totalAddresses)}</strong></div>
-                <div><span>Tezos share</span><strong>${data.tvlShare === null ? '--' : `${data.tvlShare.toFixed(1)}%`}</strong></div>
-            </div>
-        </section>
-    `;
-}
-
-function renderThroughputPanel(data) {
-    return `
-        <section class="lb-panel tezlink-panel chamber-anim-fade" style="animation-delay:60ms">
-            <div class="lb-panel-title">Cost + Throughput</div>
-            <div class="lb-metric-grid health-metric-grid">
-                <div><span>Gas</span><strong>${formatGas(data.gasGwei)}</strong></div>
-                <div><span>Block time</span><strong>${formatMs(data.averageBlockTime)}</strong></div>
-                <div><span>Total tx</span><strong>${compactNumber(data.totalTransactions)}</strong></div>
-                <div><span>RPC head</span><strong>${data.rpcHead?.toLocaleString('en-US') ?? '--'}</strong></div>
-            </div>
-            <div class="health-timing-note">Head and transfers every 15s · stats, gas and L1 anchor every minute · market and daily charts every 15 min.</div>
-        </section>
-    `;
-}
-
 function renderProtocolPanel(data) {
     return `
         <section class="lb-panel tezlink-panel chamber-anim-fade" style="animation-delay:120ms">
-            <div class="lb-panel-title">Protocol TVL</div>
+            <div class="lb-panel-title">Where the value sits</div>
             <div class="lb-table tezlink-protocol-table">
-                <div class="lb-table-head"><span>#</span><span>Protocol</span><span>TVL</span></div>
+                <div class="lb-table-head"><span>#</span><span>Protocol</span><span>Value</span></div>
                 <div>${renderProtocolRows(data.protocols)}</div>
             </div>
         </section>
@@ -582,7 +543,7 @@ function renderProtocolPanel(data) {
 function renderTransactionPanel(data) {
     return `
         <section class="lb-panel tezlink-panel tezlink-transaction-panel chamber-anim-fade" style="animation-delay:180ms">
-            <div class="lb-panel-title">Live Transaction Tape <span class="lb-live-pill">validated</span></div>
+            <div class="lb-panel-title">Latest transactions</div>
             <div class="lb-table tezlink-tx-table">
                 <div class="lb-table-head"><span>Method</span><span>Target</span><span>Fee</span><span>Age</span></div>
                 <div id="tezlink-tx-list">${renderTransactionRows(data.txs)}</div>
@@ -608,19 +569,12 @@ function renderMiniSparkline(rows, key = 'value') {
 }
 
 function renderTrendPanel(data) {
-    const tvlDelta = trendDelta(data.tvlHistory, 'tvl');
-    const txDelta = trendDelta(data.txHistory, 'value');
-    const activeDelta = trendDelta(data.activeAccountsHistory, 'value');
+    const delta = trendDelta(data.tvlHistory, 'tvl');
     return `
-        <section class="lb-panel tezlink-panel tezlink-trend-panel chamber-anim-fade" id="tezlink-trend-panel" style="animation-delay:90ms">
-            <div class="lb-panel-title">30d Direction</div>
-            <div class="lb-metric-grid health-metric-grid">
-                ${renderTrendMetric('TVL', tvlDelta, 'tracking')}
-                ${renderTrendMetric('Daily tx', txDelta, 'warming')}
-                ${renderTrendMetric('Active accounts', activeDelta, 'unavailable')}
-            </div>
+        <section class="lb-panel tezlink-panel tezlink-trend-panel chamber-anim-fade" id="tezlink-trend-panel">
+            <div class="lb-panel-title">Value over the last ${data.tvlHistory.length || 30} days</div>
             ${renderMiniSparkline(data.tvlHistory, 'tvl')}
-            <div class="health-timing-note">Daily readings in each trend · TVL ${data.tvlHistory.length} · transactions ${data.txHistory.length} · active accounts ${data.activeAccountsHistory.length}. Active accounts use completed UTC days from Blockscout.${activeDelta?.approximate ? ' The latest estimate may change.' : ''}</div>
+            <div class="lb-panel-subtitle">${Number.isFinite(delta?.pct) ? `${formatDirectionDelta(delta)} in tracked value` : 'The trend is still loading.'}</div>
         </section>
     `;
 }
@@ -629,7 +583,7 @@ function renderAnchorPanel(data) {
     const anchor = data.anchor;
     return `
         <section class="lb-panel tezlink-panel tezlink-anchor-panel chamber-anim-fade" id="tezlink-anchor-panel" style="animation-delay:100ms">
-            <div class="lb-panel-title">L1 Anchor</div>
+            <div class="lb-panel-title">How it connects to Tezos</div>
             <div class="lb-metric-grid health-metric-grid">
                 <div><span>Rollup</span><strong>${anchor?.address ? escapeHtml(shortHash(anchor.address)) : '--'}</strong></div>
                 <div><span>${anchor?.commitment ? 'Last commitment' : 'Commit level'}</span><strong>${anchor?.commitment ? escapeHtml(shortHash(anchor.commitment)) : compactNumber(anchor?.level)}</strong></div>
@@ -644,17 +598,15 @@ function renderGasOraclePanel(data) {
     const slow = toNumber(data.gasPrices?.slow);
     const avg = toNumber(data.gasPrices?.average) ?? data.gasGwei;
     const fast = toNumber(data.gasPrices?.fast);
-    const transferGas = 21000;
-    const transferXtz = Number.isFinite(avg) ? (avg * 1e9 * transferGas) / 1e18 : null;
     return `
         <section class="lb-panel tezlink-panel tezlink-gas-panel chamber-anim-fade" id="tezlink-gas-oracle" style="animation-delay:130ms">
-            <div class="lb-panel-title">Gas Oracle</div>
+            <div class="lb-panel-title">Gas prices</div>
             <div class="lb-metric-grid health-metric-grid">
                 <div><span>Slow</span><strong>${formatGas(slow)}</strong></div>
                 <div><span>Average</span><strong>${formatGas(avg)}</strong></div>
                 <div><span>Fast</span><strong>${formatGas(fast)}</strong></div>
             </div>
-            <div class="health-timing-note">Estimated fee for a 21,000-gas transfer at the average price: ${transferXtz === null ? '--' : `~${transferXtz.toFixed(8)} XTZ`}.</div>
+            <div class="health-timing-note">A simple transfer uses 21,000 gas.</div>
         </section>
     `;
 }
@@ -669,7 +621,7 @@ function renderTokensPanel(data) {
     `).join('') : '<div class="lb-empty-inline">Token holder rows unavailable.</div>';
     return `
         <section class="lb-panel tezlink-panel tezlink-token-panel chamber-anim-fade" id="tezlink-token-panel" style="animation-delay:150ms">
-            <div class="lb-panel-title">Top Tokens by Holders</div>
+            <div class="lb-panel-title">Most held tokens</div>
             <div class="lb-table">
                 <div class="lb-table-head"><span>Symbol</span><span>Name</span><span>Holders</span></div>
                 ${rows}
@@ -678,54 +630,48 @@ function renderTokensPanel(data) {
     `;
 }
 
+function transferFeeLabel(data) {
+    const gwei = toNumber(data.gasPrices?.average) ?? data.gasGwei;
+    return Number.isFinite(gwei) ? `~${(gwei * 21000 / 1e9).toFixed(5)} XTZ` : '--';
+}
+
+function tezosxReading(data, partial) {
+    const change = (rows, key = 'value') => {
+        const delta = trendDelta(rows, key);
+        return Number.isFinite(delta?.pct) ? `${formatDirectionDelta(delta)} in ${delta.observations} days` : '';
+    };
+    return {
+        key: 'tezosx',
+        state: partial ? 'partial' : 'observed',
+        sentence: Number.isFinite(data.tvl) ? `Tezos X holds ${formatUsd(data.tvl)}.` : data.rpcHead ? 'Tezos X is producing blocks.' : 'Tezos X readings are delayed.',
+        note: 'Tezos X is the fast layer built on Tezos, live today as Etherlink.',
+        receipts: [
+            ['Transactions today', compactNumber(data.transactionsToday), change(data.txHistory)],
+            ['Addresses', compactNumber(data.totalAddresses), 'All time'],
+            ['Cost of a transfer', transferFeeLabel(data)],
+            ['Block time', formatMs(data.averageBlockTime)]
+        ]
+    };
+}
+
 function renderTezlinkChamber(data, container, { quiet = false } = {}) {
     const head = data.rpcHead;
     const partial = data.delayed || [head, data.transactionsToday, data.tvl, data.gasGwei].some((value) => !Number.isFinite(value));
     const html = `
-        <div class="chamber-header lb-header tezlink-header chamber-anim-fade">
-            <div class="lb-system-strip">
-                <span class="lb-system-brand">Tezos.Systems</span>
-                <span>Tezos X</span>
-                <span>Atomic L2 rollup</span>
-            </div>
-            <div class="chamber-title-row">
-                <h2 class="chamber-title" id="tezlink-title">Tezos X Chamber</h2>
-                <span class="chamber-badge ${partial ? 'current' : 'live'}">${partial ? 'Partial L2' : 'Live L2'}</span>
-                <span class="lb-live-pill lb-refresh-pill" id="tezlink-refresh-state">auto-refresh ${Math.round(getChamberRefreshMs() / 1000)}s${data.delayed ? ' · some readings delayed' : ''}</span>
-            </div>
-            <div class="chamber-proposal-info">
-                <div class="proposal-name">${window.location.pathname === '/tezlink/' ? 'Tezlink now opens Tezos X' : 'Etherlink mainnet'}</div>
-                <div class="proposal-hash">${head ? `Head ${head.toLocaleString('en-US')} · ${formatUsd(data.tvl)} TVL · ${compactNumber(data.transactionsToday)} tx today` : 'DefiLlama + Blockscout + JSON-RPC'}</div>
-            </div>
+        ${renderChamberHeader({ room: 'tezosx', glyph: 'X', title: 'Tezos X', titleId: 'tezlink-title', className: 'tezlink-header', meta: `<span>${head ? `Block <span data-chamber-arrival="value" data-chamber-arrival-key="tezosx-Head">${head.toLocaleString('en-US')}</span>` : 'Waiting for the latest block'}</span><span id="tezlink-refresh-state">${data.delayed ? ' · some readings delayed' : ''}</span>${window.location.pathname === '/tezlink/' ? '<span> · Tezlink now opens here</span>' : ''}` })}
+        ${renderChamberVerdict(tezosxReading(data, partial))}
+        ${renderTrendPanel(data)}
+        ${renderProtocolPanel(data)}
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('tezosx-tape', 'Latest transactions', renderTransactionPanel(data))}
+            ${renderChamberDisclosure('tezosx-tokens', 'Most held tokens', renderTokensPanel(data))}
+            ${renderChamberDisclosure('tezosx-gas', 'Gas prices', renderGasOraclePanel(data))}
+            ${renderChamberDisclosure('tezosx-anchor', 'How it connects to Tezos', renderAnchorPanel(data))}
         </div>
-        ${renderChamberVerdict({ key: 'tezosx', state: partial ? 'partial' : 'observed', sentence: head ? `Latest reported L2 head ${head.toLocaleString('en-US')}${data.tvl === null ? ' · TVL unavailable' : ` · ${formatUsd(data.tvl)} in tracked TVL`}.` : 'An L2 head has not been returned yet.', note: head ? 'Head and transactions refresh first. Gas and L1 update each minute, markets and charts every 15 minutes.' : 'Missing telemetry is not evidence of a stopped chain.', receipts: [['Head', head ? head.toLocaleString('en-US') : 'Unavailable'], ['TVL', formatUsd(data.tvl)]] })}
-        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="tezosx-guide"><summary>About the L2 execution surface</summary><div class="chamber-disclosure-content"><section class="lb-explainer tezlink-explainer chamber-anim-fade">
-            <div class="lb-explainer-main">
-                <div class="lb-explainer-kicker">Right now</div>
-                <p><strong>Tezos X</strong> tracks the atomic L2 execution surface Tezos users care about: TVL, cost, active transaction flow, and protocol mix.</p>
-            </div>
-            <div class="lb-explainer-facts" aria-label="Tezos X quick facts">
-                <span><strong>TVL</strong> ${formatUsd(data.tvl)}</span>
-                <span><strong>Tx today</strong> ${compactNumber(data.transactionsToday)}</span>
-                <span><strong>Gas</strong> ${formatGas(data.gasGwei)}</span>
-            </div>
-        </section></div></details>
-        <div class="lb-dashboard-grid tezlink-dashboard-grid">
-            ${renderPulsePanel(data)}
-            ${renderTrendPanel(data)}
-            ${renderAnchorPanel(data)}
-            ${renderThroughputPanel(data)}
-            ${renderGasOraclePanel(data)}
-            ${renderProtocolPanel(data)}
-            ${renderTokensPanel(data)}
-            ${renderTransactionPanel(data)}
-        </div>
-        <div class="chamber-footer chamber-anim-fade" style="animation-delay:240ms">
-            <a href="https://defillama.com/chain/Etherlink" target="_blank" rel="noopener">DefiLlama TVL →</a>
+        <div class="chamber-footer chamber-anim-fade">
+            <a href="https://defillama.com/chain/Etherlink" target="_blank" rel="noopener">DefiLlama →</a>
             <span class="chamber-footer-sep">·</span>
             <a href="https://explorer.etherlink.com/" target="_blank" rel="noopener">Blockscout →</a>
-            <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="/tezosx/" aria-label="Direct link to Tezos X Chamber">Direct: /tezosx/</a>
         </div>
     `;
     if (quiet) quietlySyncHtml(container, html);

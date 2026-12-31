@@ -1159,7 +1159,7 @@ export function createHomeSmokeSuites({
 
     await page.evaluate(() => { window.location.hash = 'protocol-history'; });
     await page.locator('#protocol-history-chamber-modal.active').waitFor({ state: 'visible', timeout: 15000 });
-    await page.locator('#protocol-history-chamber-modal .protocol-anthology-tools > summary').click();
+    await page.locator('#protocol-history-chamber-modal #anthology-tools > summary').click();
     await page.locator('#upgrade-effect-toggle').waitFor({ state: 'visible', timeout: 10000 });
     const upgradeCollapsed = await page.evaluate(() => {
       const toggle = document.querySelector('#upgrade-effect-toggle');
@@ -1340,7 +1340,7 @@ export function createHomeSmokeSuites({
       { hash: 'pulse', content: '#network-pulse-modal.active .network-pulse-content', title: '.network-pulse-header .chamber-title' },
       { hash: 'health', content: '#network-health-modal.active .health-content', title: '.health-header .chamber-title' },
       { hash: 'domains', content: '#tezos-domains-modal.active .tezos-domains-content', title: '.tezos-domains-header .chamber-title' },
-      { hash: `ledger-flow=${SAMPLE_ADDRESS}`, content: '#ledger-flow-modal.active .ledger-flow-content', title: '.ledger-flow-header .chamber-title' }
+      { hash: `ledger-flow=${SAMPLE_ADDRESS}`, content: '#ledger-flow-modal.active .ledger-flow-content', title: '#ledger-flow-title' }
     ];
     for (const chamber of cleanChambers) {
       await page.goto(`${baseUrl}/?theme=clean#${chamber.hash}`, { waitUntil: 'domcontentloaded' });
@@ -1448,7 +1448,7 @@ export function createHomeSmokeSuites({
       const dialog = document.querySelector('.chamber-overlay.active .chamber-room-shell, .modal.active .chamber-room-shell');
       const close = dialog?.querySelector(':scope > .chamber-close, :scope > .modal-close');
       const header = dialog?.querySelector('[data-chamber-header]');
-      const verdict = dialog?.querySelector('.chamber-reading-verdict .chamber-reading-copy > p');
+      const verdict = dialog?.querySelector('.chamber-reading-verdict');
       const tabs = [...(dialog?.querySelectorAll('[role="tab"]') || [])].filter((tab) => tab.getBoundingClientRect().width > 0);
       const d = dialog?.getBoundingClientRect();
       const c = close?.getBoundingClientRect();
@@ -1469,7 +1469,7 @@ export function createHomeSmokeSuites({
     for (const [route, viewport] of [['whales', { width: 1440, height: 900 }], ['metals', { width: 1440, height: 900 }], ['maxis', { width: 1440, height: 900 }], ['stake', { width: 390, height: 844 }], ['minerals', { width: 390, height: 844 }], ['uranium', { width: 390, height: 844 }], ['tezoscrp', { width: 390, height: 844 }]]) {
       const { context, page } = await openRoom(route, viewport);
       await page.waitForFunction(() => {
-        const text = document.querySelector('.chamber-room-shell .chamber-reading-verdict .chamber-reading-copy > p')?.textContent || '';
+        const text = document.querySelector('.chamber-room-shell .chamber-reading-verdict')?.textContent || '';
         const shell = document.querySelector('.chamber-room-shell');
         // Measure the settled room, never a frame of its entrance scale.
         return /\d/.test(text) && !document.querySelector('.chamber-room-shell [aria-busy="true"]')
@@ -1479,7 +1479,7 @@ export function createHomeSmokeSuites({
       const state = await page.evaluate(roomState);
       const label = `house style /${route}/ ${viewport.width}px`;
       assert(state.header, `${label}: room must open with the shared Chamber header ${JSON.stringify(state)}`);
-      assert(/\d/.test(state.verdict.split(/[;.]/)[0]), `${label}: the reading banner must answer with a figure first ${JSON.stringify(state)}`);
+      assert(/\d/.test(state.verdict), `${label}: the opening answer must carry a figure ${JSON.stringify(state)}`);
       assert(state.luminance < 0.2, `${label}: Chambers must stay dark under the light Clean theme ${JSON.stringify(state)}`);
       assert(state.tabRows <= 1, `${label}: Chamber tabs must stay on one row ${JSON.stringify(state)}`);
       assert(state.pageOverflow <= 0, `${label}: room must not scroll the page sideways ${JSON.stringify(state)}`);
@@ -1508,10 +1508,6 @@ export function createHomeSmokeSuites({
         });
         assert(hero.stageTop >= hero.headerBottom, `${label}: hero artwork must stay inside its hero, never behind the header ${JSON.stringify(hero)}`);
       }
-      if (route === 'metals') {
-        const status = await page.evaluate(() => getComputedStyle(document.querySelector('.chamber-source-status .chamber-snapshot-status')).display);
-        assert(status === 'inline', `${label}: the source status must share the Sources & refresh line, not strand its separator (${status})`);
-      }
       await context.close();
     }
 
@@ -1519,11 +1515,11 @@ export function createHomeSmokeSuites({
       const { context, page } = await openRoom('history', { width: 1440, height: 900 });
       await page.locator('#history-modal .chamber-house-header').waitFor({ state: 'visible', timeout: 20000 });
       const history = await page.evaluate(() => ({
-        spacing: getComputedStyle(document.querySelector('#history-modal .lb-system-strip span')).wordSpacing,
-        actionsInHeader: Boolean(document.querySelector('#history-modal .chamber-house-header .cycle-history-header-actions button, #history-modal .chamber-house-header .cycle-history-header-actions a'))
+        spacing: getComputedStyle(document.querySelector('#history-modal .chart-stats span')).wordSpacing,
+        actionsInHeader: Boolean(document.querySelector('#history-modal .chamber-house-header button'))
       }));
       assert(history.spacing === '0px' || history.spacing === 'normal', `house style history: Cycle History labels must not inherit the protocol-history word spacing ${JSON.stringify(history)}`);
-      assert(history.actionsInHeader, `house style history: share and copy actions must live in the shared header ${JSON.stringify(history)}`);
+      assert(history.actionsInHeader, `house style history: sharing must live in the shared header ${JSON.stringify(history)}`);
       await context.close();
     }
 

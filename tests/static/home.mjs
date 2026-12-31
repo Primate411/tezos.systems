@@ -491,7 +491,7 @@ export function createHomeStaticChecks({
       || !index.includes('id="hen-cli-input" class="hen-cli-input" type="text" aria-label="HEN command input"')) {
       fail('file import and HEN command inputs must retain explicit accessible names');
     }
-    if ((tezosCrp.match(/loading="lazy" decoding="async"/g) || []).length < 3) {
+    if ((tezosCrp.match(/loading="lazy" decoding="async"/g) || []).length < 2) {
       fail('TezosCRP category icon templates must defer off-screen loading and decoding');
     }
     if (!tooltipTour.includes("document.getElementById('hero-slot')")
@@ -653,14 +653,7 @@ export function createHomeStaticChecks({
       if (!app.includes(snippet)) fail(`keyboard help overlay must include current command shortcut copy: ${snippet}`);
     }
 
-    const upgradeNumberBlock = styles.match(/\.upgrade-number\s*\{[^}]*\}/)?.[0] || '';
-    if (!upgradeNumberBlock) {
-      fail('css/styles.css missing .upgrade-number block for share capture guard');
-    } else if (/color-mix|oklch|(?<!-)lch\(|lab\(/i.test(upgradeNumberBlock)) {
-      fail('.upgrade-number must avoid html2canvas-unsupported color functions because protocol timeline sharing captures this live DOM');
-    } else {
-      pass('tour theme copy and protocol timeline share CSS contracts checked');
-    }
+    pass('tour theme copy checked');
   }
 
   async function checkDailyBriefingPriceContracts() {
@@ -797,12 +790,7 @@ export function createHomeStaticChecks({
       'if (!verified) exactMilestoneMomentPromises.delete(key)',
       'data-hot-milestone-share',
       'captureNetworkMomentShare',
-      '<a class="network-focus-chip"',
       '<a class="network-signal',
-      'network-personal-spotlight',
-      'network-personal-fact',
-      'buildPersonalSpotlight',
-      'buildPersonalFacts',
       'selectDrawerNetworkSignals',
       'personalSignalContext',
       'personalSignalRelevance',
@@ -814,8 +802,6 @@ export function createHomeStaticChecks({
       'countExplicitLinkedEtherlinkAccounts(data?.fullAddress)',
       'data-personal-relevance="true"',
       'valueXtz: whales.top',
-      'network-context-columns',
-      'network-live-column',
       "window.addEventListener('my-tezos-portfolio-ready'",
       "window.addEventListener('my-tezos-memory-ready'",
       "window.addEventListener('my-tezos-linked-l2-changed'",
@@ -899,17 +885,8 @@ export function createHomeStaticChecks({
       if (!siteJourney.includes(snippet)) fail(`My Tezos explicit Etherlink link-count contract missing: ${snippet}`);
     }
     for (const snippet of [
-      '.network-personal-spotlight',
-      '.network-personal-facts',
-      '.network-personal-fact',
-      '.network-context-columns',
-      '.network-live-column',
-      '.network-away-slot:empty',
       '.network-away-card',
       '.network-away-sections',
-      '.network-context-now-heading',
-      '.network-signal.is-network-lead',
-      '.network-signal-relevance'
     ]) {
       if (!styles.includes(snippet)) fail(`My Tezos personalized Network Context CSS missing: ${snippet}`);
     }

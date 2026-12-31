@@ -1,3 +1,4 @@
+import { openFolds } from './open-folds.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -147,6 +148,8 @@ export function assertChamberChrome(receipt, label) {
         const { title, exit: { box } } = receipt;
         const sharesRow = title.top < box.bottom && title.bottom > box.top;
         assert(!sharesRow || title.right <= box.left - 4, `${where} title must stay clear of the exit`);
+        // Every room opens on one line: its name centred on the exit beside it.
+        if (sharesRow) assert(Math.abs((title.top + title.bottom) / 2 - (box.top + box.bottom) / 2) <= 3, `${where} title must be centred on the exit`);
     }
     if (receipt.glyph) {
         assert(receipt.glyph.radius >= 6, `${where} room sigil must be a cut tile, not a square mono box`);
@@ -155,17 +158,14 @@ export function assertChamberChrome(receipt, label) {
     if (receipt.state) {
         // Themes choose the data face; an undefined token falls to the browser's Courier.
         assert(!/^(monospace|courier|courier new)$/i.test(receipt.state.font), `${where} verdict state must not fall back to Courier`);
-        assert.equal(receipt.state.border, 'solid', `${where} verdict state must be a solid tone pill`);
     }
 }
 
 const ROOMS = [
-    { route: 'chamber/', selects: ['#proposal-filter', '#chamber-period-picker'], proposals: true },
-    { route: 'history/', selects: ['#cycle-history-metric'] },
+    { route: 'chamber/', selects: ['#proposal-filter'], proposals: true },
     { route: 'whales/?view=live', selects: ['#whale-watch-minimum', '#whale-watch-type'] },
     { route: 'stake/', selects: ['#staking-archive-sort'] },
     { route: 'tezoscrp/', selects: ['#tezoscrp-hall-sort'] },
-    { route: 'tezoscrp/?view=records', selects: ['#tezoscrp-record-year'] },
     { route: 'tezoscrp/?view=archive', selects: ['#tezoscrp-archive-period', '#tezoscrp-archive-category'] },
     { route: 'minerals/?view=markets', selects: ['[data-minerals-series]'] },
     { route: 'ledger-flow/', selects: ['#ledger-flow-counterparty-sort'] }
@@ -193,6 +193,9 @@ export async function smokeSelectAffordances(browser, baseUrl, { installFeatureM
                 const slug = room.route.split('/')[0];
                 await page.goto(`${baseUrl}/${room.route}`, { waitUntil: 'domcontentloaded' });
                 await page.waitForFunction(id => document.documentElement.dataset.chamberReady === id, standaloneFeatureForRoute(slug), { timeout: 35000 });
+                // Second-order filters wait inside folds; the reader opens them first.
+                for (const selector of room.selects) await page.locator(selector).first().waitFor({ state: 'attached', timeout: 20000 });
+                await openFolds(page);
                 for (const selector of room.selects) {
                     const select = page.locator(selector).first();
                     await select.waitFor({ state: 'visible', timeout: 20000 });

@@ -86,8 +86,7 @@ body[data-theme="hen"]::after{
     border-radius: 0 !important;
     scrollbar-color: rgba(0, 212, 255, 0.32) #0a0a0a;
 }
-[data-theme="hen"] :is(
-    .glass,
+[data-theme="hen"] :is(.glass,
     .card,
     .glass-card,
     .stat-card,
@@ -122,8 +121,7 @@ body[data-theme="hen"]::after{
     select,
     button,
     .btn,
-    .badge
-){
+    .badge){
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
 }
@@ -222,11 +220,6 @@ body[data-theme="hen"]::after{
     letter-spacing: 0 !important;
 }
 [data-theme="hen"] .baker-stat-value{
-    font-family: 'JetBrains Mono', monospace !important;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0 !important;
-}
-[data-theme="hen"] .drawer-operator-value{
     font-family: 'JetBrains Mono', monospace !important;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0 !important;
@@ -342,11 +335,6 @@ body[data-theme="hen"]::after{
     letter-spacing: 0 !important;
 }
 [data-theme="hen"] .tezos-loop-hints span{
-    background: #101010;
-    border: 1px solid #222222;
-    color: var(--text-secondary);
-}
-[data-theme="hen"] .network-focus-chip{
     background: #101010;
     border: 1px solid #222222;
     color: var(--text-secondary);
@@ -476,18 +464,6 @@ body[data-theme="hen"]::after{
     /* Left-edge accent to echo the overlay's coded card idiom. */
     box-shadow: inset 2px 0 0 rgba(0, 212, 255, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.025) !important;
 }
-[data-theme="hen"] .ctez-oven-card{
-    border: 1px solid #222222 !important;
-    background: #111111 !important;
-    /* Left-edge accent to echo the overlay's coded card idiom. */
-    box-shadow: inset 2px 0 0 rgba(0, 212, 255, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.025) !important;
-}
-[data-theme="hen"] .ctez-detail-card{
-    border: 1px solid #222222 !important;
-    background: #111111 !important;
-    /* Left-edge accent to echo the overlay's coded card idiom. */
-    box-shadow: inset 2px 0 0 rgba(0, 212, 255, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.025) !important;
-}
 [data-theme="hen"] .comparison-card{
     border: 1px solid #222222 !important;
     background: #111111 !important;
@@ -523,10 +499,6 @@ body[data-theme="hen"]::after{
     color: var(--text-secondary) !important;
     letter-spacing: 0 !important;
 }
-[data-theme="hen"] .drawer-operator-label{
-    color: var(--text-secondary) !important;
-    letter-spacing: 0 !important;
-}
 [data-theme="hen"] .stat-value{
     color: #00d4ff !important;
     text-shadow: 0 0 12px rgba(0, 212, 255, 0.34);
@@ -536,10 +508,6 @@ body[data-theme="hen"]::after{
     text-shadow: 0 0 12px rgba(0, 212, 255, 0.34);
 }
 [data-theme="hen"] .chamber-entry-metric > strong{
-    color: #00d4ff !important;
-    text-shadow: 0 0 12px rgba(0, 212, 255, 0.34);
-}
-[data-theme="hen"] .drawer-operator-value{
     color: #00d4ff !important;
     text-shadow: 0 0 12px rgba(0, 212, 255, 0.34);
 }
@@ -632,38 +600,6 @@ body[data-theme="hen"]::after{
     background: #111111 !important;
     border: 1px solid #222222 !important;
 }
-[data-theme="hen"] .drawer-operator-panel{
-    background: #111111 !important;
-    border: 1px solid #222222 !important;
-}
-[data-theme="hen"] .drawer-activity-panel{
-    background: #111111 !important;
-    border: 1px solid #222222 !important;
-}
-[data-theme="hen"] .drawer-operator-tile{
-    background: #111111 !important;
-    border: 1px solid #222222 !important;
-}
-[data-theme="hen"] .drawer-activity-row{
-    background: #111111 !important;
-    border: 1px solid #222222 !important;
-}
-[data-theme="hen"] .my-tezos-cell{
-    background: #111111 !important;
-    border: 1px solid #222222 !important;
-}
-[data-theme="hen"] .tezos-story-identity{
-    background: #111111 !important;
-    border: 1px solid #222222 !important;
-}
-[data-theme="hen"] .tezos-story-metric{
-    background: #111111 !important;
-    border: 1px solid #222222 !important;
-}
-[data-theme="hen"] .network-signal{
-    background: #111111 !important;
-    border: 1px solid #222222 !important;
-}
 [data-theme="hen"] .leaderboard-table{
     background: #0d0d0d;
     border: 1px solid #222222;
@@ -683,9 +619,6 @@ body[data-theme="hen"]::after{
 [data-theme="hen"] :is(.leaderboard-table th, .leaderboard-table td, .lb-table-head, .lb-table-row, .etherlink-gov-table .etherlink-gov-proposal-row, .etherlink-gov-table .etherlink-gov-voter-row, .etherlink-gov-table .etherlink-gov-activity-row, .etherlink-gov-table .etherlink-gov-timeline-row, .etherlink-gov-table .etherlink-gov-history-row){
     border-color: #222222 !important;
     color: var(--text-secondary);
-}
-[data-theme="hen"] :is(.leaderboard-table tbody tr:hover, .lb-table-row:hover, .drawer-activity-row:hover){
-    background: rgba(0, 212, 255, 0.06) !important;
 }
 [data-theme="hen"] a:not(.hero-cta-primary):not(.header-nft-feed-btn){
     color: #00d4ff;
@@ -798,6 +731,7 @@ body[data-theme="hen"]::after{
 [data-theme="hen"] :is(.section-title, .section-header h2, .modal-title, .changelog-modal-header h2, .card-history-title, .chamber-title, .keyboard-help-card h3, .site-handoff-head h2, .my-baker-title, .maxis-entry-season-title, .maxis-entry-season-pulse > strong){
     font-family: var(--font-display) !important;
 }
-[data-theme="hen"] :is(.top-continuity-panel, .price-bar-content, .block-ticker-segment, .stat-value, .metric-value, .upgrade-number, .current-name, .chain-value, .comparison-value, .baker-stat-value, .reward-amount, .drawer-operator-value, .leaderboard-table, .calc-breakdown-value, .calc-apy-value, .calc-result-xtz, .calc-compound-year, .calc-compound-xtz, .my-tezos-value, .health-nc-source-metric strong, .maxis-entry-value){
+[data-theme="hen"] :is(.top-continuity-panel, .price-bar-content, .block-ticker-segment, .stat-value, .metric-value, .comparison-value, .leaderboard-table, .calc-breakdown-value, .calc-apy-value, .calc-result-xtz, .calc-compound-year, .calc-compound-xtz, .my-tezos-value, .maxis-entry-value){
     font-family: var(--font-data);
 }
+[data-theme="hen"] :is(.leaderboard-table tbody tr:hover, .lb-table-row:hover){ background: rgba(0, 212, 255, 0.06) !important; }

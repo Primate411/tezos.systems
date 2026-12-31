@@ -398,7 +398,7 @@ export function createMyTezosStaticChecks({
       "refresh.dataset.portfolioRefreshWired = 'true'",
       'wirePortfolioControls();',
       'quietlySyncHtml(container, header + body)',
-      'showing last complete read'
+      'showing the last complete read'
     ]) {
       if (!portfolio.includes(snippet)) fail(`My Tezos Portfolio data/quiet contract missing: ${snippet}`);
     }
@@ -415,8 +415,6 @@ export function createMyTezosStaticChecks({
       "window.addEventListener('my-tezos-portfolio-ready'",
       "window.addEventListener('my-tezos-portfolio-status'",
       'quietlyMutate(freshness',
-      'Last complete read',
-      'update unavailable',
       "rememberMyTezosAddress(entry.address"
     ]) {
       if (!scope.includes(snippet)) fail(`My Tezos shared wallet scope contract missing: ${snippet}`);
@@ -442,10 +440,9 @@ export function createMyTezosStaticChecks({
     for (const [source, snippet] of [
       [memory, 'export function refreshMyTezosMemory'],
       [collection, 'export async function refreshMyTezosCollection'],
-      [collection, 'if (!background) renderedAssetLimit = MY_TEZOS_COLLECTION_PAGE_SIZE'],
+      [collection, 'if (!background) renderedAssetLimit = SHOWN_AT_ONCE'],
       [collection, 'backgroundHoldings'],
       [collection, "collectionReadState === 'error'"],
-      [collection, 'Collection unavailable.'],
       [tezosx, 'export async function refreshMyTezosTezosX'],
       [tezosx, 'preserveLoadedActivity'],
       [tezosx, 'if (!background) renderLinkedAccounts()']
@@ -459,19 +456,17 @@ export function createMyTezosStaticChecks({
       if (!savedEntries.includes(snippet)) fail(`My Tezos saved-entry schema contract missing: ${snippet}`);
     }
     if (!wallet.includes('my-tezos-portfolio-changed')) fail('My Tezos shared wallet mutation event is missing');
-    for (const snippet of ['role="tablist"', 'my-tezos-panel-portfolio', 'my-tezos-panel-transactions', 'my-tezos-panel-collection', 'my-tezos-panel-tezos-x', 'id="my-tezos-wallet-scope"', 'data-my-tezos-scope-total="total"', 'data-transactions-total="receipts"', 'data-activity-filter="transfers"', 'data-activity-filter="nft"', 'data-portfolio-total="unstaking"', 'portfolio-history-chart', 'data-portfolio-range="1y"', 'Calculated on this device', 'can take a few seconds', 'portfolio-wallet-count', 'Exact total XTZ:', 'Linked on this device', 'not an ownership proof']) {
+    for (const snippet of ['role="tablist"', 'my-tezos-panel-portfolio', 'my-tezos-panel-transactions', 'my-tezos-panel-collection', 'my-tezos-panel-tezos-x', 'id="my-tezos-wallet-scope"', 'data-my-tezos-scope-total="total"', 'data-activity-filter="transfers"', 'data-activity-filter="nft"', 'data-portfolio-total="unstaking"', 'portfolio-history-chart', 'data-portfolio-range="1y"', 'can take a few seconds', 'portfolio-wallet-count', 'They stay in this browser.', 'Exact total XTZ:']) {
       if (!index.includes(snippet)) fail(`My Tezos Portfolio markup missing: ${snippet}`);
     }
     if ((index.match(/my-tezos-scope-select/g) || []).length !== 2) {
       fail('The shared L1 wallet scope and separate Etherlink account selector must share the styled control contract');
     }
     for (const snippet of [
-      'Connect Temple, Kukai, or another Tezos wallet',
-      'Octez.Connect opens the compatible-wallet chooser',
-      'Track a public address or .tez name',
-      'No wallet extension, pairing, or signature is needed',
-      'Seven views, one saved L1 identity',
-      'Follow the same account into Ledger Flow and Maxi Passport'
+      'Paste an address or .tez name',
+      'Or connect a wallet',
+      'This only shares your public address. Nothing is signed or sent.',
+      'What you will see'
     ]) {
       if (!index.includes(snippet)) fail(`My Tezos empty-state onboarding contract missing: ${snippet}`);
     }
@@ -479,13 +474,13 @@ export function createMyTezosStaticChecks({
         || !index.includes('class="glass-button my-baker-btn" type="submit" disabled')) {
       fail('My Tezos Tezos X form must remain disabled until its lazy validation module is ready');
     }
-    for (const snippet of ['width: clamp(880px, 68vw, 960px)', 'grid-template-columns: repeat(4, minmax(0, 1fr))', '.my-tezos-wallet-scope-bar', '.my-tezos-scope-totals', '.portfolio-summary-grid', '.portfolio-wallet-row', '.portfolio-history-controls', '.portfolio-history-panel .portfolio-section-heading', '.portfolio-history-status', '.portfolio-local-notice', '.portfolio-refresh-icon', 'max-height: min(52vh, 510px)', 'position: sticky', '.collection-grid', '.tezosx-account-row', '.portfolio-activity-item', '--portfolio-history-height: clamp(300px, 38vh, 360px)', '.my-tezos-feature-shell .my-tezos-action[hidden]', '.my-tezos-drawer .my-tezos-scope-select']) {
+    for (const snippet of ['.my-tezos-wallet-scope-bar', '.my-tezos-scope-totals', '.portfolio-summary-grid', '.portfolio-wallet-row', '.portfolio-history-status', '.collection-grid', '.tezosx-account-row', '.portfolio-activity-item']) {
       if (!styles.includes(snippet)) fail(`My Tezos adaptive Portfolio CSS missing: ${snippet}`);
     }
-    for (const snippet of ['.my-tezos-start-grid', '.my-tezos-start-card', '.my-tezos-feature-map', '.my-tezos-onboarding-routes']) {
+    for (const snippet of ['.my-tezos-start-grid', '.my-tezos-feature-map']) {
       if (!styles.includes(snippet)) fail(`My Tezos empty-state onboarding CSS missing: ${snippet}`);
     }
-    for (const snippet of ['#drawer-brief.is-without-baker', '.drawer-connected.is-without-baker .drawer-live-columns', '.my-tezos-directory-action']) {
+    for (const snippet of ['.my-tezos-directory-action']) {
       if (!styles.includes(snippet)) fail(`My Tezos idle-account layout CSS missing: ${snippet}`);
     }
     if (!bakerReportCard.includes('let bakerAddr = null;')
@@ -498,7 +493,7 @@ export function createMyTezosStaticChecks({
     for (const snippet of ['this.inFlight', 'RETRYABLE', 'retry-after', 'this.paused', 'callerRace', 'octezArchive: 6', 'reduceProviderLimit', 'my-tezos-drawer-opened', 'my-tezos-drawer-closed']) {
       if (!broker.includes(snippet)) fail(`My Tezos request broker contract missing: ${snippet}`);
     }
-    for (const snippet of ['syncExactBalanceHistory', 'seriesByAddress', 'aggregateCoverage', 'INITIAL_DAYS = 365', 'baselineCreated', 'my-tezos-drawer-closed', 'loadEarlierQueued', 'Finishing the current receipt sync, then loading earlier history', "button.setAttribute('aria-busy', String(busy))"]) {
+    for (const snippet of ['syncExactBalanceHistory', 'seriesByAddress', 'aggregateCoverage', 'INITIAL_DAYS = 365', 'baselineCreated', 'my-tezos-drawer-closed', 'loadEarlierQueued', 'Loading earlier activity…', "button.setAttribute('aria-busy', String(busy))"]) {
       if (!memory.includes(snippet)) fail(`My Tezos Memory contract missing: ${snippet}`);
     }
     if (!index.includes('id="portfolio-load-earlier" class="glass-button my-tezos-pill" type="button" aria-busy="false"')) {
@@ -514,7 +509,7 @@ export function createMyTezosStaticChecks({
     if (!myTezos.includes('prepareMyTezosChangesView();')) {
       fail('My Tezos Story action no longer prepares the unseen Transactions view');
     }
-    if (!styles.includes('.portfolio-history-empty[hidden]')) {
+    if (!styles.includes('#my-tezos-drawer [hidden] { display: none !important; }')) {
       fail('Completed exact-history charts must remove the hidden loading placeholder from layout');
     }
     for (const snippet of ['full_balance', 'config/history_mode', 'fetchArchiveFullBalance', 'fetchSteppedHistory', 'exactBalanceHistoryScopeId', 'dailyCoverage', 'lifetimeCoverage', 'sourceReceipt', "stage: 'daily'", "name: 'lifetime'"]) {
@@ -531,7 +526,7 @@ export function createMyTezosStaticChecks({
         fail(`My Tezos retired liquid-history presentation remains: ${retired}`);
       }
     }
-    for (const snippet of ['MY_TEZOS_COLLECTION_PAGE_SIZE', 'Syncing complete Objkt coverage', 'mediaCandidates', 'showing last saved holdings', 'not a portfolio value', 'sourceReceipt']) {
+    for (const snippet of ['MY_TEZOS_COLLECTION_PAGE_SIZE', 'mediaCandidates', 'showing last saved holdings', 'sourceReceipt']) {
       if (!collection.includes(snippet) && !index.includes(snippet)) fail(`My Tezos Collection contract missing: ${snippet}`);
     }
     for (const snippet of ["activityFilter = 'transfers'", 'activity-item-${interactionType}', "my-tezos-panel-transactions", 'renderOverviewActivity', "slice(0, 3)"]) {
@@ -540,7 +535,7 @@ export function createMyTezosStaticChecks({
     if (!myTezos.includes("registerMyTezosView('overview', () => activateMyTezosMemory({ activityOnly: true }))")) {
       fail('My Tezos Overview no longer activates the lightweight transaction preview');
     }
-    for (const snippet of ['my-tezos-overview-transactions', 'my-tezos-overview-activity-list', 'View all transactions']) {
+    for (const snippet of ['my-tezos-overview-transactions', 'my-tezos-overview-activity-list', 'See all activity']) {
       if (!index.includes(snippet)) fail(`My Tezos Overview transaction preview markup missing: ${snippet}`);
     }
     const signalPanel = index.slice(index.indexOf('<section id="my-tezos-panel-baker-signal"'), index.indexOf('<section id="my-tezos-panel-portfolio"'));
@@ -591,10 +586,7 @@ export function createMyTezosStaticChecks({
         || myTezos.includes('secondary.appendChild(baker)')) {
       fail('Baker status, governance, and stats must not return to Overview during reconciliation');
     }
-    if (!styles.includes('.my-tezos-start-wallet::after')) {
-      fail('My Tezos empty-state action rows no longer reserve matching desktop feedback space');
-    }
-    for (const snippet of ['normalizeLinkedL2Accounts', 'linkedL1Addresses', 'data-tezosx-l1-link', 'nativeAvailable', 'Blockscout receipt', 'submitButton.disabled = false', "form?.setAttribute('aria-busy', 'false')"]) {
+    for (const snippet of ['normalizeLinkedL2Accounts', 'linkedL1Addresses', 'data-tezosx-l1-link', 'nativeAvailable', 'submitButton.disabled = false', "form?.setAttribute('aria-busy', 'false')"]) {
       if (!tezosx.includes(snippet)) fail(`My Tezos Tezos X contract missing: ${snippet}`);
     }
     if (rewards.includes('tezos-systems-rewards-v4-') || rewards.includes('localStorage.setItem(cacheKey')) {

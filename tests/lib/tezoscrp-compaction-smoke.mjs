@@ -33,14 +33,15 @@ export async function smokeTezosCrpCompaction(browser, baseUrl, { dataset, insta
       await page.goto(`${baseUrl}/tezoscrp/?view=archive&period=${period}`, { waitUntil: 'domcontentloaded' });
       if (scenario === 'bad-reference' || scenario === 'http-error') {
         await page.locator('#tezoscrp-retry').waitFor();
-        assert.equal(await page.locator('.tezoscrp-archive-list article').count(), 0, 'Corruption must not produce partial or invented award rows');
+        assert.equal(await page.locator('.tezoscrp-archive-list .chamber-row').count(), 0, 'Corruption must not produce partial or invented award rows');
         recovered = true;
         await page.locator('#tezoscrp-retry').click();
       }
-      await page.locator('.tezoscrp-archive-list article').first().waitFor();
-      const actual = await page.locator('.tezoscrp-archive-list article > a').evaluateAll(links => links.map(link => link.href).sort());
+      await page.locator('.tezoscrp-archive-list .chamber-row').first().waitFor();
+      while (await page.locator('#tezoscrp-archive-more').count()) await page.locator('#tezoscrp-archive-more').click();
+      const actual = await page.locator('.tezoscrp-archive-list .chamber-row > strong a').evaluateAll(links => links.map(link => link.href).sort());
       assert.deepEqual(actual, expectedLinks, `${scenario}: every historical official link survives decoding`);
-      assert.equal(await page.locator('.tezoscrp-archive-list article').count(), expected.length);
+      assert.equal(await page.locator('.tezoscrp-archive-list .chamber-row').count(), expected.length);
       assert.equal(await page.locator('.tezoscrp-source-missing').count(), 0);
       assert.equal(reads, recovered ? 2 : 1, 'One request per explicit read, including retry');
       assert(!requests.includes('/data/tezoscrp-awards.json'), 'Never load both archive representations');

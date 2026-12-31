@@ -1,4 +1,4 @@
-import { setTextPending, loadingRows } from '../ui/text-loading.js';
+import { loadingRows } from '../ui/text-loading.js';
 /**
  * My Tezos Memory — exact L1 total history plus human-readable activity.
  */
@@ -93,7 +93,6 @@ function setStatus(message, state = '', activityState = state) {
     if (state !== 'loading') {
         renderOverviewActivity(currentActivities);
         renderActivity(currentActivities);
-        renderTransactionSummary(currentActivities, readScopedMyTezosEntries());
     }
     [
         document.getElementById('portfolio-memory-status'),
@@ -118,7 +117,7 @@ function requestEarlierReceipts() {
         if (loadEarlierQueued) return;
         loadEarlierQueued = true;
         setLoadEarlierState({ busy: true, queued: true });
-        setStatus('Finishing the current receipt sync, then loading earlier history…', 'loading');
+        setStatus('Loading earlier activity…', 'loading');
         syncInFlight.finally(() => {
             if (!loadEarlierQueued) return;
             loadEarlierQueued = false;
@@ -143,8 +142,8 @@ function renderWhileAway(activities, { baselineCreated = false } = {}) {
     if (!lastSeen || baselineCreated) {
         quietlySyncHtml(target, `
             <div class="portfolio-memory-empty">
-                <strong>Memory is ready</strong>
-                <span>Future on-chain changes will appear here after you return. Historical backfill is not marked as unseen.</span>
+                <strong>Nothing new yet</strong>
+                <span>When you come back, changes will be listed here.</span>
             </div>
         `);
         return;
@@ -153,8 +152,8 @@ function renderWhileAway(activities, { baselineCreated = false } = {}) {
     if (!unseen.length) {
         quietlySyncHtml(target, `
             <div class="portfolio-memory-empty">
-                <strong>No new indexed activity</strong>
-                <span>Nothing in the indexed receipts changed since ${escapeHtml(new Date(lastSeen).toLocaleString())}.</span>
+                <strong>Nothing new</strong>
+                <span>Since ${escapeHtml(new Date(lastSeen).toLocaleString())}.</span>
             </div>
         `);
         return;
@@ -181,9 +180,9 @@ function activityRowHtml(activity) {
             <span class="portfolio-activity-direction" data-direction="${escapeHtml(activity.direction)}" aria-hidden="true">${direction}</span>
             <div>
                 <strong>${escapeHtml(display.title)}</strong>
-                <span>${escapeHtml(new Date(activity.timestamp).toLocaleString())}${display.amountText ? ` · ${escapeHtml(display.amountText)}` : ''}</span>
-                <small>${escapeHtml(display.confidence)} · ${escapeHtml(activity.layer === 'l2' ? 'Etherlink L2' : 'Tezos L1')}</small>
+                <span>${escapeHtml(new Date(activity.timestamp).toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))}${['on-chain receipt'].includes(display.confidence) ? '' : ` · ${escapeHtml(display.confidence)}`}${activity.layer === 'l2' ? ' · Etherlink' : ''}</span>
             </div>
+            <b>${escapeHtml(display.amountText || '')}</b>
             ${display.explorerUrl ? `<a href="${escapeHtml(display.explorerUrl)}" target="_blank" rel="noopener" aria-label="Open source receipt">↗</a>` : ''}
         </article>
     `;
@@ -196,7 +195,7 @@ function renderActivityList(target, empty, activities, emptyMessage) {
         const pending = activityReadState === 'loading' && !confirmedActivityScopes.has(activityScopeKey()) && includedMyTezosEntries().length > 0;
         quietlySyncHtml(target, pending ? loadingRows('Reading account activity') : '');
         empty.hidden = pending;
-        empty.textContent = activityReadState === 'error' ? 'Account activity unavailable. Retry to read receipts.' : emptyMessage;
+        empty.textContent = activityReadState === 'error' ? 'Activity is unavailable right now.' : emptyMessage;
         return;
     }
     quietlySyncHtml(target, activities.map(activityRowHtml).join(''));
@@ -207,7 +206,7 @@ function renderOverviewActivity(activities) {
         document.getElementById('my-tezos-overview-activity-list'),
         document.getElementById('my-tezos-overview-activity-empty'),
         activities.slice(0, 3),
-        'No recent applied account activity is loaded yet.'
+        'No activity yet.'
     );
 }
 
@@ -223,25 +222,9 @@ function renderActivity(activities) {
         document.getElementById('portfolio-activity-empty'),
         filtered,
         unseenOnly
-            ? `No new ${activityFilter === 'nft' ? 'NFT interactions' : 'transfers'} remain in the loaded window.`
-            : activityFilter === 'nft'
-                ? 'No NFT interactions are classified in the loaded activity window.'
-                : 'No transfer or account receipts are loaded yet.'
+            ? `No new ${activityFilter === 'nft' ? 'art activity' : 'transfers'} since your last visit.`
+            : activityFilter === 'nft' ? 'No art activity in what is loaded so far.' : 'No transfers yet.'
     );
-}
-
-function renderTransactionSummary(activities, entries) {
-    const values = {
-        receipts: activities.length,
-        transfers: activities.filter((activity) => !activity.kind.startsWith('nft-')).length,
-        nfts: activities.filter((activity) => activity.kind.startsWith('nft-')).length,
-        wallets: entries.length
-    };
-    Object.entries(values).forEach(([key, value]) => {
-        const target = document.querySelector(`[data-transactions-total="${key}"] strong`);
-        if (target) target.textContent = key !== 'wallets' && !activities.length && activityReadState === 'error' ? '—' : Number(value).toLocaleString();
-        setTextPending(target, key !== 'wallets' && !activities.length && entries.length > 0 && activityReadState === 'loading' && !confirmedActivityScopes.has(activityScopeKey()));
-    });
 }
 
 function setActivityFilter(filter, { onlyUnseen = false } = {}) {
@@ -273,7 +256,6 @@ function renderMemory(entries, history, activities, { status = 'cached', baselin
     renderWhileAway(currentActivities, { baselineCreated });
     renderOverviewActivity(currentActivities);
     renderActivity(currentActivities);
-    renderTransactionSummary(currentActivities, scopedEntries);
     window.dispatchEvent(new CustomEvent('my-tezos-memory-ready', {
         detail: {
             compositionAddresses: entries.map((entry) => entry.address),
@@ -368,15 +350,15 @@ async function syncMemory({ loadEarlier = false, force = false, activityOnly = f
     if (!entries.length) {
         const cached = await readCachedMemory([]);
         renderMemory([], cached.history, [], { status: 'empty' });
-        setStatus('Include an L1 address to load Memory.', 'empty');
+        setStatus('Tick a wallet in Portfolio to see its activity.', 'empty');
         return null;
     }
     setStatus(
         loadEarlier
-            ? 'Loading earlier TzKT receipts…'
+            ? 'Loading earlier activity…'
             : activityOnly
-                ? 'Refreshing recent applied receipts…'
-                : 'Syncing account receipts while exact balance history fills…',
+                ? 'Reading your latest activity…'
+                : 'Reading your activity and balance history…',
         'loading'
     );
     const controller = new AbortController();
@@ -434,8 +416,8 @@ async function syncMemory({ loadEarlier = false, force = false, activityOnly = f
             .join(' · ');
         setStatus(
             failures
-                ? `Memory updated with partial source coverage · ${failureSummary || `${failures} request${failures === 1 ? '' : 's'} unavailable`}`
-                : `${loadEarlier ? 'Earlier receipts loaded' : activityOnly ? 'Recent transactions current' : 'Memory current'} · ${formatFreshnessStamp(new Date(), { source: 'TzKT' })}`,
+                ? `Some activity could not be read · ${failureSummary || `${failures} request${failures === 1 ? '' : 's'} unavailable`}`
+                : `${formatFreshnessStamp(new Date(), { source: 'Updated' })}`,
             failures ? 'partial' : 'complete',
             activityResult.status === 'rejected' ? 'error' : 'complete'
         );
@@ -447,7 +429,7 @@ async function syncMemory({ loadEarlier = false, force = false, activityOnly = f
         return { entries, ...cached, failures };
     })().catch((error) => {
         if (generation === activeGeneration) {
-            setStatus(`${error.message || 'Memory refresh failed'} · showing saved receipts`, 'error');
+            setStatus(`${error.message || 'Update failed'} · showing the saved copy`, 'error');
         }
         return null;
     }).finally(() => {

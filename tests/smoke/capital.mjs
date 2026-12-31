@@ -153,25 +153,25 @@ export function createCapitalSmokeSuites({
         disabledRanges: modal?.querySelectorAll('.capital-range-btn:disabled').length || 0,
         pressedRanges: Array.from(modal?.querySelectorAll('.capital-range-btn[aria-pressed="true"]') || []).map((button) => button.textContent?.trim() || ''),
         networkCosts: modal?.querySelector('#capital-network-costs')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        kpis: modal?.querySelectorAll('.capital-kpi').length || 0,
+        figures: modal?.querySelectorAll('.chamber-reading-receipts > *').length || 0,
         charts: modal?.querySelectorAll('.capital-chart').length || 0,
-        sourceReceipts: modal?.querySelectorAll('.capital-source-receipt').length || 0,
+        sources: modal?.querySelector('.chamber-more-sources, [data-quiet-key="capital-sources"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         freshness: modal?.querySelector('#capital-freshness')?.textContent?.trim() || '',
-        text: activePanel?.textContent?.replace(/\s+/g, ' ').trim() || ''
+        text: modal?.querySelector('#capital-chamber-body')?.textContent?.replace(/\s+/g, ' ').trim() || ''
       };
     });
     assert(shellState.hash === '', `capital chamber: root-card open should not create a stale hash route, saw ${shellState.hash}`);
     assert(shellState.role === 'dialog' && shellState.modal === 'true' && shellState.labelledBy && shellState.focusInside, `capital chamber: modal semantics or focus missing ${JSON.stringify(shellState)}`);
     assert(shellState.tabListRole === 'tablist' && shellState.tabRoles.every((role) => role === 'tab') && shellState.selected.filter((value) => value === 'true').length === 1, `capital chamber: tab semantics missing ${JSON.stringify(shellState)}`);
     assert(shellState.panelRole === 'tabpanel' && shellState.panelLabelledBy, `capital chamber: active panel semantics missing ${JSON.stringify(shellState)}`);
-    assert(shellState.tabLabels.some((label) => /One System/i.test(label)) && shellState.tabLabels.some((label) => /Markets/i.test(label)) && shellState.tabLabels.some((label) => /Assets/i.test(label)) && shellState.tabLabels.some((label) => /Art/i.test(label)), `capital chamber: four views missing ${shellState.tabLabels.join(' | ')}`);
-    assert(shellState.rangeCount === 5 && shellState.disabledRanges === 0 && shellState.rangeLabel === 'Range' && shellState.pressedRanges.length === 1, `capital chamber: One System selectable range controls missing ${JSON.stringify(shellState)}`);
-    assert(/Fees by layer/i.test(shellState.networkCosts) && /L1 fees/i.test(shellState.networkCosts) && /L2 fees/i.test(shellState.networkCosts) && /No fictional combined total/i.test(shellState.networkCosts), `capital chamber: layer-separated network fee surface missing ${shellState.networkCosts}`);
-    assert(shellState.kpis >= 4 && shellState.charts >= 2, `capital chamber: One System KPIs/charts are too sparse ${JSON.stringify(shellState)}`);
-    assert(/Tezos/.test(shellState.text) && /Etherlink/.test(shellState.text) && /TVL/.test(shellState.text) && /stablecoin/i.test(shellState.text) && /transaction|TPS/i.test(shellState.text), `capital chamber: One System cross-layer copy missing ${shellState.text}`);
-    assert(shellState.sourceReceipts > 0, 'capital chamber: One System source receipts missing');
-    assert(/Generated|Last good/i.test(shellState.freshness) && /6h schedule/.test(shellState.freshness), `capital chamber: generated-at freshness receipt or schedule missing ${shellState.freshness}`);
-    assert(/CoinGecko/.test(shellState.text), `capital chamber: XTZ quote source age missing ${shellState.text}`);
+    assert(JSON.stringify(shellState.tabLabels) === JSON.stringify(['Overview', 'XTZ', 'Protocols', 'Art']), `capital chamber: four views missing ${shellState.tabLabels.join(' | ')}`);
+    assert(shellState.rangeCount === 5 && shellState.disabledRanges === 0 && shellState.pressedRanges.length === 1, `capital chamber: Overview range controls missing ${JSON.stringify(shellState)}`);
+    assert(/Tezos fees a day/.test(shellState.networkCosts) && /Etherlink fees a day/.test(shellState.networkCosts) && /never added together/.test(shellState.networkCosts), `capital chamber: fees must stay separate by layer ${shellState.networkCosts}`);
+    assert(!/Etherlink fee a transaction\s*0(?!\.)/.test(shellState.networkCosts), `capital chamber: a tiny fee must not be drawn as zero ${shellState.networkCosts}`);
+    assert(shellState.figures === 4 && shellState.charts >= 3, `capital chamber: the opening answer needs four figures and its charts ${JSON.stringify(shellState)}`);
+    assert(/Tezos/.test(shellState.text) && /Etherlink/.test(shellState.text) && /DeFi/.test(shellState.text) && /Stablecoins/.test(shellState.text) && /transactions/i.test(shellState.text), `capital chamber: Overview must read both layers ${shellState.text}`);
+    assert(/CoinGecko/.test(shellState.sources) && /TzKT/i.test(shellState.sources), `capital chamber: sources fold missing ${shellState.sources}`);
+    assert(/Updated/.test(shellState.freshness), `capital chamber: one plain update time missing ${shellState.freshness}`);
 
     const firstTab = page.locator('#capital-modal .capital-tab').first();
     await firstTab.focus();
@@ -184,15 +184,15 @@ export function createCapitalSmokeSuites({
     }));
     assert(keyboardState.selectedIndex === 1 && keyboardState.focusIsSelected, `capital chamber: ArrowRight did not select/focus the next tab ${JSON.stringify(keyboardState)}`);
 
-    const systemTab = page.locator('#capital-modal .capital-tab').filter({ hasText: /One System/i });
+    const systemTab = page.locator('#capital-modal .capital-tab').filter({ hasText: /^Overview$/ });
     await systemTab.click();
     const range30d = page.locator('#capital-modal .capital-range-btn').filter({ hasText: /^30D$/i });
     await range30d.click();
     assert(await range30d.getAttribute('aria-pressed') === 'true', 'capital chamber: 30D range did not become pressed');
 
-    const marketsTab = page.locator('#capital-modal .capital-tab').filter({ hasText: /Markets/i });
+    const marketsTab = page.locator('#capital-modal .capital-tab').filter({ hasText: /^XTZ$/ });
     await marketsTab.click();
-    await page.waitForFunction(() => /Markets/i.test(document.querySelector('#capital-modal .capital-tab[aria-selected="true"]')?.textContent || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /XTZ/.test(document.querySelector('#capital-modal .capital-tab[aria-selected="true"]')?.textContent || ''), null, { timeout: 10000 });
     const marketState = await page.evaluate(() => {
       const modal = document.querySelector('#capital-modal');
       const panel = modal?.querySelector('[role="tabpanel"]:not([hidden]), .capital-view-shell');
@@ -200,33 +200,29 @@ export function createCapitalSmokeSuites({
       const links = Array.from(panel?.querySelectorAll('a[href]') || []);
       return {
         text,
-        returnPeriods: Array.from(panel?.querySelectorAll('.capital-table') || [])
-          .find((table) => /return matrix/i.test(table.querySelector('caption')?.textContent || ''))
-          ? Array.from(Array.from(panel.querySelectorAll('.capital-table')).find((table) => /return matrix/i.test(table.querySelector('caption')?.textContent || '')).querySelectorAll('tbody tr td:first-child')).map((cell) => cell.textContent?.trim() || '')
-          : [],
-        tableRows: panel?.querySelectorAll('.capital-table tbody tr').length || 0,
+        returnPeriods: Array.from(panel?.querySelectorAll('.chamber-table') || [])
+          .filter((table) => /returns/i.test(table.querySelector('caption')?.textContent || ''))
+          .flatMap((table) => Array.from(table.querySelectorAll('tbody tr td:first-child'))).map((cell) => cell.textContent?.trim() || ''),
+        tableRows: panel?.querySelectorAll('.capital-market-row').length || 0,
         qualityWarnings: panel?.querySelectorAll('.capital-quality.is-warn, .capital-quality.is-bad').length || 0,
         rangeLabels: Array.from(panel?.querySelectorAll('.capital-range-btn') || []).map((button) => button.textContent?.trim() || ''),
         disabledRanges: panel?.querySelectorAll('.capital-range-btn:disabled').length || 0,
         directTradeLinks: links.filter((link) => /^trade$/i.test(link.textContent?.trim() || '') || /binance|coinbase|kraken|okx|bybit|gate\.io|htx/i.test(link.href)).length,
-        sourceReceipts: panel?.querySelectorAll('.capital-source-receipt').length || 0,
         featuredPriceCharts: panel?.querySelectorAll('.capital-featured-price-chart').length || 0,
-        pricePanelWide: panel?.querySelector('.capital-market-price-panel')?.classList.contains('capital-panel-wide') || false,
-        priceSummaryItems: panel?.querySelectorAll('.capital-price-summary > span').length || 0,
+        priceSummaryItems: panel?.querySelectorAll('.capital-price-summary > *').length || 0,
         priceChartLabel: panel?.querySelector('.capital-featured-price-chart')?.getAttribute('aria-label') || '',
         priceChartPath: panel?.querySelector('.capital-price-line')?.getAttribute('d') || ''
       };
     });
-    for (const period of ['1h', '4h', '24h', '7d', '30d', '90d', '180d', '365d', 'MTD', 'QTD']) {
+    for (const period of ['24h', '7d', '30d', '90d', '180d', '365d']) {
       assert(marketState.returnPeriods.includes(period), `capital chamber: Markets return period ${period} missing from ${marketState.returnPeriods.join(', ')}`);
     }
     assert(marketState.tableRows >= 20, `capital chamber: Markets should render at least 20 committed ticker rows, saw ${marketState.tableRows}`);
-    assert(marketState.qualityWarnings > 0 && /quality|quarantin|stale|anomal/i.test(marketState.text), `capital chamber: venue quality warnings missing ${JSON.stringify(marketState)}`);
+    assert(marketState.qualityWarnings > 0 && /set aside/i.test(marketState.text), `capital chamber: venue quality warnings missing ${JSON.stringify(marketState)}`);
     assert(marketState.directTradeLinks === 0, `capital chamber: direct trading links must not be present, saw ${marketState.directTradeLinks}`);
     assert(JSON.stringify(marketState.rangeLabels) === JSON.stringify(['30D', '3M', '6M', '1Y']) && marketState.disabledRanges === 0, `capital chamber: Markets must expose only its four selectable ranges ${JSON.stringify(marketState)}`);
-    assert(marketState.featuredPriceCharts === 1 && marketState.pricePanelWide && marketState.priceSummaryItems === 8 && /XTZ USD 30D daily close history/i.test(marketState.priceChartLabel) && marketState.priceChartPath.length > 80, `capital chamber: Markets full-width historical price chart is incomplete ${JSON.stringify(marketState)}`);
-    assert(/centralized-exchange net flows|CEX net flows/i.test(marketState.text) && /unavailable|not calculated|not-calculated/i.test(marketState.text), `capital chamber: explicit CEX-flow unavailable receipt missing ${marketState.text}`);
-    assert(marketState.sourceReceipts > 0, 'capital chamber: Markets source receipts missing');
+    assert(marketState.featuredPriceCharts === 1 && marketState.priceSummaryItems === 5 && /XTZ USD 30D daily close history/i.test(marketState.priceChartLabel) && marketState.priceChartPath.length > 80, `capital chamber: Markets full-width historical price chart is incomplete ${JSON.stringify(marketState)}`);
+    assert(/in and out of exchanges is not calculated/i.test(marketState.text), `capital chamber: explicit CEX-flow unavailable receipt missing ${marketState.text}`);
 
     await page.locator('[data-capital-range="1Y"]').click();
     const closes = capitalSnapshotFixture.markets.xtz.priceHistory.usd;
@@ -236,28 +232,26 @@ export function createCapitalSmokeSuites({
     const accessible = await chart.getAttribute('aria-label');
     for (const [name, value] of [['High', Math.max(...prices)], ['Low', Math.min(...prices)]]) {
       const expected = value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: value < 1 ? 4 : 2 });
-      const displayed = await page.locator('.capital-price-summary span').filter({ hasText: name }).locator('strong').innerText();
+      const displayed = await page.locator('.capital-price-summary > *').filter({ hasText: name }).locator('strong').innerText();
       assert(displayed === expected && accessible.includes(name.toLowerCase() + ' ' + expected),
         `capital 1Y ${name} should match all ${prices.length} closes: ${displayed} vs ${expected}, ${accessible}`);
     }
     assert(/XTZ/.test(await page.locator('[data-chamber-verdict="capital"]').innerText()), 'Markets summary should lead with XTZ');
 
-    const assetsTab = page.locator('#capital-modal .capital-tab').filter({ hasText: /Assets/i });
+    const assetsTab = page.locator('#capital-modal .capital-tab').filter({ hasText: /^Protocols$/ });
     await assetsTab.click();
     const assetState = await page.evaluate(() => {
       const panel = document.querySelector('#capital-modal [role="tabpanel"]:not([hidden]), #capital-modal .capital-view-shell');
       return {
         text: panel?.textContent?.replace(/\s+/g, ' ').trim() || '',
         rangeControls: panel?.querySelectorAll('.capital-range, .capital-range-static').length || 0,
-        fullContract: Array.from(panel?.querySelectorAll('[title]') || []).map((node) => node.getAttribute('title') || '').find((value) => /^0x79052/i.test(value)) || '',
-        tableRows: panel?.querySelectorAll('.capital-table tbody tr').length || 0,
-        sourceReceipts: panel?.querySelectorAll('.capital-source-receipt').length || 0
+        fullContract: panel?.textContent?.match(/0x79052[0-9a-f]{35}/i)?.[0] || '',
+        tableRows: panel?.querySelectorAll('.chamber-table tbody tr').length || 0
       };
     });
     assert(assetState.tableRows >= 10 && /protocol/i.test(assetState.text) && /token|asset/i.test(assetState.text), `capital chamber: Assets protocol/token rows missing ${JSON.stringify(assetState)}`);
-    assert(/xU3O8/i.test(assetState.text) && assetState.fullContract.toLowerCase() === '0x79052ab3c166d4899a1e0dd033ac3b379af0b1fd' && /Uranium\.io/i.test(assetState.text), `capital chamber: xU3O8 proofbook receipt missing ${JSON.stringify(assetState)}`);
-    assert(/SRUUF/i.test(assetState.text) && /unavailable|not calculated|not-calculated/i.test(assetState.text), `capital chamber: licensed SRUUF unavailable receipt missing ${assetState.text}`);
-    assert(assetState.sourceReceipts > 0, 'capital chamber: Assets source receipts missing');
+    assert(/xU3O8/i.test(assetState.text) && assetState.fullContract.toLowerCase() === '0x79052ab3c166d4899a1e0dd033ac3b379af0b1fd' && Boolean(assetState.text), `capital chamber: xU3O8 proofbook receipt missing ${JSON.stringify(assetState)}`);
+    assert(/uranium fund SRUUF is not calculated/i.test(assetState.text), `capital chamber: licensed SRUUF unavailable receipt missing ${assetState.text}`);
     assert(assetState.rangeControls === 0, `capital chamber: Assets should not expose a chart range ${JSON.stringify(assetState)}`);
 
     const artTab = page.locator('#capital-modal .capital-tab').filter({ hasText: /Art/i });
@@ -267,15 +261,12 @@ export function createCapitalSmokeSuites({
       return {
         text: panel?.textContent?.replace(/\s+/g, ' ').trim() || '',
         rangeButtons: panel?.querySelectorAll('.capital-range-btn').length || 0,
-        rangeWindow: panel?.querySelector('.capital-range-static')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        tableRows: panel?.querySelectorAll('.capital-table tbody tr').length || 0,
-        sourceReceipts: panel?.querySelectorAll('.capital-source-receipt').length || 0
+        tableRows: panel?.querySelectorAll('.chamber-table tbody tr').length || 0
       };
     });
     assert(artState.tableRows >= 8 && /marketplace/i.test(artState.text) && /collection/i.test(artState.text) && /buyer/i.test(artState.text) && /artist/i.test(artState.text), `capital chamber: Art marketplace/collection/buyer/artist data missing ${JSON.stringify(artState)}`);
-    assert(/gross sales/i.test(artState.text) && /not creator earnings|not.*trader profit/i.test(artState.text), `capital chamber: Art gross-not-net methodology copy missing ${artState.text}`);
-    assert(artState.rangeButtons === 0 && artState.rangeWindow === '30D source window', `capital chamber: Art must show a fixed source window instead of dead range buttons ${JSON.stringify(artState)}`);
-    assert(artState.sourceReceipts > 0, 'capital chamber: Art source receipts missing');
+    assert(/full price buyers paid/i.test(artState.text) && /not what artists earned/i.test(artState.text), `capital chamber: Art gross-not-net methodology copy missing ${artState.text}`);
+    assert(artState.rangeButtons === 0, `capital chamber: Art must show a fixed source window instead of dead range buttons ${JSON.stringify(artState)}`);
 
     await marketsTab.click();
     await page.waitForFunction(() => typeof window.__capitalSmokeTimerTick === 'function', null, { timeout: 10000 });
@@ -291,9 +282,9 @@ export function createCapitalSmokeSuites({
       const modal = document.querySelector('#capital-modal');
       const body = modal.querySelector('#capital-chamber-body');
       const panel = modal.querySelector('[role="tabpanel"]:not([hidden]), .capital-view-shell');
-      const header = body.querySelector('.capital-header');
+      const header = body.querySelector('[data-chamber-header]');
       const focus = modal.querySelector('.capital-tab[aria-selected="true"]');
-      const textNode = Array.from(panel.querySelectorAll('td, .capital-kpi-note, p'))
+      const textNode = Array.from(panel.querySelectorAll('.chamber-table td'))
         .map((node) => Array.from(node.childNodes).find((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim().length >= 8))
         .find(Boolean);
       body.closest('.chamber-room-scroll').scrollTop = Math.min(260, Math.max(0, body.closest('.chamber-room-scroll').scrollHeight - body.closest('.chamber-room-scroll').clientHeight));
@@ -323,7 +314,7 @@ export function createCapitalSmokeSuites({
       const modal = document.querySelector('#capital-modal');
       const body = modal.querySelector('#capital-chamber-body');
       const panel = modal.querySelector('[role="tabpanel"]:not([hidden]), .capital-view-shell');
-      const header = body.querySelector('.capital-header');
+      const header = body.querySelector('[data-chamber-header]');
       const headerStyle = getComputedStyle(header);
       return {
         sameHeader: header === window.__capitalQuietHeader,
@@ -339,7 +330,7 @@ export function createCapitalSmokeSuites({
       };
     });
     assert(quietAfter.sameHeader && quietAfter.samePanel && quietAfter.focused, `capital chamber: timed refresh replaced keyed/focused nodes ${JSON.stringify({ quietBefore, quietAfter })}`);
-    assert(/Markets/i.test(quietAfter.selected) && quietAfter.selection === quietBefore.selection, `capital chamber: timed refresh lost view or text selection ${JSON.stringify({ quietBefore, quietAfter })}`);
+    assert(/XTZ/.test(quietAfter.selected) && quietAfter.selection === quietBefore.selection, `capital chamber: timed refresh lost view or text selection ${JSON.stringify({ quietBefore, quietAfter })}`);
     assert(Math.abs(quietAfter.top - quietBefore.top) < 1, `capital chamber: timed refresh reset chamber scroll ${JSON.stringify({ quietBefore, quietAfter })}`);
     assert(quietAfter.settled && quietAfter.animation === 'none' && quietAfter.opacity === '1' && quietAfter.transform === 'none', `capital chamber: timed refresh replayed or trapped an entrance animation ${JSON.stringify(quietAfter)}`);
 
@@ -372,14 +363,14 @@ export function createCapitalSmokeSuites({
     const directResponse = await page.goto(`${baseUrl}/capital/?view=markets`, { waitUntil: 'domcontentloaded' });
     assert(directResponse?.ok(), `capital chamber: direct Markets route failed with HTTP ${directResponse?.status()}`);
     await page.locator('#capital-modal.active .capital-content').waitFor({ state: 'visible', timeout: 15000 });
-    await page.waitForFunction(() => /Markets/i.test(document.querySelector('#capital-modal .capital-tab[aria-selected="true"]')?.textContent || ''), null, { timeout: 5000 });
+    await page.waitForFunction(() => /XTZ/.test(document.querySelector('#capital-modal .capital-tab[aria-selected="true"]')?.textContent || ''), null, { timeout: 5000 });
     const directState = await page.evaluate(() => ({
       pathname: location.pathname,
       search: location.search,
       hash: location.hash,
       selected: document.querySelector('#capital-modal .capital-tab[aria-selected="true"]')?.textContent?.replace(/\s+/g, ' ').trim() || ''
     }));
-    assert(directState.pathname === '/capital/' && directState.search === '?view=markets' && directState.hash === '' && /Markets/i.test(directState.selected), `capital chamber: direct view did not remain canonical ${JSON.stringify(directState)}`);
+    assert(directState.pathname === '/capital/' && directState.search === '?view=markets' && directState.hash === '' && /XTZ/.test(directState.selected), `capital chamber: direct view did not remain canonical ${JSON.stringify(directState)}`);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#capital-modal')?.classList.contains('active'), null, { timeout: 5000 });
 
@@ -401,9 +392,9 @@ export function createCapitalSmokeSuites({
         text: target?.textContent?.replace(/\s+/g, ' ').trim() || ''
       };
     });
-    assert(feeRouteState.pathname === '/capital/' && feeRouteState.search === '?view=system&focus=fees' && /One System/i.test(feeRouteState.selected)
+    assert(feeRouteState.pathname === '/capital/' && feeRouteState.search === '?view=system&focus=fees' && /Overview/.test(feeRouteState.selected)
       && feeRouteState.bodyScrollTop > 0 && Number.isFinite(feeRouteState.targetTop) && feeRouteState.targetTop >= -1 && feeRouteState.targetTop < 260
-      && /Fees by layer/i.test(feeRouteState.text), `capital chamber: direct network-fees route did not focus the sourced fee surface ${JSON.stringify(feeRouteState)}`);
+      && /Tezos fees a day/.test(feeRouteState.text), `capital chamber: direct network-fees route did not focus the sourced fee surface ${JSON.stringify(feeRouteState)}`);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#capital-modal')?.classList.contains('active'), null, { timeout: 5000 });
 
@@ -423,7 +414,6 @@ export function createCapitalSmokeSuites({
     assert(mobileResponse?.ok(), `capital chamber mobile: direct Art route failed with HTTP ${mobileResponse?.status()}`);
     await mobilePage.locator('#capital-modal.active .capital-content').waitFor({ state: 'visible', timeout: 15000 });
     await mobilePage.waitForFunction(() => /Art/i.test(document.querySelector('#capital-modal .capital-tab[aria-selected="true"]')?.textContent || '')
-      && /30D source window/i.test(document.querySelector('#capital-modal .capital-range-static')?.textContent || '')
       && document.querySelector('#capital-chamber-body')?.dataset.capitalRendered === '1', null, { timeout: 10000 });
     await mobilePage.waitForFunction(() => (
       document.querySelector('#capital-modal .capital-content')
@@ -442,7 +432,6 @@ export function createCapitalSmokeSuites({
         }),
         mainScroll: Boolean(body && body.closest('.chamber-room-scroll').scrollHeight > body.closest('.chamber-room-scroll').clientHeight),
         rangeButtons: document.querySelectorAll('#capital-modal .capital-range-btn').length,
-        rangeWindow: document.querySelector('#capital-modal .capital-range-static')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         selected: document.querySelector('#capital-modal .capital-tab[aria-selected="true"]')?.textContent?.trim() || ''
       };
@@ -451,7 +440,7 @@ export function createCapitalSmokeSuites({
       && mobileState.modal.top <= 1 && mobileState.modal.bottom >= 843,
     `capital chamber mobile: room must fill the 390x844 viewport ${JSON.stringify(mobileState)}`);
     assert(mobileState.tabsContained && mobileState.mainScroll && mobileState.pageOverflow <= 1 && /Art/i.test(mobileState.selected)
-      && mobileState.rangeButtons === 0 && mobileState.rangeWindow === '30D source window',
+      && mobileState.rangeButtons === 0,
       `capital chamber mobile: tabs, room scroll, or overflow failed ${JSON.stringify(mobileState)}`);
     await mobileContext.close();
 

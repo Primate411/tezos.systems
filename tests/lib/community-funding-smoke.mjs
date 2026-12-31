@@ -1,3 +1,4 @@
+import { openFolds } from './open-folds.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdir } from 'node:fs/promises';
@@ -49,10 +50,11 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
             await page.locator('.funding-project').first().waitFor();
             await page.locator('.funding-project img[data-quiet-image-failed]').waitFor({ state: 'attached' });
             await page.evaluate(() => document.fonts.ready);
-            assert.equal(await page.locator('.funding-hero a[href="https://funding.teztree.com/"]').isVisible(), true);
-            assert.equal(await page.locator('.funding-hero a[href="https://hacktez.com/"]').isVisible(), true);
-            assert.equal(await page.locator('.funding-hero a[href="https://crowd.thetezos.com/"]').isVisible(), true);
-            assert.match(await page.locator('.funding-hero').innerText(), /Listings, artwork and reported figures supplied by TezTree, TTCrowd \(TheTezos\) and HackTez/);
+            await openFolds(page, '#funding-modal');
+            assert.equal(await page.locator('.funding-platforms a[href="https://funding.teztree.com/"]').isVisible(), true);
+            assert.equal(await page.locator('.funding-platforms a[href="https://hacktez.com/"]').isVisible(), true);
+            assert.equal(await page.locator('.funding-platforms a[href="https://crowd.thetezos.com/"]').isVisible(), true);
+            assert.match(await page.locator('details:has(> .chamber-disclosure-content .funding-platforms)').innerText(), /Listings, artwork and amounts come from the three platforms/);
             assert.equal(await page.locator('.funding-project').count(), 8);
             assert.equal(await page.locator('.funding-project progress').count(), 0);
             assert.match(await page.locator('.funding-project').first().innerText(), /12\.5 tez/);
@@ -83,7 +85,7 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
             assert.equal(description, 'Help fund new art.');
             assert.equal(await page.locator('.funding-crowd .funding-description img, .funding-crowd .funding-description a').count(), 0);
             assert.match(await page.locator('.funding-crowd').first().innerText(), /27.8 USD/);
-            assert.match(await page.locator('.funding-crowd').nth(1).innerText(), /Treasury accounting/);
+            assert.match(await page.locator('.funding-crowd').nth(1).innerText(), /held.*counts starting funds and rewards/s);
             assert.doesNotMatch(await page.locator('.funding-crowd').nth(1).innerText(), /raised/);
             assert.equal(await page.locator('.funding-crowd .funding-action').first().getAttribute('href'), 'https://crowd.thetezos.com/c/animation');
             assert.equal(await page.locator('.funding-campaign:not(.funding-crowd) progress').getAttribute('value'), '25');
@@ -91,9 +93,9 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
             crowdFailed = true;
             await page.evaluate(() => window.__fundingTick());
             assert.equal(await page.locator('.funding-campaign').count(), 3, 'TTCrowd failure retains all last-good campaign cards');
-            assert.match(await page.locator('[data-quiet-key="status-ttcrowd"]').innerText(), /Refresh failed/);
+            assert.match(await page.locator('[data-quiet-key="status-ttcrowd"]').innerText(), /Update failed, showing the last good list/);
             assert.equal(await page.locator('[data-chamber-verdict="funding"]').getAttribute('data-state'), 'watch');
-            assert.match(await page.locator('[data-chamber-verdict="funding"] .chamber-reading-copy > p:first-child').innerText(), /at last check/i);
+            assert.match(await page.locator('[data-chamber-verdict="funding"]').innerText(), /from the last check/i);
             assert.equal(await page.evaluate(() => window.__crowdCard === document.querySelector('.funding-crowd')), true);
             assert.equal((await page.locator('.funding-crowd .funding-action').first().innerText()).replace(/\s+/g, ' '), 'View on TTCrowd ↗');
             crowdFailed = false;
@@ -124,7 +126,7 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
             assert.equal(requests, hiddenRequests, 'hidden room does no network work');
             revision++;
             await page.evaluate(() => { window.__fundingVisibility = 'visible'; document.dispatchEvent(new Event('visibilitychange')); });
-            await page.waitForFunction(() => document.querySelector('.funding-asset-total strong')?.textContent.includes('13.5'));
+            await page.waitForFunction(() => document.querySelector('.funding-asset-total')?.textContent.includes('13.5'));
             assert.equal(requests, hiddenRequests + 3, 'one catch-up fetch per source');
             const continuity = await page.evaluate(() => {
                 const before = window.__fundingReader, scroll = document.querySelector('.funding-content.chamber-room-scroll');
@@ -143,12 +145,12 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
             failed = true;
             await page.evaluate(() => window.__fundingTick());
             assert.equal(await page.locator('.funding-project').count(), 8, 'failure keeps last-good cards');
-            assert.match(await page.locator('[data-quiet-key="status-hacktez"]').innerText(), /Refresh failed/);
+            assert.match(await page.locator('[data-quiet-key="status-hacktez"]').innerText(), /Update failed, showing the last good list/);
             assert.equal(await page.evaluate(() => window.__fundingReader.card === document.querySelector('.funding-project')), true);
             failed = false;
             fixture.hacktez.sourceGeneratedAt = new Date(Date.now() - 19 * 3600000).toISOString();
             await page.evaluate(() => window.__fundingTick());
-            assert.match(await page.locator('[data-quiet-key="status-hacktez"]').innerText(), /Stale snapshot/);
+            assert.match(await page.locator('[data-quiet-key="status-hacktez"]').innerText(), /Out of date/);
             if (width === 1440) {
                 const beforeHidden = await page.locator('#funding-panel').innerText();
                 const held = new Promise(resolve => { markHeld = resolve; });
@@ -161,7 +163,7 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
                 assert.equal(await page.locator('#funding-panel').innerText(), beforeHidden, 'in-flight result cannot mutate a hidden room');
                 const beforeCatchUp = requests;
                 await page.evaluate(() => { window.__fundingVisibility = 'visible'; document.dispatchEvent(new Event('visibilitychange')); });
-                await page.waitForFunction(() => document.querySelector('.funding-asset-total strong')?.textContent.includes('14.5'));
+                await page.waitForFunction(() => document.querySelector('.funding-asset-total')?.textContent.includes('14.5'));
                 assert.equal(requests, beforeCatchUp, 'completed hidden response is reused for the single catch-up');
             }
             assert.equal(await page.locator('.funding-project').count(), 8);
@@ -191,7 +193,7 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
             await page.locator('.funding-campaign').first().waitFor();
             assert.equal(await page.locator('.funding-campaign').count(), 1);
             assert.equal(await page.locator('.funding-crowd').count(), 0);
-            assert.match(await page.locator('[data-quiet-key="status-ttcrowd"]').innerText(), /Unavailable/);
+            assert.match(await page.locator('[data-quiet-key="status-ttcrowd"]').textContent(), /Unavailable/);
             crowdFailed = false;
             await page.goto(`${baseUrl}/funding/?view=history`, { waitUntil: 'domcontentloaded' });
             await page.locator('.funding-campaign').first().waitFor();
@@ -200,9 +202,10 @@ export async function smokeCommunityFunding(browser, baseUrl, { installFeatureMo
             fixture.teztree.items = []; fixture.teztree.sourceCount = 0;
             fixture.ttcrowd.items = []; fixture.ttcrowd.sourceCount = 0;
             await page.locator('#funding-tab-campaigns').click();
+            await openFolds(page, '#funding-modal');
             await page.locator('#funding-refresh').click();
             await page.locator('.funding-empty').waitFor();
-            assert.match(await page.locator('.funding-empty').innerText(), /No open campaigns/);
+            assert.match(await page.locator('.funding-empty').innerText(), /Nothing is open right now/);
             if (width === 1440) {
                 const returnUrl = page.url();
                 await page.locator('#funding-modal .chamber-close').click();
@@ -247,28 +250,28 @@ async function smokeFundingSummary(browser, baseUrl, installFeatureMocks) {
                 return route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
             });
             const page = await context.newPage();
-            await page.goto(`${baseUrl}/funding/`, { waitUntil: 'domcontentloaded' });
-            await page.waitForFunction(() => document.querySelectorAll('.funding-source-status').length === 3
-                && !document.querySelector('#funding-source-status [data-text-pending]'));
-            const summary = await page.locator('[data-chamber-verdict="funding"]').innerText();
-            const state = await page.locator('[data-chamber-verdict="funding"]').getAttribute('data-state');
+            // Each tab leads with its own answer, so read both and hold each to its own sources.
+            const read = async name => {
+                await page.goto(`${baseUrl}/funding/?view=${name}`, { waitUntil: 'domcontentloaded' });
+                await page.waitForFunction(() => document.querySelectorAll('.funding-source-status').length === 3
+                    && !document.querySelector('#funding-source-status [data-text-pending]'));
+                const verdict = page.locator('[data-chamber-verdict="funding"]');
+                return { text: await verdict.innerText(), state: await verdict.getAttribute('data-state') };
+            };
+            const support = await read('support'), campaigns = await read('campaigns');
+            const summary = JSON.stringify({ support, campaigns });
             try {
-                if (scenario === 'hacktez-failed') {
-                    assert.match(summary, /builder.*unavailable/i); assert.doesNotMatch(summary, /0 builder/);
-                    assert.match(summary, /3 campaigns/); assert.equal(state, 'partial');
-                } else if (scenario === 'campaigns-failed') {
-                    assert.match(summary, /campaign.*unavailable/i); assert.doesNotMatch(summary, /0 campaigns/);
-                    assert.match(summary, /8 builder/); assert.equal(state, 'partial');
-                } else if (scenario === 'ttcrowd-failed') {
-                    assert.match(summary, /1 campaign/); assert.match(summary, /1 of 2 campaign sources/); assert.equal(state, 'partial');
-                } else if (scenario === 'all-failed') {
-                    assert.equal(state, 'unavailable'); assert.doesNotMatch(summary, /0 (builder|campaign)/);
-                } else if (scenario === 'stale') {
-                    assert.equal(state, 'watch'); assert.match(summary, /at last check/i);
-                    assert.doesNotMatch(summary, /projects accept tips|campaigns are open/);
-                } else {
-                    assert.equal(state, 'snapshot'); assert.match(summary, /0 builder/); assert.match(summary, /0 campaigns/);
+                if (scenario === 'hacktez-failed' || scenario === 'all-failed') {
+                    assert.equal(support.state, 'unavailable'); assert.match(support.text, /not loading/); assert.doesNotMatch(support.text, /\d+ project/);
                 }
+                if (scenario === 'campaigns-failed' || scenario === 'all-failed') {
+                    assert.equal(campaigns.state, 'unavailable'); assert.match(campaigns.text, /not loading/); assert.doesNotMatch(campaigns.text, /campaigns? (is|are) open|No campaign/);
+                }
+                if (scenario === 'hacktez-failed') { assert.equal(campaigns.state, 'snapshot'); assert.match(campaigns.text, /3 campaigns are open/); }
+                if (scenario === 'campaigns-failed') { assert.equal(support.state, 'snapshot'); assert.match(support.text, /8 projects/); }
+                if (scenario === 'ttcrowd-failed') { assert.equal(campaigns.state, 'partial'); assert.match(campaigns.text, /1 campaign is open/); assert.match(campaigns.text, /TTCrowd did not answer/); }
+                if (scenario === 'stale') for (const reading of [support, campaigns]) { assert.equal(reading.state, 'watch'); assert.match(reading.text, /from the last check and may have changed/); }
+                if (scenario === 'empty') { assert.equal(support.state, 'snapshot'); assert.match(support.text, /0 projects/); assert.match(campaigns.text, /No campaign is open right now/); }
             } catch (error) { failures.push(`${scenario}: ${error.message}; summary=${summary}`); }
         } finally { await context.close(); }
     }

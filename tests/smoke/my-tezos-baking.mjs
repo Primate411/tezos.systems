@@ -1,5 +1,6 @@
 // Browser workflows owned by my-tezos-baking. Shared dependencies remain explicit.
 import { assertSelectAffordances } from '../lib/select-affordances-smoke.mjs';
+import { openFolds } from '../lib/open-folds.mjs';
 export function createMyTezosBakingSmokeSuites({
   ARTIFACTS_DIR,
   OVERDELEGATED_ADDRESS,
@@ -88,31 +89,25 @@ export function createMyTezosBakingSmokeSuites({
     await page.locator('#drawer-address-input').fill(SAMPLE_ADDRESS);
     await page.locator('#drawer-connect-btn').click();
     await page.waitForFunction(() => {
-      return document.querySelectorAll('#drawer-brief .drawer-loading-card').length === 1
+      return document.querySelectorAll('#drawer-brief .drawer-brief-waiting').length === 1
         && document.querySelectorAll('#drawer-baker-brief .drawer-loading-card').length === 3
         && document.querySelectorAll('#my-baker-results .my-baker-loading-stat').length === 17;
     }, null, { timeout: 5000 });
     const loadingLayout = await page.evaluate(() => {
-      const brief = document.querySelector('#drawer-brief')?.getBoundingClientRect();
-      const rewards = document.querySelector('#drawer-rewards')?.getBoundingClientRect();
-      const baker = document.querySelector('#drawer-baker')?.getBoundingClientRect();
+      const height = selector => Math.round(document.querySelector(selector)?.getBoundingClientRect().height || 0);
       return {
-        columns: document.querySelectorAll('.drawer-live-columns > .drawer-live-column').length,
-        briefHeight: Math.round(brief?.height || 0),
-        rewardsHeight: Math.round(rewards?.height || 0),
-        bakerHeight: Math.round(baker?.height || 0),
+        briefHeight: height('#drawer-brief'),
+        rewardsHeight: height('#drawer-rewards'),
         loadingCards: document.querySelectorAll('.drawer-loading-card').length,
         loadingStats: document.querySelectorAll('.my-baker-loading-stat').length
       };
     });
     assert(
-      loadingLayout.columns === 2
-        && loadingLayout.briefHeight >= 150
-        && loadingLayout.rewardsHeight >= 300
-        && loadingLayout.bakerHeight === 0
-        && loadingLayout.loadingCards >= 4
+      loadingLayout.briefHeight >= 50
+        && loadingLayout.rewardsHeight >= 200
+        && loadingLayout.loadingCards >= 3
         && loadingLayout.loadingStats === 17,
-      `my tezos baker activity: first account read did not hold a shape-correct two-column frame ${JSON.stringify(loadingLayout)}`
+      `my tezos baker activity: first account read did not hold the finished shape ${JSON.stringify(loadingLayout)}`
     );
     await page.locator('#my-tezos-tab-baker-signal').click();
     assert(await page.locator('#drawer-baker').evaluate((node) => node.getBoundingClientRect().height >= 480), 'Baker Signal must preserve the baker loading frame');
@@ -127,8 +122,7 @@ export function createMyTezosBakingSmokeSuites({
     }
 
     const bakerActivityText = (await page.locator('#drawer-baker-activity').innerText()).toLowerCase();
-    assert(bakerActivityText.includes('latest delegators'), 'my tezos baker activity: should list latest delegators');
-    assert(bakerActivityText.includes('latest stakers'), 'my tezos baker activity: should list latest stakers');
+    assert(bakerActivityText.includes('new delegators and stakers'), 'my tezos baker activity: should list new delegators and stakers');
     await expectCount(page, '#drawer-baker-activity .drawer-activity-row', 2, 'my tezos baker activity');
     await page.waitForFunction((address) => (
       window._myTezosData?.fullAddress === address
@@ -140,7 +134,7 @@ export function createMyTezosBakingSmokeSuites({
       accountBullets: document.querySelectorAll('#drawer-network [data-away-section="account"] .overnight-bullet').length,
       networkBullets: document.querySelectorAll('#drawer-network [data-away-section="network"] .overnight-bullet').length,
       text: document.querySelector('#drawer-network .network-away-card')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      isLast: document.querySelector('#drawer-network .network-live-column')?.lastElementChild?.matches('[data-network-away-slot]') === true,
+      afterSignals: Boolean(document.querySelector('#drawer-network .network-context-signals ~ [data-network-away-slot]')),
       briefCards: document.querySelectorAll('#drawer-brief .brief-section-overnight').length,
       fullAddress: window._myTezosData?.fullAddress || '',
       snapshot: localStorage.getItem('tezos-systems-overnight-snapshot') || ''
@@ -152,7 +146,7 @@ export function createMyTezosBakingSmokeSuites({
         && overnightState.accountBullets <= 3
         && overnightState.networkBullets >= 1
         && overnightState.networkBullets <= 2
-        && overnightState.isLast
+        && overnightState.afterSignals
         && overnightState.briefCards === 0
         && /while you were away/i.test(overnightState.text)
         && /your account/i.test(overnightState.text)
@@ -163,39 +157,35 @@ export function createMyTezosBakingSmokeSuites({
 
     await page.locator('#my-tezos-tab-baker-signal').click();
     await page.waitForFunction(() => {
-      const text = (document.querySelector('#drawer-operator-status')?.innerText || '').toLowerCase();
-      return text.includes('next round 0') && text.includes('back online') && text.includes('last 10 attestations ok') && text.includes('v25.0');
+      const text = document.querySelector('#drawer-operator-status')?.textContent || '';
+      return /Voting again after a missed block/.test(text) && /Upcoming blocks/.test(text) && text.includes('v25.0');
     }, null, { timeout: 15000 });
+    await openFolds(page, '#drawer-operator-status');
     const operatorText = (await page.locator('#drawer-operator-status').innerText()).toLowerCase();
     const operatorOctezState = await page.evaluate(() => {
       const tile = Array.from(document.querySelectorAll('#drawer-operator-status .drawer-operator-tile'))
-        .find((item) => (item.textContent || '').toLowerCase().includes('octez'));
+        .find((item) => (item.textContent || '').includes('Software'));
       return {
         text: tile?.textContent || '',
         className: tile?.className || ''
       };
     });
-    assert(operatorText.includes('next round 0'), 'my tezos baker activity: should show the next round 0 band prominently');
+    assert(operatorText.includes('your baker is working'), `my tezos baker activity: the baker panel must lead with its answer ${operatorText}`);
     assert(operatorText.includes('18m'), `my tezos baker activity: should estimate next block ETA, saw: ${operatorText}`);
-    assert(operatorText.includes('back online'), 'my tezos baker activity: should show recovered baker state from fresh attestations');
+    assert(operatorText.includes('voted on all of its last 10 blocks'), 'my tezos baker activity: should show recovered baker state from fresh attestations');
     assert(!operatorText.includes('round 5'), `my tezos baker activity: should not surface nonzero-round baking rights, saw: ${operatorText}`);
-    assert(operatorText.includes('octez') && operatorText.includes('v25.0'), 'my tezos baker activity: should show the baker Octez version');
+    assert(operatorText.includes('software') && operatorText.includes('v25.0'), 'my tezos baker activity: should show the baker Octez version');
     assert(operatorOctezState.className.includes('drawer-operator-watch') && operatorOctezState.text.includes('v25.1'), `my tezos baker activity: stale same-major Octez version should be yellow/watch ${JSON.stringify(operatorOctezState)}`);
-    assert(operatorText.includes('attestation') && operatorText.includes('100.0%'), 'my tezos baker activity: should show prominent attestation rate');
-    assert(operatorText.includes('dal') && operatorText.includes('14/14 dal slots'), 'my tezos baker activity: should show prominent DAL participation');
+    assert(operatorText.includes('votes on blocks') && operatorText.includes('100.0%'), 'my tezos baker activity: should show prominent attestation rate');
+    assert(operatorText.includes('shared data') && operatorText.includes('14 of 14 pieces confirmed'), 'my tezos baker activity: should show prominent DAL participation');
 
     await page.locator('#my-tezos-tab-overview').click();
     const settledLayout = await page.evaluate(() => {
-      const network = document.querySelector('#drawer-network')?.getBoundingClientRect();
-      const more = document.getElementById('drawer-more-section')?.getBoundingClientRect();
       return {
-        rewardsColumn: document.querySelector('#drawer-rewards')?.parentElement?.className || '',
         bakerPanel: document.querySelector('#drawer-baker')?.closest('[data-my-tezos-panel]')?.dataset.myTezosPanel,
         bakerBriefPanel: document.querySelector('#drawer-baker-brief')?.closest('[data-my-tezos-panel]')?.dataset.myTezosPanel,
         activityPanel: document.querySelector('#drawer-baker-activity')?.closest('[data-my-tezos-panel]')?.dataset.myTezosPanel,
         overviewBakerCards: document.querySelectorAll('#my-tezos-panel-overview .brief-section-baker, #my-tezos-panel-overview .brief-section-governance, #my-tezos-panel-overview .capacity-bars, #my-tezos-panel-overview .my-baker-grid').length,
-        personalBriefColumn: document.querySelector('#drawer-brief')?.parentElement?.className || '',
-        journeyBeforeNetwork: network && more ? more.bottom <= network.top : false,
         moreInOverview: document.getElementById('drawer-more-section')?.closest('[data-my-tezos-panel]')?.dataset.myTezosPanel === 'overview',
         journeyCards: document.querySelectorAll('#drawer-more-actions .drawer-account-journey-card').length,
         secondaryContainers: document.querySelectorAll('#drawer-more-section-secondary').length,
@@ -204,13 +194,10 @@ export function createMyTezosBakingSmokeSuites({
       };
     });
     assert(
-      settledLayout.rewardsColumn.includes('drawer-live-column-primary')
-        && settledLayout.personalBriefColumn.includes('drawer-live-column-secondary')
-        && settledLayout.bakerPanel === 'baker-signal'
+      settledLayout.bakerPanel === 'baker-signal'
         && settledLayout.bakerBriefPanel === 'baker-signal'
         && settledLayout.activityPanel === 'baker-signal'
         && settledLayout.overviewBakerCards === 0
-        && settledLayout.journeyBeforeNetwork
         && settledLayout.moreInOverview
         && settledLayout.journeyCards === 2
         && settledLayout.secondaryContainers === 0
@@ -339,16 +326,15 @@ export function createMyTezosBakingSmokeSuites({
       try {
         await page.waitForFunction(() => {
           const text = (document.querySelector('#drawer-operator-status')?.innerText || '').toLowerCase();
-          return text.includes('your baker signal · qa baker')
-            && text.includes('check now')
-            && text.includes('10/10 recent attestation issues');
+          return text.includes('qa baker has a problem.')
+            && text.includes('missed 10 of its last 10 block votes');
         }, null, { timeout: 15000 });
       } catch {
         const state = await readSignalState();
         throw new Error(`my tezos baker live signal: initial stale state was not visible: ${JSON.stringify(state)}`);
       }
 
-      await page.waitForFunction(() => document.querySelector('#drawer-operator-status')?.textContent.includes('first block on version 3d ago'), null, { timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector('#drawer-operator-status')?.textContent.includes('Behind the latest'), null, { timeout: 15000 });
       await page.waitForFunction(() => [...document.querySelectorAll('#my-baker-results [title]')]
         .some((node) => node.title.includes('TzKT first observed this baker produce a block with this version')), null, { timeout: 15000 });
       const softwareTooltip = await page.locator('#my-baker-results [title]').evaluateAll((nodes) => nodes.find((node) => node.title.includes('TzKT first observed this baker'))?.title || '');
@@ -364,10 +350,10 @@ export function createMyTezosBakingSmokeSuites({
         window.__bakerGradeButton = grade.querySelector('.report-card-btn');
         return { grade: grade.getBoundingClientRect().toJSON(), status: status.getBoundingClientRect().toJSON(), text: grade.textContent, buttons: document.querySelectorAll('#drawer-baker .report-card-btn').length };
       });
-      assert(gradeLayout.text.includes('Cycle participation') && gradeLayout.text.includes('100/100') && gradeLayout.text.includes('7,000') && gradeLayout.buttons === 1,
+      assert(/100\s*\/100/.test(gradeLayout.text) && gradeLayout.text.includes('7,000') && gradeLayout.buttons === 1,
         `Baker Grade ${label}: missing evidence or duplicated report action ${JSON.stringify(gradeLayout)}`);
-      assert(label === 'desktop' ? gradeLayout.grade.left >= gradeLayout.status.right && Math.abs(gradeLayout.grade.top - gradeLayout.status.top) < 1 : gradeLayout.grade.top >= gradeLayout.status.bottom,
-        `Baker Grade ${label}: must sit to the right on desktop and stack on phones ${JSON.stringify(gradeLayout)}`);
+      assert(gradeLayout.grade.top >= gradeLayout.status.bottom - 1 && Math.abs(gradeLayout.grade.left - gradeLayout.status.left) < 1,
+        `Baker Grade ${label}: must follow the status in one column ${JSON.stringify(gradeLayout)}`);
 
       const before = await page.evaluate(() => {
         const panel = document.getElementById('drawer-operator-status');
@@ -375,7 +361,7 @@ export function createMyTezosBakingSmokeSuites({
         const tab = document.getElementById('my-tezos-tab-baker-signal');
         tab.focus({ preventScroll: true });
         const range = document.createRange();
-        range.selectNodeContents(panel.querySelector('h3'));
+        range.selectNodeContents(panel.querySelector('.drawer-operator-label'));
         document.getSelection().removeAllRanges();
         document.getSelection().addRange(range);
         body.scrollTop = Math.min(80, body.scrollHeight - body.clientHeight);
@@ -388,12 +374,12 @@ export function createMyTezosBakingSmokeSuites({
       softwareUpdateTime = new Date(Date.now() - 2 * 86400000).toISOString();
       await page.waitForFunction(() => {
         const octez = [...document.querySelectorAll('#drawer-operator-status .drawer-operator-tile')]
-          .find((tile) => tile.querySelector('.drawer-operator-label')?.textContent === 'Octez');
+          .find((tile) => tile.querySelector('.drawer-operator-label')?.textContent === 'Software');
         return octez?.querySelector('strong')?.textContent === 'v25.1'
-          && octez.textContent.includes('first block on version 2d ago')
+          && octez.textContent.includes('Up to date')
           && octez.classList.contains('drawer-operator-ok')
           && [...document.querySelectorAll('#my-baker-results .my-baker-stat')]
-            .some((stat) => stat.textContent.includes('Octez') && stat.textContent.includes('v25.1'));
+            .some((stat) => /software/i.test(stat.textContent) && stat.textContent.includes('v25.1'));
       }, null, { timeout: 15000 });
 
       // Advance the actual rights fixture only after each state is observed, so
@@ -404,8 +390,8 @@ export function createMyTezosBakingSmokeSuites({
         await page.waitForFunction(({ successful }) => {
           const panel = document.querySelector('#drawer-operator-status');
           const brief = document.querySelector('#drawer-baker-brief');
-          const detail = `${10 - successful}/10 recent attestation issues · latest ${successful} OK`;
-          return panel?.textContent.includes('Recovering') && panel.textContent.includes(detail)
+          const detail = `Missed ${10 - successful} of its last 10 block votes. The latest ${successful} went through`;
+          return panel?.textContent.includes('QA Baker needs a look.') && panel.textContent.includes(detail)
             && brief?.querySelector('.drawer-status-summary [data-state="watch"]')?.textContent.includes('Recovering');
         }, { successful }, { timeout: 15000 }).catch(async (error) => {
           throw new Error(`Baker Signal ${label}: recovery did not settle ${JSON.stringify(await page.evaluate(() => ({
@@ -417,15 +403,14 @@ export function createMyTezosBakingSmokeSuites({
         const recovering = await page.evaluate(() => {
           const panel = document.querySelector('#drawer-operator-status');
           const tiles = [...panel.querySelectorAll('.drawer-operator-tile')];
-          const working = tiles.find((tile) => tile.textContent.includes('Baker working?'));
-          const attestation = tiles.find((tile) => tile.querySelector('.drawer-operator-label')?.textContent === 'Attestation');
+          const attestation = tiles.find((tile) => tile.querySelector('.drawer-operator-label')?.textContent === 'Votes on blocks');
           const brief = document.querySelector('#drawer-baker-brief .drawer-status-summary [data-state="watch"]');
           const body = document.getElementById('drawer-body');
           const tab = document.getElementById('my-tezos-tab-baker-signal');
           return {
-            watch: working.classList.contains('drawer-operator-watch') && attestation.classList.contains('drawer-operator-watch'),
-            sameTone: getComputedStyle(working.querySelector('strong')).color === getComputedStyle(brief).color,
-            checkNow: panel.textContent.includes('Check now'),
+            watch: attestation.classList.contains('drawer-operator-watch'),
+            sameState: brief?.textContent.includes('Recovering'),
+            problem: panel.textContent.includes('has a problem'),
             top: body.scrollTop, pageY: window.scrollY, rail: tab.parentElement.scrollLeft, selection: document.getSelection().toString(),
             sameTiles: tiles.every((tile, i) => tile === window.__bakerSignalTiles[i]),
             focused: document.activeElement === tab,
@@ -433,7 +418,7 @@ export function createMyTezosBakingSmokeSuites({
             overflow: body.scrollWidth > body.clientWidth + 1
           };
         });
-        assert(recovering.watch && recovering.sameTone && !recovering.checkNow && !recovering.overflow,
+        assert(recovering.watch && recovering.sameState && !recovering.problem && !recovering.overflow,
           `Baker Signal ${label}: partial recovery must agree across all status surfaces ${JSON.stringify(recovering)}`);
         assert(recovering.sameTiles && recovering.focused && recovering.visible
           && recovering.top === before.top && recovering.pageY === before.pageY
@@ -449,8 +434,8 @@ export function createMyTezosBakingSmokeSuites({
       attestationStatuses = ['missed', ...Array(7).fill('realized'), 'missed', 'missed'];
       await page.waitForFunction(() => {
         const panel = document.querySelector('#drawer-operator-status');
-        return panel?.textContent.includes('Check now') && panel.textContent.includes('3/10 recent attestation issues')
-          && !panel.textContent.includes('Recovering') && document.querySelector('#drawer-baker-brief')?.textContent.includes('Check now');
+        return panel?.textContent.includes('QA Baker has a problem.') && panel.textContent.includes('Missed 3 of its last 10 block votes')
+          && !panel.textContent.includes('went through') && document.querySelector('#drawer-baker-brief .drawer-status-summary [data-state="issue"]')?.hidden === false;
       }, null, { timeout: 15000 });
 
       attestationHead++;
@@ -459,10 +444,9 @@ export function createMyTezosBakingSmokeSuites({
         await page.waitForFunction(() => {
           const text = (document.querySelector('#drawer-operator-status')?.innerText || '').toLowerCase();
           const freshness = (document.querySelector('#drawer-freshness')?.innerText || '').toLowerCase();
-          return text.includes('back online')
-            && text.includes('your baker signal · qa baker')
-            && text.includes('last 10 attestations ok')
-            && freshness.includes('operator signal');
+          return text.includes('qa baker is working.')
+            && text.includes('voting again after a missed block')
+            && /^\s*(baker|updated) ·/.test(freshness);
         }, null, { timeout: 15000 });
       } catch {
         const state = await readSignalState();
@@ -470,9 +454,9 @@ export function createMyTezosBakingSmokeSuites({
       }
 
       const operatorText = (await page.locator('#drawer-operator-status').innerText()).toLowerCase();
-      assert(operatorText.includes('your baker signal · qa baker'), `my tezos baker live signal: delegated baker identity was lost during refresh, saw: ${operatorText}`);
-      assert(operatorText.includes('back online'), `my tezos baker live signal: open drawer did not recover live, saw: ${operatorText}`);
-      assert(!operatorText.includes('check now'), `my tezos baker live signal: stale issue state remained visible, saw: ${operatorText}`);
+      assert(operatorText.includes('qa baker'), `my tezos baker live signal: delegated baker identity was lost during refresh, saw: ${operatorText}`);
+      assert(operatorText.includes('is working'), `my tezos baker live signal: open drawer did not recover live, saw: ${operatorText}`);
+      assert(!operatorText.includes('has a problem'), `my tezos baker live signal: stale issue state remained visible, saw: ${operatorText}`);
 
       const after = await page.evaluate(() => {
         const panel = document.getElementById('drawer-operator-status');
@@ -495,10 +479,10 @@ export function createMyTezosBakingSmokeSuites({
         `Baker Signal ${label}: background refresh lost the visible keyed panel or tab state ${JSON.stringify(after)}`);
       assert(Math.abs(after.top - before.top) < 1 && after.pageY === before.pageY && after.rail === before.rail && after.selection === before.selection,
         `Baker Signal ${label}: background refresh moved the reader ${JSON.stringify({ before, after })}`);
-      assert(!after.overflow && after.scope.includes('active wallet'), `Baker Signal ${label}: layout or wallet scope drifted ${JSON.stringify(after)}`);
+      assert(!after.overflow && /This is the baker for tz1/.test(after.scope), `Baker Signal ${label}: layout or wallet scope drifted ${JSON.stringify(after)}`);
       await page.locator('#drawer-baker-brief .brief-section-baker').waitFor({ state: 'visible', timeout: 15000 });
-      await page.waitForFunction(() => document.querySelector('#drawer-operator-status')?.textContent.includes('Back online')
-        && document.querySelector('#drawer-baker-brief')?.textContent.includes('Back online'), null, { timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector('#drawer-operator-status')?.textContent.includes('is working.')
+        && document.querySelector('#drawer-baker-brief .drawer-status-summary [data-state="ok"]')?.hidden, null, { timeout: 15000 });
       const ownership = await page.evaluate(() => ({
         allBakerPanelsOwned: ['drawer-baker', 'drawer-baker-activity', 'drawer-baker-brief', 'my-tezos-delegation-guidance']
           .every((id) => document.getElementById(id)?.closest('[data-my-tezos-panel]')?.dataset.myTezosPanel === 'baker-signal'),
@@ -519,8 +503,8 @@ export function createMyTezosBakingSmokeSuites({
       });
       await page.waitForFunction(() => {
         const octez = [...document.querySelectorAll('#drawer-operator-status .drawer-operator-tile')]
-          .find((tile) => tile.querySelector('.drawer-operator-label')?.textContent === 'Octez');
-        return octez?.querySelector('strong')?.textContent === 'v25.2' && octez.textContent.includes('first block on version 1d ago');
+          .find((tile) => tile.querySelector('.drawer-operator-label')?.textContent === 'Software');
+        return octez?.querySelector('strong')?.textContent === 'v25.2';
       }, null, { timeout: 15000 });
       const readerTop = await page.evaluate(() => {
         const body = document.getElementById('drawer-body');
@@ -531,10 +515,11 @@ export function createMyTezosBakingSmokeSuites({
       assert(await page.locator('#drawer-body').evaluate((body) => body.scrollTop) === readerTop, `Baker Signal ${label}: delayed restoration overwrote reader scroll`);
       // Maintenance keeps the same controls, disclosure, selection and viewport
       // through new reads, source failures, shorter horizons, and empty schedules.
-      await page.waitForFunction(() => document.querySelector('.drawer-schedule-freshness')?.textContent.includes('100 rights checked'));
+      await openFolds(page, '#drawer-operator-status');
+      await page.waitForFunction(() => document.querySelector('.drawer-schedule-freshness')?.textContent.includes('100 blocks checked'));
       assert(await page.locator('.drawer-schedule-right').count() === 3, 'Show three upcoming slots');
       const nextStyle = await page.locator('.drawer-schedule-right').evaluateAll(tiles => tiles.map(tile => ({ background: getComputedStyle(tile).backgroundColor, height: tile.clientHeight, contentHeight: [...tile.children].reduce((sum, child) => sum + child.getBoundingClientRect().height, 0) })));
-      assert(nextStyle[0].background !== nextStyle[1].background, 'The immediate next R0 needs a distinct highlight');
+      assert(/^Next block/.test(await page.locator('.drawer-schedule-right').first().innerText()), 'The next block must be named first');
       assert(nextStyle.every(tile => tile.height - tile.contentHeight < 85), 'Upcoming rights must not stretch into tall empty boxes');
       const rewardNotice = await page.locator('.drawer-schedule-reward-note').innerText();
       assert(rewardNotice.includes('2/3') && rewardNotice.includes('64%') && rewardNotice.toLowerCase().includes('cycle rewards'), 'Reward notice must use the separate current consensus and DAL thresholds');
@@ -542,7 +527,6 @@ export function createMyTezosBakingSmokeSuites({
       // The Outage picker and wallet scope share the Chamber dropdown anatomy.
       await assertSelectAffordances(page, `Baker Signal ${label}`, { expect: 1 });
       await page.locator('#baker-maintenance-duration').selectOption('30');
-      await page.locator('[data-quiet-key="schedule-method"] summary').click();
       const scheduleBefore = await page.evaluate(() => {
         const select = document.getElementById('baker-maintenance-duration');
         const body = document.getElementById('drawer-body');
@@ -579,21 +563,21 @@ export function createMyTezosBakingSmokeSuites({
       await checkScheduleReader();
       const levelsBeforeFailure = await page.locator('.drawer-schedule-right .drawer-operator-detail').allTextContents();
       scheduleMode = 'unavailable';
-      await page.waitForFunction(() => document.querySelector('.drawer-schedule-freshness')?.textContent.includes('Last confirmed data'));
+      await page.waitForFunction(() => document.querySelector('.drawer-schedule-freshness')?.textContent.includes('Showing the last schedule read'));
       assert(JSON.stringify(await page.locator('.drawer-schedule-right .drawer-operator-detail').allTextContents()) === JSON.stringify(levelsBeforeFailure), 'Failed schedule read retains the confirmed levels');
       assert((await page.locator('.drawer-maintenance-result').innerText()).includes('Waiting for a fresh schedule'));
       await checkScheduleReader();
       scheduleMode = 'short';
-      await page.waitForFunction(() => document.querySelector('.drawer-schedule-freshness')?.textContent.includes('2 rights checked'));
+      await page.waitForFunction(() => document.querySelector('.drawer-schedule-freshness')?.textContent.includes('2 blocks checked'));
       assert((await page.locator('[data-quiet-key="schedule-method"]').innerText()).includes('2 of up to 100 published'));
       assert((await page.locator('.drawer-schedule-right').nth(2).innerText()).includes('No further published right'));
       await checkScheduleReader();
       scheduleMode = 'empty';
-      await page.waitForFunction(() => document.querySelector('.drawer-schedule-freshness')?.textContent.includes('0 rights checked'));
+      await page.waitForFunction(() => document.querySelector('.drawer-schedule-freshness')?.textContent.includes('0 blocks checked'));
       assert((await page.locator('.drawer-maintenance-result').innerText()).includes('No fitting gap'));
       await checkScheduleReader();
       scheduleMode = 'complete';
-      await page.waitForFunction(() => document.querySelector('.drawer-schedule-freshness')?.textContent.includes('100 rights checked'));
+      await page.waitForFunction(() => document.querySelector('.drawer-schedule-freshness')?.textContent.includes('100 blocks checked'));
       await checkScheduleReader();
       // A 60-minute outage fits before a right 1h47m away, immediately and
       // across repeated fresh receipts. Keep the same reader-state assertions.
@@ -638,8 +622,8 @@ export function createMyTezosBakingSmokeSuites({
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.locator('#drawer-operator-status .drawer-operator-panel').waitFor({ state: 'visible', timeout: 15000 });
       assert(await page.locator('#my-tezos-tab-baker-signal').getAttribute('aria-selected') === 'true', 'Baker Signal route must survive reload');
-      await page.waitForFunction(() => document.querySelector('#drawer-operator-status')?.textContent.includes('Recovering')
-        && document.querySelector('#drawer-operator-status')?.textContent.includes('8/10 recent attestation issues · latest 2 OK'), null, { timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector('#drawer-operator-status')?.textContent.includes('needs a look')
+        && document.querySelector('#drawer-operator-status')?.textContent.includes('Missed 8 of its last 10 block votes. The latest 2 went through'), null, { timeout: 15000 });
 
       await page.waitForFunction(() => document.querySelector('.drawer-baker-grade[data-grade-state="current"] .grade-score')?.textContent === '100/100');
       gradeParticipation = null;
@@ -666,7 +650,7 @@ export function createMyTezosBakingSmokeSuites({
       await page.locator('#my-baker-input').fill(SAMPLE_IDLE_ADDRESS);
       await page.locator('#my-baker-save').click();
       await page.locator('#my-tezos-tab-baker-signal').click();
-      await page.waitForFunction(() => document.getElementById('my-tezos-baker-signal-message')?.textContent.includes('This account has no baker'), null, { timeout: 15000 });
+      await page.waitForFunction(() => document.getElementById('my-tezos-baker-signal-message')?.textContent.includes('has not chosen a baker'), null, { timeout: 15000 });
       assert(await page.locator('#drawer-operator-status').isHidden(), 'An undelegated wallet must not retain the previous wallet’s signal');
       await page.locator('#my-tezos-wallet-scope').selectOption(SAMPLE_DELEGATOR_ADDRESS);
       await page.locator('#drawer-operator-status .drawer-operator-panel[aria-busy="false"]').waitFor({ state: 'visible', timeout: 15000 });
@@ -674,8 +658,8 @@ export function createMyTezosBakingSmokeSuites({
       assert((await page.locator('#drawer-operator-status h3').textContent()).includes('QA Baker'), 'Switching wallets must restore the selected wallet’s baker');
       await page.locator('#my-tezos-tab-overview').click();
       await page.locator('#my-baker-clear').click();
-      await page.locator('#my-tezos-tab-baker-signal').click();
-      assert((await page.locator('#my-tezos-baker-signal-message').innerText()).includes('Add a Tezos account'), 'Clearing the active wallet must restore Baker Signal setup guidance');
+      await page.locator('#drawer-empty-state').waitFor({ state: 'visible' });
+      assert(await page.locator('#my-tezos-tab-baker-signal').isHidden(), 'With no account only the start page is offered');
       assert(await page.locator('#drawer-operator-status').isHidden() && await page.locator('#drawer-baker-details').isHidden(), 'Clearing the active wallet must remove its signal and supporting baker data');
 
       await context.close();
@@ -727,12 +711,13 @@ export function createMyTezosBakingSmokeSuites({
         .find((item) => item.textContent.includes('Delegation Capacity'));
       return {
         pct: card?.querySelector('.capacity-bar-pct')?.textContent?.trim() || '',
+        fold: Boolean(card?.closest('#my-tezos-baker-figures')),
         details: card?.querySelector('.capacity-bar-details')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         isOver: card?.classList.contains('capacity-over') || false,
         fillWidth: card?.querySelector('.capacity-bar-fill')?.style.width || '',
-        bakerText: document.querySelector('#my-baker-results')?.innerText || '',
+        bakerText: document.querySelector('#my-baker-results')?.textContent || '',
         octezClass: Array.from(document.querySelectorAll('#my-baker-results .my-baker-stat'))
-          .find((item) => (item.textContent || '').toLowerCase().includes('octez version'))?.className || ''
+          .find((item) => (item.textContent || '').includes('Software'))?.className || ''
       };
     });
 
@@ -741,7 +726,7 @@ export function createMyTezosBakingSmokeSuites({
     assert(capacityState.details.includes('-45,000 ꜩ free'), `my tezos baker capacity: free capacity should be signed: ${capacityState.details}`);
     assert(capacityState.isOver, 'my tezos baker capacity: over-capacity state class missing');
     assert(capacityState.fillWidth === '100%', `my tezos baker capacity: visual fill should cap at 100%, saw ${capacityState.fillWidth}`);
-    assert(capacityState.bakerText.toLowerCase().includes('octez version') && capacityState.bakerText.includes('v24.4'), `my tezos baker capacity: Octez version missing from baker grid ${JSON.stringify(capacityState)}`);
+    assert(capacityState.fold && capacityState.bakerText.includes('Software') && capacityState.bakerText.includes('v24.4'), `my tezos baker capacity: Octez version missing from baker grid ${JSON.stringify(capacityState)}`);
     assert(capacityState.octezClass.includes('my-baker-octez-critical'), `my tezos baker capacity: older major Octez version should be red/critical ${JSON.stringify(capacityState)}`);
 
     await context.close();
@@ -754,7 +739,7 @@ export function createMyTezosBakingSmokeSuites({
       {
         label: 'my tezos staker rewards reported wallet',
         address: SAMPLE_STAKER_ADDRESS,
-        expectedLifetime: '1.0856 XTZ',
+        expectedLifetime: '1.09 XTZ',
         expectedCurrent: '0.1676 XTZ',
         expectedLastCycle: 0.16764,
         expectedApy: 11.4,
@@ -763,7 +748,7 @@ export function createMyTezosBakingSmokeSuites({
       {
         label: 'my tezos staker rewards mostly staked wallet',
         address: SAMPLE_HEAVY_STAKER_ADDRESS,
-        expectedLifetime: '91.2112 XTZ',
+        expectedLifetime: '91.21 XTZ',
         expectedCurrent: '16.6054 XTZ',
         expectedLastCycle: 16.605433,
         expectedApy: 10.8,
@@ -775,26 +760,26 @@ export function createMyTezosBakingSmokeSuites({
       const { state, rewardsRequests } = await getMyTezosRewardReport(browser, baseUrl, {
         ...rewardCase,
         requiredText: [
-          'Protocol staking rewards',
+          'All rewards so far',
           rewardCase.expectedLifetime,
           rewardCase.expectedCurrent,
-          'APY (External staker)',
-          'Missed rights (10 cycles)'
+          'Yearly rate (staked)',
+          'Missed in 10 cycles'
         ]
       });
 
       assert(rewardsRequests.some((url) => url.includes(`/rewards/stakers/${rewardCase.address}`)), `${rewardCase.label}: staker rewards endpoint was not requested`);
       assert(!rewardsRequests.some((url) => url.includes(`/rewards/delegators/${rewardCase.address}`)), `${rewardCase.label}: delegator endpoint should not be used when personal staker rows exist`);
       assert(!rewardsRequests.some((url) => url.includes(`/rewards/bakers/${rewardCase.address}`)), `${rewardCase.label}: baker endpoint should not be used for a user account with staker rows`);
-      assert(state.lifetimeText.includes('Protocol staking rewards'), `${rewardCase.label}: lifetime card subtitle wrong: ${state.lifetimeText}`);
+      assert(!/Estimated|Before paying/.test(state.lifetimeText), `${rewardCase.label}: lifetime card subtitle wrong: ${state.lifetimeText}`);
       assert(state.lifetimeText.includes(rewardCase.expectedLifetime), `${rewardCase.label}: lifetime total should use personal staker rows: ${state.lifetimeText}`);
       assert(state.rewardsText.includes(rewardCase.expectedCurrent), `${rewardCase.label}: this-cycle card should use current staker reward: ${state.rewardsText}`);
       assert(Math.abs(Number(state.rewardsLastCycle) - rewardCase.expectedLastCycle) < 0.00001, `${rewardCase.label}: Morning Brief reward amount wrong: ${state.rewardsLastCycle}`);
       assert(state.isStaker === true, `${rewardCase.label}: Morning Brief should mark account as a staker`);
       assert(state.rewardHistoryPanel === 'baker-signal', `${rewardCase.label}: cycle history must keep its stable shared location without changing the personal staking receipts`);
       assert(Number(state.staked) / Number(state.totalXTZ) >= rewardCase.minStakeRatio, `${rewardCase.label}: stake ratio should match a mostly-staked account: ${state.staked}/${state.totalXTZ}`);
-      assert(state.statsLabels.includes('Missed rights (10 cycles)'), `${rewardCase.label}: baker missed-right window should be explicit, saw ${state.statsLabels.join(', ')}`);
-      assert(state.statsLabels.includes('APY (External staker)'), `${rewardCase.label}: APY label should identify the external-staker reward split, saw ${state.statsLabels.join(', ')}`);
+      assert(state.statsLabels.includes('Missed in 10 cycles'), `${rewardCase.label}: baker missed-right window should be explicit, saw ${state.statsLabels.join(', ')}`);
+      assert(state.statsLabels.includes('Yearly rate (staked)'), `${rewardCase.label}: APY label should identify the external-staker reward split, saw ${state.statsLabels.join(', ')}`);
       assert(state.statsText.includes(`${rewardCase.expectedApy}%`) && state.activeRewardEstimate === true && Math.abs(Number(state.apyRate) - rewardCase.expectedApy) < 0.001, `${rewardCase.label}: external-staker APY should apply gross × (1 - baker edge): ${JSON.stringify(state)}`);
       assert(!state.statsLabels.includes('Missed (10d)'), `${rewardCase.label}: ambiguous missed-right label is still present`);
       assert(!state.lifetimeText.includes('9.1000 XTZ'), `${rewardCase.label}: old generic baker mock leaked into lifetime card: ${state.lifetimeText}`);
@@ -808,7 +793,7 @@ export function createMyTezosBakingSmokeSuites({
       {
         label: 'my tezos delegator rewards regular wallet',
         address: SAMPLE_REGULAR_DELEGATOR_ADDRESS,
-        expectedLifetime: '1.5000 XTZ',
+        expectedLifetime: '1.50 XTZ',
         expectedCurrent: '1.0000 XTZ',
         expectedLastCycle: 1,
         expectedBaker: 'QA Baker'
@@ -816,7 +801,7 @@ export function createMyTezosBakingSmokeSuites({
       {
         label: 'my tezos delegator rewards small wallet',
         address: SAMPLE_SMALL_DELEGATOR_ADDRESS,
-        expectedLifetime: '0.5400 XTZ',
+        expectedLifetime: '0.54 XTZ',
         expectedCurrent: '0.4200 XTZ',
         expectedLastCycle: 0.42,
         expectedBaker: 'Second Baker'
@@ -827,29 +812,29 @@ export function createMyTezosBakingSmokeSuites({
       const { state, rewardsRequests } = await getMyTezosRewardReport(browser, baseUrl, {
         ...rewardCase,
         requiredText: [
-          'Estimated delegation share',
+          'Your baker decides what it pays',
           rewardCase.expectedLifetime,
           rewardCase.expectedCurrent,
-          'Gross APY (Delegation)',
-          'Missed rights (10 cycles)'
+          'Yearly rate (delegated, before fees)',
+          'Missed in 10 cycles'
         ]
       });
 
       assert(rewardsRequests.some((url) => url.includes(`/rewards/delegators/${rewardCase.address}`)), `${rewardCase.label}: delegator rewards endpoint was not requested`);
       assert(!rewardsRequests.some((url) => url.includes(`/rewards/stakers/${rewardCase.address}`)), `${rewardCase.label}: staker endpoint should not be used for a zero-stake delegator with reward rows`);
       assert(!rewardsRequests.some((url) => url.includes(`/rewards/bakers/${rewardCase.address}`)), `${rewardCase.label}: baker endpoint should not be used for a regular delegator`);
-      assert(state.lifetimeText.includes('Estimated delegation share'), `${rewardCase.label}: lifetime card subtitle wrong: ${state.lifetimeText}`);
+      assert(state.lifetimeText.includes('Your baker decides what it pays'), `${rewardCase.label}: lifetime card subtitle wrong: ${state.lifetimeText}`);
       assert(state.lifetimeText.includes(rewardCase.expectedLifetime), `${rewardCase.label}: lifetime total should use delegator estimate rows: ${state.lifetimeText}`);
       assert(state.rewardsText.includes(rewardCase.expectedCurrent), `${rewardCase.label}: this-cycle card should use current delegator estimate: ${state.rewardsText}`);
       assert(Math.abs(Number(state.rewardsLastCycle) - rewardCase.expectedLastCycle) < 0.00001, `${rewardCase.label}: Morning Brief delegator reward amount wrong: ${state.rewardsLastCycle}`);
       assert(state.isStaker === false, `${rewardCase.label}: Morning Brief should not mark a zero-stake delegator as a staker`);
       assert(Number(state.staked) === 0, `${rewardCase.label}: staked amount should stay zero: ${state.staked}`);
-      assert(state.statsLabels.includes('Gross APY (Delegation)'), `${rewardCase.label}: delegation APY must be labeled gross before baker policy, saw ${state.statsLabels.join(', ')}`);
-      assert(state.statsLabels.includes('Personal Projection') && state.statsText.includes('Policy-dependent'), `${rewardCase.label}: My Baker should withhold a personal delegation projection without baker payout terms: ${state.statsText}`);
+      assert(state.statsLabels.includes('Yearly rate (delegated, before fees)'), `${rewardCase.label}: delegation APY must be labeled gross before baker policy, saw ${state.statsLabels.join(', ')}`);
+      assert(state.statsLabels.includes('What you receive') && state.statsText.includes('Set by your baker'), `${rewardCase.label}: My Baker should withhold a personal delegation projection without baker payout terms: ${state.statsText}`);
       assert(state.activeRewardEstimate === false && state.estAnnual === null, `${rewardCase.label}: My Tezos must not turn gross delegation context into personal annual yield: ${JSON.stringify(state)}`);
-      assert(state.statsLabels.includes('Missed rights (10 cycles)'), `${rewardCase.label}: delegated wallet should still label the baker missed-right window explicitly, saw ${state.statsLabels.join(', ')}`);
-      assert(state.operatorHeading === `Your baker signal · ${rewardCase.expectedBaker}`, `${rewardCase.label}: operator signal did not name the delegated baker: ${state.operatorHeading}`);
-      assert(!state.lifetimeText.includes('Protocol staking rewards'), `${rewardCase.label}: delegator report should not use staking copy: ${state.lifetimeText}`);
+      assert(state.statsLabels.includes('Missed in 10 cycles'), `${rewardCase.label}: delegated wallet should still label the baker missed-right window explicitly, saw ${state.statsLabels.join(', ')}`);
+      assert(state.operatorHeading.startsWith(rewardCase.expectedBaker), `${rewardCase.label}: operator signal did not name the delegated baker: ${state.operatorHeading}`);
+      assert(/Estimated/.test(state.lifetimeText), `${rewardCase.label}: delegator report should not use staking copy: ${state.lifetimeText}`);
       assert(!state.lifetimeText.includes('9.1000 XTZ'), `${rewardCase.label}: old generic baker mock leaked into lifetime card: ${state.lifetimeText}`);
     }
 
@@ -862,19 +847,18 @@ export function createMyTezosBakingSmokeSuites({
       address: SAMPLE_HISTORICAL_REWARDS_ADDRESS,
       nullCycleTiming: true,
       requiredText: [
-        'Not currently baking, staking, or delegating',
-        'Latest historical record: cycle 1023',
-        'No active reward estimate',
-        'Estimated delegation share'
+        'in cycle 1023',
+        'Not active',
+        'Your baker decides what it pays'
       ]
     });
 
     assert(rewardsRequests.some((url) => url.includes(`/rewards/delegators/${SAMPLE_HISTORICAL_REWARDS_ADDRESS}`)), 'my tezos historical rewards: historical delegator endpoint was not requested');
     assert(state.currentCycleValue === '—', `my tezos historical rewards: historical reward leaked into the Current Cycle value: ${state.currentCycleText}`);
     assert(state.cycleClockText.includes('Cycle timing unavailable') && state.cycleClockText.includes('progress unavailable'), `my tezos historical rewards: null cycle timing was coerced to a fake countdown: ${state.cycleClockText}`);
-    assert(state.currentCycleText.includes('Latest historical record: cycle 1023'), `my tezos historical rewards: explicit historical label missing: ${state.currentCycleText}`);
+    assert(/Last reward: 0\.7500 XTZ in cycle 1023/.test(state.currentCycleText), `my tezos historical rewards: explicit historical label missing: ${state.currentCycleText}`);
     assert(!/baker efficiency/i.test(state.rewardsText), `my tezos historical rewards: inactive non-baker received a baker efficiency score: ${state.rewardsText}`);
-    assert(state.lifetimeText.includes('0.7500 XTZ'), `my tezos historical rewards: lifetime history was lost: ${state.lifetimeText}`);
+    assert(state.lifetimeText.includes('0.75 XTZ'), `my tezos historical rewards: lifetime history was lost: ${state.lifetimeText}`);
     assert(state.latestRewardCycle === 1023 && state.hasRewardRole === false, `my tezos historical rewards: My Tezos role/cycle contract is dishonest: ${JSON.stringify(state)}`);
     assert(!/earning\s+~|% APY/i.test(state.statsText), `my tezos historical rewards: inactive wallet was presented as actively earning: ${state.statsText}`);
 
@@ -883,11 +867,11 @@ export function createMyTezosBakingSmokeSuites({
     const { state: unstaked } = await getMyTezosRewardReport(browser, baseUrl, {
       label: 'my tezos former staker',
       address: SAMPLE_FORMER_STAKER_ADDRESS,
-      requiredText: ['103.4583 XTZ']
+      requiredText: ['103.46 XTZ']
     });
-    assert(unstaked.lifetimeText.includes('Protocol staking rewards 102.9583 XTZ + estimated delegation share 0.5000 XTZ'), `my tezos former staker: exact staking and the estimate are not told apart: ${unstaked.lifetimeText}`);
-    assert(unstaked.lifetimeText.includes('Since cycle 1141') && unstaked.lifetimeText.includes('3 cycles tracked'), `my tezos former staker: cycles counted twice or lost: ${unstaked.lifetimeText}`);
-    assert(unstaked.currentCycleValue === '0.0000 XTZ' && unstaked.currentCycleText.includes('Staking reward plus estimated delegation share'), `my tezos former staker: the unstaking cycle is mislabeled: ${unstaked.currentCycleText}`);
+    assert(/102\.9583 XTZ from staking, and about 0\.5000 XTZ from delegating/.test(unstaked.lifetimeText), `my tezos former staker: exact staking and the estimate are not told apart: ${unstaked.lifetimeText}`);
+    assert(unstaked.lifetimeText.includes('Since cycle 1141'), `my tezos former staker: cycles counted twice or lost: ${unstaked.lifetimeText}`);
+    assert(unstaked.currentCycleValue === '0.0000 XTZ' && /Estimated\./.test(unstaked.currentCycleText), `my tezos former staker: the unstaking cycle is mislabeled: ${unstaked.currentCycleText}`);
 
     log('ok - my tezos historical rewards smoke');
   }

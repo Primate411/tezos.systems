@@ -196,23 +196,19 @@ export function createEcosystemSmokeSuites({
       layer: new URL(location.href).searchParams.get('layer'),
       range: new URL(location.href).searchParams.get('range'),
       selectedLayer: document.querySelector('#ecosystem-activity-modal [data-ecosystem-layer][aria-selected="true"]')?.dataset.ecosystemLayer || '',
-      topRows: document.querySelectorAll('#ecosystem-activity-modal [data-quiet-key="ecosystem-top-ten"] tbody tr').length,
-      directoryCards: document.querySelectorAll('#ecosystem-activity-modal .ecosystem-directory-card').length,
+      topRows: document.querySelectorAll('#ecosystem-activity-modal .ecosystem-ranking tbody:first-of-type > tr:not([hidden])').length,
+      directoryCards: document.querySelectorAll('#ecosystem-activity-modal [data-ecosystem-app]').length,
       charts: document.querySelectorAll('#ecosystem-activity-modal .ecosystem-chart svg').length,
-      partialText: document.querySelector('#ecosystem-activity-modal .ecosystem-kpis .is-partial')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      networkText: document.querySelector('#ecosystem-activity-modal [data-ecosystem-network-kpi]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      trackedText: Array.from(document.querySelectorAll('#ecosystem-activity-modal .ecosystem-kpis article'))
-        .find((node) => /Tracked-app wallets/i.test(node.textContent || ''))?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      reading: document.querySelector('[data-chamber-verdict="ecosystem"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       methodology: document.querySelector('#ecosystem-activity-modal .ecosystem-methodology')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      sourceLinks: document.querySelectorAll('#ecosystem-activity-modal .ecosystem-footer a[href^="https://"]').length,
+      sourceLinks: document.querySelectorAll('#ecosystem-chamber-body > .chamber-more-detail a[href^="https://"], #ecosystem-chamber-body .ecosystem-methodology a').length,
       rawWalletRows: document.querySelectorAll('#ecosystem-activity-modal [data-wallet], #ecosystem-activity-modal [data-address]').length
     }));
     assert(initial.pathname === '/ecosystem/' && initial.layer === 'tezos' && initial.range === 'all' && initial.selectedLayer === 'tezos',
       `ecosystem activity: direct route state drifted ${JSON.stringify(initial)}`);
-    assert(initial.topRows === 10 && initial.directoryCards >= 10 && initial.charts >= 4
-      && /partial through/i.test(initial.partialText)
-      && /Tezos L1 active addresses/i.test(initial.networkText)
-      && /Tracked-app wallets/i.test(initial.trackedText)
+    assert(initial.topRows === 10 && initial.directoryCards >= 10 && initial.charts >= 2
+      && /addresses were active on Tezos last week/i.test(initial.reading)
+      && /Used a known app/i.test(initial.reading) && /This week so far/i.test(initial.reading)
       && /pseudonymous addresses, not people/i.test(initial.methodology)
       && /TzKT all-address scan:.*initiator\.null=true.*daily id\.gt keyset/i.test(initial.methodology)
       && /Etherlink all-address chart: activeAccounts · WEEK/i.test(initial.methodology)
@@ -225,11 +221,10 @@ export function createEcosystemSmokeSuites({
     await page.waitForFunction(() => new URL(location.href).searchParams.get('layer') === 'etherlink'
       && document.querySelector('#ecosystem-activity-modal [data-ecosystem-layer="etherlink"]')?.getAttribute('aria-selected') === 'true');
     const l2State = await page.evaluate(() => ({
-      rows: document.querySelectorAll('#ecosystem-activity-modal [data-quiet-key="ecosystem-top-ten"] tbody tr').length,
-      cards: document.querySelectorAll('#ecosystem-activity-modal .ecosystem-directory-card').length,
-      labels: Array.from(document.querySelectorAll('#ecosystem-activity-modal .ecosystem-layer-chip')).map((node) => node.textContent?.trim())
+      rows: document.querySelectorAll('#ecosystem-activity-modal  .ecosystem-ranking [data-ecosystem-app]').length,
+      reading: document.querySelector('[data-chamber-verdict="ecosystem"]')?.textContent || ''
     }));
-    assert(l2State.rows === 7 && l2State.cards === 7 && l2State.labels.every((label) => label === 'L2'),
+    assert(l2State.rows === 7 && /active on Etherlink last week/.test(l2State.reading) && !/on Tezos/.test(l2State.reading),
       `ecosystem activity: Etherlink filter did not isolate the disclosed L2 universe ${JSON.stringify(l2State)}`);
 
     await page.locator('#ecosystem-activity-modal [data-ecosystem-app="morpho-blue"]').first().click();
@@ -240,19 +235,19 @@ export function createEcosystemSmokeSuites({
       proofCards: document.querySelectorAll('#ecosystem-history-detail .ecosystem-proof-card').length,
       contracts: document.querySelectorAll('#ecosystem-history-detail .ecosystem-contract-list a').length,
       proofLinks: document.querySelectorAll('#ecosystem-history-detail .ecosystem-proof-links a').length,
-      ledgerSummary: document.querySelector('#ecosystem-history-detail .ecosystem-history-ledger summary')?.textContent?.trim() || '',
+      weeks: document.querySelectorAll('#ecosystem-history-detail [data-quiet-key^="ecosystem-weeks-"] tbody tr').length,
       website: document.querySelector('#ecosystem-history-detail .ecosystem-detail-actions a')?.href || '',
       focusedId: document.activeElement?.id || '',
       focusedTabIndex: document.activeElement?.tabIndex
     }));
     assert(appState.proofCards === 1 && appState.contracts === 1 && appState.proofLinks >= 1
-      && /weekly rows/i.test(appState.ledgerSummary) && /^https:/.test(appState.website)
+      && appState.weeks > 12 && /^https:/.test(appState.website)
       && appState.focusedId === 'ecosystem-detail-title' && appState.focusedTabIndex === -1,
     `ecosystem activity: app history or proofbook failed ${JSON.stringify(appState)}`);
 
     await page.locator('#ecosystem-activity-modal [data-ecosystem-range="12w"]').click();
     await page.waitForFunction(() => new URL(location.href).searchParams.get('range') === '12w'
-      && /Inspect 12 weekly rows/i.test(document.querySelector('#ecosystem-history-detail .ecosystem-history-ledger summary')?.textContent || ''));
+      && document.querySelectorAll('#ecosystem-history-detail [data-quiet-key^="ecosystem-weeks-"] tbody tr').length === 12);
     await page.locator('#ecosystem-activity-modal [data-ecosystem-layer="all"]').click();
     await page.waitForFunction(() => !new URL(location.href).searchParams.has('layer'));
 
@@ -280,7 +275,7 @@ export function createEcosystemSmokeSuites({
       const body = document.querySelector('#ecosystem-chamber-body');
       const detail = document.querySelector('#ecosystem-history-detail');
       const focus = document.querySelector('#ecosystem-activity-modal [data-ecosystem-range="12w"]');
-      const intro = document.querySelector('#ecosystem-activity-modal .ecosystem-intro')?.firstChild;
+      const intro = document.querySelector('#ecosystem-activity-modal .chamber-reading-note')?.firstChild;
       body.closest('.chamber-room-scroll').scrollTop = Math.min(640, body.closest('.chamber-room-scroll').scrollHeight - body.closest('.chamber-room-scroll').clientHeight);
       focus.focus({ preventScroll: true });
       if (intro?.nodeType === Node.TEXT_NODE && intro.length > 12) {
@@ -375,10 +370,10 @@ export function createEcosystemSmokeSuites({
     ));
     await page.locator('[data-ecosystem-category="gaming"]').click();
     await page.locator('[data-ecosystem-app="coinflip"]').first().click();
-    const captions = await page.locator('#ecosystem-history-detail figcaption span').allInnerTexts();
+    const captions = await page.locator('#ecosystem-history-detail .room-axis').allInnerTexts();
     const verdict = await page.locator('[data-chamber-verdict="ecosystem"]').innerText();
-    assert(captions.length === 2 && captions.every(text => /0 latest · 0 peak/.test(text))
-      && /Gaming/.test(verdict) && !/ led |leader/i.test(verdict), `ecosystem zero-week facts: ${captions} · ${verdict}`);
+    assert(captions.length === 2 && captions.every(text => text === '0')
+      && !/ led |leader/i.test(verdict), `ecosystem zero-week facts: ${captions} · ${verdict}`);
     assert(await page.locator('#ecosystem-history-detail').evaluate(node => node.closest('tr')?.previousElementSibling?.querySelector('[data-ecosystem-app]')?.dataset.ecosystemApp === 'coinflip'), 'selected app detail must follow its row');
     assert(readerScrollPreserved, 'ecosystem activity: delayed quiet restore overwrote an immediate reader scroll');
     await context.close();
@@ -410,7 +405,7 @@ export function createEcosystemSmokeSuites({
         mainScroll: Boolean(body && body.closest('.chamber-room-scroll').scrollHeight > body.closest('.chamber-room-scroll').clientHeight),
         pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         headerPosition: getComputedStyle(document.querySelector('#ecosystem-activity-modal .ecosystem-header')).position,
-        toolbarContained: Array.from(document.querySelectorAll('#ecosystem-activity-modal .ecosystem-toolbar button')).every((button) => {
+        toolbarContained: Array.from(document.querySelectorAll('#ecosystem-chamber-body .ecosystem-tabs button')).every((button) => {
           const box = button.getBoundingClientRect();
           return box.left >= -1 && box.right <= innerWidth + 1;
         }),
@@ -420,7 +415,7 @@ export function createEcosystemSmokeSuites({
         proofCards: document.querySelectorAll('#ecosystem-history-detail .ecosystem-proof-card').length,
         visibleContracts: document.querySelectorAll('#ecosystem-history-detail .ecosystem-contract-list a').length,
         proofLinks: document.querySelectorAll('#ecosystem-history-detail .ecosystem-proof-links a').length,
-        moreContracts: document.querySelector('#ecosystem-history-detail .ecosystem-proof-note')?.textContent?.trim() || ''
+        moreContracts: document.querySelector('#ecosystem-history-detail .ecosystem-proof-card .room-note')?.textContent?.trim() || ''
       };
     });
     assert(mobile.rect && mobile.rect.left <= 1 && mobile.rect.right >= 389
@@ -429,7 +424,7 @@ export function createEcosystemSmokeSuites({
       && mobile.headerPosition !== 'sticky' && mobile.headerPosition !== 'fixed'
       && mobile.layer === 'etherlink' && mobile.range === '3y' && mobile.app === 'curve'
       && mobile.proofCards === 1 && mobile.visibleContracts === 24 && mobile.proofLinks === 4
-      && /3 more frozen addresses/i.test(mobile.moreContracts),
+      && /3 more are in the full data file/i.test(mobile.moreContracts),
     `ecosystem activity mobile: route or containment failed ${JSON.stringify(mobile)}`);
     for (const [attribute, value] of [['range', '12w'], ['category', 'defi']]) {
       const selector = `#ecosystem-activity-modal [data-ecosystem-${attribute}="${value}"]`;
@@ -447,7 +442,7 @@ export function createEcosystemSmokeSuites({
       `ecosystem activity mobile: ${attribute} keyboard activation lost focus or moved the reader ${JSON.stringify({ scrollBefore, ...state })}`);
     }
     const mobileControls = await mobilePage.evaluate(() => ({
-      undersized: [...document.querySelectorAll('.ecosystem-ranges button, .ecosystem-categories button, .ecosystem-app-link, .ecosystem-history-ledger summary, .ecosystem-methodology summary')]
+      undersized: [...document.querySelectorAll('#ecosystem-chamber-body .room-range button, .ecosystem-app-link, #ecosystem-chamber-body summary')]
         .filter((node) => node.getBoundingClientRect().height < 44)
         .map((node) => ({ text: node.textContent.trim(), height: node.getBoundingClientRect().height })),
       linkedPanel: [...document.querySelectorAll('.ecosystem-tabs [role="tab"]')].every((tab) => {
@@ -507,11 +502,7 @@ export function createEcosystemSmokeSuites({
         cardRect: rect(card),
         gridRect: rect(grid),
         title: modal?.querySelector('.chamber-title')?.textContent || '',
-        badge: modal?.querySelector('.chamber-badge')?.textContent || '',
-        header: modal?.querySelector('.chamber-proposal-info')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        urgentText: modal?.querySelector('.td-urgent-surface')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        pulse: modal?.querySelector('.td-pulse-grid')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-        panels: Array.from(modal?.querySelectorAll('.td-panel-title') || []).map((node) => node.textContent?.replace(/\s+/g, ' ').trim() || ''),
+        folds: Array.from(modal?.querySelectorAll('.chamber-disclosure > summary') || []).map((node) => node.textContent?.trim() || ''),
         eventRows: modal?.querySelectorAll('.td-event-row').length || 0,
         marketRows: modal?.querySelectorAll('.td-market-row').length || 0,
         expiryRows: modal?.querySelectorAll('.td-expiry-row').length || 0,
@@ -522,7 +513,6 @@ export function createEcosystemSmokeSuites({
         dappHref: modal?.querySelector('a[href="https://app.tezos.domains/"]')?.getAttribute('href') || '',
         docsHref: modal?.querySelector('a[href*="developers.tezos.domains/integrating-tezos-domains/graphql"]')?.href || '',
         tzktLinks: modal?.querySelectorAll('a[href^="https://tzkt.io/"]').length || 0,
-        directHref: modal?.querySelector('.panel-direct-link')?.getAttribute('href') || '',
         footer: modal?.querySelector('.chamber-footer')?.textContent || '',
         horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
       };
@@ -536,20 +526,18 @@ export function createEcosystemSmokeSuites({
     assert(state.pairChildren === expectedPeopleCards.length && state.categoryOrder.join(',') === expectedPeopleCards.join(','), `tezos domains chamber: People & Accounts membership mismatch ${JSON.stringify(state)}`);
     assert(state.pairRect?.width >= state.gridRect?.width - 4 && state.cardRect?.width >= state.gridRect?.width - 4, `tezos domains chamber: dense categorized launcher must own a full row ${JSON.stringify({ pair: state.pairRect, card: state.cardRect, grid: state.gridRect })}`);
     const auctionReading = await page.locator('[data-chamber-verdict="domains"]').innerText();
-    assert(/4 live auctions/i.test(auctionReading) && /2 of 4 live auctions/i.test(state.text), 'Domains must distinguish the auction total from its two preview rows');
-    assert(/Tezos Domains Chamber/.test(state.title), `tezos domains chamber: title mismatch ${state.title}`);
-    assert(/Name rush|Market live|Identity pulse/.test(state.badge), `tezos domains chamber: badge mismatch ${state.badge}`);
-    assert(/noob\.tez/.test(state.header) && /renewal cliff|drops in/i.test(state.header), `tezos domains chamber: featured expiring name missing ${state.header}`);
-    assert(/Urgency tape/.test(state.urgentText) && /Expiring Soon/.test(state.urgentText) && /Auction Heat/.test(state.urgentText) && /noob\.tez/.test(state.urgentText) && /auction\.tez/.test(state.urgentText), `tezos domains chamber: urgency surface missing ${state.urgentText}`);
-    assert(/24h names/.test(state.pulse) && /24h reverse/.test(state.pulse) && /Live auctions/.test(state.pulse) && /Active asks/.test(state.pulse) && /30d drops/.test(state.pulse), `tezos domains chamber: pulse metrics missing ${state.pulse}`);
-    assert(state.panels.some((text) => /Live Registration Feed/.test(text)) && state.panels.some((text) => /Identity Tape/.test(text)) && state.panels.some((text) => /Premium Moves/.test(text)) && state.panels.some((text) => /Auctions/.test(text)) && state.panels.some((text) => /Sell Wall/.test(text)) && state.panels.some((text) => /Want List/.test(text)) && state.panels.some((text) => /30d Drops/.test(text)), `tezos domains chamber: expected panels missing ${state.panels.join(' | ')}`);
+    assert(/Live auctions\s*4/i.test(auctionReading), `Domains must state the full auction total ${auctionReading}`);
+    assert(state.title === 'Tezos Domains' && /\d+ new \.tez names? in 24 hours|No new \.tez names/.test(auctionReading), `tezos domains chamber: name or answer missing ${state.title} ${auctionReading}`);
+    for (const title of ['Auctions', 'Names for sale', 'Names people want', 'Names about to expire', 'Biggest sales']) {
+      assert(state.folds.some((text) => text.startsWith(title)), `tezos domains chamber: ${title} is missing ${state.folds.join(' | ')}`);
+    }
     assert(state.eventRows >= 4 && state.marketRows >= 5 && state.expiryRows >= 2, `tezos domains chamber: row counts too sparse ${JSON.stringify(state)}`);
     assert(/registered 6\.00 XTZ/.test(state.text) && /auction\.tez/.test(state.text) && /market\.tez/.test(state.text) && /baking\.tez/.test(state.text) && /noob\.tez/.test(state.text), `tezos domains chamber: mocked names not surfaced ${state.text}`);
-    assert(/Type a name to check availability/i.test(state.lookupText) && /builder or builder\.tez/i.test(state.lookupInput), `tezos domains chamber: lookup affordance missing ${state.lookupText}/${state.lookupInput}`);
+    assert(/See if it is free, who owns it/i.test(state.lookupText) && /builder or builder\.tez/i.test(state.lookupInput), `tezos domains chamber: lookup affordance missing ${state.lookupText}/${state.lookupInput}`);
     assert(state.domainLinks.length >= 8 && state.domainLinks.some((href) => href.includes('/domain/viral.tez')), `tezos domains chamber: Tezos Domains name links missing ${state.domainLinks.join(', ')}`);
     assert(state.dappHref === 'https://app.tezos.domains/' && state.docsHref.includes('developers.tezos.domains'), `tezos domains chamber: dApp/docs links missing ${state.dappHref}/${state.docsHref}`);
     assert(state.tzktLinks >= 3, `tezos domains chamber: operation links missing ${state.tzktLinks}`);
-    assert(state.directHref === '/domains/' && /Direct: \/domains\//.test(state.footer), `tezos domains chamber: /domains direct footer missing ${state.directHref}/${state.footer}`);
+    assert(/Read at block [\d,]{5,}/.test(state.footer), `tezos domains chamber: the footer must say which block was read ${state.footer}`);
     assert(state.horizontalOverflow <= 1, `tezos domains chamber: horizontal overflow ${state.horizontalOverflow}`);
 
     await page.locator('#tezos-domains-lookup-input').fill('freshfind');

@@ -87,7 +87,7 @@ export async function assertMyTezosFirstPaint(browser, baseUrl, support, width, 
   const { page } = held, label = `My Tezos page ${width}px ${address ? 'with a saved account' : 'for a new reader'}`;
   const release = await holdScript(page, '**/js/core/standalone-chamber.js*');
   const parts = ['#my-tezos-drawer', '.drawer-header', '#my-tezos-tabs', '.drawer-body', ...(address
-    ? ['#my-tezos-wallet-scope-bar', '.my-tezos-balance-hero', '#my-tezos-overview-transactions'] : ['.my-tezos-start-watch', '.my-tezos-start-wallet'])];
+    ? ['#my-tezos-wallet-scope-bar', '.my-tezos-balance-hero', '#my-tezos-overview-transactions'] : ['#drawer-address-input', '#drawer-wallet-connect-btn'])];
   const read = () => page.evaluate(parts => {
     const box = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round); };
     return { ...Object.fromEntries(parts.map(selector => [selector, box(selector)])), exit: box([...document.querySelectorAll('.my-tezos-first-exit, #drawer-close')].filter(node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible').map(node => node.id ? '#drawer-close' : '.my-tezos-first-exit')[0]) };

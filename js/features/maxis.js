@@ -1,7 +1,7 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/maxis.mjs';
 import { loadingText, pendingText } from '../ui/text-loading.js';
-import { renderChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberDisclosure, renderChamberRows, renderChamberStamp, renderChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
@@ -103,10 +103,10 @@ const CATEGORY_LABELS = {
     unicorn: 'Unicorn'
 };
 const VIEW_META = {
-    maxis: { icon: '♛', label: 'Maxis' },
-    season: { icon: '◉', label: 'Season' },
-    passport: { icon: '✺', label: 'Passport' },
-    champions: { icon: '◇', label: 'Champions' }
+    maxis: { label: 'Crowns' },
+    season: { label: 'Season' },
+    passport: { label: 'Passport' },
+    champions: { label: 'Winners' }
 };
 
 let stopMaxisPolling = null;
@@ -245,13 +245,6 @@ function ongoingLaneTitle(lane, category) {
     return textValue(lane?.title, `${categoryLabel(key)} Maxi`);
 }
 
-function governanceLayer(category) {
-    const key = canonicalCategory(category);
-    if (key === 'governance') return 'L1';
-    if (key === 'l2_governance') return 'L2';
-    return '';
-}
-
 function shortAddress(address) {
     const value = String(address || '');
     return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value;
@@ -263,17 +256,17 @@ function leaderName(leader) {
 
 function windowLabel(kind) {
     const labels = {
-        'rolling-30d': '30d',
-        'rolling-90d': '90d',
-        'all-time': 'all time',
-        'all-time-active': 'all time · active',
-        'protocol-season': 'protocol season',
-        protocol: 'protocol season',
-        season: 'protocol season',
-        live: 'live',
-        mixed: 'cross-lane'
+        'rolling-30d': 'Last 30 days',
+        'rolling-90d': 'Last 90 days',
+        'all-time': 'All time',
+        'all-time-active': 'All time, active bakers',
+        'protocol-season': 'This season',
+        protocol: 'This season',
+        season: 'This season',
+        live: 'Right now',
+        mixed: 'Across crowns'
     };
-    return labels[String(kind || '').toLowerCase()] || textValue(kind, 'season snapshot');
+    return labels[String(kind || '').toLowerCase()] || textValue(kind, 'This season');
 }
 
 function formatNumber(value) {
@@ -292,12 +285,21 @@ function formatMetricAmount(value, unit) {
     return `${amount.toLocaleString(undefined, { maximumFractionDigits: 12 })} ${displayUnit}`;
 }
 
+/** Published scores say "lanes" and "1 games"; readers see plain words. */
+function plainScore(label) {
+    return String(label)
+        .replace(/\b(\d+) (?:qualifying lanes?|lanes? crossed)\b/g, (_, count) => `${count} ${count === '1' ? 'kind' : 'kinds'} of activity`)
+        .replace(/\bL2 governance windows?\b/g, 'votes')
+        .replace(/\bgovernance actions?\b/g, 'votes and proposals')
+        .replace(/^1 (game|app|token|transaction|call)s\b/, '1 $1');
+}
+
 function scoreLabel(entry) {
     if (!entry) return 'No score recorded';
     if (typeof entry.score === 'object') {
-        return textValue(entry.scoreLabel, entry.displayScore, entry.score.label, entry.score.display, entry.metricLabel, entry.valueLabel, entry.score.value);
+        return plainScore(textValue(entry.scoreLabel, entry.displayScore, entry.score.label, entry.score.display, entry.metricLabel, entry.valueLabel, entry.score.value));
     }
-    return textValue(entry.scoreLabel, entry.displayScore, entry.metricLabel, entry.valueLabel, Number.isFinite(Number(entry.score)) ? formatNumber(entry.score) : entry.score, 'Qualified');
+    return plainScore(textValue(entry.scoreLabel, entry.displayScore, entry.metricLabel, entry.valueLabel, Number.isFinite(Number(entry.score)) ? formatNumber(entry.score) : entry.score, 'Qualified'));
 }
 
 function safeLocalStorageGet(key) {
@@ -416,12 +418,6 @@ function l2GovernanceScoreVector(entry) {
         { label: 'Promotion windows', value: numberValue(vector.promotionWindows), unit: 'windows' },
         { label: 'Applied receipts', value: numberValue(vector.receipts), unit: 'receipts' }
     ].filter((metric) => metric.value !== null);
-}
-
-function l2GovernanceContractCount(artifact) {
-    if (Array.isArray(artifact?.contracts)) return artifact.contracts.length;
-    if (Array.isArray(artifact?.contracts?.production)) return artifact.contracts.production.length;
-    return Object.values(artifact?.contracts?.current || {}).filter(Boolean).length;
 }
 
 function l2GovernanceUnavailableLane() {
@@ -920,18 +916,17 @@ function formatDate(value, { includeYear = true } = {}) {
     });
 }
 
-function seasonEndCopy(season, { compact = false } = {}) {
+function seasonEndCopy(season) {
     const end = validDate(season?.endsAt);
+    const final = ['final', 'finalized', 'complete', 'archived'].includes(season?.status);
     if (end) {
-        if (season?.status === 'settling') return `Closed ${formatDate(end, { includeYear: !compact })} · settling`;
-        const prefix = ['final', 'finalized', 'complete', 'archived'].includes(season.status) ? 'Ended' : 'Scheduled activation';
-        return `${prefix} ${formatDate(end, { includeYear: !compact })}`;
+        if (season?.status === 'settling') return `Closed ${formatDate(end)}`;
+        return `${final ? 'Ended' : 'Ends'} ${formatDate(end)}`;
     }
+    if (season?.status === 'settling') return 'Closed';
+    if (final) return 'Ended';
     const estimate = validDate(season?.estimatedEnd);
-    if (estimate) return `Estimate ${formatDate(estimate, { includeYear: !compact })} · not scheduled`;
-    if (season?.status === 'settling') return compact ? 'Closed · settling' : 'Season closed · source settlement in progress';
-    if (['final', 'finalized', 'complete', 'archived'].includes(season?.status)) return 'Season complete';
-    return compact ? 'Ends at next protocol' : 'Ends at the next protocol activation · date not scheduled';
+    return estimate ? `Likely ends ${formatDate(estimate)}` : 'Ends at the next upgrade';
 }
 
 function seasonPhase(season = seasonById()) {
@@ -1046,34 +1041,7 @@ function seasonContextError() {
 
 function seasonScopeLabels(season = seasonById()) {
     const phase = seasonPhase(season);
-    if (phase === 'finalized') {
-        return {
-            phase,
-            kicker: 'Finalized protocol archive',
-            passportScope: 'Selected Archive',
-            passportLaneHeading: 'Archived lanes',
-            passportCutLines: 'frozen cut lines',
-            passportCopy: 'The selected archive preserves its final ranks, cut lines, streaks, and Season Unicorn result under the frozen ruleset.'
-        };
-    }
-    if (phase === 'settling') {
-        return {
-            phase,
-            kicker: 'Closed season · provisional',
-            passportScope: 'Settling Season',
-            passportLaneHeading: 'Provisional lanes',
-            passportCutLines: 'settling cut lines',
-            passportCopy: 'This closed season remains provisional while its declared sources settle; final ranks and champion stamps are not permanent yet.'
-        };
-    }
-    return {
-        phase,
-        kicker: 'Live protocol season',
-        passportScope: 'This Season',
-        passportLaneHeading: 'Current lanes',
-        passportCutLines: 'moving cut lines',
-        passportCopy: 'This Season tracks ranks, moving gaps, streaks, and Season Unicorn progress inside the active protocol arena.'
-    };
+    return { phase, passportScope: phase === 'finalized' ? 'That season' : 'This season' };
 }
 
 function seasonNumberLabel(season) {
@@ -1137,17 +1105,13 @@ function renderSeasonSelector() {
     const seasons = normalizedSeasons(chamberState.manifest, chamberState.summary);
     const selected = seasonById();
     return `
-        <div class="maxis-corner-tray maxis-season-tray${chamberState.selectorOpen ? ' is-open' : ''}">
-            <button class="maxis-season-orb" type="button" aria-haspopup="menu" aria-controls="maxis-season-menu" aria-expanded="${chamberState.selectorOpen ? 'true' : 'false'}" aria-label="Choose protocol season">
-                <span class="maxis-season-orb-mark">S${escapeHtml(seasonNumberLabel(selected))}<small>${escapeHtml(String(selected?.protocol || 'TZ').slice(0, 3).toUpperCase())}</small></span>
-            </button>
+        <div class="maxis-season-tray${chamberState.selectorOpen ? ' is-open' : ''}">
+            <button class="maxis-season-orb" type="button" aria-haspopup="menu" aria-controls="maxis-season-menu" aria-expanded="${chamberState.selectorOpen ? 'true' : 'false'}" aria-label="Choose a season">${escapeHtml(selected?.displayLabel || `${selected?.protocol || 'Tezos'} Season`)}</button>
             <div class="maxis-season-menu" id="maxis-season-menu" role="menu" aria-label="Protocol seasons">
-                <div class="maxis-season-menu-head"><span>Protocol seasons</span><strong>${seasons.length}</strong></div>
                 ${seasons.map((season) => `
                     <button class="maxis-season-option" type="button" role="menuitemradio" tabindex="${season.id === selected?.id ? '0' : '-1'}" aria-checked="${season.id === selected?.id ? 'true' : 'false'}" data-maxis-season="${escapeHtml(season.id)}" data-quiet-key="season-${escapeHtml(season.id)}">
-                        <span class="maxis-season-seal">${escapeHtml(seasonNumberLabel(season))}</span>
-                        <span class="maxis-season-option-copy"><strong>${escapeHtml(season.protocol)}</strong><small>${escapeHtml(seasonEndCopy(season, { compact: true }))}</small></span>
-                        <span class="maxis-season-option-state">${escapeHtml(season.isCurrent ? 'live' : season.status)}</span>
+                        <strong>${escapeHtml(season.protocol)}</strong>
+                        <small>${escapeHtml(season.isCurrent ? 'Now' : seasonEndCopy(season))}</small>
                     </button>
                 `).join('')}
             </div>
@@ -1155,107 +1119,17 @@ function renderSeasonSelector() {
     `;
 }
 
-function renderMaxisHero() {
-    const data = chamberState.legacy;
+function renderMaxisHeader() {
+    const data = viewUsesSeasonContext() ? activeDataForSeason() : chamberState.legacy;
     const state = freshness(data);
-    return `
-        <section class="maxis-protocol-hero maxis-context-hero maxis-maxis-hero chamber-anim-fade">
-            ${renderChamberHeader({ room: 'maxis', strip: ['Tezos.Systems', 'Tezos Maxis', 'Objective identities · honest clocks'], glyph: 'maxi', title: 'Who is a Maxi?', titleId: 'maxis-title', chips: renderChamberChip(state.stale ? 'Previous snapshot' : 'Ongoing records', { tone: state.stale ? 'historical' : 'live', widest: 'Previous snapshot' }), meta: `${escapeHtml(state.label)} · ${escapeHtml(GENERATED_PROOFBOOK_SCHEDULE_LABEL)}`, className: 'maxis-house-header' })}
-        </section>
-    `;
-}
-
-function renderSeasonHero() {
-    const season = seasonById();
-    const data = activeDataForSeason();
-    const fresh = freshness(data);
-    const phase = seasonPhase(season);
-    const settling = phase === 'settling';
-    const final = phase === 'finalized';
-    const contextError = seasonContextError();
-    const sheetState = settling
-        ? 'closed · source settlement in progress · champions pending'
-        : (final ? 'permanent champion sheet' : (data ? (fresh.stale ? 'previous valid sheet' : 'current sheet') : contextError ? 'season sheet unavailable' : 'season sheet preparing'));
-    const categories = data ? categoriesFor(data) : [];
-    const passportRecords = data ? numberValue(data?.passports?.indexedAddresses, data?.coverage?.indexedAddresses) : null;
-    const wallets = data ? (passportRecords ?? uniqueRankedWallets(data)) : 0;
-    const starts = formatDate(season?.startsAt);
-    const boundaryCopy = contextError && !chamberState.manifest
-        ? 'Season boundary unavailable'
-        : seasonEndCopy(season, { compact: true });
-    const boundarySentence = contextError && !chamberState.manifest
-        ? 'Its activation boundary is unavailable'
-        : seasonEndCopy(season);
-    const lead = settling
-        ? 'This season is closed. Its provisional standings remain inspectable while the declared sources settle; champions are not permanent yet.'
-        : final
-            ? 'This season is finalized. Its standings, lane names, rules, and cut lines are frozen as a permanent protocol record.'
-            : contextError
-                ? 'The selected protocol-season sheet is scoped unavailable. Ongoing Maxis identities remain usable on their own declared clocks.'
-                : 'Every Maxis protocol season opens a new arena. Crowns stay objective; movement, breadth, and season honors give every wallet a path forward.';
-    return `
-        <section class="maxis-protocol-hero maxis-context-hero maxis-season-hero chamber-anim-fade">
-            ${renderChamberHeader({ room: 'maxis', strip: ['Tezos.Systems', 'Tezos Maxis', `Season ${seasonNumberLabel(season)} · protocol arena`], glyph: 'maxi', title: contextError && !chamberState.manifest ? 'Maxis season sheet unavailable' : (season?.displayLabel || `${season?.protocol || 'Tezos'} Season`), titleId: 'maxis-title', chips: renderChamberChip(settling ? 'Settling' : final ? 'Finalized' : contextError ? 'Unavailable' : 'Live season', { tone: final ? 'historical' : settling || contextError ? 'current' : 'live' }), className: 'maxis-house-header' })}
-            <p class="maxis-protocol-lead">${escapeHtml(lead)} ${escapeHtml(boundarySentence)}. Maxis seasons begin with Ushuaia; earlier Tezos protocols are not retroactively scored.</p>
-            <div class="maxis-season-telemetry" aria-label="Protocol season status">
-                <span><strong>${escapeHtml(starts || (contextError ? 'Unavailable' : season?.isCurrent ? 'Live now' : 'Date unavailable'))}</strong>season activation</span>
-                <span><strong>${escapeHtml(boundaryCopy)}</strong>season boundary</span>
-                <span><strong>${escapeHtml(String(wallets || '—'))}</strong>${passportRecords !== null ? 'wallet Passports indexed' : 'wallets on loaded ranks'}</span>
-                <span><strong>${escapeHtml(data ? fresh.label : contextError ? 'Unavailable' : 'Preparing')}</strong>${contextError ? 'selected season sheet' : 'sheet snapshot'}</span>
-                <span><strong>${escapeHtml(categories.length ? String(categories.length) : '—')}</strong>${categories.length === 1 ? 'lane' : 'lanes'}</span>
-            </div>
-        </section>
-    `;
-}
-
-function renderPassportHero() {
-    const season = seasonById();
-    const data = activeDataForSeason();
-    const fresh = freshness(data);
-    const scope = seasonScopeLabels(season);
-    const contextError = seasonContextError();
-    const passportRecords = data ? numberValue(data?.passports?.indexedAddresses, data?.coverage?.indexedAddresses) : null;
-    const starts = formatDate(season?.startsAt);
-    const boundaryCopy = contextError && !chamberState.manifest
-        ? 'Season boundary unavailable'
-        : seasonEndCopy(season, { compact: true });
-    return `
-        <section class="maxis-protocol-hero maxis-context-hero maxis-passport-hero chamber-anim-fade">
-            ${renderChamberHeader({ room: 'maxis', strip: ['Tezos.Systems', 'Tezos Maxis', `Season ${seasonNumberLabel(season)} · ${season?.protocol || 'Tezos'} Passport`], glyph: 'maxi', title: 'Maxi Passport', titleId: 'maxis-title', chips: renderChamberChip(scope.phase === 'finalized' ? 'Finalized season' : scope.phase === 'settling' ? 'Provisional' : 'Career + season', { tone: scope.phase === 'finalized' ? 'historical' : scope.phase === 'settling' ? 'current' : 'live' }), className: 'maxis-house-header' })}
-            <p class="maxis-protocol-lead">Career achievements stay stamped to this address. ${escapeHtml(contextError ? 'The selected season receipt is scoped unavailable; verified career and ongoing records remain separate and usable.' : scope.passportCopy)}</p>
-            <div class="maxis-season-telemetry" aria-label="Selected Passport season scope">
-                <span><strong>${escapeHtml(starts || (contextError ? 'Unavailable' : scope.phase === 'active' ? 'Live now' : 'Date unavailable'))}</strong>season activation</span>
-                <span><strong>${escapeHtml(boundaryCopy)}</strong>season boundary</span>
-                <span><strong>${escapeHtml(String(passportRecords ?? '—'))}</strong>Passports indexed</span>
-                <span><strong>${escapeHtml(data ? fresh.label : contextError ? 'Unavailable' : 'Preparing')}</strong>${escapeHtml(scope.phase === 'finalized' ? 'finalized season sheet' : scope.phase === 'settling' ? 'provisional season sheet' : 'selected season sheet')}</span>
-            </div>
-        </section>
-    `;
-}
-
-function renderChampionsHero() {
-    const seasons = normalizedSeasons(chamberState.manifest, chamberState.summary);
-    const finalized = seasons.filter((season) => ['final', 'finalized', 'complete', 'archived'].includes(season.status));
-    const archivedCards = asArray(chamberState.archives).length;
-    return `
-        <section class="maxis-protocol-hero maxis-context-hero maxis-champions-hero chamber-anim-fade">
-            ${renderChamberHeader({ room: 'maxis', strip: ['Tezos.Systems', 'Tezos Maxis', 'Finalized protocol seasons'], glyph: 'maxi', title: 'Champions', titleId: 'maxis-title', chips: renderChamberChip('Permanent record', { tone: 'historical' }), className: 'maxis-house-header' })}
-            <p class="maxis-protocol-lead">Every finalized Maxis season keeps the lane names, rules, honors, and winners it closed with. The live arena can add history; it can never rewrite it. Maxis seasons begin with Ushuaia.</p>
-            <div class="maxis-season-telemetry" aria-label="Champions archive status">
-                <span><strong>${escapeHtml(String(Math.max(finalized.length, archivedCards)))}</strong>finalized seasons</span>
-                <span><strong>Frozen rules</strong>per-season evaluator identity</span>
-                <span><strong>Original names</strong>frozen lane catalog</span>
-                <span><strong>Permanent</strong>after source settlement</span>
-            </div>
-        </section>
-    `;
-}
-
-function renderContextHero() {
-    if (chamberState.view === 'maxis') return renderMaxisHero();
-    if (chamberState.view === 'passport') return renderPassportHero();
-    if (chamberState.view === 'champions') return renderChampionsHero();
-    return renderSeasonHero();
+    return renderChamberHeader({
+        room: 'maxis',
+        glyph: 'maxi',
+        title: 'Tezos Maxis',
+        titleId: 'maxis-title',
+        chips: data && state.stale ? renderChamberChip('Out of date', { tone: 'historical' }) : '',
+        meta: data ? renderChamberStamp(data.generatedAt, 'Updated') : ''
+    });
 }
 
 function renderRoomTabs() {
@@ -1263,32 +1137,23 @@ function renderRoomTabs() {
         <nav class="maxis-room-tabs chamber-tabs" role="tablist" aria-label="Maxis rooms">
             ${VIEW_KEYS.map((view) => `
                 <button class="maxis-room-tab chamber-tab" id="maxis-tab-${view}" type="button" role="tab" aria-selected="${chamberState.view === view ? 'true' : 'false'}" aria-controls="maxis-panel-${view}" tabindex="${chamberState.view === view ? '0' : '-1'}" data-maxis-view="${view}">
-                    <span aria-hidden="true">${VIEW_META[view].icon}</span>${VIEW_META[view].label}
+                    ${VIEW_META[view].label}
                 </button>
             `).join('')}
         </nav>
     `;
 }
 
-function renderRoomIntro(kicker, title, copy, side = '') {
+function renderLaneRail(data, selected, label) {
     return `
-        <div class="maxis-room-intro">
-            <div class="maxis-room-intro-copy"><span class="maxis-room-kicker">${escapeHtml(kicker)}</span><h3>${escapeHtml(title)}</h3><p>${escapeHtml(copy)}</p></div>
-            ${side}
+        <div class="room-range maxis-lane-rail" role="toolbar" aria-label="${escapeHtml(label)}">
+            ${categoriesFor(data).map((category) => `<button class="maxis-lane-chip" type="button" aria-pressed="${category === selected ? 'true' : 'false'}" data-maxis-lane="${escapeHtml(category)}">${escapeHtml(categoryLabel(category))}</button>`).join('')}
         </div>
     `;
 }
 
-function renderLaneRail(data, selected, label) {
-    return `
-        <div class="maxis-lane-rail" role="toolbar" aria-label="${escapeHtml(label)}">
-            ${categoriesFor(data).map((category) => `
-                <button class="maxis-lane-chip" type="button" aria-pressed="${category === selected ? 'true' : 'false'}" data-maxis-lane="${escapeHtml(category)}">
-                    <span aria-hidden="true">${CATEGORY_ICONS[category] || '•'}</span>${escapeHtml(categoryLabel(category))}
-                </button>
-            `).join('')}
-        </div>
-    `;
+function renderNotice(title, copy, action = '') {
+    return `<div class="maxis-empty-stage"><strong>${title}</strong><p>${escapeHtml(copy)}</p>${action}</div>`;
 }
 
 function rankDeltaValue(entry) {
@@ -1301,9 +1166,9 @@ function rankDeltaValue(entry) {
 
 function renderRankDelta(entry) {
     const delta = rankDeltaValue(entry);
-    if (delta === null) return '<span class="maxis-rank-delta flat" title="No prior checkpoint">new</span>';
-    if (delta > 0) return `<span class="maxis-rank-delta" title="Up ${formatNumber(delta)} since the prior checkpoint">↑${formatNumber(delta)}</span>`;
-    if (delta < 0) return `<span class="maxis-rank-delta down" title="Down ${formatNumber(Math.abs(delta))} since the prior checkpoint">↓${formatNumber(Math.abs(delta))}</span>`;
+    if (delta === null) return '';
+    if (delta > 0) return `<span class="maxis-rank-delta" title="Up ${formatNumber(delta)} places">↑${formatNumber(delta)}</span>`;
+    if (delta < 0) return `<span class="maxis-rank-delta down" title="Down ${formatNumber(Math.abs(delta))} places">↓${formatNumber(Math.abs(delta))}</span>`;
     return '';
 }
 
@@ -1353,7 +1218,7 @@ function renderRowMenuToggle(entry, category) {
     const controls = open ? ` aria-controls="${escapeHtml(actionsId)}"` : '';
     return `
         <span class="maxis-row-menu-wrap">
-            <button class="maxis-row-menu-toggle" type="button" aria-expanded="${open ? 'true' : 'false'}"${controls} aria-label="${open ? 'Close' : 'Open'} score receipt and trails for rank ${escapeHtml(String(entry.rank))} ${escapeHtml(leaderName(entry))}" data-maxis-row-menu="${escapeHtml(key)}" data-quiet-key="menu-${escapeHtml(key)}">•••</button>
+            <button class="maxis-row-menu-toggle" type="button" aria-expanded="${open ? 'true' : 'false'}"${controls} aria-label="${open ? 'Close' : 'Open'} score and links for rank ${escapeHtml(String(entry.rank))} ${escapeHtml(leaderName(entry))}" data-maxis-row-menu="${escapeHtml(key)}" data-quiet-key="menu-${escapeHtml(key)}">•••</button>
         </span>
     `;
 }
@@ -1364,39 +1229,19 @@ function selectedRow(data, category) {
 
 function renderScoreReceipt(entry) {
     const vector = asArray(entry?.scoreVector).filter((metric) => metric && typeof metric === 'object');
-    const currentRank = numberValue(entry?.rank, entry?.position);
     const previousRank = numberValue(entry?.previousRank, entry?.rankBefore, entry?.lastRank);
-    const delta = rankDeltaValue(entry);
-    const movement = previousRank === null
-        ? 'first comparable checkpoint'
-        : `previous #${previousRank}${delta === 0 ? ' · held rank' : delta !== null ? ` · ${delta > 0 ? '↑' : '↓'}${Math.abs(delta)}` : ''}`;
     const gaps = [
-        ['Next', entry?.passGap?.next],
-        ['Top 10', entry?.passGap?.topTen],
-        ['Leader', entry?.passGap?.leader]
-    ].map(([label, gap]) => {
-        const normalized = normalizePassGap(gap);
-        return {
-            label,
-            guarantee: guaranteedPassGapLabel({ passGap: normalized }),
-            conservative: conservativePassGapLabel({ passGap: normalized })
-        };
-    }).filter((gap) => gap.guarantee || gap.conservative);
+        ['To move up', entry?.passGap?.next],
+        ['To reach the top ten', entry?.passGap?.topTen],
+        ['To lead', entry?.passGap?.leader]
+    ].map(([label, gap]) => [label, guaranteedPassGapLabel({ passGap: normalizePassGap(gap) })])
+        .filter(([, guarantee]) => guarantee);
     return `
-        <div class="maxis-cutline-card" style="flex:1 0 100%;margin:0" aria-label="Frozen score receipt">
-            <strong>Frozen score receipt · ${currentRank ? `rank #${escapeHtml(String(currentRank))}` : 'qualified'}</strong>
-            ${vector.length ? vector.map((metric) => {
-                const unit = textValue(metric?.unit, 'score');
-                const human = formatMetricAmount(metric?.value, unit);
-                const exact = unit === 'mutez' ? ` · ${formatNumber(metric?.value)} mutez` : '';
-                return `<span><b>${escapeHtml(textValue(metric?.label, metric?.metric, 'metric'))}:</b> ${escapeHtml(human)}${escapeHtml(exact)}</span>`;
-            }).join(' · ') : `<span>${escapeHtml(scoreLabel(entry))}</span>`}
-            <span> · ${escapeHtml(movement)}</span>
-            ${gaps.map((gap) => `
-                ${gap.guarantee ? `<span> · <b>${escapeHtml(gap.label)} actionable guarantee:</b> ${escapeHtml(gap.guarantee)}</span>` : ''}
-                ${gap.conservative ? `<span> · <b>${escapeHtml(gap.label)} conservative static-vector path:</b> ${escapeHtml(gap.conservative)} · frozen snapshot only, not a live minimum</span>` : ''}
-            `).join('')}
-        </div>
+        <dl class="maxis-score-receipt">
+            ${vector.length ? vector.map((metric) => `<div><dt>${escapeHtml(textValue(metric?.label, metric?.metric, 'Score'))}</dt><dd>${escapeHtml(formatMetricAmount(metric?.value, textValue(metric?.unit, 'score')))}</dd></div>`).join('') : `<div><dt>Score</dt><dd>${escapeHtml(scoreLabel(entry))}</dd></div>`}
+            ${previousRank === null ? '' : `<div><dt>Rank before</dt><dd>#${escapeHtml(String(previousRank))}</dd></div>`}
+            ${gaps.map(([label, guarantee]) => `<div><dt>${label}</dt><dd>${escapeHtml(guarantee)}</dd></div>`).join('')}
+        </dl>
     `;
 }
 
@@ -1405,34 +1250,23 @@ function renderRowActions(entry, category) {
     const address = encodeURIComponent(entry.address);
     const tweetText = encodeURIComponent(rankTweetText(entry, category));
     return `
-        <div class="maxis-row-actions" id="${escapeHtml(rowActionId(entry, category))}" role="group" aria-label="Score receipt and on-chain trails for ${escapeHtml(leaderName(entry))}">
+        <div class="maxis-row-actions" id="${escapeHtml(rowActionId(entry, category))}" role="group" aria-label="Score and links for ${escapeHtml(leaderName(entry))}">
             ${renderScoreReceipt(entry)}
             <a class="maxis-rank-action maxis-ledger-action" href="/#ledger-flow=${address}">Ledger Flow</a>
             <a class="maxis-rank-action" href="/#my-baker=${address}">My Tezos</a>
             ${entry.sourceUrl ? `<a class="maxis-rank-action maxis-source-action" href="${escapeHtml(entry.sourceUrl)}" target="_blank" rel="noopener">Source ↗</a>` : ''}
-            <a class="maxis-rank-action maxis-tweet-action" data-maxis-share="${escapeHtml(entry.address)}" data-maxis-share-lane="${escapeHtml(category)}" href="https://twitter.com/intent/tweet?text=${tweetText}" target="_blank" rel="noopener">Share rank #${escapeHtml(String(entry.rank))}</a>
+            <a class="maxis-rank-action maxis-tweet-action" data-maxis-share="${escapeHtml(entry.address)}" data-maxis-share-lane="${escapeHtml(category)}" href="https://twitter.com/intent/tweet?text=${tweetText}" target="_blank" rel="noopener">Share</a>
         </div>
     `;
 }
 
 function renderPodiumPlace(entry, place, category) {
-    if (!entry) {
-        const phase = seasonPhase();
-        const scope = chamberState.view === 'maxis'
-            ? 'Ongoing board'
-            : phase === 'finalized'
-                ? 'Finalized season'
-                : phase === 'settling'
-                    ? 'Closed · settling'
-                    : 'Season in progress';
-        return `<div class="maxis-podium-place" data-place="${place}"><span class="maxis-podium-number">#${place}</span><strong>Open place</strong><code>${scope}</code><small>No qualifier recorded</small></div>`;
-    }
+    if (!entry) return `<div class="maxis-podium-place" data-place="${place}"><span class="maxis-podium-number">${place}</span><strong>Open</strong></div>`;
     return `
         <div class="maxis-podium-place" data-place="${place}">
             ${place === 1 ? '<span class="maxis-podium-crown" aria-hidden="true">♛</span>' : ''}
-            <span class="maxis-podium-number">#${place}</span>
+            <span class="maxis-podium-number">${place}</span>
             <strong title="${escapeHtml(leaderName(entry))}">${escapeHtml(leaderName(entry))}</strong>
-            <code title="${escapeHtml(entry.address)}">${escapeHtml(shortAddress(entry.address))}</code>
             <small>${renderScoreAndRankDelta(entry)}</small>
             ${renderRowMenuToggle(entry, category)}
         </div>
@@ -1441,7 +1275,7 @@ function renderPodiumPlace(entry, place, category) {
 
 function renderSeasonToMaxisHandoff(category) {
     if (chamberState.view !== 'season' || !categoriesFor(chamberState.legacy || {}).includes(category)) return '';
-    return `<button class="maxis-season-to-maxis" type="button" data-maxis-handoff-lane="${escapeHtml(category)}">Open the ongoing ${escapeHtml(categoryLabel(category))} Maxi record</button>`;
+    return `<button class="chamber-more maxis-season-to-maxis" type="button" data-maxis-handoff-lane="${escapeHtml(category)}">See the ${escapeHtml(categoryLabel(category))} crown</button>`;
 }
 
 function emptyLaneReason(data, lane, category) {
@@ -1452,11 +1286,10 @@ function emptyLaneReason(data, lane, category) {
         const periods = matchesCareerContext
             ? asArray(careerContext.actionablePeriods)
             : asArray(data?.sourceReceipts?.governance?.votingPeriods);
-        if (!periods.length) return 'No actionable Governance window occurred in this protocol season, so no season crown is declared.';
-        const noun = periods.length === 1 ? 'window occurred' : 'windows occurred';
-        return `${periods.length} actionable Governance ${noun} in this protocol season, but no qualifying ballot or proposal activity was recorded, so no season crown is declared.`;
+        if (!periods.length) return 'There was nothing to vote on this season.';
+        return 'There was something to vote on this season, but nobody qualified.';
     }
-    return textValue(lane?.reason, lane?.method, chamberState.view === 'maxis' ? 'No trustworthy ongoing ranking was published for this identity.' : 'No trustworthy season ranking was published for this lane.');
+    return textValue(lane?.reason, lane?.method, 'No ranking could be confirmed for this crown.');
 }
 
 function renderLaneBoard(data, category) {
@@ -1468,24 +1301,20 @@ function renderLaneBoard(data, category) {
     const phase = chamberState.view === 'season' ? seasonPhase() : 'active';
     const finalized = phase === 'finalized';
     const settling = phase === 'settling';
+    const span = windowLabel(lane?.windowKind || lane?.window);
+    const heading = `<h3>${escapeHtml(laneTitle)}</h3><p class="room-note">${escapeHtml(finalized ? 'Final result' : settling ? 'Closed, not final yet' : span)}</p>`;
     if (!ranking.length) {
-        const emptyReason = emptyLaneReason(data, lane, category);
         return `
-            <article class="maxis-lane-board">
-                <div class="maxis-lane-board-head"><span class="maxis-lane-mark">${CATEGORY_ICONS[category] || '•'}</span><span class="maxis-lane-title"><small>${escapeHtml(categoryLabel(category))} lane</small><strong>${escapeHtml(lane?.status === 'unavailable' ? 'No winner published' : finalized ? 'No season winner' : settling ? 'No provisional winner' : 'No qualifying wallets yet')}</strong></span><span class="maxis-lane-window">${escapeHtml(windowLabel(lane?.windowKind))}</span></div>
-                <div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">${CATEGORY_ICONS[category] || '•'}</span><strong>${escapeHtml(lane?.status === 'unavailable' ? 'Winner withheld' : finalized ? 'This crown closed unawarded' : settling ? 'This crown closed without a qualifier' : 'This crown is still open')}</strong><p>${escapeHtml(emptyReason)}</p>${renderSeasonToMaxisHandoff(category)}</div></div>
-            </article>
+            <section class="room-panel maxis-lane-board">
+                ${heading}
+                ${renderNotice(lane?.status === 'unavailable' ? 'No winner published' : finalized || settling ? 'Nobody won this crown' : 'This crown is still open', emptyLaneReason(data, lane, category), renderSeasonToMaxisHandoff(category))}
+            </section>
         `;
     }
     const selected = selectedRow(data, category);
     return `
-        <article class="maxis-lane-board" data-maxis-board="${escapeHtml(category)}">
-            <div class="maxis-lane-board-head">
-                <span class="maxis-lane-mark">${CATEGORY_ICONS[category] || '•'}</span>
-                <span class="maxis-lane-title"><small>${escapeHtml(categoryLabel(category))} lane</small><strong>${escapeHtml(laneTitle)}</strong></span>
-                <span class="maxis-lane-window">${escapeHtml(windowLabel(lane?.windowKind || lane?.window))}</span>
-            </div>
-            <p class="maxis-lane-method">${escapeHtml(textValue(lane?.method, 'Objective score over the declared season window. Ties follow the published lane rules.'))}</p>
+        <section class="room-panel maxis-lane-board" data-maxis-board="${escapeHtml(category)}">
+            ${heading}
             <div class="maxis-podium" aria-label="${escapeHtml(categoryLabel(category))} top three">
                 ${[1, 2, 3].map((place) => renderPodiumPlace(ranking[place - 1], place, category)).join('')}
             </div>
@@ -1495,8 +1324,8 @@ function renderLaneBoard(data, category) {
                     const expanded = rowKey(entry, category) === chamberState.rowDetail;
                     return `
                         <li class="maxis-compact-row${expanded ? ' is-expanded' : ''}" data-maxis-compact-rank="${escapeHtml(String(entry.rank))}" data-quiet-key="rank-${escapeHtml(rowKey(entry, category))}">
-                            <span class="maxis-compact-rank">#${escapeHtml(String(entry.rank))}</span>
-                            <span class="maxis-compact-identity"><strong title="${escapeHtml(leaderName(entry))}">${escapeHtml(leaderName(entry))}</strong><code title="${escapeHtml(entry.address)}">${escapeHtml(shortAddress(entry.address))}</code></span>
+                            <span class="maxis-compact-rank">${escapeHtml(String(entry.rank))}</span>
+                            <strong title="${escapeHtml(entry.address)}">${escapeHtml(leaderName(entry))}</strong>
                             <span class="maxis-compact-score">${renderScoreAndRankDelta(entry)}</span>
                             ${renderRowMenuToggle(entry, category)}
                             ${expanded ? renderRowActions(entry, category) : ''}
@@ -1504,23 +1333,9 @@ function renderLaneBoard(data, category) {
                     `;
                 }).join('')}
             </ol>
-        </article>
+            ${renderSeasonHonors(data, category, { finalized })}
+        </section>
     `;
-}
-
-function raceForCategory(data, category) {
-    const races = data?.races || data?.raceTelemetry || data?.telemetry?.races;
-    if (Array.isArray(races)) return races.find((race) => canonicalCategory(race?.category || race?.lane || race?.id) === category) || {};
-    if (races && typeof races === 'object') {
-        const key = Object.keys(races).find((candidate) => canonicalCategory(candidate) === category);
-        return key ? races[key] : {};
-    }
-    const cutoffs = data?.cutoffs;
-    if (cutoffs && typeof cutoffs === 'object') {
-        const key = Object.keys(cutoffs).find((candidate) => canonicalCategory(candidate) === category);
-        if (key) return cutoffs[key] || {};
-    }
-    return {};
 }
 
 function honorsForCategory(data, category) {
@@ -1561,99 +1376,32 @@ function honorDetail(honor) {
     );
 }
 
-function renderHonorsPanel(data, category, { ongoing = false, settling = false, finalized = false } = {}) {
-    const ranking = normalizedRanking(data, category);
-    const lane = leaderForCategory(data, category);
-    const leader = ranking[0];
-    const challenger = ranking[1];
-    const cutoff = ranking[Math.min(9, ranking.length - 1)];
-    const race = raceForCategory(data, category);
-    const honors = honorsForCategory(data, category);
-    const raceChallenger = race?.nearestChallenger || challenger;
-    const raceCutoff = race?.topTen || cutoff;
-    const fullLeaderGap = challenger?.passGap?.leader || challenger?.passGap?.next;
-    const exactLeaderGap = passGapLabel(fullLeaderGap ? { passGap: fullLeaderGap } : challenger);
-    const closestGap = textValue(race?.gapToLeaderLabel, race?.leaderGapLabel, race?.gap, exactLeaderGap, raceChallenger ? `${scoreLabel(raceChallenger)} at #2` : 'No challenger yet');
-    const cutoffCopy = textValue(race?.cutoffLabel, race?.topTenCutoffLabel, raceCutoff ? scoreLabel(raceCutoff) : 'Cut line not established');
-    const leaderLabel = finalized ? 'Final leader' : settling ? 'Provisional leader' : 'Current leader';
-    const challengerLabel = finalized ? 'Final runner-up' : settling ? 'Provisional runner-up' : 'Nearest challenger';
-    if (lane?.status === 'unavailable') {
-        return `
-            <aside class="maxis-honors-panel" aria-label="${escapeHtml(categoryLabel(category))} publication status">
-                <div class="maxis-side-heading"><strong>Publication withheld</strong><span>no inferred winner</span></div>
-                <div class="maxis-honor-list">
-                    <div class="maxis-honor-card"><span class="maxis-honor-mark">!</span><span class="maxis-honor-copy"><span>Coverage receipt</span><strong>${escapeHtml(textValue(lane?.coverageState, 'incomplete source'))}</strong><small>${escapeHtml(textValue(lane?.reason, 'The exhaustive result could not be proven.'))}</small></span></div>
-                </div>
-                <div class="maxis-cutline-card"><strong>No crown or cut line</strong>${escapeHtml(textValue(lane?.coverage, 'Partial data is intentionally not ranked.'))}</div>
-            </aside>
-        `;
-    }
-    if (!ranking.length) {
-        return `
-            <aside class="maxis-honors-panel" aria-label="${escapeHtml(categoryLabel(category))} ${finalized ? 'final empty lane' : settling ? 'closed provisional empty lane' : 'empty lane status'}">
-                <div class="maxis-side-heading"><strong>${finalized ? 'Final empty lane' : settling ? 'Closed · no qualifiers' : 'No qualifiers'}</strong><span>${finalized ? 'final result' : settling ? 'provisional result' : 'complete empty lane'}</span></div>
-                <div class="maxis-honor-list"><div class="maxis-honor-card"><span class="maxis-honor-mark">◇</span><span class="maxis-honor-copy"><span>Season result</span><strong>${finalized ? 'Unawarded crown' : settling ? 'Closed provisional crown' : 'Open crown'}</strong><small>${escapeHtml(emptyLaneReason(data, lane, category))}</small></span></div></div>
-                <div class="maxis-cutline-card"><strong>Coverage</strong>${escapeHtml(textValue(lane?.coverage, lane?.coverageState, 'No cut line exists until a wallet qualifies.'))}</div>
-            </aside>
-        `;
-    }
+/** Awards beyond the crown itself. Only ones somebody has won are shown. */
+function renderSeasonHonors(data, category, { finalized = false } = {}) {
+    if (chamberState.view !== 'season') return '';
+    const honors = honorsForCategory(data, category).filter((honor) => honor?.status === 'ready');
+    if (!honors.length) return '';
     return `
-        <aside class="maxis-honors-panel" aria-label="${ongoing ? 'Ongoing Maxis board facts' : finalized ? 'Finalized season record' : settling ? 'Closed provisional season record' : 'Season honors'}">
-            <div class="maxis-side-heading"><strong>${ongoing ? 'Objective record' : finalized ? 'Final record' : settling ? 'Settlement telemetry' : 'Race telemetry'}</strong><span>${escapeHtml(categoryLabel(category))}</span></div>
-            <div class="maxis-honor-list">
-                <div class="maxis-honor-card"><span class="maxis-honor-mark">♛</span><span class="maxis-honor-copy"><span>${leaderLabel}</span><strong>${escapeHtml(leaderName(leader))}</strong><small>${escapeHtml(scoreLabel(leader))}</small></span></div>
-                <div class="maxis-honor-card"><span class="maxis-honor-mark">↟</span><span class="maxis-honor-copy"><span>${challengerLabel}</span><strong>${escapeHtml(leaderName(raceChallenger))}</strong><small>${escapeHtml(closestGap)}</small></span></div>
-                ${honors.map((honor) => {
-                    const ready = honor?.status === 'ready';
-                    const result = ready
-                        ? leaderName(honorRecipient(honor))
-                        : finalized
-                            ? 'not awarded'
-                            : settling
-                                ? 'provisional'
-                                : textValue(honor?.status, 'pending');
-                    const detail = ready
-                        ? honorDetail(honor)
-                        : finalized
-                            ? 'No final receipt established a winner for this honor.'
-                            : settling
-                                ? 'Awaiting source settlement before this honor can be finalized.'
-                                : honorDetail(honor);
-                    return `
-                        <div class="maxis-honor-card"><span class="maxis-honor-mark">${escapeHtml(textValue(honor?.icon, ready ? '✦' : '◇'))}</span><span class="maxis-honor-copy"><span>${escapeHtml(textValue(honor?.title, honor?.type, honor?.label, 'Season honor').replace(/\b\w/g, (letter) => letter.toUpperCase()))}</span><strong>${escapeHtml(result)}</strong><small>${escapeHtml(detail)}</small></span></div>
-                    `;
-                }).join('')}
-            </div>
-            <div class="maxis-cutline-card"><strong>Top 10 cut line</strong>${escapeHtml(cutoffCopy)}${ongoing ? ` · ${escapeHtml(windowLabel(leader?.windowKind))}` : finalized ? ' · frozen at finalization.' : settling ? ' · closed provisional line; the source-settlement rebuild is pending.' : ' · the line moves with every snapshot.'}</div>
-        </aside>
+        <div class="maxis-honors">
+            <h4>${finalized ? 'Other awards' : 'Other awards so far'}</h4>
+            ${honors.map((honor) => `<div class="chamber-row"><span>${escapeHtml(textValue(honor?.title, honor?.type, honor?.label, 'Season award').replace(/\b\w/g, (letter) => letter.toUpperCase()))}</span><strong>${escapeHtml(leaderName(honorRecipient(honor)))}</strong><small></small><small>${escapeHtml(honorDetail(honor))}</small></div>`).join('')}
+        </div>
     `;
 }
 
 function renderSeasonPanel() {
     const data = activeDataForSeason();
     if (!data) {
-        const loading = chamberState.summaryLoading || chamberState.manifestLoading;
         const contextError = seasonContextError();
-        const failed = !loading && Boolean(contextError);
-        return `
-            ${renderRoomIntro('Protocol arena', loading ? 'Opening the season sheet…' : failed ? 'Selected season is scoped unavailable' : 'Season rankings are not published yet', 'The ongoing Maxis boards remain available on their own live, rolling, and all-time-active clocks; they are never relabeled as protocol-season results.')}
-            <div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">${failed ? '!' : '◉'}</span><strong>${loading ? loadingText('Loading protocol-bounded scores') : failed ? 'The selected season sheet did not pass its receipt' : 'The first Maxis season is forming'}</strong><p>${loading ? 'Fetching the selected season summary while the ongoing Maxis boards stay usable.' : failed ? `${escapeHtml(contextError)} The canonical Maxis room remains available.` : 'A Maxis season only appears here when its activation boundary, score window, and source coverage can be stated honestly.'}</p>${failed ? '<button class="maxis-passport-submit" type="button" data-maxis-season-retry>Retry season sheet</button>' : ''}</div></div>
-        `;
+        if (chamberState.summaryLoading || chamberState.manifestLoading) return renderNotice(loadingText('Loading the season'), 'The crowns stay open while this loads.');
+        return contextError
+            ? renderNotice('This season did not load', 'The crowns still work.', '<button class="chamber-more" type="button" data-maxis-season-retry>Try again</button>')
+            : renderNotice('No season results yet', 'They appear once a season has started and its scores can be checked.');
     }
     const category = ensureValidLane(data);
-    const scope = seasonScopeLabels();
-    const settling = scope.phase === 'settling';
-    const finalized = scope.phase === 'finalized';
-    const intro = finalized
-        ? renderRoomIntro('Finalized protocol archive', 'Frozen season standings', 'This board is permanent. Winners, nearest challengers, cut lines, Honors, and lane rules remain fixed at finalization.')
-        : renderRoomIntro(settling ? 'Closed season · provisional' : 'Live protocol season', settling ? 'Source settlement in progress' : 'Movement makes the chamber', settling ? 'These standings are inspectable but not final. Champions publish only after the declared source-settlement rebuild completes.' : 'One lane at a time: current crown, closest chase, rank movement, cut line, and human-playable honors without diluting the objective metric.');
     return `
-        ${intro}
-        ${renderLaneRail(data, category, 'Choose a protocol-season lane')}
-        <div class="maxis-season-stage">
-            ${renderLaneBoard(data, category)}
-            ${renderHonorsPanel(data, category, { settling, finalized })}
-        </div>
+        ${renderLaneRail(data, category, 'Choose a crown')}
+        ${renderLaneBoard(data, category)}
     `;
 }
 
@@ -1662,119 +1410,44 @@ function renderMaxisIdentityCard(data, category, selected) {
     const ranking = normalizedRanking(data, category);
     const leader = ranking[0];
     const title = ongoingLaneTitle(lane, category);
-    const layer = governanceLayer(category);
-    const cardTitle = layer ? title.replace(/^L[12]\s+/, '') : title;
     const clock = windowLabel(lane?.windowKind || lane?.window);
     const unavailable = lane?.status === 'unavailable';
-    const leaderCopy = unavailable ? 'Winner withheld' : (leader ? leaderName(leader) : 'Open identity');
-    const scoreCopy = unavailable ? textValue(lane?.coverageState, 'coverage incomplete') : (leader ? scoreLabel(leader) : 'No qualifier yet');
     return `
-        <button class="maxis-crown-card maxis-identity-card${category === selected ? ' is-selected' : ''}" type="button" aria-pressed="${category === selected ? 'true' : 'false'}" aria-controls="maxis-maxis-detail" aria-label="Inspect ${escapeHtml(title)}, ${escapeHtml(clock)} board" data-maxis-lane="${escapeHtml(category)}" data-maxis-overview-lane="${escapeHtml(category)}">
-            <span class="maxis-identity-card-top"><b class="maxis-identity-mark" aria-hidden="true">${CATEGORY_ICONS[category] || '•'}</b></span>
-            <strong>${layer ? `<b class="maxis-identity-layer" aria-hidden="true">${escapeHtml(layer)}</b> ` : ''}${escapeHtml(cardTitle)}</strong>
-            <span class="maxis-identity-result">
-                <span class="maxis-identity-leader">${escapeHtml(leaderCopy)}</span>
-                <span class="maxis-identity-clock"><b aria-hidden="true">◷</b>${escapeHtml(clock)}</span>
-            </span>
-            <small>${escapeHtml(scoreCopy)}</small>
-            <span class="maxis-identity-cta">Inspect top 10 <b aria-hidden="true">→</b></span>
+        <button class="maxis-crown-card maxis-identity-card${category === selected ? ' is-selected' : ''}" type="button" aria-pressed="${category === selected ? 'true' : 'false'}" aria-controls="maxis-maxis-detail" data-maxis-lane="${escapeHtml(category)}" data-maxis-overview-lane="${escapeHtml(category)}">
+            <span>${escapeHtml(title.replace(/ Maxi$/, ''))}</span>
+            <strong class="maxis-identity-leader">${escapeHtml(unavailable ? 'Not published' : leader ? leaderName(leader) : 'Open')}</strong>
+            <small>${escapeHtml(leader && !unavailable ? scoreLabel(leader) : 'Nobody qualifies yet')}</small>
+            <small class="maxis-identity-clock">${escapeHtml(clock)}</small>
         </button>
     `;
 }
 
+/** One line on what the governance crowns count, with a way in. */
 function renderGovernanceProtocolContext() {
     const context = chamberState.careers?.currentProtocolContext;
-    if (!context) {
-        const reason = chamberState.careerError
-            ? `The protocol pulse is scoped unavailable: ${chamberState.careerError}`
-            : 'The independent protocol pulse is still loading.';
-        return `
-            <aside class="maxis-governance-context is-unavailable" aria-label="Current protocol L1 Governance context">
-                <div><span>L1 protocol pulse</span><strong>Seasonal L1 Governance is episodic</strong></div>
-                <p>${escapeHtml(reason)} The all-time-active L1 Governance Maxi board remains the canonical crown.</p>
-            </aside>
-        `;
-    }
-    const periods = asArray(context.actionablePeriods);
-    const actions = numberValue(context.actions) || 0;
-    const ballots = numberValue(context.ballots) || 0;
-    const proposals = numberValue(context.proposals) || 0;
-    const protocol = textValue(context.protocolName, 'Current protocol');
-    let headline = `${protocol} Governance activity is live`;
-    let explanation = `${formatNumber(actions)} applied actions · ${formatNumber(ballots)} ballots · ${formatNumber(proposals)} proposals across ${formatNumber(periods.length)} actionable window${periods.length === 1 ? '' : 's'}.`;
-    if (context.state === 'no-actionable-period-observed') {
-        headline = `${protocol} has no actionable Governance window yet`;
-        explanation = 'No proposal, exploration, or promotion period has been observed in this protocol episode.';
-    } else if (context.state === 'no-actionable-governance-occurred') {
-        headline = `${protocol} has no seasonal Governance winner`;
-        explanation = periods.length
-            ? `${formatNumber(periods.length)} actionable window${periods.length === 1 ? ' has' : 's have'} been observed, but no applied ballot or proposal activity has occurred.`
-            : 'No applied ballot or proposal activity has occurred in an actionable Governance window.';
-    } else if (context.state === 'unavailable') {
-        headline = `${protocol} Governance context is unavailable`;
-        explanation = textValue(context.reason, 'The protocol-season receipt is incomplete.');
-    }
-    return `
-        <aside class="maxis-governance-context" aria-label="Current protocol L1 Governance context">
-            <div><span>L1 protocol pulse · separate clock</span><strong>${escapeHtml(headline)}</strong></div>
-            <p>${escapeHtml(explanation)} The all-time-active L1 Governance Maxi board remains the canonical crown; a protocol-season award appears only when that episode has qualifying activity.</p>
-        </aside>
-    `;
+    const protocol = textValue(context?.protocolName, 'this protocol');
+    const actions = numberValue(context?.actions) || 0;
+    const quiet = !actions || ['no-actionable-period-observed', 'no-actionable-governance-occurred', 'unavailable'].includes(context?.state);
+    return `<p class="room-note maxis-governance-context">Counts votes and proposals on Tezos upgrades, over all time.${!context ? '' : quiet ? ` Nothing has been voted on under ${escapeHtml(protocol)} yet.` : ` ${escapeHtml(formatNumber(actions))} so far under ${escapeHtml(protocol)}.`} <a href="/chamber/">Open L1 Governance</a></p>`;
 }
 
 function renderL2GovernanceContext() {
-    const artifact = chamberState.l2Governance;
-    if (!artifact) {
-        const reason = textValue(
-            chamberState.l2GovernanceError,
-            'The independent integrity-checked L2 governance artifact is still loading.'
-        );
-        return `
-            <aside class="maxis-governance-context maxis-l2-governance-context has-action is-unavailable" aria-label="Tezos X L2 Governance context">
-                <div><span>Tezos X · FAST / SLOW / SEQUENCER</span><strong>L2 Governance Maxi is scoped unavailable</strong></div>
-                <p>${escapeHtml(reason)} L1 Governance, protocol Seasons, and archived Champions remain independent.</p>
-                <a class="maxis-governance-context-action" href="/l2chamber/">Open L2 Chamber <b aria-hidden="true">→</b></a>
-            </aside>
-        `;
-    }
-    const coverage = artifact.coverage || {};
-    const tracks = asArray(coverage.tracks).map((track) => String(track).toUpperCase()).filter(Boolean);
-    const windows = numberValue(coverage.actionableWindows, coverage.windows, artifact?.periodLedger?.count);
-    const participants = numberValue(coverage.participantCount, artifact?.totals?.participatingBakers, artifact.recordCount, Object.keys(artifact.records || {}).length) || 0;
-    const contracts = l2GovernanceContractCount(artifact);
-    const generated = formatDate(artifact.generatedAt);
-    const scope = [
-        windows !== null ? `${formatNumber(windows)} canonical windows` : '',
-        `${formatNumber(participants)} participating bakers`,
-        contracts ? `${formatNumber(contracts)} contracts` : ''
-    ].filter(Boolean).join(' · ');
-    return `
-        <aside class="maxis-governance-context maxis-l2-governance-context has-action" aria-label="Tezos X L2 Governance context">
-            <div><span>Tezos X · ${escapeHtml(tracks.join(' / ') || 'FAST / SLOW / SEQUENCER')}</span><strong>Baker participation across L2 governance</strong></div>
-            <p>${escapeHtml(scope)}${generated ? ` · verified ${escapeHtml(generated)}` : ''}. Score counts distinct canonical track, contract, period, and phase windows attributed to represented baker accounts. Delegated voting-key calls belong to their baker; raw calls and vote weight never change the score.</p>
-            <a class="maxis-governance-context-action" href="/l2chamber/">Open L2 Chamber <b aria-hidden="true">→</b></a>
-        </aside>
-    `;
+    const participants = numberValue(chamberState.l2Governance?.coverage?.participantCount, chamberState.l2Governance?.recordCount);
+    return `<p class="room-note maxis-governance-context maxis-l2-governance-context">Counts each Etherlink vote a baker took part in, over all time.${participants ? ` ${escapeHtml(formatNumber(participants))} bakers have voted.` : ''} <a href="/l2chamber/">Open L2 Governance</a></p>`;
 }
 
 function renderMaxisPanel() {
     const data = chamberState.legacy;
-    if (!data) return `<div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">✺</span><strong>Ongoing Maxis records are unavailable</strong><p>The last valid live, rolling, and all-time snapshot did not load.</p></div></div>`;
+    if (!data) return renderNotice('The crowns did not load', 'They will be read again shortly.');
     const category = ensureValidLane(data);
-    const lane = leaderForCategory(data, category);
     return `
-        <div class="maxis-room-intro"><p>Choose a crown to inspect its top 10 and the underlying activity.</p></div>
-        <section class="maxis-crown-grid maxis-identity-grid" aria-label="Ongoing Tezos Maxis identities">
+        <section class="maxis-identity-grid" aria-label="Crowns">
             ${categoriesFor(data).map((identity) => renderMaxisIdentityCard(data, identity, category)).join('')}
         </section>
-        <div class="maxis-maxis-detail" id="maxis-maxis-detail" tabindex="-1" aria-label="${escapeHtml(categoryLabel(category))} detailed board">
-            <div class="maxis-detail-heading"><span>Detailed board</span><strong>${escapeHtml(ongoingLaneTitle(lane, category))}</strong><small>◷ ${escapeHtml(windowLabel(lane?.windowKind || lane?.window))}</small></div>
+        <div class="maxis-maxis-detail" id="maxis-maxis-detail" tabindex="-1" aria-label="${escapeHtml(categoryLabel(category))} top ten">
+            ${renderLaneBoard(data, category)}
             ${category === 'governance' ? renderGovernanceProtocolContext() : ''}
             ${category === 'l2_governance' ? renderL2GovernanceContext() : ''}
-            <div class="maxis-season-stage">
-                ${renderLaneBoard(data, category)}
-                ${renderHonorsPanel(data, category, { ongoing: true })}
-            </div>
         </div>
     `;
 }
@@ -1993,22 +1666,8 @@ function guaranteedPassGapLabel(record) {
     const gap = passGapRecord(record);
     const guaranteed = gap?.guaranteedPrimary;
     if (!guaranteed) return '';
-    return `+${formatMetricAmount(guaranteed.amount, textValue(guaranteed.unit, guaranteed.label, 'activity'))} to guarantee #${gap.targetRank || 10}`;
-}
-
-function conservativePassGapLabel(record) {
-    const gap = passGapRecord(record);
-    const path = asArray(gap?.conservativeVectorPath);
-    if (!path.length) return '';
-    const vector = path.map((step) => `+${formatMetricAmount(step.amount, textValue(step.unit, step.label, 'activity'))}`).join(' · ');
-    return `${vector} against the frozen #${gap.targetRank || 10} score vector`;
-}
-
-function passGapLabel(record) {
-    const guarantee = guaranteedPassGapLabel(record);
-    if (guarantee) return guarantee;
-    const conservative = conservativePassGapLabel(record);
-    return conservative ? `conservative static-vector path: ${conservative} · not a live minimum` : '';
+    const amount = formatMetricAmount(guaranteed.amount, textValue(guaranteed.unit, guaranteed.label, 'activity'));
+    return `${amount.replace(' ', ' more ')} to reach #${gap.targetRank || 10}`;
 }
 
 function derivePassport(address, data) {
@@ -2140,19 +1799,6 @@ function passportUnicornProgress(profile, lanes = profileLanes(profile)) {
     };
 }
 
-function profileNearMisses(profile) {
-    if (profile?.nearMisses || profile?.near_misses) return normalizeNamedRecords(profile.nearMisses || profile.near_misses, 'Near miss');
-    const transaction = profile?.format === 'transaction-only-v1' ? profile?.transaction : null;
-    const rank = numberValue(transaction?.rank);
-    if (!transaction?.topTenGap || rank === null || rank < 11 || rank > 25) return [];
-    return [{
-        category: 'transaction',
-        title: 'Transaction Top 10',
-        rank,
-        passGap: normalizePassGap(transaction.topTenGap)
-    }];
-}
-
 function badgeRecords(profile, { includeFallback = true } = {}) {
     const source = profile?.badges || profile?.achievements || [];
     let badges = [];
@@ -2229,99 +1875,43 @@ function careerPersonalBestRecords() {
     return bests;
 }
 
-function renderCareerBreadth() {
-    const career = chamberState.passportCareer;
+/** One plain line per record; long text wraps instead of being cut. */
+function passportRow(title, value, detail = '', className = '') {
+    return `<div class="maxis-passport-lane${className ? ` ${className}` : ''}"><strong>${title}</strong><span>${value}</span>${detail ? `<p>${detail}</p>` : ''}</div>`;
+}
+
+function careerBreadth() {
+    const lanes = new Set();
+    let unicorns = 0;
     const records = careerSeasonRecords();
-    const distinctLanes = new Set();
-    let bestSeasonBreadth = 0;
-    let unicornSeasons = 0;
     records.forEach((record) => {
-        const lanes = profileLanes(record.profile);
-        lanes.forEach((lane) => distinctLanes.add(canonicalCategory(lane?.category || lane?.lane)));
-        const progress = passportUnicornProgress(record.profile, lanes);
-        bestSeasonBreadth = Math.max(bestSeasonBreadth, progress.qualifying);
-        if (progress.qualifying >= progress.required) unicornSeasons += 1;
+        const seasonLanes = profileLanes(record.profile);
+        seasonLanes.forEach((lane) => lanes.add(canonicalCategory(lane?.category || lane?.lane)));
+        const progress = passportUnicornProgress(record.profile, seasonLanes);
+        if (progress.qualifying >= progress.required) unicorns += 1;
     });
-    const scanned = numberValue(career?.seasonsScanned) || 0;
-    const unavailable = asArray(career?.errors).length;
-    const receiptCopy = unavailable
-        ? `${scanned - unavailable}/${scanned} season receipts verified · ${unavailable} scoped unavailable`
-        : `${scanned}/${scanned} season receipts verified`;
-    return `
-        <div class="maxis-passport-lane maxis-career-breadth${unavailable ? ' is-unavailable' : ''}">
-            <div class="maxis-passport-lane-head"><strong>✺ Cross-season breadth</strong><span>${escapeHtml(receiptCopy)}</span></div>
-            <p><strong>${escapeHtml(formatNumber(distinctLanes.size))} distinct lanes</strong> across ${escapeHtml(formatNumber(records.length))} recorded season${records.length === 1 ? '' : 's'} · best season breadth ${escapeHtml(formatNumber(bestSeasonBreadth))}${unicornSeasons ? ` · Unicorn in ${escapeHtml(formatNumber(unicornSeasons))} season${unicornSeasons === 1 ? '' : 's'}` : ''}.</p>
-        </div>
-    `;
-}
-
-function progressPercent(lane) {
-    const badge = lane?.badgeProgress || lane?.passportMilestone || lane?.milestoneProgress || {};
-    const raw = numberValue(badge?.percent, badge?.progressPercent, lane?.progressPercent, lane?.progressPct);
-    if (raw !== null) return Math.max(0, Math.min(100, raw));
-    const fraction = numberValue(badge?.fraction, badge?.progressFraction, lane?.progressFraction);
-    if (fraction !== null) return Math.max(0, Math.min(100, fraction * 100));
-    return lane?.qualifies ? 100 : 0;
-}
-
-function milestoneCopy(lane) {
-    const badge = lane?.badgeProgress || lane?.passportMilestone || lane?.milestoneProgress;
-    if (!badge || typeof badge !== 'object') return '';
-    if (badge.earned || numberValue(badge.percent, badge.progressPercent) >= 100) return textValue(badge.earnedLabel, badge.label ? `${badge.label} milestone earned` : '', 'Frozen lane milestone earned');
-    const remaining = numberValue(badge.remaining, badge.amountRemaining);
-    const metric = textValue(badge.unit, badge.metricLabel, badge.metric, 'activity');
-    return textValue(badge.remainingLabel, badge.nextStep, remaining !== null ? `+${formatMetricAmount(remaining, metric)} to ${textValue(badge.label, 'the frozen lane milestone')}` : '', badge.label);
+    return { lanes: lanes.size, seasons: records.length, unicorns, unread: asArray(chamberState.passportCareer?.errors).length };
 }
 
 function renderPassportLane(lane) {
     const category = canonicalCategory(lane?.category || lane?.lane || lane?.id);
-    const phase = seasonPhase();
-    const finalized = phase === 'finalized';
-    const settling = phase === 'settling';
     const rank = numberValue(lane?.rank, lane?.currentRank);
-    const progress = Math.round(progressPercent(lane));
-    const stableBadge = lane?.badgeProgress || lane?.passportMilestone || lane?.milestoneProgress;
-    const stablePercent = stableBadge && typeof stableBadge === 'object'
-        ? numberValue(stableBadge.percent, stableBadge.progressPercent)
-        : null;
-    const statusLabel = rank
-        ? `#${rank}${stablePercent !== null ? ` · ${progress}% badge` : ''}`
-        : (stablePercent !== null ? `${progress}% badge` : 'unranked');
-    const milestone = milestoneCopy(lane);
-    const next = finalized
-        ? milestone
-            ? `${milestone} · frozen at finalization.`
-            : rank
-                ? `Final season rank #${rank}; no separate milestone receipt was published for this lane.`
-                : 'No final ranked receipt was recorded for this lane.'
-        : settling
-            ? milestone
-                ? `${milestone} · closed provisional result.`
-                : rank
-                    ? `Provisional season rank #${rank}; source settlement remains pending.`
-                    : 'No provisional ranked receipt is currently recorded for this lane.'
-            : textValue(milestone, lane?.nextStep, lane?.description, rank ? `Current season rank #${rank}; frozen milestone progress is not available for this lane.` : 'Progress is recorded at the next snapshot.');
-    const topTenGap = rank && rank > 10 && lane?.passGap?.topTen
-        ? passGapLabel({ passGap: lane.passGap.topTen })
-        : '';
-    const cutoffLabel = finalized ? 'Final Top 10 cutoff' : settling ? 'Provisional Top 10 cutoff' : 'Moving Top 10 cutoff';
-    return `
-        <div class="maxis-passport-lane">
-            <div class="maxis-passport-lane-head"><strong>${CATEGORY_ICONS[category] || '•'} ${escapeHtml(categoryLabel(category))}</strong><span>${escapeHtml(statusLabel)}</span></div>
-            ${stablePercent !== null ? `<div class="maxis-progress-track" aria-label="${escapeHtml(categoryLabel(category))} stable badge progress ${progress}%"><span class="maxis-progress-fill" style="--maxis-progress: ${progress}%"></span></div>` : ''}
-            <p><strong>${escapeHtml(scoreLabel(lane))}</strong> · ${escapeHtml(next)}</p>
-            ${topTenGap ? `<p><strong>${cutoffLabel}</strong> · ${escapeHtml(topTenGap)}</p>` : ''}
-        </div>
-    `;
+    const topTenGap = rank && rank > 10 && lane?.passGap?.topTen ? guaranteedPassGapLabel({ passGap: lane.passGap.topTen }) : '';
+    return passportRow(
+        escapeHtml(categoryLabel(category)),
+        rank ? `#${escapeHtml(formatNumber(rank))}` : 'Not ranked',
+        escapeHtml([scoreLabel(lane), topTenGap].filter(Boolean).join(' · '))
+    );
 }
 
-function renderRecordCards(records, emptyCopy, icon, scopeLabel = 'season') {
-    if (!records.length) return `<div class="maxis-passport-lane"><div class="maxis-passport-lane-head"><strong>${icon} None recorded yet</strong><span>${escapeHtml(scopeLabel)}</span></div><p>${escapeHtml(emptyCopy)}</p></div>`;
+function renderRecordCards(records) {
     return records.map((record) => {
         const category = canonicalCategory(record?.category || record?.lane);
-        const title = textValue(record?.title, record?.label, category ? categoryLabel(category) : '', 'Season record');
-        const detail = textValue(record?.detail, record?.description, record?.gapLabel, passGapLabel(record), record?.scoreLabel, record?.streakLabel, record?.rank ? `Best rank #${record.rank}` : '', 'Recorded this season');
-        return `<div class="maxis-passport-lane"><div class="maxis-passport-lane-head"><strong>${icon} ${escapeHtml(title)}</strong><span>${escapeHtml(textValue(record?.value, record?.count, record?.rank ? `#${record.rank}` : ''))}</span></div><p>${escapeHtml(detail)}</p></div>`;
+        return passportRow(
+            escapeHtml(textValue(record?.title, record?.label, category ? categoryLabel(category) : '', 'Record')),
+            escapeHtml(textValue(record?.value, record?.count, record?.rank ? `#${record.rank}` : '')),
+            escapeHtml(textValue(record?.detail, record?.description, record?.gapLabel, guaranteedPassGapLabel(record), record?.scoreLabel, record?.streakLabel))
+        );
     }).join('');
 }
 
@@ -2337,30 +1927,12 @@ function ongoingCrownRecords(address) {
 }
 
 function renderOngoingCrownRecords(address) {
-    const records = ongoingCrownRecords(address);
-    if (!records.length) {
-        return '<div class="maxis-passport-lane"><div class="maxis-passport-lane-head"><strong>♛ No current top-ten crown</strong><span>ongoing</span></div><p>This address is not in the published top ten of a lane-native ongoing board. Season achievements remain part of its career record.</p></div>';
-    }
-    return records.map(({ category, lane, entry }) => `
-        <div class="maxis-passport-lane maxis-career-crown">
-            <div class="maxis-passport-lane-head"><strong>${CATEGORY_ICONS[category] || '•'} ${escapeHtml(ongoingLaneTitle(lane, category))}</strong><span>${escapeHtml(windowLabel(lane?.windowKind || entry?.windowKind))}</span></div>
-            <p><strong>#${escapeHtml(String(entry.rank))} · ${escapeHtml(scoreLabel(entry))}</strong> on the current canonical board.</p>
-        </div>
-    `).join('');
-}
-
-function renderLocalPassportRitual(address) {
-    const shares = Number(readShareLedger()[String(address || '').toLowerCase()]?.count || 0);
-    if (shares <= 0) return '';
-    return `
-        <div class="maxis-side-heading maxis-passport-section-heading"><strong>Device-local ritual</strong><span>not verified</span></div>
-        <div class="maxis-passport-lanes maxis-career-records">
-            <div class="maxis-passport-lane maxis-local-ritual">
-                <div class="maxis-passport-lane-head"><strong>↗ Rank-share clicks</strong><span>${escapeHtml(formatNumber(shares))} on this device</span></div>
-                <p>This counter is stored only in this browser. It is not an on-chain receipt, a verified share, or part of Career stamps, crown scores, or Unicorn breadth.</p>
-            </div>
-        </div>
-    `;
+    return ongoingCrownRecords(address).map(({ category, lane, entry }) => passportRow(
+        escapeHtml(ongoingLaneTitle(lane, category)),
+        `#${escapeHtml(String(entry.rank))}`,
+        `${escapeHtml(scoreLabel(entry))} · ${escapeHtml(windowLabel(lane?.windowKind || entry?.windowKind))}`,
+        'maxis-career-crown'
+    )).join('');
 }
 
 function governanceCareerRecord(address) {
@@ -2392,28 +1964,18 @@ function governanceCareerRecord(address) {
 
 function renderGovernanceCareer(address) {
     const record = governanceCareerRecord(address);
-    if (!record) {
-        const reason = chamberState.careerError
-            ? `L1 governance career is scoped unavailable: ${chamberState.careerError}`
-            : 'L1 governance career is loading independently of this season Passport.';
-        return `<div class="maxis-passport-lane maxis-governance-career maxis-l1-governance-career is-unavailable"><div class="maxis-passport-lane-head"><strong><span class="maxis-civic-layer">L1</span> Governance career</strong><span>scoped</span></div><p>${escapeHtml(reason)}</p></div>`;
-    }
-    const actions = numberValue(record.lifetimeActions) || 0;
-    const ballots = numberValue(record.lifetimeBallots) || 0;
-    const proposals = numberValue(record.lifetimeProposals) || 0;
-    const periods = numberValue(record.actionablePeriodsParticipated) || 0;
-    const currentStreak = numberValue(record.currentBallotPeriodStreak) || 0;
-    const longestStreak = numberValue(record.longestBallotPeriodStreak) || 0;
+    const className = 'maxis-governance-career maxis-l1-governance-career';
+    if (!record) return passportRow('Tezos votes', chamberState.careerError ? 'Not loaded' : 'Loading', '', `${className} is-unavailable`);
     const rank = numberValue(record.activeDelegateGovernanceRank);
+    const streak = numberValue(record.currentBallotPeriodStreak) || 0;
     const lastActivity = formatDate(record.lastGovernanceActivityAt);
-    return `
-        <div class="maxis-passport-lane maxis-governance-career maxis-l1-governance-career">
-            <div class="maxis-passport-lane-head"><strong><span class="maxis-civic-layer">L1</span> Governance career</strong><span>all history</span></div>
-            <p><strong>${escapeHtml(formatNumber(actions))} applied actions</strong> · ${escapeHtml(formatNumber(ballots))} ballots · ${escapeHtml(formatNumber(proposals))} proposals across ${escapeHtml(formatNumber(periods))} actionable periods.</p>
-            <p><strong>Completed ballot-period streak</strong> · ${escapeHtml(formatNumber(currentStreak))} current · ${escapeHtml(formatNumber(longestStreak))} personal best.</p>
-            <p>${rank ? `<strong>#${escapeHtml(formatNumber(rank))} among active delegates</strong>` : 'Not currently ranked among active delegates'}${lastActivity ? ` · last action ${escapeHtml(lastActivity)}` : ''}.</p>
-        </div>
-    `;
+    if (!numberValue(record.lifetimeBallots) && !numberValue(record.lifetimeProposals)) return passportRow('Tezos votes', 'None', '', className);
+    return passportRow('Tezos votes', escapeHtml(formatNumber(numberValue(record.lifetimeBallots) || 0)), [
+        `${escapeHtml(formatNumber(numberValue(record.lifetimeProposals) || 0))} proposals`,
+        streak ? `${escapeHtml(formatNumber(streak))} votes in a row, best ${escapeHtml(formatNumber(numberValue(record.longestBallotPeriodStreak) || 0))}` : '',
+        rank ? `#${escapeHtml(formatNumber(rank))} among active bakers` : '',
+        lastActivity ? `last ${escapeHtml(lastActivity)}` : ''
+    ].filter(Boolean).join(' · '), className);
 }
 
 function l2GovernanceCareerRecord(address) {
@@ -2453,121 +2015,90 @@ function l2GovernanceTrackCount(record) {
 
 function renderL2GovernanceCareer(address) {
     const record = l2GovernanceCareerRecord(address);
-    if (!record) {
-        const reason = chamberState.l2GovernanceError
-            ? `L2 governance career is scoped unavailable: ${chamberState.l2GovernanceError}`
-            : 'L2 governance career is loading independently of L1 and this season Passport.';
-        return `<div class="maxis-passport-lane maxis-l2-governance-career is-unavailable"><div class="maxis-passport-lane-head"><strong><span class="maxis-civic-layer">L2</span> Governance career</strong><span>scoped</span></div><p>${escapeHtml(reason)}</p></div>`;
-    }
+    const className = 'maxis-l2-governance-career';
+    if (!record) return passportRow('Etherlink votes', chamberState.l2GovernanceError ? 'Not loaded' : 'Loading', '', `${className} is-unavailable`);
     const windows = numberValue(record.windows, record.lifetimeWindows, record.actionableWindows, record.participatedWindows, record.score) || 0;
-    const proposals = numberValue(record.proposalWindows, record.lifetimeProposalWindows, record.proposals) || 0;
-    const promotions = numberValue(record.promotionWindows, record.lifetimePromotionWindows, record.promotionBallots) || 0;
-    const receipts = numberValue(record.receipts, record.lifetimeReceiptCount, record.appliedReceipts, record.actions) || 0;
-    const tracks = l2GovernanceTrackCount(record);
     const rank = numberValue(record.canonicalRank, record.activeDelegateL2GovernanceRank, record.activeDelegateGovernanceRank, record.activeDelegateRank);
     const lastActivity = formatDate(textValue(record.lastL2GovernanceActivityAt, record.lastActivityAt, record.lastActivity));
-    return `
-        <div class="maxis-passport-lane maxis-l2-governance-career">
-            <div class="maxis-passport-lane-head"><strong><span class="maxis-civic-layer">L2</span> Governance career</strong><span>all history</span></div>
-            <p><strong>${escapeHtml(formatNumber(windows))} canonical windows</strong> · ${escapeHtml(formatNumber(proposals))} proposal · ${escapeHtml(formatNumber(promotions))} promotion across ${escapeHtml(formatNumber(tracks))}/3 tracks.</p>
-            <p><strong>${escapeHtml(formatNumber(receipts))} applied receipts</strong> attributed to this represented baker; delegated voting-key senders are not separate identities.</p>
-            <p>${rank ? `<strong>#${escapeHtml(formatNumber(rank))} among active delegates</strong>` : 'Not currently ranked among active delegates'}${lastActivity ? ` · last action ${escapeHtml(lastActivity)}` : ''}.</p>
-        </div>
-    `;
+    if (!windows) return passportRow('Etherlink votes', 'None', '', className);
+    return passportRow('Etherlink votes', escapeHtml(formatNumber(windows)), [
+        `${escapeHtml(formatNumber(l2GovernanceTrackCount(record)))} of 3 tracks`,
+        rank ? `#${escapeHtml(formatNumber(rank))} among active bakers` : '',
+        lastActivity ? `last ${escapeHtml(lastActivity)}` : ''
+    ].filter(Boolean).join(' · '), className);
+}
+
+function renderPassportBadges(badges, label) {
+    return badges.length
+        ? `<div class="maxis-passport-badges" aria-label="${label}">${badges.map((badge) => `<span class="maxis-passport-badge" title="${escapeHtml(textValue(badge?.detail, badge?.description, badge?.seasonLabel))}">${escapeHtml(textValue(badge?.title, badge?.label, 'Stamp').replace(/ Maxi lane touched$/, '').replace(/ Maxi lifetime milestone$/, ' milestone').replace(/active-week/, 'active week'))}</span>`).join('')}</div>`
+        : '';
 }
 
 function renderPassportCard(profile, note) {
     const season = seasonById();
     const scope = seasonScopeLabels(season);
+    const address = profile?.address;
     const lanes = profileLanes(profile);
-    const nearMisses = profileNearMisses(profile);
-    const streaks = normalizeNamedRecords(profile?.streaks || (profile?.activeWeekStreak ? [{ title: 'Active-week streak', count: profile.activeWeekStreak, detail: `${profile.activeWeekStreak} consecutive completed week${profile.activeWeekStreak === 1 ? '' : 's'} · active in ${asArray(profile.activeWeeks).length} season weeks` }] : []), 'Streak');
-    const personalBests = profilePersonalBests(profile);
-    const { qualifying, required, percent: unicornPercent } = passportUnicornProgress(profile, lanes);
-    const seasonBadges = badgeRecords(profile, { includeFallback: false });
-    const careerBadges = careerBadgeRecords(profile?.address);
-    const careerBests = careerPersonalBestRecords();
-    const unicornScope = scope.phase === 'finalized'
-        ? `${qualifying}/${required} final qualifying lanes for Unicorn`
-        : scope.phase === 'settling'
-            ? `${qualifying}/${required} provisional qualifying lanes for Unicorn`
-            : `${qualifying}/${required} qualifying lanes toward Unicorn`;
-    const emptyLaneCopy = scope.phase === 'finalized'
-        ? 'No ranked lane receipt was recorded in this final archive.'
-        : scope.phase === 'settling'
-            ? 'No provisional ranked lane receipt is present while source settlement completes.'
-            : 'Touch a ranked lane and the next season snapshot will begin the trail.';
+    const { qualifying, required } = passportUnicornProgress(profile, lanes);
+    const streaks = normalizeNamedRecords(profile?.streaks || (profile?.activeWeekStreak ? [{ title: 'Active weeks in a row', count: profile.activeWeekStreak }] : []), 'Streak');
+    const breadth = careerBreadth();
+    // A season repeats the stamps an earlier one already gave; show each once.
+    const stamps = [...new Map(careerBadgeRecords(address).filter((badge) => badge?.earned !== false && !badge?.locked)
+        .map((badge) => [textValue(badge.title, badge.label), badge])).values()];
+    const crowns = renderOngoingCrownRecords(address);
+    const bests = renderRecordCards(careerPersonalBestRecords());
+    const seasonBests = renderRecordCards(profilePersonalBests(profile));
+    const shares = Number(readShareLedger()[String(address || '').toLowerCase()]?.count || 0);
     const resolvedDomain = normalizeTezDomainName(chamberState.passportInput);
+    const part = (title, body) => body ? `<h4>${title}</h4>${body}` : '';
     return `
-        <article class="maxis-passport-card">
+        <article class="room-panel maxis-passport-card">
             <header class="maxis-passport-identity">
-                <span class="maxis-passport-crest">${escapeHtml(textValue(profile?.crest, '✺'))}</span>
-                <span class="maxis-passport-name"><span>Maxi Passport · address-bound${resolvedDomain ? ` · ${escapeHtml(resolvedDomain)} resolved` : ''}</span><strong>${escapeHtml(textValue(profile?.alias, profile?.name, shortAddress(profile?.address)))}</strong><code>${escapeHtml(profile?.address)}</code></span>
+                <h3 class="maxis-passport-name">${escapeHtml(resolvedDomain || textValue(profile?.alias, profile?.name, shortAddress(address)))}</h3>
+                <p class="room-note">${escapeHtml(address)}</p>
             </header>
-            <section class="maxis-passport-scope maxis-passport-career" aria-labelledby="maxis-passport-career-title">
-                <div class="maxis-passport-scope-head"><span>Career</span><strong id="maxis-passport-career-title">Earned identity</strong><small>Verified season shards are aggregated for this address. Repeatable badges keep their original season receipts; ongoing crowns and exact governance history keep their own clocks.</small></div>
-                <div class="maxis-side-heading maxis-passport-section-heading"><strong>Career stamps</strong><span>${careerBadges.length} earned</span></div>
-                <div class="maxis-passport-badges" aria-label="Career Passport badges">
-                    ${careerBadges.length ? careerBadges.map((badge) => `<span class="maxis-passport-badge${badge?.earned === false || badge?.locked ? ' is-locked' : ''}" title="${escapeHtml(textValue(badge?.detail, badge?.description, badge?.seasonLabel))}"><b>${escapeHtml(textValue(badge?.icon, badge?.earned === false ? '○' : '✦'))}</b>${escapeHtml(textValue(badge?.title, badge?.label, 'Badge'))}</span>`).join('') : '<span class="maxis-passport-badge is-locked"><b>◇</b>No verified season stamps yet</span>'}
-                </div>
-                <div class="maxis-side-heading maxis-passport-section-heading"><strong>Cross-season breadth</strong><span>verified shard receipts</span></div>
-                <div class="maxis-passport-lanes maxis-career-records">${renderCareerBreadth()}</div>
-                <div class="maxis-side-heading maxis-passport-section-heading"><strong>Career high-water marks</strong><span>best rank per lane</span></div>
-                <div class="maxis-passport-lanes maxis-career-records">${renderRecordCards(careerBests, 'No comparable personal best has been recorded across verified season receipts yet.', '◆', 'career')}</div>
-                <div class="maxis-side-heading maxis-passport-section-heading"><strong>Ongoing crown appearances</strong><span>lane-native clocks</span></div>
-                <div class="maxis-passport-lanes maxis-career-records">${renderOngoingCrownRecords(profile?.address)}</div>
-                <div class="maxis-side-heading maxis-passport-section-heading"><strong>Civic record</strong><span>separate L1 + L2 clocks</span></div>
-                <div class="maxis-passport-lanes maxis-career-records maxis-civic-records">${renderGovernanceCareer(profile?.address)}${renderL2GovernanceCareer(profile?.address)}</div>
-                ${renderLocalPassportRitual(profile?.address)}
+            <div class="chamber-stats">
+                <div><span>Stamps</span><strong>${stamps.length}</strong></div>
+                <div><span>Kinds of activity</span><strong>${breadth.lanes}</strong><small>over ${breadth.seasons} ${breadth.seasons === 1 ? 'season' : 'seasons'}</small></div>
+                <div><span>Unicorn</span><strong>${qualifying} of ${required}</strong><small>${breadth.unicorns ? `earned in ${breadth.unicorns} ${breadth.unicorns === 1 ? 'season' : 'seasons'}` : 'kinds needed'}</small></div>
+            </div>
+            <section class="maxis-passport-scope maxis-passport-career" aria-label="All seasons">
+                ${part('Crowns it ranks for now', crowns)}
+                ${part('Votes', renderGovernanceCareer(address) + renderL2GovernanceCareer(address))}
             </section>
-            <section class="maxis-passport-scope maxis-passport-season" aria-labelledby="maxis-passport-season-title">
-                <div class="maxis-passport-scope-head maxis-passport-season-head">
-                    <span>${escapeHtml(scope.passportScope)}</span>
-                    <strong id="maxis-passport-season-title">${escapeHtml(season?.displayLabel || `${season?.protocol || 'Tezos'} Season`)}</strong>
-                    <small>${escapeHtml(scope.phase === 'finalized' ? 'Final ranks, frozen cut lines, streaks, and personal bests belong only to this archived protocol ruleset.' : scope.phase === 'settling' ? 'Provisional ranks and cut lines remain scoped to this closed protocol ruleset until source settlement completes.' : 'Ranks, cut lines, streaks, and personal bests compare only inside this active protocol-bounded ruleset.')}</small>
-                    <span class="maxis-passport-unicorn"><strong>${unicornPercent}%</strong><small>${escapeHtml(unicornScope)}</small></span>
-                </div>
-                <div class="maxis-side-heading maxis-passport-section-heading"><strong>${escapeHtml(scope.passportScope)} stamps</strong><span>${seasonBadges.length} earned</span></div>
-                <div class="maxis-passport-badges" aria-label="Selected season Passport badges">
-                    ${seasonBadges.length ? seasonBadges.map((badge) => `<span class="maxis-passport-badge${badge?.earned === false || badge?.locked ? ' is-locked' : ''}" title="${escapeHtml(textValue(badge?.detail, badge?.description))}"><b>${escapeHtml(textValue(badge?.icon, badge?.earned === false ? '○' : '✦'))}</b>${escapeHtml(textValue(badge?.title, badge?.label, 'Badge'))}</span>`).join('') : '<span class="maxis-passport-badge is-locked"><b>◇</b>No season stamps yet</span>'}
-                </div>
-                <div class="maxis-side-heading maxis-passport-section-heading"><strong>${escapeHtml(scope.passportLaneHeading)}</strong><span>${lanes.length} touched</span></div>
-                <div class="maxis-passport-lanes">${lanes.length ? lanes.map(renderPassportLane).join('') : renderRecordCards([], emptyLaneCopy, '◇')}</div>
-                <div class="maxis-side-heading maxis-passport-section-heading"><strong>Near misses</strong><span>${escapeHtml(scope.passportCutLines)}</span></div>
-                <div class="maxis-passport-lanes">${renderRecordCards(nearMisses, 'No trustworthy near-miss is present in the loaded depth yet.', '↟')}</div>
-                <div class="maxis-side-heading maxis-passport-section-heading"><strong>Streaks</strong><span>season ritual</span></div>
-                <div class="maxis-passport-lanes">${renderRecordCards(streaks, 'A streak begins after activity is observed across declared checkpoints.', '⌁')}</div>
-                <div class="maxis-side-heading maxis-passport-section-heading"><strong>Selected-season bests</strong><span>this ruleset</span></div>
-                <div class="maxis-passport-lanes">${renderRecordCards(personalBests, 'Personal bests appear after at least two comparable snapshots.', '◆')}</div>
+            <section class="maxis-passport-scope maxis-passport-season" aria-label="${escapeHtml(scope.passportScope)}">
+                <h4>${escapeHtml(season?.displayLabel || `${season?.protocol || 'Tezos'} Season`)}</h4>
+                ${lanes.length ? lanes.map(renderPassportLane).join('') : '<p class="room-note">Not ranked for anything in this season.</p>'}
             </section>
-            ${note ? `<div class="maxis-cutline-card" style="margin: 0 0.85rem 0.85rem"><strong>Coverage note</strong>${escapeHtml(note)}</div>` : ''}
+            ${stamps.length ? renderChamberDisclosure('maxis-passport-stamps', `${stamps.length} ${stamps.length === 1 ? 'stamp' : 'stamps'}`, renderPassportBadges(stamps, 'Stamps')) : ''}
+            ${bests || seasonBests || streaks.length || shares ? renderChamberDisclosure('maxis-passport-more', 'Best ranks and streaks', `
+                ${part('Best rank ever', bests)}
+                ${part(`Best in ${scope.phase === 'finalized' ? 'that' : 'this'} season`, seasonBests)}
+                ${part('Streaks', renderRecordCards(streaks))}
+                ${shares ? passportRow('Times you shared a rank', escapeHtml(formatNumber(shares)), 'Counted in this browser only.', 'maxis-local-ritual') : ''}`) : ''}
+            ${note || breadth.unread ? `<p class="room-note">${escapeHtml([note, breadth.unread ? `${breadth.unread} past ${breadth.unread === 1 ? 'season' : 'seasons'} could not be read.` : ''].filter(Boolean).join(' '))}</p>` : ''}
         </article>
     `;
 }
 
+function renderPassportState() {
+    if (chamberState.passportLoading) return renderNotice(`<span data-text-pending="true">${chamberState.passportLoadingStage === 'domain' ? 'Looking up the name…' : 'Opening the passport…'}</span>`, '');
+    if (chamberState.passportError) return renderNotice('Passport not opened', chamberState.passportError, chamberState.passportRetryable ? '<button class="chamber-more" type="button" data-maxis-passport-retry>Try again</button>' : '');
+    if (chamberState.passportProfile) return renderPassportCard(chamberState.passportProfile, chamberState.passportNote);
+    return seasonContextError()
+        ? renderNotice('This season did not load', 'Passports need it. The crowns still work.', '<button class="chamber-more" type="button" data-maxis-season-retry>Try again</button>')
+        : '';
+}
+
 function renderPassportPanel() {
     const saved = safeLocalStorageGet(MY_TEZOS_ADDRESS_KEY);
-    const scope = seasonScopeLabels();
-    const contextError = seasonContextError();
     return `
-        ${renderRoomIntro(`Career + ${scope.passportScope.toLowerCase()}`, 'One address, two timelines', `Career keeps earned identity stamps. ${scope.passportScope} keeps the selected protocol’s ranks, gaps, streaks, and Unicorn breadth. Neither silently links wallets or changes the address saved in My Tezos.`)}
-        <section class="maxis-passport-shell">
-            <form class="maxis-passport-search" data-maxis-passport-form>
-                <input class="maxis-passport-input" name="address" aria-label="Tezos address or .tez name for Maxi Passport" autocomplete="off" spellcheck="false" placeholder="tz1… tz4… or name.tez" value="${escapeHtml(chamberState.passportInput || chamberState.passportAddress)}">
-                <button class="maxis-passport-submit" type="submit">Open Passport</button>
-                <button class="maxis-passport-use-saved" type="button" data-maxis-use-saved ${saved ? '' : 'disabled'}>Use My Tezos</button>
-            </form>
-            <div aria-live="polite">
-                ${chamberState.passportLoading ? (chamberState.passportLoadingStage === 'domain'
-                    ? '<div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">.tez</span><strong data-text-pending="true">Resolving the Tezos Domain…</strong><p>Finding the account this name currently points to before reading any address-bound Passport shards.</p></div></div>'
-                    : '<div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">✺</span><strong data-text-pending="true">Stamping the Passport…</strong><p>Reading only the deterministic shard for this address, then checking the loaded season ranks.</p></div></div>') : ''}
-                ${!chamberState.passportLoading && chamberState.passportError ? `<div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">!</span><strong>Passport not opened</strong><p>${escapeHtml(chamberState.passportError)}</p>${chamberState.passportRetryable ? '<button class="maxis-passport-submit" type="button" data-maxis-passport-retry>Retry Passport</button>' : ''}</div></div>` : ''}
-                ${!chamberState.passportLoading && !chamberState.passportError && chamberState.passportProfile ? renderPassportCard(chamberState.passportProfile, chamberState.passportNote) : ''}
-                ${!chamberState.passportLoading && !chamberState.passportError && !chamberState.passportProfile ? (contextError
-                    ? `<div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">!</span><strong>The selected season Passport is unavailable</strong><p>${escapeHtml(contextError)} The canonical Maxis and available Champions records remain usable.</p><button class="maxis-passport-submit" type="button" data-maxis-season-retry>Retry season sheet</button></div></div>`
-                    : '<div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">✺</span><strong>Bring one wallet into focus</strong><p>Enter an address or .tez name above, or read the current My Tezos address. None of these actions mutate saved wallet state.</p></div></div>') : ''}
-            </div>
-        </section>
+        <form class="room-filters maxis-passport-search" data-maxis-passport-form>
+            <input class="maxis-passport-input" name="address" type="search" aria-label="Tezos address or .tez name" autocomplete="off" spellcheck="false" placeholder="A Tezos address or .tez name" value="${escapeHtml(chamberState.passportInput || chamberState.passportAddress)}">
+            <button class="maxis-passport-submit" type="submit">Open</button>
+            ${saved ? '<button class="maxis-passport-use-saved" type="button" data-maxis-use-saved>Use my account</button>' : ''}
+        </form>
+        <div aria-live="polite">${renderPassportState()}</div>
     `;
 }
 
@@ -2638,21 +2169,12 @@ function normalizeArchiveHonors(source) {
 
 function renderChampionRecord(champion) {
     const address = textValue(champion?.address);
-    const encodedAddress = encodeURIComponent(address);
     return `
-        <div class="maxis-champion-record">
-            <div class="maxis-champion-row">
-                <span>${escapeHtml(archivedChampionLaneTitle(champion))}</span>
-                <span class="maxis-champion-identity">
-                    <strong title="${escapeHtml(address)}">${escapeHtml(leaderName(champion))}</strong>
-                    <code title="${escapeHtml(address)}">${escapeHtml(shortAddress(address))}</code>
-                    <small>${escapeHtml(scoreLabel(champion))}</small>
-                </span>
-            </div>
-            <div class="maxis-row-actions maxis-champion-actions" role="group" aria-label="Final champion trails for ${escapeHtml(leaderName(champion))}">
-                <a class="maxis-rank-action maxis-ledger-action" href="/#ledger-flow=${encodedAddress}">Ledger Flow</a>
-                ${champion?.sourceUrl ? `<a class="maxis-rank-action maxis-source-action" href="${escapeHtml(champion.sourceUrl)}" target="_blank" rel="noopener">Source ↗</a>` : ''}
-            </div>
+        <div class="chamber-row maxis-champion-record">
+            <span>${escapeHtml(archivedChampionLaneTitle(champion))}</span>
+            <strong class="maxis-champion-identity" title="${escapeHtml(address)}"><a class="maxis-ledger-action" href="/#ledger-flow=${encodeURIComponent(address)}">${escapeHtml(leaderName(champion))}</a></strong>
+            <small></small>
+            <small>${escapeHtml(scoreLabel(champion))}${champion?.sourceUrl ? ` · <a class="maxis-source-action" href="${escapeHtml(champion.sourceUrl)}" target="_blank" rel="noopener" aria-label="Source">↗</a>` : ''}</small>
         </div>
     `;
 }
@@ -2768,25 +2290,17 @@ async function ensureArchivesLoaded({ force = false } = {}) {
 
 function renderChampionsPanel() {
     const archives = archivesFromCurrentState();
-    if (chamberState.archivesLoading || chamberState.manifestLoading) return `<div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">◇</span><strong data-text-pending="true">Opening the permanent record…</strong><p>Reading finalized season sheets only.</p></div></div>`;
+    if (chamberState.archivesLoading || chamberState.manifestLoading) return renderNotice('<span data-text-pending="true">Opening past seasons…</span>', '');
     const archiveError = textValue(chamberState.archivesError, !chamberState.manifest ? chamberState.manifestError : '');
+    const retry = '<button class="chamber-more" type="button" data-maxis-archives-retry>Try again</button>';
     if (!archives.length) {
-        if (archiveError) {
-            return `
-                ${renderRoomIntro('Permanent protocol record', 'Final archives are scoped unavailable', 'The canonical Maxis room and current verified Season remain independent of this archive-loading failure.')}
-                <div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">!</span><strong>The final archive receipts did not load</strong><p>${escapeHtml(archiveError)}</p><button class="maxis-passport-submit" type="button" data-maxis-archives-retry>Retry final archives</button></div></div>
-            `;
-        }
-        return `
-            ${renderRoomIntro('Permanent protocol record', 'Champions outlive the season', 'Boards close at activation and become permanent only after the declared source-settlement rebuild. The current arena must finish before its first archive can exist.')}
-            <div class="maxis-empty-stage"><div><span class="maxis-empty-stage-mark">◇</span><strong>The first Maxis season is still live</strong><p>Maxis seasons begin with Ushuaia. No champion is invented early; this hall opens when a Maxis season has a final boundary and an immutable result sheet.</p></div></div>
-        `;
+        return archiveError
+            ? renderNotice('Past seasons did not load', 'The crowns and the current season still work.', retry)
+            : renderNotice('No season has finished yet', 'Winners appear here once one does.');
     }
     return `
-        ${renderRoomIntro('Immutable archives', 'Champions', 'Every card is a finalized protocol season. Later scoring-rule changes belong to later seasons; they do not rewrite old winners.')}
-        ${archiveError ? `<div class="maxis-cutline-card" role="status"><strong>Some final archives are scoped unavailable</strong>${escapeHtml(archiveError)}<button class="maxis-passport-submit" type="button" data-maxis-archives-retry>Retry final archives</button></div>` : ''}
+        ${archiveError ? renderNotice('Some past seasons did not load', '', retry) : ''}
         <section class="maxis-champions-shell">
-            <div class="maxis-champions-grid">
                 ${archives.map((archive) => {
                     const rawSeason = archive.season || archive;
                     const season = normalizeSeason(rawSeason, 0, chamberState.manifest);
@@ -2802,20 +2316,18 @@ function renderChampionsPanel() {
                             return (order.get(canonicalCategory(left?.category || left?.lane)) ?? 99) - (order.get(canonicalCategory(right?.category || right?.lane)) ?? 99);
                         });
                     const unawardedCount = allRows.length - rows.length;
-                    const finalHonors = normalizeArchiveHonors(archive.honors || archive.seasonHonors);
+                    const awards = renderChamberRows(`maxis-awards-${season.id}`, normalizeArchiveHonors(archive.honors || archive.seasonHonors).map(({ honor, recipient }) => `<div class="chamber-row"><span>${escapeHtml(textValue(honor?.title, honor?.label, 'Season award').replace(/\b\w/g, (letter) => letter.toUpperCase()))}</span><strong title="${escapeHtml(textValue(recipient?.address))}">${escapeHtml(leaderName(recipient))}</strong></div>`), { limit: 6, noun: 'awards' });
                     return `
-                        <article class="maxis-champion-card">
-                            <header class="maxis-champion-banner"><span>Season ${escapeHtml(seasonNumberLabel(season))} · final</span><strong>${escapeHtml(season.protocol)}</strong></header>
-                            ${receiptUrls.summary || receiptUrls.rules ? `<div class="maxis-row-actions maxis-archive-actions" role="group" aria-label="${escapeHtml(season.protocol)} final receipts">${receiptUrls.summary ? `<a class="maxis-rank-action maxis-archive-summary-action" href="${escapeHtml(receiptUrls.summary)}" target="_blank" rel="noopener">Final receipt ↗</a>` : ''}${receiptUrls.rules ? `<a class="maxis-rank-action maxis-archive-rules-action" href="${escapeHtml(receiptUrls.rules)}" target="_blank" rel="noopener">Frozen rules ↗</a>` : ''}</div>` : ''}
-                            <div class="maxis-champion-list">
-                                ${rows.map(renderChampionRecord).join('') || '<div class="maxis-champion-row"><span>Final sheet</span><strong>No qualifying crowns</strong></div>'}
-                                ${unawardedCount ? `<div class="maxis-champion-row"><span>Unawarded lanes</span><strong>${escapeHtml(String(unawardedCount))} · see final receipts</strong></div>` : ''}
-                                ${finalHonors.length ? `<div class="maxis-side-heading"><strong>Season Honors</strong><span>final</span></div>${finalHonors.map(({ honor, recipient }) => `<div class="maxis-champion-row"><span>✦ ${escapeHtml(textValue(honor?.title, honor?.label, 'Season honor').replace(/\b\w/g, (letter) => letter.toUpperCase()))}</span><strong title="${escapeHtml(textValue(recipient?.address))}">${escapeHtml(leaderName(recipient))}${numberValue(recipient?.rank) ? ` · #${escapeHtml(String(recipient.rank))}` : ''}</strong></div>`).join('')}` : ''}
-                            </div>
+                        <article class="room-panel maxis-champion-card">
+                            <h3>${escapeHtml(season.protocol)}</h3>
+                            <p class="room-note">${escapeHtml(seasonEndCopy(season))}</p>
+                            ${rows.map(renderChampionRecord).join('') || '<p class="room-note">Nobody qualified.</p>'}
+                            ${unawardedCount ? `<p class="room-note">${escapeHtml(String(unawardedCount))} ${unawardedCount === 1 ? 'crown' : 'crowns'} had no winner.</p>` : ''}
+                            ${awards.rows ? `<h4>Other awards</h4>${awards.rows}${awards.more}` : ''}
+                            ${receiptUrls.summary || receiptUrls.rules ? `<p class="room-note">${[receiptUrls.summary ? `<a class="maxis-archive-summary-action" href="${escapeHtml(receiptUrls.summary)}" target="_blank" rel="noopener">Full results ↗</a>` : '', receiptUrls.rules ? `<a class="maxis-archive-rules-action" href="${escapeHtml(receiptUrls.rules)}" target="_blank" rel="noopener">Rules used ↗</a>` : ''].filter(Boolean).join(' · ')}</p>` : ''}
                         </article>
                     `;
                 }).join('')}
-            </div>
         </section>
     `;
 }
@@ -2825,35 +2337,24 @@ function renderMethodology() {
     const legacy = chamberState.legacy;
     const coverage = summary?.coverage || legacy?.coverage || {};
     const caveat = textValue(coverage?.caveat, coverage?.note, 'Coverage follows the declared source catalog and the published season rules. Missing data is left missing, not estimated into a crown.');
-    const receipts = Object.entries(summary?.sourceReceipts || {}).filter(([key]) => key !== 'activation').slice(0, 9);
-    const sources = asArray(summary?.sources);
+    const data = chamberState.view === 'maxis' ? legacy : activeDataForSeason();
+    const category = viewUsesLane() && data ? ensureValidLane(data) : '';
+    const lane = category ? leaderForCategory(data, category) : null;
+    const sources = asArray(summary?.sources || legacy?.sources).filter((source) => source?.url);
     const activationUrl = summary?.sourceReceipts?.activation?.tzktBlock?.sourceUrl;
-    const rules = summary?.rules || {};
-    const rulesUrl = resolveDataUrl(rules?.rulesPath);
-    const ruleHashes = [
-        ['evaluator', rules?.evaluatorImplementationHash],
-        ['rules', rules?.rulesHash],
-        ['coverage', rules?.semanticContractCoverageHash || rules?.contractCoverageHash]
-    ].filter(([, hash]) => hash);
-    return `
-        <details class="maxis-methodology" data-chamber-disclosure data-quiet-key="maxis-methodology">
-            <summary>Rules, coverage, and identity</summary>
-            <div class="maxis-methodology-body">
-                <p>Maxis identities keep their lane-specific live, rolling, all-time, all-time-active, or cross-lane clocks. Protocol Season ranks use activation-bounded score sheets. A Passport follows one explicit address; wallets are never silently merged.</p>
-                <p>Ongoing L1 and L2 Governance are separate all-time-active civic records. L2 scores distinct canonical Tezos X governance windows attributed to represented bakers; raw calls and vote weight do not change rank. L2 is not retrofitted into frozen protocol Seasons or Champions.</p>
-                <p>Pass gaps publish two different receipts: the primary-metric guarantee is actionable and strictly clears the frozen target; a conservative static-vector path compares only the frozen score vectors and is never a live minimum because other wallets can move.</p>
-                <p>${escapeHtml(caveat)}</p>
-                ${receipts.length ? `<div class="maxis-methodology-facts">${receipts.map(([key, receipt]) => {
-                    const count = numberValue(receipt?.rows, receipt?.operations, receipt?.reportedRows, receipt?.ballots, receipt?.originations);
-                    const status = receipt?.complete === true ? 'complete' : textValue(receipt?.availability, 'partial');
-                    return `<span><strong>${escapeHtml(status)}</strong>${escapeHtml(key.replace(/([a-z])([A-Z])/g, '$1 $2'))}${count !== null ? ` · ${escapeHtml(formatNumber(count))}` : ''}</span>`;
-                }).join('')}</div>` : ''}
-                ${ruleHashes.length ? `<div class="maxis-methodology-facts">${ruleHashes.map(([label, hash]) => `<span title="${escapeHtml(hash)}"><strong>${escapeHtml(String(hash).slice(0, 10))}…</strong>${escapeHtml(label)} hash</span>`).join('')}</div>` : ''}
-                ${sources.length || activationUrl || rulesUrl ? `<p>${sources.map((source) => source?.url ? `<a class="maxis-rank-action" href="${escapeHtml(source.url)}" target="_blank" rel="noopener">${escapeHtml(textValue(source.name, 'Source'))} ↗</a>` : '').join(' ')} ${activationUrl ? `<a class="maxis-rank-action" href="${escapeHtml(activationUrl)}" target="_blank" rel="noopener">Activation block ↗</a>` : ''} ${rulesUrl ? `<a class="maxis-rank-action" href="${escapeHtml(rulesUrl)}" target="_blank" rel="noopener">Frozen season rules ↗</a>` : ''}</p>` : ''}
-                <p class="maxis-methodology-note">Crowns are objective activity metrics, not endorsements. Season honors reward trajectory and breadth without changing the crown score.</p>
-            </div>
-        </details>
-    `;
+    const rulesUrl = resolveDataUrl(summary?.rules?.rulesPath);
+    const link = (url, label, className = '') => `<a${className ? ` class="${className}"` : ''} href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(label)} ↗</a>`;
+    return `<div class="chamber-more-detail">
+        ${renderChamberDisclosure('maxis-methodology', 'How winners are picked', `
+            ${lane?.method ? `<p><strong>${escapeHtml(categoryLabel(category))}.</strong> ${escapeHtml(lane.method)}</p>` : ''}
+            <p>Crowns count activity on the chain. They are not endorsements.</p>
+            <p>A season runs from one Tezos upgrade to the next, and its winners are final only once it has closed and its data is settled. Crowns outside seasons keep going.</p>
+            <p>Every address is ranked by itself. Wallets are never linked together.</p>`)}
+        ${renderChamberDisclosure('maxis-sources', 'Where this comes from', `
+            <p>${escapeHtml(caveat)}</p>
+            <p>${[...sources.map((source) => link(source.url, textValue(source.name, 'Source'))), activationUrl ? link(activationUrl, 'Block the season started at') : '', rulesUrl ? link(rulesUrl, 'Season rules', 'maxis-rules-link') : ''].filter(Boolean).join(' · ') || 'TzKT and OBJKT.'}</p>
+            <p>Room idea by opeculiar.</p>`)}
+    </div>`;
 }
 
 function renderCurrentRoom() {
@@ -2863,45 +2364,44 @@ function renderCurrentRoom() {
     return renderSeasonPanel();
 }
 
-/** Each view answers with its own counts before its reading boundary. */
-function maxisAnswer(view) {
+/** What each view answers first. */
+function maxisReading(view) {
+    const state = seasonContextError() && viewUsesSeasonContext(view) ? 'unavailable' : chamberState.refreshDelayed ? 'degraded' : view === 'champions' ? 'archive' : 'snapshot';
     if (view === 'maxis') {
-        const data = chamberState.legacy;
-        const crowns = categoriesFor(data || {}).length;
-        return data ? `${formatNumber(crowns)} ongoing Maxi crowns rank ${formatNumber(uniqueRankedWallets(data))} wallets.` : 'Ongoing Maxi crowns are loading.';
+        const crowns = categoriesFor(chamberState.legacy || {}).length;
+        return { key: 'maxis', state, sentence: 'The most active wallets on Tezos.', note: `${crowns ? formatNumber(crowns) : 'Several'} crowns, each for one kind of activity. Pick one to see its top ten.` };
     }
     if (view === 'champions') {
-        const finalized = normalizedSeasons(chamberState.manifest, chamberState.summary)
-            .filter((season) => ['final', 'finalized', 'complete', 'archived'].includes(season.status)).length;
-        return `${formatNumber(Math.max(finalized, asArray(chamberState.archives).length))} finalized ${finalized === 1 ? 'season is' : 'seasons are'} frozen as permanent records.`;
+        const finished = Math.max(asArray(chamberState.archives).length, normalizedSeasons(chamberState.manifest, chamberState.summary)
+            .filter((season) => seasonPhase(season) === 'finalized').length);
+        return { key: 'maxis', state, sentence: finished ? `${formatNumber(finished)} finished ${finished === 1 ? 'season' : 'seasons'}.` : 'No finished season yet.', note: 'Winners stay exactly as they were when the season closed.' };
     }
-    if (view === 'passport') return 'One address: career stamps plus its progress in the selected season.';
+    if (view === 'passport') return { key: 'maxis', state, sentence: 'Everything one wallet has earned.', note: 'Look up any address. Nothing is saved or linked.' };
     const season = seasonById();
-    const lanes = activeDataForSeason() ? categoriesFor(activeDataForSeason()).length : 0;
+    const data = activeDataForSeason();
     const phase = seasonPhase(season);
     const label = season?.displayLabel || `${season?.protocol || 'Tezos'} Season`;
-    return `${label} is ${phase === 'finalized' ? 'finalized' : phase === 'settling' ? 'settling' : 'live'}${lanes ? ` with ${formatNumber(lanes)} lanes in the race` : ''}.`;
+    return {
+        key: 'maxis',
+        state,
+        sentence: `${label} is ${phase === 'finalized' ? 'over' : phase === 'settling' ? 'closing' : 'live'}.`,
+        note: phase === 'finalized' ? 'These results are final.' : phase === 'settling' ? 'It has closed. Results become final once the data is settled.' : 'Positions change until it ends.',
+        receipts: data ? [
+            ['Started', formatDate(season?.startsAt) || 'Not known'],
+            [phase === 'active' ? 'Ends' : 'Ended', seasonEndCopy(season).replace(/^(Ends|Ended|Closed) /, '').replace(/^Likely ends /, 'About ').replace(/^at the/, 'At the')],
+            ['Wallets ranked', formatNumber(numberValue(data?.passports?.indexedAddresses, data?.coverage?.indexedAddresses) ?? uniqueRankedWallets(data))]
+        ] : []
+    };
 }
 
 function renderChamberExperience() {
     const selectedView = chamberState.view;
-    const seasonContext = viewUsesSeasonContext();
-    const selectedSeasonPhase = seasonPhase();
-    const contextError = seasonContextError();
-    const state = freshness(selectedView === 'maxis' ? chamberState.legacy : chamberState.summary);
-    const footerDataLabel = selectedView === 'maxis'
-        ? (state.stale ? 'previous valid ongoing snapshot' : 'ongoing snapshot')
-        : selectedView === 'champions'
-            ? 'finalized season sheets'
-            : selectedView === 'passport'
-                ? (contextError ? 'career records + selected season unavailable' : `career stamps + ${selectedSeasonPhase === 'finalized' ? 'selected archive' : selectedSeasonPhase === 'settling' ? 'settling season' : 'selected season'}`)
-                : (contextError ? 'selected protocol-season data unavailable' : state.stale ? 'previous valid season data' : selectedSeasonPhase === 'finalized' ? 'finalized protocol-season data' : selectedSeasonPhase === 'settling' ? 'provisional protocol-season data' : 'protocol-season data');
     return `
-        <div class="maxis-experience${seasonContext ? ' has-season-context' : ''}" data-maxis-current-view="${selectedView}" data-maxis-season-phase="${escapeHtml(selectedSeasonPhase)}">
-            ${seasonContext ? renderSeasonSelector() : ''}
-            ${renderContextHero()}
-            ${renderChamberVerdict({ key: 'maxis', state: contextError ? 'unavailable' : chamberState.refreshDelayed ? 'degraded' : selectedView === 'champions' ? 'archive' : 'snapshot', sentence: maxisAnswer(selectedView), note: selectedView === 'maxis' ? 'Each crown shows its own time window. Protocol changes do not reset these records.' : selectedView === 'champions' ? 'Active and settling results are not final titles.' : selectedView === 'passport' ? 'Career stamps span seasons. Current progress becomes a win only after the season is finalized.' : 'Only finalized results count as season wins. Live and settling positions may change.', receipts: [['View', selectedView], ['Record', footerDataLabel]] })}
+        <div class="maxis-experience" data-maxis-current-view="${selectedView}" data-maxis-season-phase="${escapeHtml(seasonPhase())}">
+            ${renderMaxisHeader()}
             ${renderRoomTabs()}
+            ${viewUsesSeasonContext() ? renderSeasonSelector() : ''}
+            ${renderChamberVerdict(maxisReading(selectedView))}
             <section class="maxis-room-panel" id="maxis-panel-${selectedView}" role="tabpanel" aria-labelledby="maxis-tab-${selectedView}" tabindex="-1">
                 ${renderCurrentRoom()}
             </section>
@@ -2909,14 +2409,6 @@ function renderChamberExperience() {
                 <section id="maxis-panel-${view}" role="tabpanel" aria-labelledby="maxis-tab-${view}" hidden inert></section>
             `).join('')}
             ${renderMethodology()}
-            <footer class="chamber-footer maxis-footer">
-                <span>Sources: TzKT + OBJKT · ${escapeHtml(footerDataLabel)}</span>
-                <span class="chamber-footer-sep">·</span>
-                <span>Protocol boundaries stay explicit</span>
-                <span class="chamber-footer-sep">·</span>
-                <a class="panel-direct-link" href="/maxis/">Direct: /maxis/</a>
-                <span class="maxis-idea-credit"><span aria-hidden="true">✦</span> Chamber idea by <strong>opeculiar</strong></span>
-            </footer>
         </div>
     `;
 }
@@ -3578,9 +3070,9 @@ function renderError(body, error) {
         <div class="chamber-error maxis-error">
             <div class="chamber-error-icon">✺</div>
             <h2 id="maxis-title" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">Tezos Maxis</h2>
-            <h3>The Maxis records are off-chain</h3>
-            <p>${escapeHtml(error?.message || 'Neither the ongoing Maxis snapshot nor a protocol-season sheet answered.')}</p>
-            <button class="chamber-retry-btn" id="maxis-retry" type="button">Retry</button>
+            <h3>The records did not load</h3>
+            <p>Check your connection and try again.</p>
+            <button class="chamber-retry-btn" id="maxis-retry" type="button">Try again</button>
         </div>
     `;
     body.querySelector('#maxis-retry')?.addEventListener('click', () => refreshChamber({ force: true }));

@@ -1,3 +1,5 @@
+import { CHAMBER_ROUTES } from './chamber-routes.mjs';
+
 const command = (script, args = [], options = {}) => ({ script, args, ...options });
 
 export function selectScheduledRefreshLanes(value = '') {
@@ -144,6 +146,15 @@ export const SCHEDULED_REFRESH_LANES = Object.freeze([
     targets: ['data/search-catalog.json'],
     refresh: [command('scripts/generate-search-catalog.mjs')],
     validate: [command('scripts/generate-search-catalog.mjs', ['--check'])]
+  },
+  {
+    // Last, so each picture quotes the figures collected above. It draws with the
+    // Chrome that GitHub's runner already has.
+    id: 'preview-cards',
+    label: 'Room preview pictures',
+    targets: ['og/cards.json', ...CHAMBER_ROUTES.map(route => `og/${route.slug}.png`)],
+    refresh: [command('scripts/generate-chamber-og-images.mjs', ['--changed'])],
+    validate: [command('tests/chamber-og-check.mjs')]
   }
 ]);
 

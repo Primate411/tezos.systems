@@ -111,14 +111,9 @@ export function createPulseSmokeSuites({
     await page.locator('#network-pulse-modal').waitFor({ state: 'hidden', timeout: 5000 });
 
     await page.locator('#network-pulse-entry-card .network-pulse-entry-open').click();
-    await page.locator('#network-pulse-modal.active [data-network-pulse-section="rooms"]').waitFor({ state: 'visible', timeout: 10000 });
-    const pulseWayfinder = await page.evaluate(() => ({
-      roomCards: document.querySelectorAll('#network-pulse-modal.active [data-network-pulse-room]').length,
-      destinations: Array.from(document.querySelectorAll('#network-pulse-modal.active [data-network-pulse-room]')).map((link) => link.dataset.networkPulseRoom),
-      actions: Array.from(document.querySelectorAll('#network-pulse-modal.active [data-network-pulse-section="rooms"] .site-wayfinder-actions a')).map((link) => link.getAttribute('href'))
-    }));
-    assert(pulseWayfinder.roomCards === 4 && pulseWayfinder.actions.join(',') === '/#chambers,/#search', `${label}: compact semantic room map is wrong ${JSON.stringify(pulseWayfinder)}`);
-    assert(pulseWayfinder.destinations.join(',') === 'ecosystem,capital,health,hot-today', `${label}: Network Pulse relation order should remain unchanged ${JSON.stringify(pulseWayfinder)}`);
+    const pulseWayfinder = page.locator('#network-pulse-modal.active [data-site-wayfinder]');
+    await pulseWayfinder.waitFor({ state: 'visible', timeout: 10000 });
+    assert(await pulseWayfinder.locator('.site-wayfinder-link').count() === 4, `${label}: the room must close on four next steps`);
 
     await context.close();
     assert(issues.length === 0, `${label}: browser issues:\n${issues.join('\n')}`);

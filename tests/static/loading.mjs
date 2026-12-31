@@ -229,7 +229,6 @@ export function createLoadingStaticChecks({
       "scrollContainer.classList.add('chamber-room-scroll')",
       "'tezos:chamber-dialog-active'",
       "'release-radar-overlay'",
-      "'ctez-overlay'",
       'export function focusChamberTab(tab)',
       'tab.focus({ preventScroll: true })',
       'tablist.scrollLeft +='
@@ -240,7 +239,6 @@ export function createLoadingStaticChecks({
       '.market-room-shell',
       '.market-room-tabs',
       '.market-room-view-shell',
-      '.market-room-core-stage figcaption',
       '.chamber-state-error'
     ]) {
       if (!marketRoomStyles.includes(snippet)) fail(`market-room component layer is missing contract: ${snippet}`);
@@ -800,7 +798,8 @@ export function createLoadingStaticChecks({
       assert.deepEqual(plan?.views || [], CHAMBER_PLANS[key]?.views || [], `${key}: its views changed; run npm run refresh:chamber-plans -- ${key}`);
       for (const width of [390, 820, 1440]) {
         const layout = plan?.at?.[width];
-        assert(layout?.height > 100 && layout.boxes.split(';').length >= 5, `${key}: no usable ${width}px plan; run npm run refresh:chamber-plans -- ${key}`);
+        // A quiet tab, such as woken-up whales on a day with none, is honestly short.
+        assert(layout?.height > 100 && layout.boxes.split(';').length >= 2, `${key}: no usable ${width}px plan; run npm run refresh:chamber-plans -- ${key}`);
         // Text inside a closed disclosure has a box but no pixels; measured by
         // mistake, it paints bars across the rows below it.
         const lines = layout.boxes.split(';').filter(box => box[0] === 't').map(box => box.slice(1).split(',').map(Number));
@@ -835,7 +834,8 @@ export function createLoadingStaticChecks({
     }
     for (const name of ['capital-chamber', 'minerals-chamber', 'metals-chamber', 'uranium-chamber', 'ecosystem-chamber', 'whale-chamber', 'community-funding', 'tezoscrp', 'maxis', 'history', 'leaderboard', 'ctez', 'chamber', 'etherlink-governance', 'liquidity-baking', 'ledger-flow', 'network-pulse', 'staking-chamber', 'tezlink', 'tezos-domains', 'tz4-adoption', 'my-tezos']) {
       const feature = await fs.readFile(path.join(ROOT, `js/features/${name}.js`), 'utf8');
-      assert(feature.includes('renderChamberVerdict('), `${name}: missing room summary`);
+      const summary = { history: 'renderCycleHistoryLead(', 'my-tezos': 'my-tezos-lead' }[name] || 'renderChamberVerdict(';
+      assert(feature.includes(summary), `${name}: missing room summary`);
     }
     pass('Chamber summaries, reference guides, visible-only clocks, and first-paint-only arrival helpers checked');
   }

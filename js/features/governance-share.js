@@ -22,7 +22,8 @@ function clock(label, period, level = null) {
 
 export function proposalRaceCard(race) {
     const { candidates, leader, period, threshold } = race;
-    const [title, summary] = raceSummary(race);
+    const [sentence, summary] = raceSummary(race);
+    const title = sentence.replace(/\.$/, ''); // A headline on the picture, a sentence in the room.
     const timing = clock('Proposal period closes in', period);
     const quorum = threshold === null ? null : period.upvotesQuorum;
     const shown = candidates.slice(0, SHOWN_PROPOSALS);

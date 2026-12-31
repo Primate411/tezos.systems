@@ -34,6 +34,7 @@ import { smokeReleaseMix } from './lib/release-mix-smoke.mjs';
 import { smokeChamberGeometry } from './lib/chamber-geometry-smoke.mjs';
 import { smokeStandaloneChamberExpansion } from './lib/standalone-chamber-expansion-smoke.mjs';
 import { smokeChamberUx } from './lib/chamber-ux-smoke.mjs';
+import { smokeQuietLead } from './lib/quiet-lead-smoke.mjs';
 import { smokeSelectAffordances } from './lib/select-affordances-smoke.mjs';
 import { fundingFixtures } from './fixtures/community-funding.mjs';
 import { PUBLIC_ENDPOINTS, buildEndpointSnapshot } from '../js/core/public-endpoints.mjs';
@@ -4107,6 +4108,8 @@ async function installFeatureMocks(context, options = {}) {
           delegate: { address: SAMPLE_ADDRESS_2, alias: 'Second Baker' }
         }] : []);
       }
+      // Opening every fold in the Staking room also opens What would I earn.
+      if (url.includes('/operations/set_delegate_parameters?')) return fulfillJson(route, []);
       if (url.includes('/operations/ballots?')) {
         return fulfillJson(route, [
           { id: 1, timestamp: new Date(Date.now() - 11 * 3600000).toISOString(), votingPower: 5000, vote: 'yay', delegate: { address: SAMPLE_ADDRESS, alias: 'QA Baker' } },
@@ -6001,7 +6004,7 @@ async function getMyTezosRewardReport(browser, baseUrl, { address, label, requir
     await page.locator('#drawer-connect-btn').click();
     await page.waitForFunction(({ address, requiredText }) => {
       const rewardsText = document.querySelector('#rewards-tracker-container')?.innerText || '';
-      const statsText = document.querySelector('#my-baker-results')?.innerText || '';
+      const statsText = document.querySelector('#my-baker-results')?.textContent || '';
       const briefText = document.querySelector('#drawer-brief')?.innerText || '';
       const combined = `${rewardsText}\n${statsText}\n${briefText}`;
       const combinedLower = combined.toLowerCase();
@@ -6013,7 +6016,7 @@ async function getMyTezosRewardReport(browser, baseUrl, { address, label, requir
       const data = window._myTezosData || {};
       const rewardsText = document.querySelector('#rewards-tracker-container')?.innerText?.replace(/\s+/g, ' ').trim() || '';
       const lifetimeText = document.querySelector('#rt-lifetime-card')?.innerText?.replace(/\s+/g, ' ').trim() || '';
-      const statsText = document.querySelector('#my-baker-results')?.innerText?.replace(/\s+/g, ' ').trim() || '';
+      const statsText = document.querySelector('#my-baker-results')?.textContent?.replace(/\s+/g, ' ').trim() || '';
       const statsLabels = Array.from(document.querySelectorAll('#my-baker-results .my-baker-stat-label')).map((el) => el.textContent?.trim());
       return {
         rewardsText,
@@ -6109,6 +6112,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'launcher-projections', description: 'Capital, Ecosystem Activity, and Maxis hydrate from compact summaries, defer reviewed full artifacts until room open, preserve parity, and fall back safely', run: () => smokeLauncherProjections(browser, baseUrl) },
     { name: 'chamber-first-paint', description: 'Six snapshot rooms finish hidden first render, paint verified saved receipts before network, and revalidate without moving desktop or mobile readers', run: () => smokeChamberFirstPaint(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'chamber-geometry', description: 'Every Chamber paints its finished shape before its sources answer, keeps its header still when they do, and launcher cards never outgrow their reserved height', run: () => smokeChamberGeometry(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
+    { name: 'quiet-lead', description: 'Every room opens with one headline, folded detail and clear tabs; figure notes open on hover, focus and tap and survive a refresh', run: () => smokeQuietLead(browser, baseUrl, { installFeatureMocks }) },
     { name: 'chamber-ux', description: 'Chambers keep one scroller, a reachable exit, retained disclosures and view positions, and primary controls near the entrance', run: () => smokeChamberUx(browser, baseUrl, { installFeatureMocks }) },
     { name: 'select-affordances', description: 'Every Chamber dropdown draws the shared inset chevron and every room keeps a round exit, a title clear of it, a cut sigil and readable verdict type on desktop and phone themes', run: () => smokeSelectAffordances(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },
     { name: 'community-funding', description: 'Campaign and project semantics, safe source links, responsive routing, isolated failures and quiet source refresh', run: () => smokeCommunityFunding(browser, baseUrl, { installFeatureMocks, artifactsDir: ARTIFACTS_DIR }) },

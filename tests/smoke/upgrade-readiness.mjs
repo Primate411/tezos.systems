@@ -41,7 +41,7 @@ export function createUpgradeReadinessSmokeSuites({ SAMPLE_ADDRESS, SAMPLE_REGUL
       assert(readyRows.length === 3 && readyRows.every((height, index) => Math.abs(height - heldRows[index]) <= 8), `${name}: rows moved from ${heldRows} to ${readyRows}`);
       assert(/^Vienna B activates around /.test(await view.locator('h2').textContent()), `${name}: title ${await view.locator('h2').textContent()}`);
       assert(/1 of 3 bakers, with 75% of baking power, run Octez 27\.0 or later/.test(await view.innerText()), `${name}: count missing from ${await view.innerText()}`);
-      const rows = await view.locator('tbody tr').evaluateAll((nodes) => nodes.map((node) => `${node.dataset.readiness}:${node.querySelector('strong').textContent}:${node.querySelector('.baker-upgrade-state').textContent}`));
+      const rows = await view.locator('tbody tr').evaluateAll((nodes) => nodes.map((node) => `${node.dataset.readiness}:${node.querySelector('[data-bdc-select]').textContent}:${node.querySelector('.baker-upgrade-state').textContent}`));
       assert(rows.join() === 'behind:QA Oven 3:Not ready,unknown:QA Oven 4:Not reported,ready:QA Oven 2:Ready', `${name}: rows ${rows}`);
       // A direct link to the last tab must show that tab, even when the rail overflows.
       await page.waitForFunction(() => {
@@ -49,7 +49,7 @@ export function createUpgradeReadinessSmokeSuites({ SAMPLE_ADDRESS, SAMPLE_REGUL
         const rail = document.querySelector('.baker-directory-tabs').getBoundingClientRect();
         return tab.left >= rail.left - 1 && tab.right <= rail.right + 1;
       }, null, { timeout: 5000 });
-      const wrap = await view.locator('.baker-directory-table-wrap').evaluate((node) => node.scrollWidth - node.clientWidth);
+      const wrap = await view.locator('.room-table-wrap').evaluate((node) => node.scrollWidth - node.clientWidth);
       assert(wrap <= 1, `${name}: the board overflows by ${wrap}px`);
 
       await page.goto(`${baseUrl}/my/?view=baker-signal`, { waitUntil: 'domcontentloaded' });

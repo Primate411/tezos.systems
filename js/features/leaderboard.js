@@ -1,7 +1,7 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/leaderboard.mjs';
 import { loadingText, pendingText, settlePendingText } from '../ui/text-loading.js';
-import { renderChamberVerdict } from '../ui/chamber-reading.js';
+import { chamberRowsOpen, renderChamberDisclosure, renderChamberRows, renderChamberVerdict } from '../ui/chamber-reading.js';
 import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
@@ -49,9 +49,9 @@ const OG_LAST_YEAR = 2018;
 const VETERAN_LAST_YEAR = 2021;
 const BAKER_DIRECTORY_REFRESH_MS = 10 * 60 * 1000;
 const BAKER_DIRECTORY_VIEWS = Object.freeze([
-    { id: 'discover', label: 'Discover' },
-    { id: 'directory', label: 'Directory' },
-    { id: 'signals', label: 'Signals' },
+    { id: 'discover', label: 'Find' },
+    { id: 'directory', label: 'All bakers' },
+    { id: 'signals', label: 'Badges' },
     { id: 'upgrade', label: 'Upgrade' }
 ]);
 const BAKER_DIRECTORY_VIEW_IDS = new Set(BAKER_DIRECTORY_VIEWS.map(({ id }) => id));
@@ -112,7 +112,7 @@ const FIT_QUESTIONS = [
     },
     {
         key: 'style',
-        label: 'Evidence filter',
+        label: 'Only show',
         options: [
             { value: 'balanced', label: 'Any', detail: 'no key-type or tenure filter' },
             { value: 'modern', label: 'tz4 ready', detail: 'BLS consensus keys' },
@@ -1502,7 +1502,7 @@ function openBakerActionDialog(mode, address) {
 function formattedObservedAt() {
     const parsed = Date.parse(leaderboardDataQuality.observedAt || '');
     if (!Number.isFinite(parsed)) return 'Awaiting a source receipt';
-    return `Observed ${formatFreshnessStamp(parsed, { source: 'TzKT' })}`;
+    return `Updated ${formatFreshnessStamp(parsed)}`;
 }
 
 function bakerDirectoryEntryFreshnessLabel() {
@@ -1552,127 +1552,93 @@ function directoryBakerDetailHtml(baker) {
     const firstActivity = Number.isFinite(Date.parse(baker.firstActivityTime || ''))
         ? new Date(baker.firstActivityTime).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
         : 'Unavailable';
-    const capacity = Number(baker.freeDelegationCapacity || 0);
     return `
         <aside class="baker-directory-detail" data-address="${escapeHtml(baker.address)}" aria-labelledby="baker-directory-detail-title">
             <div class="baker-directory-detail-head">
                 <div>
-                    <span class="feature-kicker">Selected baker</span>
                     <h3 id="baker-directory-detail-title">${escapeHtml(baker.name)}</h3>
-                    <code>${escapeHtml(baker.address)}</code>
+                    <a href="https://tzkt.io/${encodeURIComponent(baker.address)}" target="_blank" rel="noopener noreferrer">${escapeHtml(baker.address)} ↗</a>
                 </div>
-                <button type="button" class="baker-directory-detail-close" data-bdc-clear-baker aria-label="Close selected baker details">&times;</button>
+                <button type="button" class="baker-directory-detail-close" data-bdc-clear-baker>Close</button>
+            </div>
+            <div class="chamber-stats">
+                <div><span>Staking balance</span><strong>${formatMutez(baker.stakingBalance)}</strong></div>
+                <div><span>Room to delegate</span><strong>${compactXtz(baker.freeDelegationCapacity)} tez</strong><small>${Number(baker.delegationUsage || 0).toFixed(0)}% full</small></div>
+                <div><span>Room to stake</span><strong>${compactXtz(baker.freeStakingCapacity)} tez</strong></div>
+                <div><span>Delegators</span><strong>${Number(baker.delegators || 0).toLocaleString('en-US')}</strong><small>${Number(baker.stakers || 0).toLocaleString('en-US')} ${pluralize(Number(baker.stakers || 0), 'staker')}</small></div>
+                <div><span>Baking since</span><strong>${escapeHtml(firstActivity)}</strong></div>
             </div>
             <div class="baker-directory-detail-signals">${directoryBadgeRailHtml(baker)}</div>
-            <dl class="baker-directory-detail-facts">
-                <div><dt>Staking balance</dt><dd>${formatMutez(baker.stakingBalance)}</dd></div>
-                <div><dt>Delegators</dt><dd>${Number(baker.delegators || 0).toLocaleString('en-US')}</dd></div>
-                <div><dt>External stakers</dt><dd>${Number(baker.stakers || 0).toLocaleString('en-US')}</dd></div>
-                <div><dt>Delegation use</dt><dd>${Number(baker.delegationUsage || 0).toFixed(0)}%</dd></div>
-                <div><dt>Delegation room</dt><dd>${compactXtz(capacity)} XTZ</dd></div>
-                <div><dt>Staking room</dt><dd>${compactXtz(baker.freeStakingCapacity)} XTZ</dd></div>
-                <div><dt>First activity</dt><dd>${escapeHtml(firstActivity)}</dd></div>
-            </dl>
-            <p class="baker-directory-detail-note">These are current on-chain facts and historical receipts. They do not establish payout policy, fee terms, uptime, or future performance.</p>
             <div class="baker-directory-detail-actions">
                 ${bakerActionButtonsHtml(baker)}
-                <button type="button" class="baker-directory-primary-action" data-bdc-open-profile="${escapeHtml(baker.address)}">Open full baker profile</button>
-                <a href="https://tzkt.io/${encodeURIComponent(baker.address)}" target="_blank" rel="noopener noreferrer">Inspect on TzKT</a>
+                <button type="button" data-bdc-open-profile="${escapeHtml(baker.address)}">Full profile</button>
             </div>
+            <p class="baker-directory-detail-note">Ask the baker about fees and payouts. The chain does not record them.</p>
         </aside>
     `;
 }
 
-function directoryKpiHtml(label, value, detail) {
+/** Opens under its own row when that row is on screen, otherwise above the list. */
+function directoryDetailPlace(rows, key, limit = 10) {
+    const selected = selectedDirectoryBaker();
+    const index = selected ? rows.findIndex(({ address }) => address === selected.address) : -1;
+    const inline = index >= 0 && (index < limit || chamberRowsOpen(key));
+    return { selected, inline, above: selected && !inline ? directoryBakerDetailHtml(selected) : '' };
+}
+
+function directoryRowHtml(baker, amount, detail, extra = '') {
     return `
-        <div class="baker-directory-kpi">
-            <span>${escapeHtml(label)}</span>
-            <strong>${escapeHtml(value)}</strong>
-            <small>${escapeHtml(detail)}</small>
-        </div>
-    `;
+        <article class="chamber-row baker-directory-match" data-address="${escapeHtml(baker.address)}" data-quiet-key="baker-${escapeHtml(baker.address)}">
+            <button type="button" class="baker-directory-name-button" data-bdc-select="${escapeHtml(baker.address)}">${escapeHtml(baker.name)}</button>
+            <strong>${amount}</strong>
+            <small>${detail}</small>
+            ${extra ? `<small>${extra}</small>` : ''}
+        </article>`;
 }
 
 function bakerDirectoryDiscoverHtml() {
-    const summary = bakerDirectorySummary();
     const pool = directoryBakers({ ignoreSignal: true });
-    const matches = factualBakerFits(pool, fitPrefs, 6);
+    const matches = factualBakerFits(pool, fitPrefs, 8);
     const matchCount = pool.filter(baker => bakerMatchesFit(baker)).length;
-    const selected = selectedDirectoryBaker();
-    const requestedNotFound = bakerDirectoryState.requestedBaker && !selected;
+    const place = directoryDetailPlace(matches.map(({ baker }) => baker), 'baker-fits', 8);
+    const requestedNotFound = bakerDirectoryState.requestedBaker && !place.selected;
 
     return `
         <section class="baker-directory-view baker-directory-discover" aria-labelledby="baker-directory-discover-title">
-            <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="directory-overview"><summary>Network overview</summary><div class="chamber-disclosure-content"><div class="baker-directory-kpis chamber-stats" aria-label="Baker directory overview">
-                ${directoryKpiHtml('Funded active bakers', summary.active.toLocaleString('en-US'), 'Positive current baking power')}
-                ${directoryKpiHtml('Current staking balance', `${compactXtz(summary.totalStake)} XTZ`, 'Sum across this funded set')}
-                ${directoryKpiHtml('Open delegation room', summary.open.toLocaleString('en-US'), 'At least 50K XTZ room and under 80% used')}
-                ${directoryKpiHtml('tz4 consensus keys', summary.tz4.toLocaleString('en-US'), 'Current BLS consensus addresses')}
-            </div></div></details>
-            ${requestedNotFound ? `<div class="baker-directory-inline-state" role="status">No funded active baker matched “${escapeHtml(bakerDirectoryState.requestedBaker)}”. Search remains available below.</div>` : ''}
-            ${directoryBakerDetailHtml(selected)}
-            <div class="baker-directory-discover-layout">
-                <section class="baker-directory-fit" aria-labelledby="baker-directory-discover-title">
-                    <div class="baker-directory-section-heading">
-                        <div>
-                            <span class="feature-kicker">Delegator fit</span>
-                            <h2 id="baker-directory-discover-title">Narrow the on-chain facts</h2>
+            ${requestedNotFound ? `<p class="baker-directory-inline-state" role="status">No active baker matched “${escapeHtml(bakerDirectoryState.requestedBaker)}”. Try the search above.</p>` : ''}
+            ${place.above}
+            <section class="room-panel">
+                <h3 id="baker-directory-discover-title">Bakers with room for you</h3>
+                <div class="baker-directory-fit-questions">
+                    ${FIT_QUESTIONS.map((question) => `
+                        <div class="baker-directory-fit-question" role="group" aria-label="${escapeHtml(question.label)}">
+                            <span>${escapeHtml(question.label)}</span>
+                            <div class="room-range">
+                                ${question.options.map((option) => `<button type="button" class="baker-fit-option ${fitPrefs[question.key] === option.value ? 'active' : ''}" data-fit-key="${escapeHtml(question.key)}" data-fit-value="${escapeHtml(option.value)}" aria-pressed="${fitPrefs[question.key] === option.value ? 'true' : 'false'}" title="${escapeHtml(option.detail)}">${escapeHtml(option.label)}</button>`).join('')}
+                            </div>
                         </div>
-                        <a href="/stake/?view=guide">Read the staking guide</a>
-                    </div>
-                    <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="directory-method"><summary>How these candidates are ordered</summary><div class="chamber-disclosure-content"><p class="baker-directory-method">The room and evidence choices are strict filters. Community orders by current delegators + stakers; Capacity orders by current free delegation room; ties use the other fact, then baker name. No blended score or inferred quality grade is calculated.</p></div></details>
-                    <div class="baker-directory-fit-questions">
-                        ${FIT_QUESTIONS.map((question) => `
-                            <fieldset class="baker-directory-fit-question">
-                                <legend>${escapeHtml(question.label)}</legend>
-                                <div>
-                                    ${question.options.map((option) => `
-                                        <button type="button" class="baker-fit-option ${fitPrefs[question.key] === option.value ? 'active' : ''}" data-fit-key="${escapeHtml(question.key)}" data-fit-value="${escapeHtml(option.value)}" aria-pressed="${fitPrefs[question.key] === option.value ? 'true' : 'false'}" title="${escapeHtml(option.detail)}">${escapeHtml(option.label)}</button>
-                                    `).join('')}
-                                </div>
-                            </fieldset>
-                        `).join('')}
-                    </div>
-                    <div class="baker-directory-section-heading">
-                        <div>
-                            <strong aria-live="polite" data-bdc-match-count="${matchCount}">Showing ${matches.length} of ${matchCount.toLocaleString('en-US')} matches</strong>
-                            <p>At least ${fitCapacityNeed(fitPrefs).toLocaleString('en-US')} XTZ in free delegation room${bakerDirectoryState.openOnly ? ' · Open ovens filter applied' : ''}.</p>
-                        </div>
-                        ${matchCount > matches.length ? '<div class="baker-directory-filter-rail"><button type="button" data-bdc-show-fits>View all matches</button></div>' : ''}
-                    </div>
-                    <div class="baker-directory-match-grid" aria-live="polite">
-                        ${matches.length ? matches.map((item, index) => `
-                            <article class="baker-directory-match ${item.hasRoom ? '' : 'tight'}" data-address="${escapeHtml(item.baker.address)}">
-                                <span class="baker-directory-match-order">Order ${index + 1}</span>
-                                <h3>${escapeHtml(item.baker.name)}</h3>
-                                <p>${escapeHtml(item.reasons.join(' · '))}</p>
-                                ${directoryBadgeRailHtml(item.baker)}
-                                <button type="button" data-bdc-select="${escapeHtml(item.baker.address)}">Review on-chain facts</button>
-                            </article>
-                        `).join('') : '<div class="baker-directory-empty">No active baker matches the current search and capacity choices.</div>'}
-                    </div>
-                </section>
-                <aside class="baker-directory-reading-guide">
-                    <span class="feature-kicker">Before choosing</span>
-                    <h2>What the chain cannot tell you</h2>
-                    <ul>
-                        <li><strong>Fees and payout timing</strong><span>Verify them with the baker; they are off-chain policies.</span></li>
-                        <li><strong>Service quality</strong><span>No composite score or inferred reliability is presented here.</span></li>
-                        <li><strong>Future capacity</strong><span>Room is a current protocol calculation and can change.</span></li>
-                    </ul>
-                    <button type="button" data-bdc-view="directory">Inspect every active baker</button>
-                </aside>
-            </div>
+                    `).join('')}
+                </div>
+                <div class="baker-directory-match-grid" aria-live="polite">
+                    ${matches.map(({ baker }) => `${directoryRowHtml(
+                        baker,
+                        `${compactXtz(baker.freeDelegationCapacity)} tez free`,
+                        `${(Number(baker.delegators || 0) + Number(baker.stakers || 0)).toLocaleString('en-US')} delegators and stakers`,
+                        `${Number(baker.delegationUsage || 0).toFixed(0)}% full`
+                    )}${place.inline && baker.address === place.selected.address ? directoryBakerDetailHtml(baker) : ''}`).join('') || '<p class="baker-directory-empty">No baker matches those choices.</p>'}
+                </div>
+                ${matchCount > matches.length ? `<button type="button" class="chamber-more" data-bdc-show-fits data-bdc-match-count="${matchCount}">Show all ${matchCount.toLocaleString('en-US')} matches</button>` : ''}
+            </section>
         </section>
     `;
 }
 
-function bakerDirectorySortHeader(col, label) {
+function bakerDirectorySortHeader(col, label, className = '') {
     const active = bakerDirectoryState.sort === col;
     const direction = active ? (bakerDirectoryState.dir === 'asc' ? 'ascending' : 'descending') : 'none';
     const arrow = active ? (bakerDirectoryState.dir === 'asc' ? '▴' : '▾') : '';
     return `
-        <th scope="col" aria-sort="${direction}">
+        <th scope="col"${className ? ` class="${className}"` : ''} aria-sort="${direction}">
             <button type="button" data-bdc-sort="${col}" aria-label="Sort by ${escapeHtml(label)}${active ? `, currently ${direction}` : ''}">
                 ${escapeHtml(label)} <span aria-hidden="true">${arrow}</span>
             </button>
@@ -1682,54 +1648,45 @@ function bakerDirectorySortHeader(col, label) {
 
 function bakerDirectoryDirectoryHtml() {
     const rows = directoryBakers();
-    const selected = selectedDirectoryBaker();
+    const place = directoryDetailPlace(rows, 'baker-all');
+    const list = renderChamberRows('baker-all', rows.map((baker) => `
+        <tr data-address="${escapeHtml(baker.address)}" class="${place.selected?.address === baker.address ? 'selected' : ''}">
+            <td><button type="button" class="baker-directory-name-button" data-bdc-select="${escapeHtml(baker.address)}">${escapeHtml(baker.name)}</button></td>
+            <td class="is-number">${formatMutez(baker.stakingBalance)}</td>
+            <td class="is-number is-extra">${Number(baker.delegators || 0).toLocaleString('en-US')}</td>
+            <td class="is-number is-extra">${Number(baker.stakers || 0).toLocaleString('en-US')}</td>
+            <td class="is-number ${Number(baker.delegationUsage || 0) >= 90 ? 'cap-critical' : Number(baker.delegationUsage || 0) >= 70 ? 'cap-warning' : ''}">${Number(baker.delegationUsage || 0).toFixed(0)}%</td>
+            <td class="is-extra">${baker.tz4 ? 'Yes' : ''}</td>
+        </tr>
+        ${place.inline && place.selected.address === baker.address ? `<tr><td class="baker-directory-detail-cell" colspan="6">${directoryBakerDetailHtml(baker)}</td></tr>` : ''}
+    `), { limit: 10, noun: 'bakers', tag: 'tbody' });
+    const style = FIT_QUESTIONS.find(q => q.key === 'style').options.find(o => o.value === fitPrefs.style).detail;
     return `
         <section class="baker-directory-view baker-directory-list-view" aria-labelledby="baker-directory-list-title">
-            <div class="baker-directory-section-heading">
-                <div>
-                    <span class="feature-kicker">Complete funded set</span>
-                    <h2 id="baker-directory-list-title">Active baker directory</h2>
-                    <p>${rows.length.toLocaleString('en-US')} of ${bakersData.length.toLocaleString('en-US')} funded active bakers shown</p>
-                    <p>Open ovens have at least 50,000 XTZ in free delegation room and less than 80% used.</p>
-                    ${bakerDirectoryState.fitOnly ? `<p>Discover filters · at least ${fitCapacityNeed(fitPrefs).toLocaleString('en-US')} XTZ room · ${escapeHtml(FIT_QUESTIONS.find(q => q.key === 'style').options.find(o => o.value === fitPrefs.style).detail)}</p>` : ''}
+            ${place.above}
+            <section class="room-panel">
+                <h3 id="baker-directory-list-title">${rows.length === bakersData.length ? 'Every active baker' : `${rows.length.toLocaleString('en-US')} of ${bakersData.length.toLocaleString('en-US')} bakers`}</h3>
+                <div class="room-range baker-directory-filters" role="group" aria-label="Directory filters">
+                    <button type="button" class="${bakerDirectoryState.openOnly ? 'active' : ''}" data-bdc-open-only aria-pressed="${bakerDirectoryState.openOnly ? 'true' : 'false'}" title="At least 50,000 tez free and less than 80% full">Plenty of room</button>
+                    ${bakerDirectoryState.fitOnly ? '<button type="button" class="active" data-bdc-clear-fits>Clear your choices</button>' : ''}
                 </div>
-                <div class="baker-directory-filter-rail" aria-label="Directory filters">
-                    ${bakerDirectoryState.fitOnly ? '<button type="button" data-bdc-clear-fits>Clear Discover filters</button>' : ''}
-                    <button type="button" class="${bakerDirectoryState.openOnly ? 'active' : ''}" data-bdc-open-only aria-pressed="${bakerDirectoryState.openOnly ? 'true' : 'false'}"><span class="lb-open-capacity-dot" aria-hidden="true"></span> Open ovens</button>
-                    <button type="button" data-bdc-view="signals">Explain signals</button>
+                ${bakerDirectoryState.fitOnly ? `<p class="room-note">At least ${fitCapacityNeed(fitPrefs).toLocaleString('en-US')} tez free. ${escapeHtml(style)}</p>` : ''}
+                <div class="room-table-wrap">
+                    <table class="room-table chamber-table baker-directory-table">
+                        <caption class="sr-only">Active Tezos bakers. Sorting follows the chosen column and is not a performance ranking.</caption>
+                        <thead><tr>
+                            ${bakerDirectorySortHeader('name', 'Baker')}
+                            ${bakerDirectorySortHeader('stake', 'Staking balance', 'is-number')}
+                            ${bakerDirectorySortHeader('delegators', 'Delegators', 'is-number is-extra')}
+                            ${bakerDirectorySortHeader('stakers', 'Stakers', 'is-number is-extra')}
+                            ${bakerDirectorySortHeader('capacity', 'Full', 'is-number')}
+                            ${bakerDirectorySortHeader('tz4', 'tz4 key', 'is-extra')}
+                        </tr></thead>
+                        <tbody>${list.rows}</tbody>
+                    </table>
                 </div>
-            </div>
-            ${directoryBakerDetailHtml(selected)}
-            <div class="baker-directory-table-wrap">
-                <table class="chamber-table baker-directory-table">
-                    <caption>Funded active Tezos bakers. Sorting reflects the chosen factual column and is not a performance ranking.</caption>
-                    <thead><tr>
-                        ${bakerDirectorySortHeader('name', 'Baker')}
-                        ${bakerDirectorySortHeader('stake', 'Staking balance')}
-                        ${bakerDirectorySortHeader('delegators', 'Delegators')}
-                        ${bakerDirectorySortHeader('stakers', 'Stakers')}
-                        ${bakerDirectorySortHeader('capacity', 'Capacity used')}
-                        ${bakerDirectorySortHeader('tz4', 'tz4')}
-                        <th scope="col">Signals</th>
-                        <th scope="col">Wallet actions</th>
-                    </tr></thead>
-                    <tbody>
-                        ${rows.map((baker) => `
-                            <tr data-address="${escapeHtml(baker.address)}" class="${normalizedAddress(baker.address) === normalizedAddress(bakerDirectoryState.selectedAddress) ? 'selected' : ''}">
-                                <td><button type="button" class="baker-directory-name-button" data-bdc-select="${escapeHtml(baker.address)}"><strong>${escapeHtml(baker.name)}</strong><code>${escapeHtml(baker.address.slice(0, 10))}…</code></button></td>
-                                <td class="numeric">${formatMutez(baker.stakingBalance)}</td>
-                                <td class="numeric">${Number(baker.delegators || 0).toLocaleString('en-US')}</td>
-                                <td class="numeric">${Number(baker.stakers || 0).toLocaleString('en-US')}</td>
-                                <td class="numeric ${Number(baker.delegationUsage || 0) >= 90 ? 'cap-critical' : Number(baker.delegationUsage || 0) >= 70 ? 'cap-warning' : ''}">${baker.openDelegationRoom ? '<span class="lb-open-capacity-dot" aria-label="Open delegation room"></span>' : ''}${Number(baker.delegationUsage || 0).toFixed(0)}%</td>
-                                <td class="center">${baker.tz4 ? 'Yes' : '—'}</td>
-                                <td>${directoryBadgeRailHtml(baker)}</td>
-                                <td>${bakerActionButtonsHtml(baker, { compact: true })}</td>
-                            </tr>
-                        `).join('')}
-                    </tbody>
-                </table>
-                ${rows.length ? '' : '<div class="baker-directory-empty">No funded active bakers match the current search and filters.</div>'}
-            </div>
+                ${rows.length ? list.more : '<p class="baker-directory-empty">No baker matches.</p>'}
+            </section>
         </section>
     `;
 }
@@ -1744,12 +1701,12 @@ function bakerDirectorySignalDefinitions() {
         tz4: bakersData.filter((baker) => baker.tz4).length
     };
     return [
-        { id: 'og', label: '✦ OG', count: counts.og, detail: 'First TzKT activity recorded in the 2018 launch era.' },
-        { id: 'veteran', label: 'Veteran', count: counts.veteran, detail: `First TzKT activity recorded by December 31, ${VETERAN_LAST_YEAR}; OG bakers are kept separate.` },
-        { id: 'accepted', label: '🏛 Accepted', count: counts.accepted, detail: 'Initiated at least one distinct protocol proposal whose final TzKT status is accepted.' },
-        { id: 'voting', label: '🗳 Active streak', count: counts.voting, detail: 'Has an applied ballot in each consecutive completed Exploration or Promotion period through the latest completed ballot period.' },
-        { id: 'rising', label: '↗ Rising', count: counts.rising, detail: 'Staking balance increased between the two observations made in this browsing session.' },
-        { id: 'tz4', label: 'tz4 / BLS', count: counts.tz4, detail: 'The baker’s current consensus key is a tz4 BLS address.' }
+        { id: 'og', label: '✦ OG', count: counts.og, detail: 'Active since the 2018 launch.' },
+        { id: 'veteran', label: 'Veteran', count: counts.veteran, detail: `Active since ${VETERAN_LAST_YEAR} or earlier, but after the 2018 launch.` },
+        { id: 'accepted', label: '🏛 Accepted', count: counts.accepted, detail: 'Proposed at least one protocol upgrade that Tezos adopted.' },
+        { id: 'voting', label: '🗳 Streak', count: counts.voting, detail: 'Voted in the latest upgrade vote. The number counts votes in a row.' },
+        { id: 'rising', label: '↗ Rising', count: counts.rising, detail: 'Staking balance went up while this page was open.' },
+        { id: 'tz4', label: 'tz4', count: counts.tz4, detail: 'Signs blocks with the newer tz4 (BLS) kind of key.' }
     ];
 }
 
@@ -1762,47 +1719,29 @@ function bakerDirectorySignalsHtml() {
         rows = rows.filter((baker) => directorySignalTone(baker).has(bakerDirectoryState.signal));
     }
     rows = sortBakers(rows, 'name', 'asc');
-    const selected = selectedDirectoryBaker();
+    const place = directoryDetailPlace(rows, 'baker-badges');
+    const current = definitions.find(({ id }) => id === bakerDirectoryState.signal);
+    const all = bakersData.filter((baker) => (baker.earnedBadges || []).length || baker.tz4).length;
+    const list = renderChamberRows('baker-badges', rows.map((baker) => `
+        <article class="baker-directory-badge-row" data-address="${escapeHtml(baker.address)}" data-quiet-key="badges-${escapeHtml(baker.address)}">
+            <button type="button" class="baker-directory-name-button" data-bdc-select="${escapeHtml(baker.address)}">${escapeHtml(baker.name)}</button>
+            ${directoryBadgeRailHtml(baker)}
+        </article>
+        ${place.inline && place.selected.address === baker.address ? directoryBakerDetailHtml(baker) : ''}
+    `), { limit: 10, noun: 'bakers' });
 
     return `
         <section class="baker-directory-view baker-directory-signals-view" aria-labelledby="baker-directory-signals-title">
-            <div class="baker-directory-section-heading">
-                <div>
-                    <span class="feature-kicker">Provenance before praise</span>
-                    <h2 id="baker-directory-signals-title">Factual baker signals</h2>
-                    <p>Each marker has one inspectable rule. None is an uptime, payout, reliability, or overall performance score.</p>
+            ${place.above}
+            <section class="room-panel">
+                <h3 id="baker-directory-signals-title">Bakers by badge</h3>
+                <div class="room-range baker-directory-filters" role="group" aria-label="Choose a badge">
+                    ${[{ id: 'all', label: 'All', count: all }, ...definitions].map((signal) => `<button type="button" class="${bakerDirectoryState.signal === signal.id ? 'active' : ''}" data-bdc-signal="${signal.id}" aria-pressed="${bakerDirectoryState.signal === signal.id ? 'true' : 'false'}">${escapeHtml(signal.label)} ${signal.count.toLocaleString('en-US')}</button>`).join('')}
                 </div>
-            </div>
-            <div class="baker-directory-signal-grid" aria-label="Choose a factual signal">
-                <button type="button" class="baker-directory-signal-card ${bakerDirectoryState.signal === 'all' ? 'active' : ''}" data-bdc-signal="all" aria-pressed="${bakerDirectoryState.signal === 'all' ? 'true' : 'false'}">
-                    <span>All listed signals</span><strong>${bakersData.filter((baker) => (baker.earnedBadges || []).length || baker.tz4).length.toLocaleString('en-US')}</strong><small>Browse every baker with at least one marker below.</small>
-                </button>
-                ${definitions.map((signal) => `
-                    <button type="button" class="baker-directory-signal-card ${bakerDirectoryState.signal === signal.id ? 'active' : ''}" data-bdc-signal="${signal.id}" aria-pressed="${bakerDirectoryState.signal === signal.id ? 'true' : 'false'}">
-                        <span>${escapeHtml(signal.label)}</span><strong>${signal.count.toLocaleString('en-US')}</strong><small>${escapeHtml(signal.detail)}</small>
-                    </button>
-                `).join('')}
-            </div>
-            ${directoryBakerDetailHtml(selected)}
-            <section class="baker-directory-signal-roster" aria-labelledby="baker-directory-signal-roster-title">
-                <div class="baker-directory-section-heading compact">
-                    <div><h3 id="baker-directory-signal-roster-title">${bakerDirectoryState.signal === 'all' ? 'Bakers with listed signals' : `${definitions.find(({ id }) => id === bakerDirectoryState.signal)?.label || 'Signal'} bakers`}</h3><p>${rows.length.toLocaleString('en-US')} matching funded active baker${rows.length === 1 ? '' : 's'}, alphabetically</p></div>
-                </div>
-                <div class="baker-directory-signal-roster-grid">
-                    ${rows.map((baker) => `
-                        <article data-address="${escapeHtml(baker.address)}">
-                            <button type="button" data-bdc-select="${escapeHtml(baker.address)}"><strong>${escapeHtml(baker.name)}</strong><code>${escapeHtml(baker.address.slice(0, 12))}…</code></button>
-                            ${directoryBadgeRailHtml(baker)}
-                        </article>
-                    `).join('') || '<div class="baker-directory-empty">No funded active baker matches this signal and search.</div>'}
-                </div>
+                <p class="room-note">${escapeHtml(current?.detail || 'Pick a badge to see what it means.')}</p>
+                <div class="baker-directory-signal-roster-grid">${list.rows || '<p class="baker-directory-empty">No baker matches.</p>'}</div>
+                ${list.more}
             </section>
-            <div class="baker-directory-provenance">
-                <div><strong>Baker set</strong><span>TzKT active delegates with positive current baking power; fetched through complete pagination.</span></div>
-                <div><strong>Tenure and tz4</strong><span>TzKT first-activity timestamps and current consensus addresses.</span></div>
-                <div><strong>Governance</strong><span>Generated complete governance career receipts and accepted-proposal history maintained by Tezos Systems.</span></div>
-                <div><strong>Capacity</strong><span>Current on-chain balances calculated with the live protocol delegation-over-baking limit when available.</span></div>
-            </div>
         </section>
     `;
 }
@@ -1816,22 +1755,21 @@ let upcomingUpgradeFailed = false;
 function bakerDirectoryUpgradeWaitHtml(bakers) {
     const failed = upcomingUpgradeFailed;
     const held = (text) => failed ? '—' : pendingText(text);
+    const list = renderChamberRows('baker-upgrade', bakers.map((baker) => `<tr data-address="${escapeHtml(baker.address)}"><td><button type="button" class="baker-directory-name-button" data-bdc-select="${escapeHtml(baker.address)}">${escapeHtml(baker.name)}</button></td><td><span class="baker-upgrade-version">${held('v00.0')} </span><span class="baker-upgrade-state">${held('Not yet')}</span></td><td class="is-number is-extra">${formatMutez(Number(baker.bakingPower) || 0)}</td></tr>`), { limit: 10, noun: 'bakers', tag: 'tbody' });
     return `
         <section class="baker-directory-view baker-upgrade-view" aria-labelledby="baker-upgrade-title">
-            <div class="baker-directory-section-heading"><div>
-                <span class="feature-kicker">Next activation</span>
+            <div class="room-lead">
                 <h2 id="baker-upgrade-title">${failed ? 'Upgrade readiness is unknown' : loadingText('Reading the voting schedule', 'Nothing to do yet for this proposal')}</h2>
                 <p>${failed ? 'The voting schedule did not load. It will be read again with the next refresh.' : pendingText('It needs Octez 00.0, and no baker runs that yet. The vote is in its Exploration stage. If bakers adopt it, it would activate around September 00, 0000.')}</p>
-                <p>Each version is the last one TzKT saw that baker use in a block.</p>
-                ${failed ? '' : `<p>${pendingText('Where the version is announced · Follow the vote')}</p>`}
-            </div></div>
-            <div class="baker-directory-table-wrap">
-                <table class="chamber-table baker-directory-table baker-upgrade-table"${failed ? '' : ' aria-busy="true"'}>
-                    <caption>${bakers.length} funded active ${pluralize(bakers.length, 'baker')}, largest first.</caption>
-                    <thead><tr><th scope="col">Baker</th><th scope="col">Octez version</th><th scope="col" class="numeric">Baking power</th></tr></thead>
-                    <tbody>${bakers.map((baker) => `<tr data-address="${escapeHtml(baker.address)}"><td><button type="button" class="baker-directory-name-button" data-bdc-select="${escapeHtml(baker.address)}"><strong>${escapeHtml(baker.name)}</strong></button></td><td><span class="baker-upgrade-version">${held('v00.0')} </span><span class="baker-upgrade-state">${held('Not yet')}</span></td><td class="numeric">${formatMutez(Number(baker.bakingPower) || 0)}</td></tr>`).join('')}</tbody>
-                </table>
             </div>
+            <section class="room-panel"><h3>What each baker runs</h3>
+            ${bakerDirectorySearchHtml()}
+            <div class="room-table-wrap">
+                <table class="room-table chamber-table baker-directory-table baker-upgrade-table"${failed ? '' : ' aria-busy="true"'}>
+                    <thead><tr><th scope="col">Baker</th><th scope="col">Octez version</th><th scope="col" class="is-number is-extra">Baking power</th></tr></thead>
+                    <tbody>${list.rows}</tbody>
+                </table>
+            </div>${list.more}</section>
         </section>`;
 }
 
@@ -1842,7 +1780,8 @@ function bakerDirectoryUpgradeHtml() {
         upgrade: upcomingUpgrade,
         bakers: bakersData,
         matches: new Set(found.map(({ address }) => address)),
-        detail: directoryBakerDetailHtml(selectedDirectoryBaker())
+        detail: directoryBakerDetailHtml(selectedDirectoryBaker()),
+        search: bakerDirectorySearchHtml()
     });
 }
 
@@ -1869,48 +1808,65 @@ function bakerDirectoryViewHtml() {
     return bakerDirectoryDiscoverHtml();
 }
 
-function bakerDirectoryShellHtml() {
+function bakerDirectoryReading() {
     const summary = bakerDirectorySummary();
-    const lastGoodWarning = bakerDirectoryLastError && bakersData.length
-        ? `<div class="baker-directory-refresh-warning" role="status"><strong>Live refresh delayed.</strong> The last-good baker set remains in place. ${escapeHtml(bakerDirectoryLastError)}</div>`
-        : '';
+    const watch = bakerDirectoryLastError || leaderboardDataQuality.status === 'stale';
+    const base = { key: 'leaderboard', state: watch ? 'watch' : 'observed' };
+    const active = `${summary.active.toLocaleString('en-US')} active ${pluralize(summary.active, 'baker')}`;
+    if (bakerDirectoryState.view === 'directory') return { ...base, sentence: `${active}.`, note: 'Pick one to see its facts and to delegate or stake.' };
+    if (bakerDirectoryState.view === 'signals') return { ...base, sentence: 'What bakers are known for.', note: 'Every badge is one fact you can check. None of them is a score.' };
+    return {
+        ...base,
+        sentence: `${summary.open.toLocaleString('en-US')} ${pluralize(summary.open, 'baker')} with plenty of room.`,
+        note: `Each has at least 50,000 tez free and is under 80% full, out of ${active}.`,
+        receipts: [
+            ['Active bakers', summary.active.toLocaleString('en-US')],
+            ['Total staking balance', `${compactXtz(summary.totalStake)} tez`],
+            ['Using tz4 keys', summary.tz4.toLocaleString('en-US')],
+            ['Voted in the latest vote', summary.voting.toLocaleString('en-US')]
+        ]
+    };
+}
+
+function bakerDirectoryMethodHtml() {
+    return `<div class="chamber-more-detail">
+        ${bakerDirectoryState.view === 'discover' ? renderChamberDisclosure('directory-method', 'How the list is ordered', '<p>Your choices are strict filters. Community puts the most delegators and stakers first; Capacity puts the most free room first. Ties use the other fact, then the name. There is no quality score.</p>') : ''}
+        ${renderChamberDisclosure('directory-unknown', 'What the chain cannot tell you', '<p><strong>Fees and payout timing.</strong> Each baker sets its own, off chain. Ask before you delegate.</p><p><strong>Service quality.</strong> Nothing here is an uptime or reliability grade.</p><p><strong>Future room.</strong> It changes whenever tez moves.</p><p><a href="/stake/?view=guide">Read the staking guide</a></p>')}
+        ${renderChamberDisclosure('directory-sources', 'Where this comes from', `
+            <p>${escapeHtml(bakerDirectorySourceText())}.</p>
+            <p>Bakers, balances, first activity and keys come from TzKT. Room uses the protocol’s current delegation limit.</p>
+            <p><a href="https://api.tzkt.io/" target="_blank" rel="noopener noreferrer">TzKT ↗</a> · <a href="/data/baker-governance-signals.json">Badge data</a> · <a href="/data/maxis-careers.json">Voting careers</a> · <a href="/data/governance-votes.json">Proposals</a></p>`)}
+    </div>`;
+}
+
+function bakerDirectorySearchHtml() {
+    return `<div class="room-filters baker-directory-search" data-quiet-key="baker-search"><input type="search" id="baker-directory-search-input" aria-label="Find a baker by name or address" value="${escapeHtml(bakerDirectoryState.search)}" placeholder="Find a baker by name or address" autocomplete="off" spellcheck="false"></div>`;
+}
+
+function bakerDirectoryShellHtml() {
+    const quality = leaderboardDataQuality.status;
     return `
         <div class="baker-directory-shell" data-quiet-key="baker-directory-shell">
             ${renderChamberHeader({
                 room: 'baker-directory',
-                strip: ['Tezos.Systems', 'Bakers', 'Funded active-baker set'],
                 glyph: 'bkr',
-                title: 'Baker Directory',
+                title: 'Bakers',
                 titleId: 'baker-directory-title',
                 titleTag: 'h1',
-                chips: `${renderChamberChip(leaderboardDataQuality.status === 'live' ? 'Live' : leaderboardDataQuality.status === 'stale' ? 'Stale' : 'Cached', { tone: leaderboardDataQuality.status === 'live' ? 'live' : leaderboardDataQuality.status === 'stale' ? 'historical' : 'current' })}<span class="baker-directory-receipt lb-live-pill lb-refresh-pill" aria-live="polite"><span class="baker-directory-live-dot ${leaderboardDataQuality.status === 'live' ? 'live' : ''}" aria-hidden="true"></span><strong>${summary.active.toLocaleString('en-US')} active</strong><small>${escapeHtml(formattedObservedAt())}</small></span>`,
-                summary: 'Every funded active baker, by current capacity and source-backed history',
-                meta: `${summary.open.toLocaleString('en-US')} with open delegation room · ${summary.tz4.toLocaleString('en-US')} tz4 consensus keys · no hidden quality score`,
-                className: 'baker-directory-header chamber-anim-fade'
+                chips: quality === 'stale' ? renderChamberChip('Out of date', { tone: 'historical' }) : '',
+                meta: `<span class="baker-directory-receipt" aria-live="polite">${bakerDirectoryLastError && bakersData.length ? `Delayed, ${escapeHtml(formattedObservedAt())}` : escapeHtml(formattedObservedAt())}</span>`
             })}
-            <div class="baker-directory-controls">
-                <div class="baker-directory-tabs chamber-tabs" role="tablist" aria-label="Baker Directory views">
-                    ${BAKER_DIRECTORY_VIEWS.map((view) => `
-                        <button type="button" class="chamber-tab" role="tab" id="baker-directory-tab-${view.id}" data-bdc-view="${view.id}" aria-controls="baker-directory-panel" aria-selected="${bakerDirectoryState.view === view.id ? 'true' : 'false'}" tabindex="${bakerDirectoryState.view === view.id ? '0' : '-1'}">${escapeHtml(view.label)}</button>
-                    `).join('')}
-                </div>
-                <label class="baker-directory-search" for="baker-directory-search-input">
-                    <span>Search baker name or address</span>
-                    <span class="baker-directory-search-control">
-                        <input type="search" id="baker-directory-search-input" value="${escapeHtml(bakerDirectoryState.search)}" placeholder="Name, tz1, tz2, tz3, or tz4" autocomplete="off" spellcheck="false">
-                        ${bakerDirectoryState.search ? '<button type="button" data-bdc-clear-search aria-label="Clear baker search">Clear</button>' : ''}
-                    </span>
-                </label>
+            <div class="baker-directory-tabs chamber-tabs" role="tablist" aria-label="Baker Directory views">
+                ${BAKER_DIRECTORY_VIEWS.map((view) => `
+                    <button type="button" class="chamber-tab" role="tab" id="baker-directory-tab-${view.id}" data-bdc-view="${view.id}" aria-controls="baker-directory-panel" aria-selected="${bakerDirectoryState.view === view.id ? 'true' : 'false'}" tabindex="${bakerDirectoryState.view === view.id ? '0' : '-1'}">${escapeHtml(view.label)}</button>
+                `).join('')}
             </div>
-            ${lastGoodWarning}
-            ${renderChamberVerdict({ key: 'leaderboard', state: bakerDirectoryLastError || leaderboardDataQuality.status === 'stale' ? 'watch' : 'observed', sentence: `${summary.active.toLocaleString('en-US')} funded active ${summary.active === 1 ? 'baker' : 'bakers'}: ${summary.open.toLocaleString('en-US')} with open delegation room and ${summary.tz4.toLocaleString('en-US')} on tz4 consensus keys.`, note: 'Narrow them with disclosed filters; there is no overall quality score.', receipts: [['Open delegation room', summary.open], ['tz4 consensus keys', summary.tz4]], timestamp: leaderboardDataQuality.observedAt, clockLabel: 'Read' })}
+            ${bakerDirectoryState.view === 'upgrade' ? '' : renderChamberVerdict(bakerDirectoryReading())}
             <div id="baker-directory-panel" class="baker-directory-panel" role="tabpanel" aria-labelledby="baker-directory-tab-${bakerDirectoryState.view}" tabindex="0">
+                ${bakerDirectoryState.view === 'upgrade' ? '' : bakerDirectorySearchHtml()}
                 ${bakerDirectoryViewHtml()}
             </div>
-            <footer class="baker-directory-footer">
-                <span>${escapeHtml(bakerDirectorySourceText())}</span>
-                <span><a href="https://api.tzkt.io/" target="_blank" rel="noopener noreferrer">TzKT source</a> · <a href="/data/baker-governance-signals.json">Directory signal receipt</a> · <a href="/data/maxis-careers.json">Governance careers</a> · <a href="/data/governance-votes.json">Proposal receipts</a></span>
-            </footer>
+            ${bakerDirectoryMethodHtml()}
         </div>
     `;
 }
@@ -1923,10 +1879,9 @@ function renderBakerDirectoryLoading(body) {
 function renderBakerDirectoryError(body, error) {
     body.innerHTML = `
         <div class="baker-directory-load-error" role="alert">
-            <span aria-hidden="true">!</span>
-            <h2>Couldn’t reach the baker directory</h2>
-            <p>${escapeHtml(error?.message || 'TzKT baker data is temporarily unavailable.')}</p>
-            <button type="button" data-bdc-retry>Retry</button>
+            <h2>The bakers did not load</h2>
+            <p>Check your connection and try again.</p>
+            <button type="button" data-bdc-retry>Try again</button>
         </div>
     `;
     body.dataset.bakerDirectoryRendered = '0';
@@ -2048,16 +2003,6 @@ function bindBakerDirectoryBody(body) {
         if (target.closest('[data-bdc-open-only]')) {
             bakerDirectoryState.openOnly = !bakerDirectoryState.openOnly;
             renderBakerDirectoryChamber({ quiet: true });
-            return;
-        }
-
-        if (target.closest('[data-bdc-clear-search]')) {
-            bakerDirectoryState.search = '';
-            const searchInput = document.getElementById('baker-directory-search-input');
-            if (searchInput) searchInput.value = '';
-            updateBakerDirectoryRouteState();
-            renderBakerDirectoryChamber({ quiet: true });
-            document.getElementById('baker-directory-search-input')?.focus({ preventScroll: true });
             return;
         }
 

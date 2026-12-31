@@ -24,7 +24,7 @@ const GOVERNANCE_TARGETS = [
 ];
 const ROUTE_TARGETS = CHAMBER_ROUTES.map((route) => `${route.slug}/index.html`);
 const ANTHOLOGY_ROUTE_TARGETS = ['anthology'];
-const CHAMBER_OG_TARGETS = CHAMBER_ROUTES.map((route) => `og/${route.slug}.png`);
+const CHAMBER_OG_TARGETS = ['og/cards.json', ...CHAMBER_ROUTES.map((route) => `og/${route.slug}.png`)];
 const SITEMAP_TARGETS = ['sitemap.xml'];
 const LLMS_TARGETS = ['llms.txt'];
 const ROOT_OG_TARGETS = ['og-image.png'];
@@ -431,21 +431,24 @@ async function main() {
     if (shouldStage) stageTargets(COMPARE_PAGES);
   }
 
-  if (shouldRun(modeName, touched, [
+  // New artwork redraws every card; new data redraws only what it changed.
+  const newArtwork = shouldRun(modeName, touched, [
     /^scripts\/generate-chamber-og-images\.mjs$/,
-    /^scripts\/lib\/chamber-routes\.mjs$/,
-    /^data\/governance-refresh-report\.json$/,
-    /^data\/protocol-data\.json$/,
+    /^scripts\/lib\/(?:chamber-routes|preview-cards)\.mjs$/,
     /^og\/[^/]*\.png$/
+  ]);
+  if (newArtwork || shouldRun(modeName, touched, [
+    /^data\/governance-refresh-report\.json$/,
+    /^data\/protocol-data\.json$/
   ])) {
     ran.push('chamber-og');
-    nodeScript('scripts/generate-chamber-og-images.mjs');
+    nodeScript('scripts/generate-chamber-og-images.mjs', newArtwork ? [] : ['--changed']);
     if (shouldStage) stageTargets(CHAMBER_OG_TARGETS);
   }
 
   if (shouldRun(modeName, touched, [
     /^scripts\/generate-chamber-og-images\.mjs$/,
-    /^scripts\/lib\/widget-cards\.mjs$/,
+    /^scripts\/lib\/(?:widget-cards|preview-cards)\.mjs$/,
     /^data\/protocol-data\.json$/,
     /^og\/(?:protocols|widgets)\/.*\.png$/
   ])) {

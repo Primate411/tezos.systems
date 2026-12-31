@@ -28,7 +28,7 @@ export async function smokeChamberOverhaul(browser, baseUrl, installFeatureMocks
     await page.goto(`${baseUrl}/${route}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => {
       const room = document.querySelector('.chamber-room-shell');
-      return room && /\d/.test(room.querySelector('.chamber-reading-copy > p')?.textContent || '')
+      return room && /\d/.test(room.querySelector('[data-chamber-verdict]')?.textContent || '')
         && !room.querySelector('[aria-busy="true"]');
     });
     await page.evaluate(() => document.fonts.ready);
@@ -51,45 +51,15 @@ export async function smokeChamberOverhaul(browser, baseUrl, installFeatureMocks
       for (const width of [1440, 390, 320]) {
         await page.setViewportSize({ width, height: 900 });
         if (width < 760) {
-          const rail = page.locator('.maxis-room-tabs');
-          await rail.scrollIntoViewIfNeeded();
-          // Deliberately put a glyph in the trailing padding. The overflow cue
-          // must hide that ink rather than split a label around its arrow.
-          const ink = await page.addStyleTag({ content: '.maxis-room-tabs button:last-of-type { color: rgb(255, 0, 255) !important; }' });
-          await page.waitForFunction(() => getComputedStyle(document.querySelector('.maxis-room-tabs button:last-of-type')).color === 'rgb(255, 0, 255)');
-          const { edge, aligned } = await rail.evaluate(node => {
-            const tab = node.querySelector('button:last-of-type');
-            const text = [...tab.childNodes].find(child => child.nodeType === Node.TEXT_NODE && /[a-z]/i.test(child.textContent));
-            const offset = text.textContent.search(/[a-z]/i), range = document.createRange();
-            range.setStart(text, offset); range.setEnd(text, offset + 1);
-            const glyph = range.getBoundingClientRect(), box = node.getBoundingClientRect();
-            node.scrollLeft += glyph.left + glyph.width / 2 - (box.right - 3);
-            const moved = range.getBoundingClientRect();
-            return {
-              aligned: Math.abs(moved.left + moved.width / 2 - (box.right - 3)) < 1
-                && node.scrollWidth - node.clientWidth - node.scrollLeft > 2,
-              edge: { x: Math.floor(box.right) - 5, y: Math.ceil(box.top + 10), width: 5, height: Math.floor(box.height) - 20 }
-            };
+          const tabs = await page.locator('.maxis-room-tabs').evaluate(node => {
+            const exit = document.querySelector('#maxis-modal .chamber-close').getBoundingClientRect(), row = node.getBoundingClientRect();
+            const boxes = [...node.querySelectorAll('button')].map(tab => tab.getBoundingClientRect());
+            return { fits: node.scrollWidth <= node.clientWidth + 1, inside: boxes.every(box => box.right <= innerWidth + 1 && box.height >= 44),
+              clear: boxes.every(box => box.bottom <= exit.top || box.top >= exit.bottom || box.right <= exit.left), row: row.width };
           });
-          check(aligned, `Maxis ${width}px: overflowing test glyph is positioned under the trailing backing`);
-          await page.waitForFunction(() => document.querySelector('.maxis-room-tabs').dataset.quietOverflowEnd === 'true');
-          const backing = (await page.screenshot({ clip: edge })).toString('base64');
-          const leakedInk = await page.evaluate(async backing => {
-            const image = new Image(); image.src = 'data:image/png;base64,' + backing; await image.decode();
-            const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
-            const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);
-            const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
-            let count = 0;
-            for (let i = 0; i < pixels.length; i += 4) {
-              if (pixels[i] > 120 && pixels[i + 2] > 120 && pixels[i + 1] < 80) count++;
-            }
-            return count;
-          }, backing);
-          check(leakedInk === 0, `Maxis ${width}px: no glyph fragments may appear after the overflow arrow (${leakedInk} ink pixels)`);
-          await ink.evaluate(node => node.remove());
-          await rail.evaluate(node => node.scrollLeft = 0);
+          check(tabs.fits && tabs.inside && tabs.clear, `Maxis ${width}px: every tab must fit beside the exit without scrolling ${JSON.stringify(tabs)}`);
         }
-        const target = page.locator('.maxis-room-intro p');
+        const target = page.locator('.maxis-content [data-chamber-verdict] p').first();
         await target.scrollIntoViewIfNeeded();
         const receipt = await target.evaluate(node => {
           const box = node.getBoundingClientRect();
@@ -97,7 +67,7 @@ export async function smokeChamberOverhaul(browser, baseUrl, installFeatureMocks
         });
         // Sample the real gradient behind the paragraph with only its ink
         // hidden. This covers layered backgrounds without hard-coding a color.
-        const style = await page.addStyleTag({ content: '.maxis-room-intro p { color: transparent !important; text-shadow: none !important; }' });
+        const style = await page.addStyleTag({ content: '.maxis-content [data-chamber-verdict] p { color: transparent !important; text-shadow: none !important; }' });
         const background = (await page.screenshot()).toString('base64');
         await style.evaluate(node => node.remove());
         const ratio = await page.evaluate(async ({ receipt, background }) => {

@@ -51,7 +51,9 @@ export async function smokeStandaloneChamberCompletion(browser, baseUrl, { insta
       if (!room.controller) assert(!cold.scripts.some(url => /\/core\/app\.js/.test(url)), 'Independent room stays out of app controller');
       assert.deepEqual(errors, [], 'No boot exceptions');
       assert(await page.locator(`#${room.overlayId}`).isVisible(), 'Room visibly rendered');
-      const verdict = page.locator(`#${room.overlayId} [data-chamber-verdict="${id}"]`);
+      // My Tezos greets the visitor and History opens on its chart; every other room has one answer.
+      const lead = { my: '#my-tezos-greeting', history: '.cycle-history-lead' }[id] || `[data-chamber-verdict="${id}"]`;
+      const verdict = page.locator(`#${room.overlayId} ${lead}`);
       await verdict.waitFor({ state: 'attached' });
       assert.equal(await verdict.count(), 1, 'One source-bounded summary per room');
       assert(!/undefined|NaN/.test(await verdict.innerText()), 'Summary has no missing-value artifacts');
@@ -71,7 +73,7 @@ export async function smokeStandaloneChamberCompletion(browser, baseUrl, { insta
         // Chambers stay dark rooms under the light Clean theme, History included.
         const palette = await page.evaluate(() => {
           const room = getComputedStyle(document.querySelector('.cycle-history-content'));
-          const summary = getComputedStyle(document.querySelector('#history-modal .chamber-house-header .proposal-name'));
+          const summary = getComputedStyle(document.querySelector('#history-modal .cycle-history-lead h3'));
           const [r, g, b] = summary.color.match(/[\d.]+/g).map(Number);
           return { scheme: room.colorScheme, surface: room.getPropertyValue('--chamber-surface-bg').trim(), luminance: (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 };
         });
@@ -81,9 +83,9 @@ export async function smokeStandaloneChamberCompletion(browser, baseUrl, { insta
       }
       if (id === 'health') {
         await page.waitForFunction(() => getComputedStyle(document.querySelector('.health-header')).opacity === '1');
-        assert.match(await page.locator('#chain-uptime-counter').innerText(), /\dy \d+d/);
-        for (const metric of ['bakers', 'staked', 'issuance']) assert.notEqual((await page.locator(`#chain-uptime-${metric}`).innerText()).trim(), '—', `Health owns ${metric} without home`);
-        assert.match(await page.locator('#health-period-telemetry').innerText(), /31D/, 'Health owns period receipts without home');
+        assert.match(await page.locator('#chain-uptime-counter').textContent(), /\dy \d+d/);
+        for (const metric of ['bakers', 'staked', 'issuance']) assert.notEqual((await page.locator(`#chain-uptime-${metric}`).textContent()).trim(), '—', `Health owns ${metric} without home`);
+        assert.match(await page.locator('#health-period-telemetry').textContent(), /31/, 'Health owns period receipts without home');
       }
       receipts.push({ slug, id, width, ...cold, requests });
       if (artifactsDir) {

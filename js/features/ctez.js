@@ -1,5 +1,6 @@
 import { loadingRows } from '../ui/text-loading.js';
-import { renderChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberHeader, renderChamberChip } from '../ui/chamber-header.js';
+import { renderChamberDisclosure, renderChamberVerdict } from '../ui/chamber-reading.js';
 import { activateChamberDialog, createPageScrollLock, deactivateChamberDialog, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * ctez End of Life Chamber
@@ -91,26 +92,8 @@ function sumMicroValues(items, key) {
     return items.reduce((total, item) => total + microBigInt(item?.[key] || '0'), 0n).toString();
 }
 
-function formatOvenUtilization(oven) {
-    const balance = microBigInt(oven?.tezBalance || '0');
-    const debt = microBigInt(oven?.ctezOutstanding || '0');
-    if (debt === 0n) return { label: '0%', bar: '0' };
-    if (balance === 0n) return { label: '100%', bar: '100' };
-    const basisPoints = debt * 10000n / balance;
-    const percent = Math.min(Number(basisPoints) / 100, 999);
-    return {
-        label: `${percent >= 10 ? percent.toFixed(1) : percent.toFixed(2)}%`,
-        bar: String(Math.min(Math.max(percent, 2), 100))
-    };
-}
-
 function renderMetric(label, value) {
-    return `
-        <div class="ctez-console-metric">
-            <span>${escapeHtml(label)}</span>
-            <strong>${escapeHtml(value)}</strong>
-        </div>
-    `;
+    return `<div class="chamber-row ctez-console-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
 }
 
 async function fetchJson(url, background) {
@@ -229,151 +212,89 @@ function getClosePlanCopy(oven, destination) {
     const debt = hasOutstandingDebt(oven);
     const balance = hasRecoverableBalance(oven);
     const destinationText = balance
-        ? isTezosAccountAddress(destination) ? shortAddress(destination) : 'Connect matching wallet'
+        ? isTezosAccountAddress(destination) ? shortAddress(destination) : 'Connect the wallet that owns it'
         : 'Not needed';
     const parts = [];
     if (debt) parts.push(`burn ${formatMicroAmount(oven.ctezOutstanding, 'ctez')}`);
     if (balance) parts.push(`withdraw ${formatMicroAmount(oven.tezBalance, 'tez')}`);
     return {
-        burnLabel: debt ? formatMicroAmount(oven.ctezOutstanding, 'ctez') : 'Skipped',
+        burnLabel: debt ? formatMicroAmount(oven.ctezOutstanding, 'ctez') : 'Nothing to pay back',
         burnRaw: debt ? `-${normalizeMicroInput(oven.ctezOutstanding)}` : '0',
-        withdrawLabel: balance ? formatMicroAmount(oven.tezBalance, 'tez') : 'Skipped',
+        withdrawLabel: balance ? formatMicroAmount(oven.tezBalance, 'tez') : 'Nothing inside',
         withdrawRaw: normalizeMicroInput(oven?.tezBalance || '0'),
         destinationText,
-        operationsLabel: parts.length ? `${parts.length} operation${parts.length === 1 ? '' : 's'}` : 'No operation',
         review: parts.length
-            ? `One wallet request will ${parts.join(', then ')}${balance ? ` to ${destinationText}` : ''}.`
-            : 'No wallet request is needed for the selected oven.'
+            ? `One request to your wallet: ${parts.join(', then ')}${balance && isTezosAccountAddress(destination) ? ` to ${destinationText}` : ''}.`
+            : 'This oven is already empty. There is nothing to sign.'
     };
 }
 
+/** What the wallet will be asked to do. The exact on-chain values stay one tap away. */
 function renderCtezClosePlan(oven, destination) {
     const plan = getClosePlanCopy(oven, destination);
-    return `
-        <section class="ctez-detail-card ctez-close-plan">
-            <h4>Close Plan</h4>
-            <div class="ctez-plan-row">
-                <span>Oven #</span>
-                <strong>${escapeHtml(oven?.id || 'unknown')}</strong>
-            </div>
-            <div class="ctez-plan-row">
-                <span>ctez burn</span>
-                <strong>${escapeHtml(plan.burnLabel)}</strong>
-            </div>
-            <div class="ctez-plan-row ctez-plan-row-muted">
-                <span>Raw burn quantity</span>
-                <strong>${escapeHtml(plan.burnRaw)}</strong>
-            </div>
-            <div class="ctez-plan-row">
-                <span>tez withdraw</span>
-                <strong>${escapeHtml(plan.withdrawLabel)}</strong>
-            </div>
-            <div class="ctez-plan-row ctez-plan-row-muted">
-                <span>Raw withdraw amount</span>
-                <strong>${escapeHtml(plan.withdrawRaw)}</strong>
-            </div>
-            <div class="ctez-plan-row">
-                <span>Destination</span>
-                <strong title="${escapeHtml(destination || '')}">${escapeHtml(plan.destinationText)}</strong>
-            </div>
-            <div class="ctez-plan-row">
-                <span>Wallet batch</span>
-                <strong>${escapeHtml(plan.operationsLabel)}</strong>
-            </div>
-        </section>
-    `;
+    return `<section class="ctez-close-plan">
+        ${renderMetric('You pay back', plan.burnLabel)}
+        ${renderMetric('You get out', plan.withdrawLabel)}
+        <div class="chamber-row ctez-console-metric"><span>Sent to</span><strong title="${escapeHtml(destination || '')}">${escapeHtml(plan.destinationText)}</strong></div>
+        ${renderChamberDisclosure('ctez-exact', 'Exact values to check in your wallet', `
+            <div class="chamber-row"><span>Oven number</span><strong>${escapeHtml(oven?.id || 'Unknown')}</strong></div>
+            <div class="chamber-row"><span>Quantity to burn</span><strong>${escapeHtml(plan.burnRaw)}</strong></div>
+            <div class="chamber-row"><span>Amount to withdraw</span><strong>${escapeHtml(plan.withdrawRaw)}</strong></div>
+            <p>Oven address<br><code>${breakableAddress(oven?.ovenAddress || CTEZ_CONTRACT)}</code></p>
+            <p>ctez contract<br><code>${breakableAddress(CTEZ_CONTRACT)}</code></p>`)}
+    </section>`;
 }
 
 function getCloseButtonLabel(oven) {
     const debt = hasOutstandingDebt(oven);
     const balance = hasRecoverableBalance(oven);
-    if (debt && balance) return 'Close oven in one wallet batch';
-    if (debt) return 'Burn ctez debt';
-    if (balance) return 'Withdraw tez';
-    return 'Oven already clear';
+    if (debt && balance) return 'Close this oven';
+    if (debt) return 'Pay back the ctez';
+    if (balance) return 'Take the tez out';
+    return 'Nothing left to close';
 }
 
 function renderCtezChamber() {
     return `
-        <div class="chamber-header ctez-header chamber-anim-fade">
-            <div class="lb-system-strip ctez-system-strip">
-                <span class="lb-system-brand">Tezos.Systems</span>
-                <span>ctez recovery</span>
+        ${renderChamberHeader({ room: 'ctez', glyph: 'c', title: 'ctez recovery', chips: renderChamberChip('Update late', { className: 'ctez-badge' }) })}
+        ${renderChamberVerdict({ key: 'ctez', state: 'guide', sentence: 'Get your tez out of ctez.', note: 'ctez is closing down. If you ever opened an oven there, your tez may still be inside.' })}
+        <section class="room-panel ctez-console-shell">
+            <h3>Check for old ovens</h3>
+            <div class="ctez-wallet-actions">
+                <button id="ctez-wallet-connect" class="ctez-wallet-button" type="button">Connect wallet</button>
+                <span id="ctez-wallet-status" class="room-note">No wallet connected</span>
             </div>
-            <div class="chamber-title-row">
-                <h2 class="chamber-title">ctez End of Life</h2>
-                <span class="chamber-badge ctez-badge">Oven recovery</span>
-            </div>
-            <div class="chamber-proposal-info">
-                <div class="proposal-name">Close old ovens and recover remaining tez</div>
-            </div>
-        </div>
-
-        <section class="ctez-console-shell chamber-anim-fade" style="animation-delay:80ms">
-            <form class="ctez-readonly-scan" id="ctez-readonly-scan" autocomplete="off">
-                <label for="ctez-readonly-address">Read-only oven scan</label>
-                <input id="ctez-readonly-address" type="search" aria-describedby="ctez-wallet-feedback ctez-oven-status" placeholder="tz1 / tz2 / tz3 / tz4 address" spellcheck="false">
-                <button class="glass-button ctez-wallet-refresh" type="submit">Scan address</button>
+            <form class="room-filters ctez-readonly-scan" id="ctez-readonly-scan" autocomplete="off">
+                <label for="ctez-readonly-address">Or just look, without a wallet</label>
+                <input id="ctez-readonly-address" type="search" aria-describedby="ctez-wallet-feedback ctez-oven-status" placeholder="Paste a tz address" spellcheck="false">
+                <button class="chamber-more" type="submit">Look</button>
             </form>
             <div id="ctez-wallet-feedback" class="ctez-wallet-feedback" role="status" aria-live="polite"></div>
-            <div id="ctez-oven-status" role="status" class="ctez-oven-status">Connect a wallet or scan an address to check for ctez ovens.</div>
-
-            <div class="ctez-summary-strip" id="ctez-summary-strip">
-                ${renderMetric('Total balance', '—')}
-                ${renderMetric('Outstanding', '—')}
-                ${renderMetric('Potential recovery', '—')}
-                ${renderMetric('Ovens found', '—')}
-            </div>
-
-            <div class="ctez-oven-panel" id="ctez-oven-panel" data-state="idle">
-                <div id="ctez-oven-list" class="ctez-oven-list"></div>
-                <div class="ctez-console-toolbar">
-                    <div class="ctez-wallet-actions">
-                        <button id="ctez-wallet-connect" class="glass-button ctez-wallet-button" type="button">Connect wallet</button>
-                        <button id="ctez-wallet-refresh" class="glass-button ctez-wallet-refresh" type="button" disabled>Refresh</button>
-                        <span id="ctez-wallet-status" class="ctez-wallet-status">No wallet connected</span>
-                    </div>
-                </div>
-                <div id="ctez-action-panel" class="ctez-action-panel" hidden>
-                    <div class="ctez-detail-head">
-                        <div>
-                            <div class="ctez-panel-kicker">My Oven Details</div>
-                            <h3 id="ctez-selected-title">Selected oven</h3>
-                        </div>
-                        <span id="ctez-selected-badge" class="ctez-contract-pill">Verified contract</span>
-                    </div>
-                    <div id="ctez-selected-summary" class="ctez-selected-summary"></div>
-                    <section class="ctez-safety-panel chamber-anim-fade" style="animation-delay:180ms">
-                        <div class="lb-panel-title">Before you sign</div>
-                        <ul class="ctez-step-list">
-                            <li>Verify your wallet shows the ctez contract address: <code>${escapeHtml(CTEZ_CONTRACT)}</code>.</li>
-                            <li>The close request burns outstanding ctez first, then withdraws tez in the same wallet batch when both legs are needed.</li>
-                            <li>Your wallet must hold the ctez needed for any burn leg before the batch can succeed.</li>
-                            <li>No manual contract pages or raw recovery fields are required.</li>
-                            <li>Never share your seed phrase, private key, wallet file, or wallet password.</li>
-                        </ul>
-                    </section>
-                    <div id="ctez-wallet-review" class="ctez-wallet-review">Wallet requests stay inactive until recoverable oven data is found.</div>
-                    <div class="ctez-action-buttons">
-                        <button id="ctez-wallet-close" class="glass-button ctez-wallet-submit" type="button">Close selected oven</button>
-                    </div>
-                </div>
+            <div id="ctez-oven-status" role="status" class="room-note ctez-oven-status"></div>
+        </section>
+        <section class="room-panel ctez-oven-panel" id="ctez-oven-panel" data-state="idle" hidden>
+            <div class="ctez-summary-strip" id="ctez-summary-strip"></div>
+            <div id="ctez-oven-list" class="ctez-oven-list"></div>
+            <button id="ctez-wallet-refresh" class="chamber-more" type="button" disabled>Check again</button>
+            <div id="ctez-action-panel" class="ctez-action-panel" hidden>
+                <h3 id="ctez-selected-title">Selected oven</h3>
+                <div id="ctez-selected-summary" class="ctez-selected-summary"></div>
+                <h4>Before you sign</h4>
+                <ul class="ctez-step-list">
+                    <li>Your wallet must show this contract: <code>${breakableAddress(CTEZ_CONTRACT)}</code></li>
+                    <li>If the oven still owes ctez, your wallet must hold that much. It is paid back first, in the same request.</li>
+                    <li>Never share your seed phrase, private key or wallet password. This page never asks for them.</li>
+                </ul>
+                <p id="ctez-wallet-review" class="ctez-wallet-review"></p>
+                <button id="ctez-wallet-close" class="ctez-wallet-button" type="button">Close this oven</button>
             </div>
         </section>
-
-        <div class="ctez-sunset-banner">
-            <span>Ctez is sunsetting, please close your ovens.</span>
-        </div>
-        ${renderChamberVerdict({ key: 'ctez', state: 'guide', sentence: 'Scanning only reads public oven data.', note: 'Connect the matching wallet to review a close request. Each request requires a separate signature.' })}
-
-        <div class="chamber-footer chamber-anim-fade" style="animation-delay:220ms">
-            <span>ctez contract ${breakableAddress(CTEZ_CONTRACT)}</span>
-            <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="${CTEZ_COMMUNITY_TOOL_URL}" target="_blank" rel="noopener">Purple Matter tool</a>
-            <span class="chamber-footer-sep">by</span>
-            <a class="panel-direct-link" href="${CTEZ_COMMUNITY_BUILDER_URL}" target="_blank" rel="noopener">@webidente</a>
-            <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="/ctez/" aria-label="Direct link to ctez End of Life">Direct: /ctez/</a>
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('ctez-about', 'What is an oven?', `
+                <p>An oven was a small vault. You put tez in and could borrow ctez against it. To close one, you pay back the ctez and take your tez out.</p>
+                <p>Looking only reads public data. Nothing moves until you approve it in your own wallet.</p>`)}
+            ${renderChamberDisclosure('ctez-other', 'Another way to do this', `
+                <p>The community tool by <a href="${CTEZ_COMMUNITY_BUILDER_URL}" target="_blank" rel="noopener">@webidente ↗</a> does the same job: <a href="${CTEZ_COMMUNITY_TOOL_URL}" target="_blank" rel="noopener">Purple Matter ↗</a></p>`)}
         </div>
     `;
 }
@@ -406,7 +327,7 @@ function updateCtezWalletStatus(root, address = getStoredWalletAddress()) {
     const connect = root.querySelector('#ctez-wallet-connect');
     const refresh = root.querySelector('#ctez-wallet-refresh');
     if (status) {
-        status.textContent = address ? `Wallet ${shortAddress(address)}` : 'No wallet connected';
+        status.textContent = address ? `Connected as ${shortAddress(address)}` : 'No wallet connected';
         status.dataset.connected = address ? 'true' : 'false';
     }
     if (connect) connect.textContent = address ? 'Switch wallet' : 'Connect wallet';
@@ -416,38 +337,11 @@ function updateCtezWalletStatus(root, address = getStoredWalletAddress()) {
 function renderOvenCard(oven, index) {
     const debt = hasOutstandingDebt(oven);
     const balance = hasRecoverableBalance(oven);
-    const state = debt ? 'Burn first' : balance ? 'Withdraw' : 'Clear';
-    const utilization = formatOvenUtilization(oven);
-    const withdrawable = !debt && balance ? formatMicroAmount(oven.tezBalance, 'tez') : '0 tez';
-    return `
-        <button class="ctez-oven-card ${index === _ctezState.selectedIndex ? 'is-selected' : ''} ${debt || balance ? 'has-action' : 'is-clear'}" type="button" data-oven-index="${index}" data-quiet-key="oven-${escapeHtml(oven.id)}">
-            <span class="ctez-oven-cell ctez-oven-id">
-                <strong>#${escapeHtml(oven.id || String(index + 1))}</strong>
-                <small>ID</small>
-            </span>
-            <span class="ctez-oven-cell">
-                <strong>${escapeHtml(shortAddress(oven.ovenAddress || CTEZ_CONTRACT))}</strong>
-                <small>Oven address</small>
-            </span>
-            <span class="ctez-oven-cell">
-                <strong>${escapeHtml(formatMicroAmount(oven.tezBalance, 'tez'))}</strong>
-                <small>Oven balance</small>
-            </span>
-            <span class="ctez-oven-cell">
-                <strong>${escapeHtml(formatMicroAmount(oven.ctezOutstanding, 'ctez'))}</strong>
-                <small>Outstanding</small>
-            </span>
-            <span class="ctez-oven-cell">
-                <strong>${escapeHtml(withdrawable)}</strong>
-                <small>Withdrawable</small>
-            </span>
-            <span class="ctez-oven-cell ctez-utilization-cell">
-                <span class="ctez-utilization-bar"><i style="width:${escapeHtml(utilization.bar)}%"></i></span>
-                <strong>${escapeHtml(utilization.label)}</strong>
-                <small>${escapeHtml(state)}</small>
-            </span>
-        </button>
-    `;
+    const selected = index === _ctezState.selectedIndex;
+    return `<button class="chamber-row ctez-oven-card${selected ? ' is-selected' : ''}" type="button" aria-pressed="${selected}" data-oven-index="${index}" data-quiet-key="oven-${escapeHtml(oven.id)}">
+            <span>Oven ${escapeHtml(oven.id || String(index + 1))}</span><strong>${escapeHtml(formatMicroAmount(oven.tezBalance, 'tez'))}</strong>
+            <small>${debt ? `Owes ${escapeHtml(formatMicroAmount(oven.ctezOutstanding, 'ctez'))}` : balance ? 'Ready to take out' : 'Empty'}</small>
+        </button>`;
 }
 
 function updateCtezActionButtons(root) {
@@ -465,140 +359,43 @@ function updateCtezActionButtons(root) {
     if (connectButton) connectButton.disabled = busy;
     if (closeButton) {
         closeButton.disabled = busy || _ctezState.delayed || !oven || (!debt && !balance) || !walletMatchesScan;
-        closeButton.textContent = walletMatchesScan ? getCloseButtonLabel(oven) : 'Connect matching wallet to close';
+        closeButton.textContent = walletMatchesScan ? getCloseButtonLabel(oven) : 'Connect the wallet that owns it';
     }
 }
 
 function renderCtezOvenState(root) {
-    const badge = root.querySelector('.ctez-badge');
-    if (badge) badge.textContent = _ctezState.delayed ? 'Scan delayed' : 'Oven recovery';
-    const panel = root.querySelector('#ctez-oven-panel');
-    const status = root.querySelector('#ctez-oven-status');
-    const list = root.querySelector('#ctez-oven-list');
-    const actionPanel = root.querySelector('#ctez-action-panel');
-    const summary = root.querySelector('#ctez-selected-summary');
-    const summaryStrip = root.querySelector('#ctez-summary-strip');
-    const selectedTitle = root.querySelector('#ctez-selected-title');
-    const selectedBadge = root.querySelector('#ctez-selected-badge');
+    const { address, ovens, loading, error, mode, delayed } = _ctezState;
+    const find = selector => root.querySelector(selector);
     const oven = selectedOven();
+    const capped = ovens.length >= CTEZ_OVENS_LIMIT;
+    const status = find('#ctez-oven-status');
+    const panel = find('#ctez-oven-panel');
 
     updateCtezWalletStatus(root, getStoredWalletAddress());
-    if (panel) panel.dataset.state = _ctezState.loading ? 'loading' : _ctezState.error ? 'error' : _ctezState.ovens.length ? 'ready' : _ctezState.address ? 'empty' : 'idle';
-    if (summaryStrip) {
-        if (!_ctezState.address || _ctezState.loading || _ctezState.error) {
-            summaryStrip.innerHTML = `
-                <div class="ctez-summary-title">Oven Summary</div>
-                ${renderMetric('Total balance', '—')}
-                ${renderMetric('Outstanding', '—')}
-                ${renderMetric('Potential recovery', '—')}
-                ${renderMetric('Ovens found', '—')}
-            `;
-        } else {
-            const capped = _ctezState.ovens.length >= CTEZ_OVENS_LIMIT;
-            const totalBalance = sumMicroValues(_ctezState.ovens, 'tezBalance');
-            const totalDebt = sumMicroValues(_ctezState.ovens, 'ctezOutstanding');
-            const recoverable = sumMicroValues(_ctezState.ovens, 'tezBalance');
-            summaryStrip.innerHTML = `
-                <div class="ctez-summary-title">${capped ? `First ${CTEZ_OVENS_LIMIT} ovens only · partial totals` : 'Oven Summary'}</div>
-                ${renderMetric('Total balance', formatMicroAmount(totalBalance, 'tez'))}
-                ${renderMetric('Outstanding', formatMicroAmount(totalDebt, 'ctez'))}
-                ${renderMetric('Potential recovery', formatMicroAmount(recoverable, 'tez'))}
-                ${renderMetric('Ovens found', String(_ctezState.ovens.length) + (capped ? '+' : ''))}
-            `;
-        }
-    }
+    find('.ctez-badge').hidden = !delayed;
+    panel.dataset.state = loading ? 'loading' : error ? 'error' : ovens.length ? 'ready' : address ? 'empty' : 'idle';
+    panel.hidden = !['loading', 'ready'].includes(panel.dataset.state);
+    find('#ctez-action-panel').hidden = loading || !oven;
 
-    if (_ctezState.loading) {
-        if (status) status.textContent = `Checking ctez ovens for ${shortAddress(_ctezState.address)}...`;
-        if (list) list.innerHTML = `<div class="ctez-oven-loading">${loadingRows("Reading ctez contract state")}</div>`;
-        if (actionPanel) actionPanel.hidden = true;
-        updateCtezActionButtons(root);
-        return;
-    }
+    if (loading) status.textContent = `Looking for ovens owned by ${shortAddress(address)}.`;
+    else if (error) status.textContent = error;
+    else if (!address) status.textContent = '';
+    else if (!ovens.length) status.textContent = `${shortAddress(address)} has no ovens. There is nothing to recover.`;
+    else if (!oven) status.textContent = 'The oven you picked is no longer listed. Pick another one.';
+    else status.textContent = `${capped ? 'Showing the first ' : ''}${ovens.length} oven${ovens.length === 1 ? '' : 's'} for ${shortAddress(address)}.${mode === 'readonly' ? ' You are only looking.' : ''}`;
 
-    if (_ctezState.error) {
-        if (status) status.textContent = _ctezState.error;
-        if (list) list.innerHTML = '';
-        if (actionPanel) actionPanel.hidden = true;
-        updateCtezActionButtons(root);
-        return;
-    }
+    find('#ctez-summary-strip').innerHTML = loading || !ovens.length ? '' : `
+        <p><strong>${escapeHtml(formatMicroAmount(sumMicroValues(ovens, 'tezBalance'), 'tez'))}</strong> ${capped ? `inside the first ${CTEZ_OVENS_LIMIT}` : 'inside'}</p>
+        <p><strong>${escapeHtml(formatMicroAmount(sumMicroValues(ovens, 'ctezOutstanding'), 'ctez'))}</strong> to pay back</p>`;
+    find('#ctez-oven-list').innerHTML = loading ? loadingRows('Reading the ctez contract')
+        : ovens.map((item, index) => renderOvenCard(item, index)).join('');
 
-    if (!_ctezState.address) {
-        if (status) status.textContent = 'Connect a wallet or scan an address to check for ctez ovens.';
-        if (list) list.innerHTML = '';
-        if (actionPanel) actionPanel.hidden = true;
-        updateCtezActionButtons(root);
-        return;
-    }
-
-    if (!_ctezState.ovens.length) {
-        if (status) status.textContent = `No active ctez ovens found for ${shortAddress(_ctezState.address)}.`;
-        if (list) list.innerHTML = `<div class="ctez-empty-state">No recoverable ctez oven was found for this ${_ctezState.mode === 'readonly' ? 'address' : 'wallet'}.</div>`;
-        if (actionPanel) actionPanel.hidden = true;
-        updateCtezActionButtons(root);
-        return;
-    }
-
-    if (status) {
-        const count = _ctezState.ovens.length;
-        status.textContent = `${count >= CTEZ_OVENS_LIMIT ? 'Scan limit reached. Showing the first ' : ''}${count} ctez oven${count === 1 ? '' : 's'} found for ${shortAddress(_ctezState.address)}${_ctezState.mode === 'readonly' ? ' in read-only mode' : ''}.`;
-    }
-    if (list) {
-        list.innerHTML = _ctezState.ovens.map((item, index) => renderOvenCard(item, index)).join('');
-    }
-    if (actionPanel) actionPanel.hidden = !oven;
-    if (!oven && status) status.textContent = 'The selected oven is no longer listed. Select another oven to review it.';
-    if (summary && oven) {
-        const debt = hasOutstandingDebt(oven);
-        const balance = hasRecoverableBalance(oven);
-        const utilization = formatOvenUtilization(oven);
-        const withdrawable = balance ? formatMicroAmount(oven.tezBalance, 'tez') : '0 tez';
-        const connectedAddress = getStoredWalletAddress();
-        const destination = connectedAddress === _ctezState.address ? connectedAddress : '';
-        const closePlan = getClosePlanCopy(oven, destination);
-        if (selectedTitle) selectedTitle.textContent = `Oven #${oven.id || _ctezState.selectedIndex + 1}`;
-        if (selectedBadge) selectedBadge.textContent = _ctezState.mode === 'readonly'
-            ? 'Read-only scan'
-            : debt && balance ? 'Batch ready' : debt ? 'Burn required' : balance ? 'Ready to withdraw' : 'Clear';
-        summary.innerHTML = `
-            <section class="ctez-detail-card ctez-detail-card-wide">
-                <h4>Oven Stats</h4>
-                <div class="ctez-detail-address">
-                    <span>Oven address</span>
-                    <strong>${escapeHtml(oven.ovenAddress || CTEZ_CONTRACT)}</strong>
-                </div>
-                <div class="ctez-detail-meter">
-                    <div>
-                        <strong>${escapeHtml(debt ? 'Debt open' : 'Clear')}</strong>
-                        <span>Recovery state</span>
-                    </div>
-                    <div>
-                        <span class="ctez-utilization-bar"><i style="width:${escapeHtml(utilization.bar)}%"></i></span>
-                        <strong>${escapeHtml(utilization.label)}</strong>
-                        <span>Debt utilization</span>
-                    </div>
-                </div>
-            </section>
-            <section class="ctez-detail-card">
-                <h4>Collateral Overview</h4>
-                ${renderMetric('Oven balance', formatMicroAmount(oven.tezBalance, 'tez'))}
-                ${renderMetric('Potential recovery', withdrawable)}
-            </section>
-            <section class="ctez-detail-card">
-                <h4>Mintable Overview</h4>
-                ${renderMetric('Outstanding', formatMicroAmount(oven.ctezOutstanding, 'ctez'))}
-                ${renderMetric('Required action', debt ? 'Burn in batch' : 'None')}
-            </section>
-            ${renderCtezClosePlan(oven, destination)}
-            <section class="ctez-detail-card">
-                <h4>Owner</h4>
-                ${renderMetric(_ctezState.mode === 'readonly' ? 'Scanned account' : 'Wallet', shortAddress(oven.owner || _ctezState.address))}
-                ${renderMetric('Last seen level', oven.lastLevel ? formatGroupedNumber(String(oven.lastLevel)) : 'unknown')}
-            </section>
-            <p>${escapeHtml(closePlan.review)} ${debt ? 'Make sure this wallet has enough ctez for the burn leg before signing.' : ''}</p>
-        `;
-        setWalletReview(root, closePlan.review);
+    if (oven) {
+        const connected = getStoredWalletAddress();
+        const destination = connected === address ? connected : '';
+        find('#ctez-selected-title').textContent = `Close oven ${oven.id || _ctezState.selectedIndex + 1}`;
+        find('#ctez-selected-summary').innerHTML = renderCtezClosePlan(oven, destination);
+        setWalletReview(root, getClosePlanCopy(oven, destination).review);
     }
     updateCtezActionButtons(root);
 }
@@ -665,7 +462,7 @@ async function loadCtezOvens(root, address, { force = false, mode = 'wallet', is
             selectedIndex: 0,
             loading: false,
             mode,
-            error: `Could not check ctez ovens: ${error?.message || error}`
+            error: `The ovens could not be read: ${error?.message || error}`
         };
     }
     if (isCurrent && !isCurrent()) {
@@ -700,22 +497,22 @@ function wireCtezWalletActions(root) {
     connectButton?.addEventListener('click', async () => {
         let waitNotice = null;
         setWalletButtonsBusy(root, true);
-        setWalletFeedback(root, 'Opening wallet pairing...', 'pending');
+        setWalletFeedback(root, 'Opening your wallet.', 'pending');
         try {
             const existingWallet = getStoredWalletAddress() ? await getWalletInfo() : null;
             const walletTarget = formatWalletPromptTarget(existingWallet);
             waitNotice = setTimeout(() => {
-                setWalletFeedback(root, `Check ${walletTarget} to approve pairing...`, 'pending');
+                setWalletFeedback(root, `Look at ${walletTarget} to approve the connection.`, 'pending');
             }, 3500);
             const account = await connectOctezWallet({ syncMyTezos: true });
             updateCtezWalletStatus(root, account?.address);
             setWalletFeedback(root, account?.address
-                ? `Connected ${shortAddress(account.address)}. Checking ctez ovens...`
+                ? `Connected ${shortAddress(account.address)}. Looking for ovens.`
                 : 'Wallet connected, but no account address was returned.',
                 account?.address ? 'pending' : 'warning');
             if (account?.address) await loadCtezOvens(root, account.address, { force: true, mode: 'wallet' });
         } catch (error) {
-            setWalletFeedback(root, `Wallet connection failed: ${error?.message || error}`, 'error');
+            setWalletFeedback(root, `The wallet did not connect: ${error?.message || error}`, 'error');
         } finally {
             if (waitNotice) clearTimeout(waitNotice);
             setWalletButtonsBusy(root, false);
@@ -735,7 +532,7 @@ function wireCtezWalletActions(root) {
         const valid = isTezosAccountAddress(address);
         input.setAttribute('aria-invalid', String(!valid));
         if (!valid) {
-            setWalletFeedback(root, 'Enter a valid tz1, tz2, tz3, or tz4 address for a read-only scan.', 'warning');
+            setWalletFeedback(root, 'That is not a full tz1, tz2, tz3 or tz4 address.', 'warning');
             return;
         }
         await loadCtezOvens(root, address, { force: true, mode: 'readonly' });
@@ -746,11 +543,11 @@ function wireCtezWalletActions(root) {
         const oven = selectedOven();
         const to = getStoredWalletAddress();
         if (!to || to !== _ctezState.address) {
-            setWalletFeedback(root, 'Connect the wallet that owns this scanned address before closing an oven.', 'warning');
+            setWalletFeedback(root, 'Connect the wallet that owns this address first.', 'warning');
             return;
         }
         if (!oven || !isNatString(oven.id) || (!hasOutstandingDebt(oven) && !hasRecoverableBalance(oven))) {
-            setWalletFeedback(root, 'No ctez or tez is available to close for the selected oven.', 'warning');
+            setWalletFeedback(root, 'This oven is already empty.', 'warning');
             return;
         }
         setWalletButtonsBusy(root, true);
@@ -759,12 +556,12 @@ function wireCtezWalletActions(root) {
             const operations = buildCtezCloseOvenOperations(oven, to);
             const walletInfo = await getWalletInfo();
             const walletTarget = formatWalletPromptTarget(walletInfo);
-            setWalletReview(root, `Wallet request: ${plan.review}`);
-            setWalletFeedback(root, `Check ${walletTarget} to review and approve the ${operations.length === 1 ? 'operation' : 'batch'}.`, 'pending');
+            setWalletReview(root, plan.review);
+            setWalletFeedback(root, `Look at ${walletTarget} to review and approve.`, 'pending');
             await requestWalletOperation(operations);
-            setWalletFeedback(root, `${walletInfo?.name || 'Wallet'} accepted the close request. Refresh after it confirms.`, 'success');
+            setWalletFeedback(root, `${walletInfo?.name || 'Wallet'} accepted the request. Check again in a minute.`, 'success');
         } catch (error) {
-            setWalletFeedback(root, `Close request failed: ${error?.message || error}`, 'error');
+            setWalletFeedback(root, `The request did not go through: ${error?.message || error}`, 'error');
         } finally {
             setWalletButtonsBusy(root, false);
         }

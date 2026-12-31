@@ -2,13 +2,13 @@ import { installChamberClock } from './lib/chamber-clock.mjs';
 import { waitForSettledAnimations } from './lib/smoke-animation-ready.mjs';
 
 const rooms = [
-  { route: 'history', query: '?range=7d&metric=price', ms: 300_000, focus: '#cycle-history-metric',
+  { route: 'history', query: '?range=7d&metric=price', ms: 300_000, focus: '[data-history-focus="price"]',
     subject: '#chart-price', title: '#history-modal-title', control: '.time-range-btn[aria-pressed="true"]' },
   { route: 'ledger-flow', ms: 300_000, focus: '#ledger-flow-counterparty-query',
-    subject: '.ledger-flow-coverage.is-exact', title: '#ledger-flow-title', control: '[data-ledger-window][aria-pressed="true"]' },
+    subject: '[data-chamber-verdict="ledger-flow"]', title: '#ledger-flow-title', control: '[data-ledger-window][aria-pressed="true"]' },
   { route: 'domains', ms: 120_000, focus: '#tezos-domains-lookup-input',
-    subject: '.td-block-chip', title: '#tezos-domains-title' },
-  { route: 'pulse', ms: 120_000, focus: '[data-pulse-target="network-pulse-market"]',
+    subject: '.td-block', title: '#tezos-domains-title' },
+  { route: 'pulse', ms: 120_000, focus: '[data-network-pulse-metric="xtzPrice"] a',
     subject: '[data-network-pulse-metric="xtzPrice"] [data-pulse-value]', title: '.network-pulse-header .chamber-title' }
 ];
 

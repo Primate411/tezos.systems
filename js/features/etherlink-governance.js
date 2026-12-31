@@ -1,7 +1,8 @@
 import { pendingText, settlePendingText } from '../ui/text-loading.js';
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/l2chamber.mjs';
-import { renderChamberVerdict, syncChamberReading } from '../ui/chamber-reading.js';
+import { renderChamberDisclosure, renderChamberVerdict, syncChamberReading } from '../ui/chamber-reading.js';
+import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
 import { bindChamberVisibility, createPageScrollLock, focusChamberTab, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Tezos X Governance Chamber
@@ -1033,13 +1034,6 @@ function governancePhaseIndex(track) {
     return -1;
 }
 
-function trackPhaseLabel(track) {
-    if (track.phase === 'proposal' && track.proposal) return 'Proposal upvotes';
-    if (track.phase === 'promotion' && track.promotion) return 'Promotion ballot';
-    if (track.phase === 'adoption') return 'Cooldown';
-    return 'No active vote';
-}
-
 function trackCountdown(track) {
     if (!track.period?.blocksRemaining && track.period?.blocksRemaining !== 0) return 'Timing unavailable';
     return `${formatDurationFromBlocks(track.period.blocksRemaining)} left`;
@@ -1050,26 +1044,6 @@ function proposalQuorumGap(track) {
     const support = toBigInt(track.proposal.maxUpvotes);
     const required = requiredVotingPower(track.proposal.totalVotingPower, track.proposalRequired);
     return required > support ? required - support : 0n;
-}
-
-function currentActionRows(track) {
-    const currentOps = (track.activity || [])
-        .filter((op) => ['new_proposal', 'upvote', 'upvote_proposal', 'vote'].includes(op.entrypoint))
-        .slice(0, 6)
-        .map((op) => {
-            const actor = op.sender?.alias || op.sender?.address || 'Unknown baker';
-            const voteValue = op.value?.vote || op.value?.ballot || op.value?.choice || op.value;
-            const action = op.entrypoint === 'new_proposal'
-                ? 'submitted the proposal'
-                : op.entrypoint === 'vote'
-                    ? `voted ${typeof voteValue === 'string' ? voteValue.toUpperCase() : 'in Promotion'}`
-                    : 'upvoted the proposal';
-            return `${actor} ${action} · ${formatAge(op.time)}`;
-        });
-    if (currentOps.length) return currentOps;
-    return (track.proposal?.upvoters || []).slice(-6).reverse().map((voter) => (
-        `${voter.alias || voter.address} upvoted · level ${voter.firstLevel || '--'}`
-    ));
 }
 
 function renderBakerVoteLedger(track) {
@@ -1135,7 +1109,6 @@ function renderBakerVoteLedger(track) {
         <section class="etherlink-gov-recent-bakers" id="etherlink-governance-recent-bakers" aria-labelledby="etherlink-governance-recent-bakers-title">
             <div class="etherlink-gov-recent-bakers-header">
                 <div>
-                    <span class="chamber-now-kicker">Who made up the quorum</span>
                     <h3 id="etherlink-governance-recent-bakers-title">${escapeHtml(rowTitle)}</h3>
                 </div>
                 <span class="lb-live-pill">${escapeHtml(countLabel)}</span>
@@ -1156,164 +1129,77 @@ function trackNowSummary(track) {
         const met = Number.isFinite(track.proposalProgress) && track.proposalProgress >= track.proposalRequired;
         const gap = proposalQuorumGap(track);
         if (met) {
-            return `${proposalLabel(track.proposal.winner)} has cleared the ${formatPercent(track.proposalRequired, 0)} proposal threshold. Upvotes remain open until the period ends, then the leading proposal enters Promotion.`;
+            return 'Bakers can still back it until this window closes. The leading proposal then goes to a vote.';
         }
-        return `${proposalLabel(track.proposal.winner)} is gathering baker upvotes. ${gap && gap > 0n ? `${formatXTZ(gap)} more voting power is needed` : 'More voting power is needed'} before it can advance to Promotion.`;
+        return `${gap && gap > 0n ? `It needs ${formatXTZ(gap)} more voting power` : 'It needs more voting power'} to go on to a vote.`;
     }
     if (track.phase === 'promotion' && track.promotion) {
         const quorumMet = Number.isFinite(track.promotion.participation) && track.promotion.participation >= track.promotionRequired;
         const yayMet = Number.isFinite(track.promotion.supermajority) && track.promotion.supermajority >= track.supermajorityRequired;
         if (quorumMet && yayMet) {
-            return `${proposalLabel(track.promotion.candidate)} is currently passing both Promotion gates. Ballots remain open until the period ends; Cooldown follows if the final receipt still clears both thresholds.`;
+            return 'It has enough voters and enough Yea votes. Bakers can still vote until this window closes.';
         }
         const maximum = maximumPromotionSupermajority(track);
         if (!promotionCanStillPass(track) && Number.isFinite(maximum)) {
-            return `${proposalLabel(track.promotion.candidate)} cannot pass this Promotion vote. Quorum is ${quorumMet ? 'met' : 'not met'}, but even if all remaining voting power votes Yea, support can reach at most ${formatPercent(maximum)} against ${formatPercent(track.supermajorityRequired, 0)} required.`;
+            return `Even if every remaining baker votes Yea, support can reach at most ${formatPercent(maximum)} against ${formatPercent(track.supermajorityRequired, 0)} required.`;
         }
-        return `${proposalLabel(track.promotion.candidate)} is in the binding Yea / Nay / Pass ballot. It must clear both ${formatPercent(track.promotionRequired, 0)} participation and ${formatPercent(track.supermajorityRequired, 0)} Yea supermajority.`;
+        return `At least ${formatPercent(track.promotionRequired, 0)} must take part, and ${formatPercent(track.supermajorityRequired, 0)} of Yea and Nay votes must be Yea.`;
     }
     if (track.phase === 'adoption') {
-        return 'The vote has passed and the track is in its cooldown runway. Ballots are closed; an Etherlink user can trigger the approved change after cooldown.';
+        return 'Voting is over. Once the cooldown ends, anyone on Etherlink can switch the change on.';
     }
     return `${track.label} has no active proposal or Promotion ballot this period. Review its rules and recent proposals below.`;
 }
 
-function trackWatchItems(track) {
-    if (track.phase === 'proposal' && track.proposal) {
-        const met = Number.isFinite(track.proposalProgress) && track.proposalProgress >= track.proposalRequired;
-        return [
-            met
-                ? `Proposal quorum is met at ${formatPercent(track.proposalProgress)}; the final leader is decided when this period closes.`
-                : `Proposal support is ${formatPercent(track.proposalProgress)} against ${formatPercent(track.proposalRequired, 0)} required.`,
-            `Promotion is the binding ballot: ${formatPercent(track.promotionRequired, 0)} participation and ${formatPercent(track.supermajorityRequired, 0)} Yea supermajority.`,
-            'Voting power comes from Tezos L1 bakers; a baker may vote through its baking key or an assigned Etherlink voting key.'
-        ];
-    }
-    if (track.phase === 'promotion' && track.promotion) {
-        const maximum = maximumPromotionSupermajority(track);
-        return [
-            `Participation is ${formatPercent(track.promotion.participation)} against ${formatPercent(track.promotionRequired, 0)} required.`,
-            `Yea supermajority is ${formatPercent(track.promotion.supermajority)} against ${formatPercent(track.supermajorityRequired, 0)} required.`,
-            !promotionCanStillPass(track) && Number.isFinite(maximum)
-                ? `The maximum possible Yea supermajority is now ${formatPercent(maximum)}; this proposal cannot advance to Cooldown.`
-                : 'If both gates clear, Cooldown lasts about one day before an account triggers the approved change.'
-        ];
-    }
-    return [
-        `${track.label} uses a ${formatPercent(track.proposalRequired, 0)} proposal threshold.`,
-        `A winning proposal still needs ${formatPercent(track.promotionRequired, 0)} Promotion participation and ${formatPercent(track.supermajorityRequired, 0)} Yea supermajority.`,
-        'FAST is for shorter urgent changes; SLOW is for longer kernel review; SEQUENCER governs the operator account.'
-    ];
-}
-
+// A vote in progress shows where it stands; a quiet track has no steps to draw.
 function renderL2GovernancePhaseHero(track) {
     const activeIndex = governancePhaseIndex(track);
-    const steps = GOVERNANCE_PHASES.map((phase, index) => {
-        const state = activeIndex < 0 ? 'future' : index < activeIndex ? 'complete' : index === activeIndex ? 'active' : 'future';
-        return `
-            <div class="governance-phase-step ${state}" data-stage="${escapeHtml(phase.key)}" title="${escapeHtml(phase.detail)}">
-                <span class="governance-phase-dot" aria-hidden="true"></span>
-                <span>${escapeHtml(phase.label)}</span>
-            </div>
-        `;
-    }).join('');
-    let nextLine = 'No active payload is present. Choose another track or use the history below to see its last governance action.';
-    if (track.phase === 'proposal' && track.proposal) {
-        nextLine = track.proposalProgress >= track.proposalRequired
-            ? 'Threshold met. Upvotes stay open until period end; the leading proposal enters Promotion next.'
-            : 'Bakers are selecting the leading proposal. It must reach the track threshold before Promotion can open.';
-    } else if (track.phase === 'promotion' && track.promotion) {
-        nextLine = 'This is the binding vote. Both participation and Yea supermajority must pass before Cooldown.';
-    } else if (track.phase === 'adoption') {
-        nextLine = 'Ballots are closed. Cooldown completes before an account can trigger the approved change.';
-    }
-
+    if (activeIndex < 0) return '';
     return `
-        <section class="governance-phase-hero etherlink-governance-phase-hero chamber-anim-fade" id="etherlink-governance-phase-hero" aria-label="Etherlink governance phase and countdown">
-            <div class="governance-phase-main">
-                <span class="feature-kicker">L2 governance clock</span>
-                <strong>${escapeHtml(`${track.label} · ${trackPhaseLabel(track)} · ${trackCountdown(track)}`)}</strong>
-                <p>${escapeHtml(nextLine)}</p>
-            </div>
-            <div class="governance-phase-stepper" role="list" aria-label="Etherlink governance phases">
-                ${steps}
-            </div>
-        </section>
+        <ol class="vote-steps" id="etherlink-governance-phase-hero" aria-label="Etherlink governance phases">
+            ${GOVERNANCE_PHASES.map((phase, index) => `
+                <li class="${index < activeIndex ? 'complete' : index === activeIndex ? 'active' : ''}"${index === activeIndex ? ' aria-current="step"' : ''} data-stage="${escapeHtml(phase.key)}" title="${escapeHtml(phase.detail)}">${escapeHtml(phase.label)}</li>`).join('')}
+        </ol>
     `;
 }
 
-function renderL2GovernanceNow(track) {
-    const actions = currentActionRows(track);
-    const watchItems = trackWatchItems(track);
-    const endTime = track.period?.endDateTime ? formatDate(track.period.endDateTime) : '--';
-    const latestActivity = trackLastActivity(track);
-    let cards = [
-        { label: 'Current state', value: trackPhaseLabel(track), detail: track.description },
-        { label: 'Period', value: `#${track.period?.index ?? '--'}`, detail: `${trackCountdown(track)} · estimated ${endTime}` },
-        { label: 'Recent action', value: actions.length ? `${actions.length} shown` : track.activityDelayed ? 'Unavailable' : 'None indexed', detail: track.activityDelayed ? 'Activity read delayed' : latestActivity ? formatAge(latestActivity.time) : 'No current-period calls' }
-    ];
+/** The room's answer for the selected track: what is being decided, and what it still needs. */
+function trackReading(track) {
+    const status = trackStatus(track);
+    const closes = track.period?.endDateTime ? formatDate(track.period.endDateTime) : '';
+    const last = trackLastActivity(track);
+    const reading = {
+        key: 'l2-governance',
+        state: track.phase === 'error' ? 'unavailable' : track.bakerVotesReady === false || track.activityDelayed ? 'partial' : 'observed',
+        sentence: `No ${track.label} vote is open.`,
+        note: track.description,
+        receipts: [
+            ['This window closes', trackCountdown(track), closes],
+            ['Last activity', last ? formatAge(last.time) : track.historyReady ? 'None found' : 'Reading'],
+            ['Support to advance', formatPercent(track.proposalRequired, 0)],
+            ['Yea needed to pass', formatPercent(track.supermajorityRequired, 0), `${formatPercent(track.promotionRequired, 0)} must take part`]
+        ]
+    };
+    if (track.phase === 'error') return { ...reading, sentence: `${track.label} readings are delayed.`, note: 'Nothing here says whether a vote is open.', receipts: [] };
+    if (track.phase === 'adoption') return { ...reading, sentence: 'The vote passed.', note: trackNowSummary(track), receipts: [['Cooldown ends', trackCountdown(track), closes]] };
     if (track.phase === 'proposal' && track.proposal) {
-        cards = [
-            { label: 'Proposal support', value: formatPercent(track.proposalProgress), detail: `${formatXTZ(track.proposal.maxUpvotes)} · ${formatPercent(track.proposalRequired, 0)} required` },
-            { label: 'Bakers indexed', value: track.proposal.upvotersAvailable ? String(track.proposal.upvoters.length) : 'Unavailable', detail: 'Proposal submitter counts as an upvote' },
-            { label: 'Window closes', value: trackCountdown(track), detail: endTime }
+        reading.sentence = `${proposalLabel(track.proposal.winner)} ${track.proposalProgress >= track.proposalRequired ? 'has enough support.' : 'is gathering support.'}`;
+        reading.receipts = [
+            ['Support', formatPercent(track.proposalProgress), `${formatPercent(track.proposalRequired, 0)} needed`],
+            ['Bakers so far', track.proposal.upvotersAvailable ? String(track.proposal.upvoters.length) : 'Unavailable'],
+            ['Closes in', trackCountdown(track).replace(/ left$/, ''), closes]
         ];
     } else if (track.phase === 'promotion' && track.promotion) {
-        const quorumMet = Number.isFinite(track.promotion.participation) && track.promotion.participation >= track.promotionRequired;
-        const yeaMet = Number.isFinite(track.promotion.supermajority) && track.promotion.supermajority >= track.supermajorityRequired;
-        const yeaOutcome = yeaMet ? 'good' : promotionCanStillPass(track) ? 'watch' : 'risk';
-        cards = [
-            { label: 'Participation', value: formatPercent(track.promotion.participation), detail: `${formatPercent(track.promotionRequired, 0)} required`, outcome: quorumMet ? 'good' : 'watch' },
-            { label: 'Yea supermajority', value: formatPercent(track.promotion.supermajority), detail: `${formatPercent(track.supermajorityRequired, 0)} required`, outcome: yeaOutcome },
-            { label: 'Ballot closes', value: trackCountdown(track), detail: endTime }
+        const label = proposalLabel(track.promotion.candidate);
+        reading.sentence = status.className === 'good' ? `${label} is passing.` : status.className === 'risk' ? `${label} cannot pass.` : `${label} is not passing yet.`;
+        reading.receipts = [
+            ['Taking part', formatPercent(track.promotion.participation), `${formatPercent(track.promotionRequired, 0)} needed`],
+            ['Yea share', formatPercent(track.promotion.supermajority), `${formatPercent(track.supermajorityRequired, 0)} needed`],
+            ['Closes in', trackCountdown(track).replace(/ left$/, ''), closes]
         ];
-    }
-
-    return `
-        <section class="chamber-now-panel etherlink-governance-now chamber-anim-fade" id="etherlink-governance-now" aria-label="Current Etherlink governance state">
-            <div class="chamber-now-main">
-                <span class="chamber-now-kicker">What is happening now</span>
-                <h3>${escapeHtml(track.phase === 'proposal' && track.proposal
-                    ? `${proposalLabel(track.proposal.winner)} is in the ${track.label} proposal vote`
-                    : track.phase === 'promotion' && track.promotion
-                        ? `${proposalLabel(track.promotion.candidate)} is in the ${track.label} Promotion vote`
-                        : `${track.label} governance is quiet`)}</h3>
-                <p>${escapeHtml(trackNowSummary(track))}</p>
-            </div>
-            <div class="chamber-now-grid">
-                ${cards.map((card) => `
-                    <div class="chamber-now-card${card.outcome ? ` ${escapeHtml(card.outcome)}` : ''}"${card.outcome ? ` data-governance-outcome="${escapeHtml(card.outcome)}"` : ''}>
-                        <span>${escapeHtml(card.label)}</span>
-                        <strong>${escapeHtml(card.value)}</strong>
-                        <small>${escapeHtml(card.detail)}</small>
-                    </div>
-                `).join('')}
-            </div>
-            <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="l2-vote-ledger"><summary>Full baker vote ledger</summary><div class="chamber-disclosure-content">${renderBakerVoteLedger(track)}</div></details>
-            <div class="chamber-now-watch">
-                <div>
-                    <span>What to watch next</span>
-                    <ul>${watchItems.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
-                </div>
-                <div class="chamber-now-memory">
-                    ${hasActiveTrackPayload(track)
-                        ? `<span>How this list is measured</span>
-                            <p>Each receipt is a represented L1 baker, even when one assigned voting key submitted the transaction.</p>
-                            <p>Yea, Nay, and Pass all count toward Promotion quorum; only Yea and Nay count toward supermajority.</p>
-                            <small>Voting power is the matching Tezos L1 governance-period snapshot.</small>`
-                        : `<span>Latest baker actions</span>
-                            ${actions.length
-                                ? actions.map((action) => `<p>${escapeHtml(action)}</p>`).join('')
-                                : track.activityDelayed ? '<p>Activity unavailable.</p>' : '<p>No current-period proposal, upvote, or ballot operations are indexed yet.</p>'}`}
-                </div>
-            </div>
-            <div class="etherlink-governance-source-links">
-                <a href="${GOVERNANCE_BASE}/${escapeHtml(track.key)}" target="_blank" rel="noopener">Vote on the official portal →</a>
-                <a href="${GOVERNANCE_DOCS}" target="_blank" rel="noopener">How L2 governance works →</a>
-                <a href="/chamber/">Compare L1 governance →</a>
-            </div>
-        </section>
-    `;
+    } else return reading;
+    reading.note = `${trackNowSummary(track)}${track.bakerVotesReady === false ? ' The list of voting bakers is delayed.' : ''}`;
+    return reading;
 }
 
 function progressWidth(value, required) {
@@ -1439,9 +1325,9 @@ function renderTab(track) {
     const status = trackStatus(track);
     const isActive = track.key === activeTrackKey;
     return `
-        <button type="button" id="etherlink-gov-tab-${escapeHtml(track.key)}" role="tab" aria-selected="${isActive ? 'true' : 'false'}" aria-controls="etherlink-gov-track-panel" tabindex="${isActive ? '0' : '-1'}" class="etherlink-gov-tab ${isActive ? 'active' : ''}" data-etherlink-track="${escapeHtml(track.key)}">
+        <button type="button" id="etherlink-gov-tab-${escapeHtml(track.key)}" role="tab" aria-selected="${isActive ? 'true' : 'false'}" aria-controls="etherlink-gov-track-panel" tabindex="${isActive ? '0' : '-1'}" class="chamber-tab etherlink-gov-tab ${isActive ? 'active' : ''}" data-etherlink-track="${escapeHtml(track.key)}">
             <span>${escapeHtml(track.label)}</span>
-            <strong class="${escapeHtml(status.className)}">${escapeHtml(status.label)}</strong>
+            ${status.className === 'muted' ? '' : `<i class="${escapeHtml(status.className)}" role="img" aria-label="${escapeHtml(status.label)}" title="${escapeHtml(status.label)}"></i>`}
         </button>
     `;
 }
@@ -1451,48 +1337,34 @@ function renderProposalPanel(track) {
     if (!proposal) return '';
     const knownHref = proposalHref(proposal.winner);
     const proposalProgress = track.proposalProgress;
-    const proposalRows = proposal.proposalRows.slice(0, 4).map((row) => `
+    const proposalRows = proposal.proposalRows.length < 2 ? '' : proposal.proposalRows.slice(0, 4).map((row) => `
         <div class="lb-table-row etherlink-gov-proposal-row">
             <span>${escapeHtml(proposalLabel(row.hash))}</span>
             <code>${escapeHtml(compactHash(row.hash))}</code>
             <strong>${escapeHtml(formatXTZ(row.upvotes))}</strong>
         </div>
     `).join('');
-    const upvoters = proposal.upvoters.slice(-12).reverse().map((voter) => `
-        <a class="lb-table-row etherlink-gov-voter-row" href="#baker=${escapeHtml(voter.address)}">
-            <span>${escapeHtml(voter.alias || voter.address)}</span>
-            <code>${escapeHtml(voter.address)}</code>
-            <strong>${escapeHtml(String(voter.firstLevel || '--'))}</strong>
-        </a>
-    `).join('');
 
     return `
         <section class="lb-panel etherlink-gov-panel chamber-anim-fade">
             <div class="lb-panel-header">
                 <div>
-                    <span class="lb-panel-kicker">Proposal period</span>
-                    <h3>${escapeHtml(proposalLabel(proposal.winner))}</h3>
+                    <h3>Support</h3>
                 </div>
                 ${knownHref ? `<a class="lb-live-pill" href="${escapeHtml(knownHref)}" target="_blank" rel="noopener">Proposal notes</a>` : ''}
             </div>
-            <div class="etherlink-gov-proposal-hash">${escapeHtml(proposal.winner || 'Unknown proposal')}</div>
             <div class="etherlink-gov-threshold-row">
                 <span>${escapeHtml(formatXTZ(proposal.maxUpvotes))} upvotes</span>
                 <strong>${escapeHtml(formatPercent(proposalProgress))} / ${escapeHtml(formatPercent(track.proposalRequired, 0))} required</strong>
             </div>
             ${renderProgress(proposalProgress, track.proposalRequired, 'Proposal quorum')}
-            <div class="lb-table etherlink-gov-table">
+            <p class="etherlink-gov-proposal-hash">${escapeHtml(proposal.winner || 'Unknown proposal')}</p>
+            ${proposalRows ? `<div class="lb-table etherlink-gov-table">
                 <div class="lb-table-head etherlink-gov-proposal-row">
-                    <span>Known proposal</span><span>Payload</span><span>Upvotes</span>
+                    <span>Proposal</span><span>Payload</span><span>Upvotes</span>
                 </div>
-                <div>${proposalRows || '<div class="lb-empty">No proposal rows available.</div>'}</div>
-            </div>
-            <div class="lb-table etherlink-gov-table">
-                <div class="lb-table-head etherlink-gov-voter-row">
-                    <span>Recent upvoter</span><span>Address</span><span>Level</span>
-                </div>
-                <div>${upvoters || (proposal.upvotersAvailable ? '<div class="lb-empty">No upvoters indexed yet.</div>' : '<div class="lb-empty">Upvoter list unavailable.</div>')}</div>
-            </div>
+                <div>${proposalRows}</div>
+            </div>` : ''}
         </section>
     `;
 }
@@ -1504,10 +1376,8 @@ function renderPromotionPanel(track) {
         <section class="lb-panel etherlink-gov-panel chamber-anim-fade">
             <div class="lb-panel-header">
                 <div>
-                    <span class="lb-panel-kicker">Promotion vote</span>
-                    <h3>${escapeHtml(proposalLabel(promotion.candidate))}</h3>
+                    <h3>The vote so far</h3>
                 </div>
-                <span class="lb-live-pill">${escapeHtml(track.quorumLabel)}</span>
             </div>
             <div class="etherlink-gov-vote-grid">
                 <div><span>Yea</span><strong>${escapeHtml(formatXTZ(promotion.yea))}</strong></div>
@@ -1524,23 +1394,6 @@ function renderPromotionPanel(track) {
                 <strong>${escapeHtml(formatPercent(promotion.supermajority))} / ${escapeHtml(formatPercent(track.supermajorityRequired, 0))}</strong>
             </div>
             ${renderProgress(promotion.supermajority, track.supermajorityRequired, 'Promotion supermajority')}
-        </section>
-    `;
-}
-
-function renderEmptyPanel(track) {
-    if (track.phase !== 'empty') return '';
-    const last = track.historicalProposals?.[0] || null;
-    return `
-        <section class="lb-panel etherlink-gov-panel chamber-anim-fade">
-            <div class="lb-panel-header">
-                <div>
-                    <span class="lb-panel-kicker">Quiet period</span>
-                    <h3>No active ${escapeHtml(track.label)} proposal</h3>
-                </div>
-                <a class="lb-live-pill" href="${GOVERNANCE_BASE}/${escapeHtml(track.key)}" target="_blank" rel="noopener">Official track</a>
-            </div>
-            <p class="lb-copy">The contract is in its proposal window, but TzKT storage does not currently show a known proposal or promotion payload for this track.${last ? ` Latest indexed proposal: ${escapeHtml(proposalLabel(last.payload))}.` : ''}</p>
         </section>
     `;
 }
@@ -1572,8 +1425,8 @@ function renderHistoricalProposals(track) {
             : `<span>${escapeHtml(title)}</span>`;
         return `
             <div class="lb-table-row etherlink-gov-history-row" data-etherlink-proposal-op="${escapeHtml(proposal.hash)}">
-                <div class="etherlink-gov-history-main">${proposalCell}<code>${escapeHtml(compactHash(proposal.payload || proposal.key))}</code></div>
-                <span>${escapeHtml(formatDate(proposal.time))}</span>
+                <div class="etherlink-gov-history-main">${proposalCell}${title === compactHash(proposal.payload) ? '' : `<code>${escapeHtml(compactHash(proposal.payload || proposal.key))}</code>`}</div>
+                <time datetime="${escapeHtml(proposal.time || '')}" title="${escapeHtml(formatDate(proposal.time))}">${escapeHtml(formatAge(proposal.time))}</time>
                 <strong>${escapeHtml(proposal.sender?.alias || proposal.sender?.address || 'sender')}</strong>
             </div>
         `;
@@ -1583,10 +1436,8 @@ function renderHistoricalProposals(track) {
         <section class="lb-panel etherlink-gov-panel etherlink-gov-history-panel chamber-anim-fade" style="animation-delay:90ms">
             <div class="lb-panel-header">
                 <div>
-                    <span class="lb-panel-kicker">Historical proposals</span>
-                    <h3>Recent ${escapeHtml(track.label)} submissions</h3>
+                    <h3>Past ${escapeHtml(track.label)} proposals</h3>
                 </div>
-                <span class="lb-live-pill"${track.historyReady ? '' : ' data-text-pending="true"'}>${track.historyReady ? `${escapeHtml(String((track.historicalProposals || []).length))} indexed` : 'loading history'}</span>
             </div>
             <div class="lb-table etherlink-gov-table">
                 <div class="lb-table-head etherlink-gov-history-row">
@@ -1602,46 +1453,15 @@ function renderHistoricalProposals(track) {
 
 function renderTrackRules(track) {
     return `
-        <section class="lb-panel etherlink-gov-panel etherlink-gov-rules-panel chamber-anim-fade" id="etherlink-gov-rules" style="animation-delay:40ms">
-            <div class="lb-panel-header">
-                <div>
-                    <span class="lb-panel-kicker">Track rules</span>
-                    <h3>${escapeHtml(track.label)} thresholds</h3>
-                </div>
-                <span class="lb-live-pill">${escapeHtml(track.source || 'storage')}</span>
-            </div>
+        <section class="lb-panel etherlink-gov-panel etherlink-gov-rules-panel" id="etherlink-gov-rules">
             <div class="lb-metric-grid health-metric-grid">
-                <div><span>Proposal quorum</span><strong>${escapeHtml(formatPercent(track.proposalRequired, 0))}</strong></div>
-                <div><span>Promotion quorum</span><strong>${escapeHtml(formatPercent(track.promotionRequired, 0))}</strong></div>
-                <div><span>Supermajority</span><strong>${escapeHtml(formatPercent(track.supermajorityRequired, 0))}</strong></div>
-                <div><span>Period length</span><strong>${escapeHtml(formatDurationFromBlocks(Number(track.config?.period_length)))}</strong></div>
+                <div><span>Support to advance</span><strong>${escapeHtml(formatPercent(track.proposalRequired, 0))}</strong></div>
+                <div><span>Must take part</span><strong>${escapeHtml(formatPercent(track.promotionRequired, 0))}</strong></div>
+                <div><span>Yea share to pass</span><strong>${escapeHtml(formatPercent(track.supermajorityRequired, 0))}</strong></div>
+                <div><span>Each period lasts</span><strong>${escapeHtml(formatDurationFromBlocks(Number(track.config?.period_length)))}</strong></div>
             </div>
-            <div class="health-timing-note">Contract ${escapeHtml(track.contract || 'not discovered')} · last winner ${escapeHtml(proposalLabel(track.storage?.last_winner || track.config?.last_winner || ''))}</div>
-        </section>
-    `;
-}
-
-function renderTrackMemory(track) {
-    const last = trackLastActivity(track);
-    const latestProposal = track.historicalProposals?.[0] || null;
-    // Until history answers, "none" would be a claim nobody has checked.
-    const pending = !last && !track.historyReady;
-    const waiting = text => `<span data-text-pending="true">${text}</span>`;
-    return `
-        <section class="lb-panel etherlink-gov-panel etherlink-gov-memory-panel chamber-anim-fade" id="etherlink-gov-memory" style="animation-delay:70ms">
-            <div class="lb-panel-header">
-                <div>
-                    <span class="lb-panel-kicker">Track memory</span>
-                    <h3>${pending ? waiting('Latest indexed proposal') : last ? escapeHtml(last.label) : `No indexed ${escapeHtml(track.label)} activity yet`}</h3>
-                </div>
-                ${last?.href ? `<a class="lb-live-pill" href="${escapeHtml(last.href)}" target="_blank" rel="noopener">Open op</a>` : pending ? '<span class="lb-live-pill" data-text-pending="true">Open op</span>' : ''}
-            </div>
-            <div class="lb-metric-grid health-metric-grid">
-                <div><span>Last activity</span><strong>${pending ? waiting('00d ago') : last ? escapeHtml(formatAge(last.time)) : '--'}</strong></div>
-                <div><span>Last proposal</span><strong>${latestProposal ? escapeHtml(proposalLabel(latestProposal.payload)) : track.historyReady ? '--' : waiting('0000000000...00000000')}</strong></div>
-                <div><span>Current phase</span><strong>${escapeHtml(track.phase || 'unknown')}</strong></div>
-            </div>
-            <div class="health-timing-note">Idle tracks still show their rules and last indexed proposal so quiet does not read as dead.</div>
+            <p>Bakers first upvote a proposal. The leader goes to a Yea, Nay or Pass vote. All three count as taking part; only Yea and Nay decide the result. A cooldown of about a day follows before the change can be triggered.</p>
+            <p>Voting power comes from Tezos bakers, who may vote with their baking key or an assigned Etherlink voting key.</p>
         </section>
     `;
 }
@@ -1676,10 +1496,8 @@ function renderMergedTimeline(track) {
         <section class="lb-panel etherlink-gov-panel etherlink-gov-timeline-panel chamber-anim-fade" id="etherlink-gov-timeline" style="animation-delay:140ms">
             <div class="lb-panel-header">
                 <div>
-                    <span class="lb-panel-kicker">Live action log</span>
-                    <h3>Newest baker and contract actions first</h3>
+                    <h3>Latest actions</h3>
                 </div>
-                <span class="lb-live-pill"${pending ? ' data-text-pending="true"' : ''}>${escapeHtml(String(pending ? HISTORICAL_PROPOSALS_PER_TRACK : rows.length))} rows</span>
             </div>
             <div class="lb-table etherlink-gov-table">
                 <div class="lb-table-head etherlink-gov-timeline-row">
@@ -1692,7 +1510,6 @@ function renderMergedTimeline(track) {
 }
 
 function renderTrackPanel(track) {
-    const status = trackStatus(track);
     if (track.phase === 'error') {
         return `
             <section class="lb-panel etherlink-gov-panel" id="etherlink-gov-track-panel" role="tabpanel" aria-labelledby="etherlink-gov-tab-${escapeHtml(track.key)}" tabindex="0" data-track="${escapeHtml(track.key)}">
@@ -1704,26 +1521,13 @@ function renderTrackPanel(track) {
     return `
         <div class="etherlink-gov-track-panel" id="etherlink-gov-track-panel" role="tabpanel" aria-labelledby="etherlink-gov-tab-${escapeHtml(track.key)}" tabindex="0" data-track="${escapeHtml(track.key)}">
             ${renderL2GovernancePhaseHero(track)}
-            ${renderL2GovernanceNow(track)}
-            <section class="lb-explainer etherlink-gov-explainer chamber-anim-fade">
-                <div class="lb-explainer-main">
-                    <div class="lb-explainer-kicker">${escapeHtml(track.label)} track</div>
-                    <p><strong>${escapeHtml(status.label)}</strong> ${escapeHtml(track.description)}</p>
-                </div>
-                <div class="lb-explainer-facts" aria-label="${escapeHtml(track.label)} period facts">
-                    <span><strong>Period</strong> #${escapeHtml(String(track.period?.index ?? '--'))}</span>
-                    <span><strong>Ends</strong> ${escapeHtml(trackCountdown(track))}</span>
-                    <span><strong>Blocks</strong> ${escapeHtml(String(track.period?.startLevel ?? '--'))} → ${escapeHtml(String(track.period?.endLevel ?? '--'))}</span>
-                </div>
-            </section>
-            <div class="lb-dashboard-grid etherlink-gov-dashboard-grid">
-                ${renderTrackRules(track)}
-                ${renderTrackMemory(track)}
-                ${renderProposalPanel(track)}
-                ${renderPromotionPanel(track)}
-                ${renderEmptyPanel(track)}
-                ${renderMergedTimeline(track)}
-                ${renderHistoricalProposals(track)}
+            ${renderProposalPanel(track)}
+            ${renderPromotionPanel(track)}
+            ${renderHistoricalProposals(track)}
+            <div class="chamber-more-detail">
+                ${hasActiveTrackPayload(track) ? renderChamberDisclosure('l2-vote-ledger', 'Every vote, in order', renderBakerVoteLedger(track)) : ''}
+                ${renderChamberDisclosure('l2-actions', 'Latest actions', renderMergedTimeline(track))}
+                ${renderChamberDisclosure('l2-rules', `How a ${track.label} vote passes`, renderTrackRules(track))}
             </div>
         </div>
     `;
@@ -1738,45 +1542,23 @@ function renderChamber(data, container, { quiet = false } = {}) {
     const track = data.tracks.find((item) => item.key === activeTrackKey) || data.tracks[0];
     const status = trackStatus(track);
     const html = `
-        <div class="chamber-header lb-header etherlink-gov-header chamber-anim-fade">
-            <div class="lb-system-strip">
-                <span class="lb-system-brand">Tezos.Systems</span>
-                <span>L2 Governance</span>
-                <span>TzKT-discovered read-only mirror</span>
-            </div>
-            <div class="chamber-title-row">
-                <h2 class="chamber-title" id="etherlink-governance-title">Tezos X Governance</h2>
-                <span class="chamber-badge ${escapeHtml(status.className)}" data-widest="Promotion not passing">${escapeHtml(status.label)}</span>
-                <span class="lb-live-pill lb-refresh-pill" id="etherlink-governance-refresh-state">auto-refresh ${Math.round(getChamberRefreshMs() / 1000)}s</span>
-            </div>
-            <div class="chamber-proposal-info">
-                <div class="proposal-name">${escapeHtml(track.label)} #${escapeHtml(String(track.period?.index ?? '--'))}</div>
-                <div class="proposal-hash">Contract ${escapeHtml(track.contract || 'discovery unavailable')} · head ${escapeHtml(String(track.headLevel || '--'))}</div>
-            </div>
-        </div>
-        ${renderChamberVerdict({
-            key: 'l2-governance',
-            state: track.phase === 'error' ? 'unavailable' : track.bakerVotesReady === false || track.activityDelayed ? 'partial' : 'observed',
-            sentence: `${track.label} · ${status.label}${track.period ? ` in period ${track.period.index}` : ''}.`,
-            note: track.bakerVotesReady === false ? 'Baker receipt refresh delayed. Participation by individual bakers is unconfirmed.' : 'FAST, SLOW and Sequencer have independent voting periods.',
-            receipts: [['Track state', status.label], ['Period', track.period?.index ?? 'Unavailable']],
-            timestamp: track.lastSuccessAt || null, clockLabel: 'Last successful read'
+        ${renderChamberHeader({
+            room: 'l2chamber', glyph: 'L2', title: 'Tezos X Governance', titleId: 'etherlink-governance-title', className: 'etherlink-gov-header',
+            chips: hasActiveTrackPayload(track) ? renderChamberChip(status.label, { tone: status.className === 'good' ? 'live' : 'current', widest: 'Promotion not passing' }) : '',
+            meta: `${track.period?.index == null ? '' : `<span>${escapeHtml(track.label)} period ${escapeHtml(String(track.period.index))}</span>`}<span id="etherlink-governance-refresh-state"></span>`
         })}
-        <div class="etherlink-gov-tabs" role="tablist" aria-label="Tezos X governance tracks">
+        <div class="etherlink-gov-tabs chamber-tabs" role="tablist" aria-label="Tezos X governance tracks">
             ${data.tracks.map(renderTab).join('')}
         </div>
-        <div class="etherlink-governance-source-links">
-            <span>${escapeHtml(track.label)} · ${track.lastSuccessAt ? `last read ${escapeHtml(formatDate(track.lastSuccessAt))}` : 'No successful read yet'}</span>
-            <a href="https://tzkt.io/${escapeHtml(GOVERNANCE_CURRENT_CONTRACTS[track.key])}/storage/" target="_blank" rel="noopener">Contract storage ↗</a>
-            <button type="button" class="chamber-retry-btn" data-track-retry="${escapeHtml(track.key)}"${trackNeedsRetry(track) ? '' : ' hidden'}>Retry ${escapeHtml(track.label)}</button>
-        </div>
+        ${renderChamberVerdict(trackReading(track))}
+        <button type="button" class="chamber-retry-btn chamber-more" data-track-retry="${escapeHtml(track.key)}"${trackNeedsRetry(track) ? '' : ' hidden'}>Try again</button>
         ${renderTrackPanel(track)}
         <div class="chamber-footer chamber-anim-fade" style="animation-delay:220ms">
-            <a href="${GOVERNANCE_BASE}/${escapeHtml(track.key)}" target="_blank" rel="noopener">Official ${escapeHtml(track.label)} track →</a>
+            <a href="${GOVERNANCE_BASE}/${escapeHtml(track.key)}" target="_blank" rel="noopener">Vote on the official portal →</a>
             <span class="chamber-footer-sep">·</span>
-            ${track.contract ? `<a href="https://tzkt.io/${escapeHtml(track.contract)}/storage/" target="_blank" rel="noopener">TzKT storage →</a>` : '<span>TzKT discovery unavailable</span>'}
+            <a href="${GOVERNANCE_DOCS}" target="_blank" rel="noopener">How it works →</a>
             <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="/l2chamber/" aria-label="Direct link to Tezos X Governance Chamber">Direct: /l2chamber/</a>
+            <a href="https://tzkt.io/${escapeHtml(GOVERNANCE_CURRENT_CONTRACTS[track.key])}/storage/" target="_blank" rel="noopener">Contract storage →</a>
         </div>
     `;
     lastRenderedChamberData = data;
@@ -1924,7 +1706,7 @@ async function refreshChamber({ force = false, retryKey = '' } = {}) {
             const retry = body.querySelector('[data-track-retry]');
             if (retry) {
                 retry.hidden = false;
-                retry.textContent = `Retry ${retry.dataset.trackRetry.toUpperCase()}`;
+                retry.textContent = 'Try again';
             }
         } else {
             body.innerHTML = `

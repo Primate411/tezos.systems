@@ -109,7 +109,7 @@ export async function smokeLazyDrawerCharts(browser, baseUrl, { installFeatureMo
       const canvasId = surface === 'rewards' ? 'drawer-rewards-sparkline' : surface === 'portfolio' ? 'portfolio-history-chart' : 'upgrade-effect-canvas';
       const retryRoot = surface === 'rewards' ? '.drawer-rewards-spark' : surface === 'portfolio' ? '#portfolio-history-empty' : '#upgrade-effect-chart';
       if (surface === 'upgrade') {
-        await page.locator('.protocol-anthology-tools > summary').click();
+        await page.locator('#anthology-tools > summary').click();
         await page.locator('#upgrade-effect-toggle').click();
       }
       else if (surface === 'portfolio') {
@@ -153,7 +153,7 @@ export async function smokeLazyDrawerCharts(browser, baseUrl, { installFeatureMo
     });
     try {
       await page.goto(`${baseUrl}/anthology/`, { waitUntil: 'domcontentloaded' });
-      await page.locator('.protocol-anthology-tools > summary').click();
+      await page.locator('#anthology-tools > summary').click();
       await page.locator('#upgrade-effect-toggle').click(); await started;
       await page.locator('#upgrade-effect-toggle').click(); release();
       await page.waitForFunction(() => {

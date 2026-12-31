@@ -16,7 +16,6 @@
     --type-hero-value: clamp(2.2rem, 4vw, 3.5rem);
     --market-room-inline: var(--space-5, 24px);
     position: relative;
-    padding: 0;
     overflow: hidden;
 }
 
@@ -30,121 +29,42 @@
     overscroll-behavior: contain;
 }
 
-/* Market rooms open with the shared Chamber header (js/ui/chamber-header.js).
-   The wrapper groups it with the snapshot receipt; the tab rail stays sticky. */
-.market-room-header {
-    position: static;
-    min-width: 0;
-    padding: 0 var(--market-room-inline) 4px;
-}
-
-.chamber-content.market-room-shell .market-room-header > .chamber-house-header {
-    padding: 30px 16px 8px;
-}
-
-.market-room-intro {
-    max-width: 78ch;
-    font-size: 0.82rem;
-    line-height: 1.55;
-}
+/* Market rooms share one shape: name line, a quiet tab rail, the answer, then
+   panels and folds. Room files keep only their chart colors. */
+.market-room-header { min-width: 0; }
 
 .market-room-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     display: flex;
-    gap: var(--space-1, 4px);
     min-width: 0;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
-    scrollbar-width: thin;
+    scrollbar-width: none;
+    background: var(--bg-primary);
 }
 
-.market-room-tab {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    min-height: 44px;
-    padding: 0 var(--space-3, 12px);
-    border: 0;
-    border-radius: var(--radius-control, 6px);
-    background: transparent;
-    cursor: pointer;
-}
+.market-room-tabs::-webkit-scrollbar { display: none; }
+.market-room-tab { flex: 0 0 auto; min-height: 44px; cursor: pointer; }
 
-.market-room-view-shell {
-    min-width: 0;
-    padding: 20px var(--market-room-inline) 32px;
-}
+.market-room-view-shell,
+.market-room-view-content { min-width: 0; }
 
-.market-room-view-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: var(--space-3, 12px);
-    min-width: 0;
-}
+/* One wide picture under the answer, where a room has art. */
+.market-room-core-stage { margin: 28px 0 0; border-radius: 18px; overflow: hidden; }
+.market-room-core-stage img { display: block; width: 100%; height: auto; aspect-ratio: 21 / 8; object-fit: cover; object-position: 50% 58%; }
 
-.market-room-view-head h3 {
-    margin: 0;
-    font-size: var(--type-section-title, clamp(1.05rem, 2vw, 1.35rem));
-}
-
-.market-room-view-head p {
-    max-width: 80ch;
-    margin: 5px 0 0;
-    font-size: 0.76rem;
-    line-height: 1.5;
-}
-
-.market-room-view-content {
-    min-width: 0;
-}
-
-.market-room-core-stage {
-    position: relative;
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-}
-
-.market-room-core-stage picture,
-.market-room-core-stage img {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-
-.market-room-core-stage img {
-    object-fit: cover;
-}
-
-.market-room-core-stage figcaption {
-    position: absolute;
-    z-index: 2;
-    right: 14px;
-    bottom: 12px;
-    max-width: 310px;
-    font: 500 10px/1.35 var(--font-data, "JetBrains Mono"), monospace;
-    text-align: right;
-}
-
-.market-room-shell :is(
-    .capital-panel,
-    .metals-panel,
-    .minerals-panel,
-    .uranium-panel
-) {
-    border-radius: var(--radius-panel, 10px);
-}
-
-.market-room-shell :is(
-    .capital-table-wrap,
-    .metals-table-wrap,
-    .minerals-table-wrap,
-    .uranium-table-wrap
-) {
-    border-radius: var(--radius-panel, 10px);
+.market-room-contract { display: grid; grid-template-columns: 90px auto auto 1fr; align-items: center; gap: 4px 14px; min-height: 48px; border-top: 1px solid color-mix(in srgb, var(--glass-border) 60%, transparent); color: var(--text-primary); font-size: 15px; }
+.market-room-contract code { color: var(--text-secondary); font-size: 14px; }
+.market-room-contract button { min-height: 36px; padding: 0 14px; border: 1px solid var(--glass-border); border-radius: 999px; background: none; color: var(--text-primary); font: 600 13px/1 var(--font-ui, system-ui, sans-serif); cursor: pointer; }
+.market-room-contract small { color: var(--text-secondary); font-size: 13px; text-align: right; }
+.market-room-limits p { margin: 0 0 14px; color: var(--text-secondary); font-size: 15px; line-height: 1.6; }
+.market-room-limits strong { color: var(--text-primary); }
+@media (max-width: 700px) {
+    .market-room-core-stage img { aspect-ratio: 16 / 8; }
+    .market-room-contract { grid-template-columns: minmax(0, 1fr) auto auto; padding: 8px 0; }
+    .market-room-contract small { grid-column: 1 / -1; text-align: left; }
 }
 
 .chamber-state {
@@ -173,62 +93,7 @@
     color: var(--chamber-risk-color, #FF6B7A);
 }
 
-@media (max-width: 759px) {
-    .market-room-shell {
-        --market-room-inline: var(--space-3, 12px);
-    }
-
-    .market-room-intro {
-        font-size: 0.75rem;
-        line-height: 1.48;
-    }
-
-    .market-room-tabs {
-        margin-inline: calc(-1 * var(--market-room-inline));
-        padding-inline: var(--market-room-inline);
-    }
-
-    .market-room-view-shell {
-        padding-top: var(--space-4, 16px);
-        padding-bottom: var(--space-6, 32px);
-    }
-
-    .market-room-core-stage figcaption {
-        inset: var(--space-3, 12px) var(--space-3, 12px) auto;
-        width: auto;
-        max-width: none;
-        overflow: hidden;
-        text-align: left;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .market-room-shell,
-    .market-room-shell * {
-        scroll-behavior: auto !important;
-    }
-}
-
-/* The editorial header scrolls away; the compact view rail stays within reach. */
-.market-room-shell .market-room-header { position: static; padding-bottom: 4px; backdrop-filter: none; }
-.market-room-shell .market-room-tabs {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    margin: 0;
-    padding: 6px 62px 6px var(--market-room-inline);
-    background: #0b151a;
-    border-bottom: 1px solid #8fbfc633;
-    box-shadow: 0 7px 15px #0003;
-    scrollbar-width: thin;
-    scrollbar-color: #85bfc7 #0b151a;
-}
-.market-room-shell .market-room-tab { font-size: 13px; min-height: 44px; }
-.market-room-shell .market-room-view-shell { padding-top: 12px; }
-.market-room-shell .market-room-view-head p { font-size: 13px; }
-@media (max-width: 759px) {
-    .chamber-content.market-room-shell .market-room-header > .chamber-house-header { padding: 20px 4px 6px; }
-    .market-room-shell .market-room-view-head { gap: 8px; }
+    .market-room-shell * { scroll-behavior: auto !important; }
 }

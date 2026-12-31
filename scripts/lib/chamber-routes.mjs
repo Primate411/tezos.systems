@@ -234,9 +234,9 @@ export const CHAMBER_ROUTES = [
   {
     slug: 'ctez',
     hash: '#ctez',
-    title: 'ctez Oven Guide - Withdraw Tez From ctez Ovens',
-    shortTitle: 'ctez Oven Guide',
-    description: 'Find a ctez oven, burn outstanding ctez, and withdraw tez safely through Better Call Dev.',
+    title: 'ctez Recovery - Withdraw Tez From Old ctez Ovens',
+    shortTitle: 'ctez Recovery',
+    description: 'ctez is closing down. Find an old ctez oven, repay what it owes and withdraw your tez.',
     eyebrow: 'ctez Exit Guide',
     accent: '#38bdf8'
   }
@@ -246,8 +246,12 @@ export function routeUrl(route) {
   return `https://tezos.systems/${route.canonicalSlug || route.slug}/`;
 }
 
+// Social sites keep a picture by its address. Raise this when the design changes
+// or a published picture was wrong.
+export const PREVIEW_VERSION = 2;
+
 export function routeImage(route) {
-  return `https://tezos.systems/og/${route.imageSlug || route.canonicalSlug || route.slug}.png`;
+  return `https://tezos.systems/og/${route.imageSlug || route.canonicalSlug || route.slug}.png?v=${PREVIEW_VERSION}`;
 }
 
 /** What the preview image shows, for readers who cannot see it. */

@@ -33,7 +33,8 @@ let currentRecords = [];
 let currentProfiles = [];
 let refreshController = null;
 let collectionSyncId = '';
-let renderedAssetLimit = MY_TEZOS_COLLECTION_PAGE_SIZE;
+const SHOWN_AT_ONCE = 24;
+let renderedAssetLimit = SHOWN_AT_ONCE;
 let renderedAssetSignature = '';
 let collectionReadState = 'loading';
 const confirmedCollectionScopes = new Set();
@@ -119,7 +120,7 @@ function renderProfiles() {
             quietlySyncHtml(target, loadingRows('Reading public profiles', 1));
             return;
         }
-        quietlySyncHtml(target, '<span>Objkt collector and creator profiles appear when the selected addresses have public profile data.</span>');
+        quietlySyncHtml(target, '<span>These wallets have no public artist or collector profile.</span>');
         return;
     }
     quietlySyncHtml(target, profiles.map((profile) => {
@@ -133,7 +134,7 @@ function renderProfiles() {
             <article>
                 <strong>${escapeHtml(profile.alias || shortAddress(profile.address))}</strong>
                 <span>${escapeHtml(profile.description || 'Collector / creator profile')}</span>
-                <small>${collectedLoaded.toLocaleString()} collected loaded · ${createdLoaded.toLocaleString()} created loaded</small>
+                <small>${collectedLoaded.toLocaleString()} collected · ${createdLoaded.toLocaleString()} made</small>
             </article>
         `;
     }).join(''));
@@ -150,9 +151,7 @@ function renderCollection() {
     if (summaryTarget) {
         const values = {
             assets: summary.assets,
-            editions: summary.editions,
             collections: summary.collections,
-            artists: summary.artists,
             created: summary.createdAssets
         };
         Object.entries(values).forEach(([key, value]) => {
@@ -187,12 +186,12 @@ function renderCollection() {
         empty.hidden = pending;
         renderedAssetSignature = '';
         empty.textContent = collectionReadState === 'error' && selectedEntries().length
-            ? 'Collection unavailable. Objkt could not be read; holdings are unknown. We’ll retry while this tab is open.'
+            ? 'Your art could not be read just now. We’ll try again while this tab is open.'
             : includedMyTezosEntries().length
             ? collectionMode === 'created'
-                ? 'No created assets are available in the loaded Objkt coverage.'
-                : 'No collected assets are available in the loaded Objkt coverage.'
-            : 'Include an L1 address in Portfolio to load its collection.';
+                ? 'Nothing made by these wallets yet.'
+                : 'No art in these wallets yet.'
+            : 'Tick a wallet in Portfolio to see its art.';
     } else {
         const signature = `${collectionMode}:${showSpam}:${assets.map((asset) => asset.id).join('|')}`;
         if (signature !== renderedAssetSignature) {
@@ -212,7 +211,7 @@ function renderCollection() {
                         <strong>${escapeHtml(asset.name)}</strong>
                         <span>${escapeHtml(asset.collection?.name || 'Unknown collection')}</span>
                         <small>${Number(asset.quantity).toLocaleString()} edition${Number(asset.quantity) === 1 ? '' : 's'} · ${escapeHtml(ownerCopy)}</small>
-                        ${asset.activeAskMutez > 0 ? `<small>Active ask reference · ${(asset.activeAskMutez / 1e6).toLocaleString()} ꜩ · not a portfolio value</small>` : ''}
+                        ${asset.activeAskMutez > 0 ? `<small>Someone asks ${(asset.activeAskMutez / 1e6).toLocaleString()} ꜩ</small>` : ''}
                         ${asset.spam ? '<small>Flagged metadata · hidden by default</small>' : ''}
                     </div>
                     <a href="https://objkt.com/tokens/${encodeURIComponent(asset.contract)}/${encodeURIComponent(asset.tokenId)}" target="_blank" rel="noopener" aria-label="Open asset on Objkt">↗</a>
@@ -229,7 +228,7 @@ function renderCollection() {
         loadMore.hidden = !complete || remaining === 0;
         loadMore.disabled = false;
         loadMore.textContent = remaining
-            ? `Show ${Math.min(MY_TEZOS_COLLECTION_PAGE_SIZE, remaining).toLocaleString()} more`
+            ? `Show ${Math.min(SHOWN_AT_ONCE, remaining).toLocaleString()} more`
             : 'Show more';
     }
 }
@@ -342,7 +341,7 @@ export async function refreshMyTezosCollection({ force = false, background = fal
         currentRecords = [];
         currentProfiles = [];
         renderCollection();
-        setStatus('No included L1 addresses.', 'empty');
+        setStatus('No wallet is ticked.', 'empty');
         return null;
     }
     const previous = {
@@ -352,11 +351,11 @@ export async function refreshMyTezosCollection({ force = false, background = fal
         nextOffset
     };
     collectionSyncId = `objkt:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
-    if (!background) renderedAssetLimit = MY_TEZOS_COLLECTION_PAGE_SIZE;
+    if (!background) renderedAssetLimit = SHOWN_AT_ONCE;
     setStatus(
         background
-            ? 'Checking Objkt quietly for collection changes…'
-            : 'Reading Objkt holdings and completing collection coverage…',
+            ? 'Checking for new pieces…'
+            : 'Reading your art…',
         'loading'
     );
     const controller = new AbortController();
@@ -434,8 +433,8 @@ export async function refreshMyTezosCollection({ force = false, background = fal
                     reconcileCollectionRender({
                         background,
                         message: scanComplete
-                            ? `Complete Objkt coverage · ${summary.assets.toLocaleString()} collected assets · ${summary.createdAssets.toLocaleString()} created · ${saved ? 'saved on this device' : 'temporary view; storage unavailable'} · ${formatFreshnessStamp(new Date(), { source: 'Objkt' })}`
-                            : `Syncing complete Objkt coverage · ${summary.assets.toLocaleString()} collected assets loaded across ${pageCount.toLocaleString()} page${pageCount === 1 ? '' : 's'}…`,
+                            ? formatFreshnessStamp(new Date(), { source: 'Updated' })
+                            : `Reading your art, ${summary.assets.toLocaleString()} pieces so far…`,
                         state: saved ? (scanComplete ? 'complete' : 'partial') : 'error'
                     });
                 }
@@ -472,7 +471,7 @@ function wireCollectionControls() {
     document.querySelectorAll('[data-collection-mode]').forEach((button) => {
         button.addEventListener('click', () => {
             collectionMode = button.dataset.collectionMode === 'created' ? 'created' : 'collected';
-            renderedAssetLimit = MY_TEZOS_COLLECTION_PAGE_SIZE;
+            renderedAssetLimit = SHOWN_AT_ONCE;
             renderedAssetSignature = '';
             document.querySelectorAll('[data-collection-mode]').forEach((candidate) => {
                 const active = candidate === button;
@@ -484,12 +483,12 @@ function wireCollectionControls() {
     });
     document.getElementById('collection-spam-toggle')?.addEventListener('click', () => {
         showSpam = !showSpam;
-        renderedAssetLimit = MY_TEZOS_COLLECTION_PAGE_SIZE;
+        renderedAssetLimit = SHOWN_AT_ONCE;
         renderedAssetSignature = '';
         renderCollection();
     });
     document.getElementById('collection-load-more')?.addEventListener('click', (event) => {
-        renderedAssetLimit += MY_TEZOS_COLLECTION_PAGE_SIZE;
+        renderedAssetLimit += SHOWN_AT_ONCE;
         renderedAssetSignature = '';
         renderCollection();
     });
@@ -507,7 +506,7 @@ export async function activateMyTezosCollection({ force = false } = {}) {
             generation += 1;
             nextOffset = 0;
             complete = true;
-            renderedAssetLimit = MY_TEZOS_COLLECTION_PAGE_SIZE;
+            renderedAssetLimit = SHOWN_AT_ONCE;
             renderedAssetSignature = '';
             if (isVisible()) activateMyTezosCollection({ force: true }).catch(() => {});
         });
@@ -519,10 +518,10 @@ export async function activateMyTezosCollection({ force = false } = {}) {
         currentProfiles = (await getMyTezosMeta('collection-profiles')) || [];
         renderCollection();
         if (force || !currentRecords.length) return refreshMyTezosCollection({ force });
-        setStatus('Saved holdings shown · checking Objkt quietly…', 'cached');
+        setStatus('Saved copy, checking for new pieces…', 'cached');
         setTimeout(() => refreshMyTezosCollection().catch(() => {}), 150);
     } catch (error) {
-        setStatus('Collection cannot be saved on this device; loading a temporary view.', 'error');
+        setStatus('This browser cannot save your art, so it loads each time.', 'error');
         return refreshMyTezosCollection();
     }
     return null;

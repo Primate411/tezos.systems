@@ -1,8 +1,8 @@
 import { pendingText } from '../ui/text-loading.js';
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/minerals.mjs';
-import { setChamberReadingState, renderAgeingLabel, renderChamberVerdict, renderChamberGuide, syncChamberReading } from '../ui/chamber-reading.js';
-import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
+import { setChamberReadingState, renderAgeingLabel, renderChamberDisclosure, renderChamberRows, renderChamberVerdict, renderChamberGuide, syncChamberReading } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 /**
  * Critical Minerals Chamber
  *
@@ -16,11 +16,10 @@ import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { createChamberSnapshotCache } from '../core/chamber-snapshot-cache.js';
 import { snapshotStatusMarkup, syncSnapshotStatus } from '../ui/chamber-skeleton.js';
 import { versionedAsset } from '../core/asset-version.js';
-import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.mjs';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
 import { assertSnapshotMatchesProjection } from '../core/snapshot-receipt.js';
 import { fetchGeneratedSnapshot } from '../core/generated-snapshot.js';
-import { copyText, directionClass, escapeHtml, firstNumeric, firstText, formatFreshnessStamp, formatSourceTimestamp, numeric, safeExternalUrl, sourceAgeLabel } from '../core/utils.js';
+import { copyText, directionClass, escapeHtml, firstNumeric, firstText, formatFreshnessStamp, formatSourceTimestamp, numeric, sourceAgeLabel } from '../core/utils.js';
 import {
     getChamberScrollContainer,
     activateChamberDialog,
@@ -45,27 +44,27 @@ const DEFAULT_REFRESH_MS = 5 * 60 * 1000;
 const STALE_AFTER_MS = 8 * 60 * 60 * 1000;
 
 const VIEWS = Object.freeze([
-    { id: 'atlas', label: 'Atlas', title: 'Critical Mineral Atlas', detail: 'Search and filter the complete 60-mineral catalog without turning missing evidence into a synthetic score.' },
-    { id: 'supply', label: 'Supply', title: 'Supply Exposure', detail: 'U.S. net-import reliance and source-native production concentration, with USGS qualifiers kept intact.' },
-    { id: 'markets', label: 'Markets', title: 'Monthly Market Ledger', detail: 'One World Bank commodity series at a time, in its published unit, beside the annual USGS price ledger.' },
-    { id: 'etherlink', label: 'Etherlink', title: 'Etherlink Receipts', detail: 'Bounded xCo, xNi, and RARE chain observations kept separate from attributed issuer claims.' },
-    { id: 'proofbook', label: 'Proofbook', title: 'Proofbook', detail: 'Source clocks, methodology, unavailable evidence, integrity receipts, and adjacent commodity rooms.' }
+    { id: 'atlas', label: 'List' },
+    { id: 'supply', label: 'Supply' },
+    { id: 'markets', label: 'Prices' },
+    { id: 'etherlink', label: 'Tokens' },
+    { id: 'proofbook', label: 'Limits' }
 ]);
 const VIEW_IDS = new Set(VIEWS.map(({ id }) => id));
 
 const ATLAS_FILTERS = Object.freeze([
     { id: 'all', label: 'All' },
     { id: 'rare-earths', label: 'Rare earths' },
-    { id: 'import-reliant', label: '100% import reliant' },
-    { id: 'monthly-market', label: 'Monthly market' },
-    { id: 'token-receipt', label: 'Token receipt' }
+    { id: 'import-reliant', label: 'All imported' },
+    { id: 'monthly-market', label: 'Monthly price' },
+    { id: 'token-receipt', label: 'Has a token' }
 ]);
 const ATLAS_FILTER_IDS = new Set(ATLAS_FILTERS.map(({ id }) => id));
 
 const MARKET_RANGES = Object.freeze([
-    { id: '1Y', label: '1Y', observations: 13, performanceKey: 'oneYear' },
-    { id: '5Y', label: '5Y', observations: 61, performanceKey: 'fiveYear' },
-    { id: '10Y', label: '10Y', observations: 121, performanceKey: 'tenYear' },
+    { id: '1Y', label: '1 year', observations: 13, performanceKey: 'oneYear' },
+    { id: '5Y', label: '5 years', observations: 61, performanceKey: 'fiveYear' },
+    { id: '10Y', label: '10 years', observations: 121, performanceKey: 'tenYear' },
     { id: 'ALL', label: 'All', observations: Infinity, performanceKey: '' }
 ]);
 const MARKET_RANGE_IDS = new Set(MARKET_RANGES.map(({ id }) => id));
@@ -117,14 +116,6 @@ function formatDate(value, monthOnly = false) {
     });
 }
 
-function statusClass(value) {
-    const status = String(value || '').toLowerCase();
-    if (['ok', 'online', 'current', 'verified', 'catalogued', 'available'].includes(status)) return 'is-good';
-    if (['stale', 'partial', 'review', 'dated', 'last-good', 'attributed'].includes(status)) return 'is-warn';
-    if (status === 'retired') return 'is-retired';
-    return 'is-bad';
-}
-
 function performanceValue(value) {
     return firstNumeric(value?.changePct, value?.value, value);
 }
@@ -149,7 +140,7 @@ function freshnessModel(value) {
     const generatedAt = generatedAtOf(value);
     const timestamp = Date.parse(generatedAt || '');
     const stale = !Number.isFinite(timestamp) || Date.now() - timestamp > STALE_AFTER_MS;
-    const label = `Generated ${sourceAgeLabel(generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+    const label = `Updated ${sourceAgeLabel(generatedAt)}`;
     return { generatedAt, stale, label };
 }
 
@@ -162,8 +153,6 @@ function syncMineralsFreshness(snapshot) {
         quietlySyncHtml(chamberFreshness, renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt)));
         chamberFreshness.classList.toggle('is-stale', freshness.stale);
     }
-    const proofFreshness = document.getElementById('minerals-proof-freshness');
-    if (proofFreshness) quietlySyncHtml(proofFreshness, renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt)));
     const entryFreshness = document.querySelector('#minerals-entry-front .minerals-entry-freshness');
     const entryLabel = formatFreshnessStamp(generatedAtOf(snapshot), { source: 'Generated minerals receipt' });
     if (entryFreshness && entryFreshness.textContent !== entryLabel) entryFreshness.textContent = entryLabel;
@@ -358,8 +347,8 @@ async function resolveMineralsSnapshotRefresh() {
     return { snapshot: await fetchMineralsSnapshot(summary), changed: true, fileSha256, checkedAt };
 }
 
-function corePicture(className = '') {
-    return `<figure class="minerals-core-stage market-room-core-stage ${className}"><picture><source srcset="/assets/minerals/minerals-core-640.webp 640w, /assets/minerals/minerals-core.webp 1536w" sizes="(max-width: 700px) 100vw, 50vw" type="image/webp"><img src="/assets/minerals/minerals-core.webp" width="1536" height="1024" loading="lazy" decoding="async" alt="A dark specimen tableau of polished and raw mineral samples arranged on a circular display."></picture><figcaption>Original mineral-atlas artwork · visual identity, not a specimen-identification guide.</figcaption></figure>`;
+function corePicture() {
+    return `<figure class="market-room-core-stage"><picture><source srcset="/assets/minerals/minerals-core-640.webp 640w, /assets/minerals/minerals-core.webp 1536w" sizes="(max-width: 700px) 100vw, 1100px" type="image/webp"><img src="/assets/minerals/minerals-core.webp" width="1536" height="1024" loading="lazy" decoding="async" alt="Polished and raw mineral samples on a dark circular display."></picture></figure>`;
 }
 
 function launcherPicture() {
@@ -384,17 +373,6 @@ function rawMetric(metric, { valueDigits = 2 } = {}) {
     return `${qualifier}${formatNumber(value, valueDigits)}${unit ? ` ${unit}` : ''}`.trim();
 }
 
-function annualPriceLabel(price) {
-    if (!price) return 'Unavailable';
-    const value = rawMetric(price, { valueDigits: 4 });
-    return `${value}${price.year ? ` · ${price.year}` : ''}`;
-}
-
-function relianceLabel(reliance) {
-    if (!reliance) return 'Unavailable';
-    return `${rawMetric(reliance)}${reliance.year ? ` · ${reliance.year}` : ''}`;
-}
-
 function isFullyImportReliant(snapshot, mineral) {
     const reliance = annualFor(snapshot, mineral.id)?.netImportReliance;
     return reliance?.comparable === true && numeric(reliance?.value) !== null && numeric(reliance.value) >= 100;
@@ -413,43 +391,107 @@ function atlasMatch(snapshot, mineral) {
     return true;
 }
 
+/** The room's answer for the open view. */
+function mineralsReading(snapshot) {
+    const rows = mineralRows(snapshot);
+    const base = { key: 'minerals', state: lastRefreshError || freshnessModel(snapshot).stale ? 'watch' : 'snapshot' };
+    if (currentView === 'supply') {
+        const reported = rows.filter((row) => annualFor(snapshot, row.id).netImportReliance).length;
+        const imported = rows.filter((row) => isFullyImportReliant(snapshot, row)).length;
+        return { ...base, sentence: `The US imports all of its supply of ${imported} minerals.`, note: `From the ${reported} that report it, in the US Geological Survey’s ${firstText(String(snapshot.identity?.reportingYear || ''), 'latest')} figures.` };
+    }
+    if (currentView === 'markets') {
+        const [seriesId, series] = selectedMarket(snapshot);
+        if (!series) return { ...base, sentence: 'No monthly prices right now.' };
+        const history = rangedRows(series);
+        const last = series.latest || history.at(-1);
+        const range = MARKET_RANGES.find(({ id }) => id === currentRange) || MARKET_RANGES[1];
+        const supplied = range.performanceKey ? performanceValue(series.performancePct?.[range.performanceKey]) : null;
+        const change = supplied ?? (history[0]?.value ? ((history.at(-1).value / history[0].value) - 1) * 100 : null);
+        const values = history.map(({ value }) => value);
+        return {
+            ...base,
+            sentence: `${firstText(series.name, seriesId).replace(/ \(.*\)$/, '')} averaged ${priceText(last?.value, series.unit)}.`,
+            note: `${friendlyId(plainUnit(series.unit).per)}, for ${formatDate(last?.month, true)}. A monthly average from the World Bank, not a live price.`,
+            receipts: [
+                [range.id === 'ALL' ? 'Since the start' : `Over ${range.label}`, change === null ? 'Unknown' : formatPct(change, true)],
+                ['Lowest', priceText(Math.min(...values), series.unit)],
+                ['Highest', priceText(Math.max(...values), series.unit)]
+            ]
+        };
+    }
+    if (currentView === 'etherlink') {
+        const count = TOKEN_ORDER.filter((key) => tokenProductsMap(snapshot)[key]).length;
+        return { ...base, sentence: `${count} mineral ${count === 1 ? 'token' : 'tokens'} on Etherlink.`, note: 'The chain shows how many exist and who holds them. It does not show that the metal is there.' };
+    }
+    if (currentView === 'proofbook') return { ...base, sentence: 'What this room cannot tell you.', note: 'A missing figure is shown as missing, never as zero.' };
+    const imported = rows.filter((row) => isFullyImportReliant(snapshot, row)).length;
+    return { ...base, sentence: `${rows.length} minerals the US calls critical.`, note: `${imported} of them come entirely from other countries. This is the official 2025 list.` };
+}
+
+/** "USD per metric ton" as a dollar amount and "per metric ton". */
+function plainUnit(unit) {
+    const match = /^(USD|dollars|cents) (per .+)$/i.exec(firstText(unit));
+    return match ? { money: match[1].toLowerCase(), per: match[2] } : { money: '', per: firstText(unit) };
+}
+
+function priceText(value, unit) {
+    if (numeric(value) === null) return 'Unavailable';
+    const { money } = plainUnit(unit);
+    const text = formatNumber(value, Math.abs(value) < 1 ? 4 : 2);
+    return money === 'cents' ? `${text}¢` : money ? `$${text}` : text;
+}
+
+/** A yearly price keeps its own unit; codes and ranges stay as published. */
+function yearlyPrice(price) {
+    if (!price) return ['—', ''];
+    const { money, per } = plainUnit(price.unit);
+    const plain = money && /^[\d,.]+$/.test(firstText(price.rawValue));
+    return plain ? [priceText(price.value, price.unit), `${per}, ${price.year}`] : [rawMetric(price, { valueDigits: 4 }), String(price.year || '')];
+}
+
 function renderAtlasCard(snapshot, mineral) {
     const annual = annualFor(snapshot, mineral.id);
-    const reliance = annual.netImportReliance;
-    const hasMarket = Boolean(mineral.worldBankSeries && snapshot?.markets?.series?.[mineral.worldBankSeries]);
+    const symbol = firstText(mineral.symbol, '—');
+    const [price, unit] = yearlyPrice(annual.price);
     const tokens = Array.isArray(mineral.tokenProducts) ? mineral.tokenProducts : [];
-    const visible = atlasMatch(snapshot, mineral);
-    const search = [mineral.id, mineral.name, mineral.symbol, annual.mcsCommodity].filter(Boolean).join(' ').toLowerCase();
-    return `<article class="minerals-atlas-card" data-minerals-id="${escapeHtml(mineral.id)}" data-minerals-search="${escapeHtml(search)}" data-minerals-rare="${mineral.isRareEarth === true}" data-minerals-import-reliant="${isFullyImportReliant(snapshot, mineral)}" data-minerals-monthly-market="${hasMarket}" data-minerals-token-receipt="${tokens.length > 0}" data-quiet-key="mineral-${escapeHtml(mineral.id)}"${visible ? '' : ' hidden'}><div class="minerals-symbol${[...firstText(mineral.symbol, '—')].length > 2 ? ' is-compound' : ''}"><strong>${escapeHtml(firstText(mineral.symbol, '—'))}</strong><span>${mineral.isRareEarth ? 'REE' : 'CM'}</span></div><div class="minerals-atlas-copy"><h4>${escapeHtml(mineral.name)}</h4><p>${escapeHtml(firstText(annual.mcsCommodity, 'USGS catalog entry'))}</p><div class="minerals-mini-tags">${mineral.isRareEarth ? '<span>Rare earth</span>' : ''}${isFullyImportReliant(snapshot, mineral) ? '<span>100% reliant</span>' : ''}${hasMarket ? '<span>Monthly series</span>' : ''}${tokens.map((token) => `<span>${escapeHtml(token)} receipt</span>`).join('')}</div><dl><div><dt>Net import reliance</dt><dd>${escapeHtml(relianceLabel(reliance))}</dd></div><div><dt>Annual price</dt><dd>${escapeHtml(annualPriceLabel(annual.price))}</dd></div></dl></div></article>`;
+    const tags = [mineral.isRareEarth ? 'Rare earth' : '', ...tokens.map((token) => `${token} token`)].filter(Boolean).join(' · ');
+    return `<tr class="minerals-atlas-card" data-minerals-id="${escapeHtml(mineral.id)}" data-quiet-key="mineral-${escapeHtml(mineral.id)}">
+        <th scope="row"><span><i class="minerals-symbol${[...symbol].length > 2 ? ' is-compound' : ''}" aria-hidden="true">${escapeHtml(symbol)}</i><span>${escapeHtml(mineral.name)}${tags ? `<small>${escapeHtml(tags)}</small>` : ''}</span></span></th>
+        <td class="is-number">${reliancePercent(annual.netImportReliance)}</td>
+        <td class="is-number is-extra">${escapeHtml(price)}${unit ? `<small>${escapeHtml(unit)}</small>` : ''}</td>
+    </tr>`;
+}
+
+function reliancePercent(reliance) {
+    if (!reliance) return '—';
+    const value = reliance.comparable === true ? numeric(reliance.value) : null;
+    return `${escapeHtml(value === null ? friendlyId(rawMetric(reliance).replace(/ percent$/, '%').replace(/ \([A-Za-z]+\)$/, '')) : firstText(reliance.rawValue).replace(/ ?(percent|%)?$/, '%'))}${value === null ? '' : `<span class="minerals-reliance-meter" aria-hidden="true"><i style="--reliance:${Math.max(0, Math.min(100, value))}%"></i></span>`}`;
 }
 
 function renderAtlas(snapshot) {
-    const rows = mineralRows(snapshot);
-    const identity = snapshot.identity || {};
-    const visibleCount = rows.filter((mineral) => atlasMatch(snapshot, mineral)).length;
-    const rareCount = rows.filter((mineral) => mineral.isRareEarth).length;
-    const fullReliance = rows.filter((mineral) => isFullyImportReliant(snapshot, mineral)).length;
-    const marketCount = rows.filter((mineral) => mineral.worldBankSeries && snapshot?.markets?.series?.[mineral.worldBankSeries]).length;
-    return `<section class="minerals-atlas-panel"><div class="minerals-atlas-tools"><label class="minerals-search"><span>Search all 60 minerals</span><input id="minerals-atlas-search" type="search" value="${escapeHtml(atlasQuery)}" placeholder="Name, symbol, or USGS commodity" autocomplete="off" data-minerals-search-input></label><div class="minerals-filter-rail" role="group" aria-label="Filter mineral atlas">${ATLAS_FILTERS.map((filter) => `<button type="button" data-minerals-filter="${filter.id}" aria-pressed="${atlasFilter === filter.id}">${escapeHtml(filter.label)}</button>`).join('')}</div><p id="minerals-atlas-count" class="minerals-result-count" role="status" aria-live="polite">${visibleCount} of ${rows.length} minerals</p></div><div class="minerals-atlas-directory" aria-label="Critical mineral directory">${rows.map((mineral) => renderAtlasCard(snapshot, mineral)).join('')}</div></section><section class="minerals-hero"><div class="minerals-hero-copy"><span class="minerals-kicker">${escapeHtml(firstText(identity.listEdition, 'USGS critical-minerals list'))}</span><h3>Sixty materials.</h3><p>Separate source clocks, original units, and visible gaps.</p><div class="minerals-hero-metrics"><span><strong>${escapeHtml(formatNumber(identity.criticalCount ?? rows.length, 0))}</strong><small>critical minerals</small></span><span><strong>${escapeHtml(formatNumber(identity.rareEarthCount ?? rareCount, 0))}</strong><small>rare earths</small></span><span><strong>${escapeHtml(formatNumber(fullReliance, 0))}</strong><small>100% reliant</small></span><span><strong>${escapeHtml(formatNumber(marketCount, 0))}</strong><small>monthly series</small></span></div></div>${corePicture('is-room')}</section><aside class="minerals-boundary"><strong>Catalog boundary</strong><p>Critical-list membership is not a market recommendation. A mineral card can be complete as taxonomy while its price, reliance, production, or token evidence remains unavailable.</p></aside>`;
+    const matches = mineralRows(snapshot).filter((mineral) => atlasMatch(snapshot, mineral));
+    const list = renderChamberRows('minerals-atlas', matches.map((mineral) => renderAtlasCard(snapshot, mineral)), { limit: 10, noun: 'minerals', tag: 'tbody' });
+    return `${corePicture()}
+    <div class="room-filters minerals-atlas-tools"><input id="minerals-atlas-search" type="search" value="${escapeHtml(atlasQuery)}" placeholder="Find a mineral" aria-label="Find a mineral by name or symbol" autocomplete="off" data-minerals-search-input></div>
+    <div class="room-range minerals-filter-rail" role="group" aria-label="Which minerals to show">${ATLAS_FILTERS.map((filter) => `<button type="button" data-minerals-filter="${filter.id}" aria-pressed="${atlasFilter === filter.id}">${escapeHtml(filter.label)}</button>`).join('')}</div>
+    <section class="room-panel minerals-atlas-directory">
+        <h3 id="minerals-atlas-count" role="status" aria-live="polite">${matches.length} ${matches.length === 1 ? 'mineral' : 'minerals'}</h3>
+        ${matches.length ? `<div class="room-table-wrap"><table class="room-table"><thead><tr><th>Mineral</th><th class="is-number">Share the US imports</th><th class="is-number is-extra">Yearly price</th></tr></thead>${list.rows}</table></div>${list.more}` : '<p class="room-note">Nothing matches that search.</p>'}
+    </section>`;
 }
 
 function producerSummary(production) {
     const leaders = Array.isArray(production?.topProducers) ? production.topProducers : [];
     const leader = production?.leader || leaders[0];
-    if (!leader) return 'Unavailable';
+    if (!leader) return '—';
     const share = numeric(leader.sharePct);
-    return `${firstText(leader.country, 'Unknown')}${share === null ? '' : ` · ${formatPct(share)}`}`;
-}
-
-function topProducerList(production) {
-    const rows = Array.isArray(production?.topProducers) ? production.topProducers.slice(0, 3) : [];
-    if (!rows.length) return 'Unavailable';
-    return rows.map((row) => `${firstText(row.country, 'Unknown')} ${numeric(row.sharePct) === null ? rawMetric({ value: row.value, unit: production.unit }) : formatPct(row.sharePct)}`).join(' · ');
+    return `${firstText(leader.country, 'Unknown')}${share === null ? '' : ` ${Math.round(share)}%`}`;
 }
 
 function importSourceList(sources) {
-    if (!Array.isArray(sources) || !sources.length) return 'Unavailable';
-    return sources.map((row) => `${firstText(row.country, 'Unknown')} ${firstText(row.rawValue, numeric(row.valuePct) === null ? '' : formatPct(row.valuePct))}`.trim()).join(' · ');
+    if (!Array.isArray(sources) || !sources.length) return '—';
+    return sources.slice(0, 3).map((row) => `${firstText(row.country, 'Unknown')} ${firstText(row.rawValue, numeric(row.valuePct) === null ? '' : formatPct(row.valuePct))}`.trim()).join(', ');
 }
 
 function annualCoverageNotes(snapshot) {
@@ -461,41 +503,40 @@ function annualCoverageNotes(snapshot) {
 function renderAnnualCoverageNotes(snapshot) {
     const notes = annualCoverageNotes(snapshot);
     if (!notes.length) return '';
-    return `<section class="minerals-panel minerals-coverage-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">Exact-row coverage notes</span><h4>Named gaps and form boundaries</h4><p>These notes belong to the named mineral row. Group chapters and adjacent commodities do not fill an exact-row gap.</p></div><span class="minerals-unit-chip">${notes.length} declared</span></div><div class="minerals-coverage-grid">${notes.map(({ mineral, annual }) => `<article class="minerals-coverage-card" data-quiet-key="coverage-${escapeHtml(mineral.id)}"><span>${escapeHtml(firstText(annual.mcsCommodity, 'No exact MCS chapter'))}</span><strong>${escapeHtml(mineral.name)}</strong><p>${escapeHtml(annual.coverageNote)}</p></article>`).join('')}</div></section>`;
+    return renderChamberDisclosure('minerals-coverage', 'Minerals with missing figures', notes.map(({ mineral, annual }) => `<p data-quiet-key="coverage-${escapeHtml(mineral.id)}"><strong>${escapeHtml(mineral.name)}.</strong> ${escapeHtml(annual.coverageNote)}</p>`).join(''), { hint: String(notes.length) });
 }
 
+/** Figures the USGS gives only for a whole family. They are never copied to one mineral. */
 function renderGroupContexts(snapshot) {
     const groups = Object.entries(snapshot?.annual?.groupContexts || {})
         .filter(([, context]) => context?.scope === 'group-context' && firstText(context.mcsCommodity));
     if (!groups.length) return '';
-    return `<section class="minerals-panel minerals-group-context-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">Group-only MCS context</span><h4>Useful context that never becomes an element fact</h4><p>USGS group chapters stay outside the 60 exact mineral rows. Their units, forms, and exclusions apply only to the named group.</p></div><span class="minerals-unit-chip">${groups.length} group receipts</span></div><div class="minerals-group-context-grid">${groups.map(([id, context]) => {
-        const relianceVariants = Array.isArray(context.netImportRelianceVariants) ? context.netImportRelianceVariants : [];
-        const priceVariants = Array.isArray(context.priceVariants) ? context.priceVariants : [];
-        const reliance = context.netImportReliance
-            ? relianceLabel(context.netImportReliance)
-            : relianceVariants.length
-                ? `${relianceVariants.length} source forms · not collapsed`
-                : 'Unavailable';
-        const price = context.price
-            ? annualPriceLabel(context.price)
-            : priceVariants.length
-                ? `${priceVariants.length} product forms · no single price`
-                : 'Unavailable';
-        const production = context.production;
-        const note = firstText(context.coverageNote, context.selectionNote, context.priceSelectionNote, 'No promoted metric is available for this group receipt.');
-        return `<article class="minerals-group-context-card" data-quiet-key="group-context-${escapeHtml(id)}"><header><span>Group-only</span><h5>${escapeHtml(context.mcsCommodity)}</h5></header><dl><div><dt>Net import reliance</dt><dd>${escapeHtml(reliance)}</dd></div><div><dt>Leading producer</dt><dd>${escapeHtml(producerSummary(production))}</dd></div><div><dt>Annual price</dt><dd>${escapeHtml(price)}</dd></div></dl>${production ? `<p>${escapeHtml(topProducerList(production))}<small>${escapeHtml(`${production.year} · ${firstText(production.unit, 'source unit')}`)}</small></p>` : ''}<p class="minerals-group-boundary">Applies only to the USGS ${escapeHtml(context.mcsCommodity)} group chapter; it is not copied to an individual mineral.</p><small class="minerals-group-note">${escapeHtml(note)}</small></article>`;
-    }).join('')}</div></section>`;
+    return renderChamberDisclosure('minerals-groups', 'Figures for whole families', `<p>The US Geological Survey reports some minerals only as a family. These figures cover the family, not any one member.</p>
+        <div class="room-table-wrap"><table class="room-table"><thead><tr><th>Family</th><th class="is-number">Share the US imports</th><th>Biggest producer</th></tr></thead><tbody>${groups.map(([id, context]) => {
+        const variants = Array.isArray(context.netImportRelianceVariants) ? context.netImportRelianceVariants : [];
+        const reliance = context.netImportReliance ? reliancePercent(context.netImportReliance) : variants.length ? `${variants.length} separate figures` : '—';
+        return `<tr data-quiet-key="group-context-${escapeHtml(id)}"><th scope="row">${escapeHtml(context.mcsCommodity)}</th><td class="is-number">${reliance}</td><td>${escapeHtml(producerSummary(context.production))}</td></tr>`;
+    }).join('')}</tbody></table></div>`, { hint: String(groups.length) });
 }
 
 function renderSupply(snapshot) {
+    // Rows with a named biggest producer come first; the rest are still all here.
     const rows = mineralRows(snapshot);
-    const withReliance = rows.filter((row) => annualFor(snapshot, row.id).netImportReliance);
-    const fullyReliant = rows.filter((row) => isFullyImportReliant(snapshot, row));
-    const withProduction = rows.filter((row) => annualFor(snapshot, row.id).production?.leader);
-    const reportingYear = firstText(String(snapshot.identity?.reportingYear || ''), 'source-native reporting years');
-    const summary = `<section class="minerals-supply-summary"><article><span class="minerals-eyebrow">USGS reliance ledger</span><strong>${withReliance.length} / 60</strong><small>minerals with a reported net-import-reliance receipt</small></article><article><span class="minerals-eyebrow">Complete reliance</span><strong>${fullyReliant.length}</strong><small>rows reported at 100%; qualifiers are not rounded away</small></article><article><span class="minerals-eyebrow">Production concentration</span><strong>${withProduction.length}</strong><small>rows with a source-native leading producer</small></article></section>`;
-    const ledger = `<section class="minerals-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">${escapeHtml(reportingYear)}</span><h4>Reliance and production ledger</h4><p>Percent reliance, quantity units, country shares, and reporting years retain their source meanings. Blank evidence stays unavailable.</p></div></div><div class="minerals-table-wrap" tabindex="0" aria-label="Scrollable critical mineral supply table"><table class="chamber-table minerals-table minerals-supply-table"><thead><tr><th>Mineral</th><th>Net import reliance</th><th>Leading producer</th><th>Top producers</th><th>U.S. import sources</th></tr></thead><tbody>${rows.map((mineral) => { const annual = annualFor(snapshot, mineral.id); const reliance = annual.netImportReliance; const production = annual.production; const relianceValue = reliance?.comparable === true ? numeric(reliance?.value) : null; const meter = relianceValue === null ? '' : `<span class="minerals-reliance-meter" aria-hidden="true"><i style="--reliance:${Math.max(0, Math.min(100, relianceValue))}%"></i></span>`; return `<tr data-quiet-key="supply-${escapeHtml(mineral.id)}"><th scope="row"><b>${escapeHtml(mineral.name)}</b><small>${escapeHtml(firstText(mineral.symbol, mineral.id))}</small>${annual.coverageNote ? '<em class="minerals-coverage-flag">coverage note below</em>' : ''}</th><td><b>${escapeHtml(relianceLabel(reliance))}</b>${meter}<small>${escapeHtml(firstText(reliance?.detail, 'No additional qualifier'))}</small></td><td><b>${escapeHtml(producerSummary(production))}</b><small>${escapeHtml(production?.year ? `${production.year} · ${firstText(production.unit, 'source unit')}` : 'Unavailable')}</small></td><td>${escapeHtml(topProducerList(production))}</td><td>${escapeHtml(importSourceList(annual.importSources))}</td></tr>`; }).join('')}</tbody></table></div></section>`;
-    return `${summary}${renderAnnualCoverageNotes(snapshot)}${ledger}${renderGroupContexts(snapshot)}<p class="minerals-footnote">A reported reliance value is a USGS measure for the stated year, not a forecast of shortage. Group context is never copied onto an element row, and producer share is shown only where the source receipt supports it.</p>`;
+    const known = (mineral) => producerSummary(annualFor(snapshot, mineral.id).production) !== '—';
+    const list = renderChamberRows('minerals-supply', [...rows.filter(known), ...rows.filter((row) => !known(row))].map((mineral) => {
+        const annual = annualFor(snapshot, mineral.id);
+        return `<tr data-quiet-key="supply-${escapeHtml(mineral.id)}">
+            <th scope="row">${escapeHtml(mineral.name)}</th>
+            <td>${escapeHtml(producerSummary(annual.production))}${annual.production?.year && Number(annual.production.year) !== 2025 ? `<small>${escapeHtml(String(annual.production.year))}</small>` : ''}</td>
+            <td class="is-extra">${escapeHtml(importSourceList(annual.importSources))}</td>
+            <td class="is-number">${reliancePercent(annual.netImportReliance)}</td>
+        </tr>`;
+    }), { limit: 10, noun: 'minerals', tag: 'tbody' });
+    return `<section class="room-panel minerals-supply-panel">
+        <h3>Where they come from</h3>
+        <div class="room-table-wrap"><table class="room-table"><thead><tr><th>Mineral</th><th>Biggest producer, 2025</th><th class="is-extra">Where the US buys it</th><th class="is-number">Share the US imports</th></tr></thead>${list.rows}</table></div>${list.more}
+    </section>
+    <div class="chamber-more-detail">${renderAnnualCoverageNotes(snapshot)}${renderGroupContexts(snapshot)}</div>`;
 }
 
 function normalizedSeriesRows(series) {
@@ -527,10 +568,10 @@ function seriesValue(value, unit) {
 function marketChart(series, seriesId, { compact = false } = {}) {
     const allRows = normalizedSeriesRows(series);
     const rows = compact ? allRows.slice(-36) : rangedRows(series);
-    if (rows.length < 2) return '<div class="minerals-chart-empty">Monthly history unavailable for this series and range.</div>';
+    if (rows.length < 2) return '<div class="minerals-chart-empty">No monthly history to show.</div>';
     const width = compact ? 600 : 1000;
     const height = compact ? 112 : 360;
-    const pad = compact ? 5 : 38;
+    const pad = compact ? 5 : 12;
     const values = rows.map(({ value }) => value);
     const min = Math.min(...values);
     const max = Math.max(...values);
@@ -551,44 +592,30 @@ function marketChart(series, seriesId, { compact = false } = {}) {
 
 function renderMarkets(snapshot) {
     const entries = marketEntries(snapshot);
-    if (!entries.length) return '<div class="minerals-empty">No World Bank monthly series passed the snapshot receipt.</div>';
+    if (!entries.length) return '<p class="room-note">The World Bank prices could not be read.</p>';
     const [seriesId, series] = selectedMarket(snapshot);
     const rows = rangedRows(series);
-    const first = rows[0];
-    const last = rows.at(-1);
-    const range = MARKET_RANGES.find(({ id }) => id === currentRange) || MARKET_RANGES[1];
-    const suppliedPerformance = range.performanceKey ? performanceValue(series.performancePct?.[range.performanceKey]) : null;
-    const derivedPerformance = first?.value && last?.value !== undefined ? ((last.value / first.value) - 1) * 100 : null;
-    const performance = suppliedPerformance ?? derivedPerformance;
     const annualRows = mineralRows(snapshot).map((mineral) => ({ mineral, price: annualFor(snapshot, mineral.id).price })).filter(({ price }) => price);
-    return `<section class="minerals-market-console"><div class="minerals-market-controls"><label><span>World Bank monthly series</span><select data-minerals-series aria-label="Choose World Bank monthly commodity series">${entries.map(([id, option]) => `<option value="${escapeHtml(id)}"${id === seriesId ? ' selected' : ''}>${escapeHtml(firstText(option.name, option.seriesId, id))}</option>`).join('')}</select></label><div class="minerals-range-rail" role="group" aria-label="Choose chart history range">${MARKET_RANGES.map((item) => `<button type="button" data-minerals-range="${item.id}" aria-pressed="${item.id === currentRange}">${escapeHtml(item.label)}</button>`).join('')}</div></div><div class="minerals-market-clock"><div><span class="minerals-eyebrow">Latest completed month</span><strong>${escapeHtml(seriesValue(series.latest?.value ?? last?.value, series.unit))}</strong><small>${escapeHtml(formatDate(series.latest?.month || last?.month, true))} · ${escapeHtml(firstText(series.name, seriesId))}</small></div><div><span class="minerals-eyebrow">${escapeHtml(range.label)} performance</span><strong class="${directionClass(performance)}">${escapeHtml(formatPct(performance, true))}</strong><small>${escapeHtml(formatDate(first?.month, true))} to ${escapeHtml(formatDate(last?.month, true))} · same series and unit</small></div></div><section class="minerals-panel minerals-market-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">${escapeHtml(firstText(series.seriesId, seriesId))}</span><h4>${escapeHtml(firstText(series.name, seriesId))}</h4><p>${escapeHtml(firstText(series.description, 'Monthly commodity observations.'))}</p></div><span class="minerals-unit-chip">${escapeHtml(firstText(series.unit, 'unit unavailable'))}</span></div>${marketChart(series, seriesId)}<div class="minerals-market-footer"><span><b>${escapeHtml(formatDate(series.coverage?.from || normalizedSeriesRows(series)[0]?.month, true))}</b> first retained month</span><span><b>${escapeHtml(formatDate(series.coverage?.to || series.latest?.month, true))}</b> latest completed month</span><span><b>${escapeHtml(formatNumber(series.coverage?.observations ?? normalizedSeriesRows(series).length, 0))}</b> observations</span><span><b>${escapeHtml(firstText(series.unit, 'Unavailable'))}</b> source-native unit</span></div></section></section><section class="minerals-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">USGS annual context</span><h4>Source-native price ledger</h4><p>These annual rows are not chart substitutes. Their raw values, units, detail, and reporting years remain independent of the selected monthly series.</p></div></div><div class="minerals-table-wrap" tabindex="0" aria-label="Scrollable annual critical mineral price table"><table class="chamber-table minerals-table"><thead><tr><th>Mineral</th><th>Annual observation</th><th>Raw value</th><th>Source detail</th></tr></thead><tbody>${annualRows.map(({ mineral, price }) => `<tr data-quiet-key="price-${escapeHtml(mineral.id)}"><th scope="row"><b>${escapeHtml(mineral.name)}</b><small>${escapeHtml(firstText(mineral.symbol, mineral.id))}</small></th><td><b>${escapeHtml(rawMetric(price, { valueDigits: 4 }))}</b><small>${escapeHtml(price.year ? String(price.year) : 'Year unavailable')}</small></td><td>${escapeHtml(firstText(price.rawValue, 'Unavailable'))}</td><td>${escapeHtml(firstText(price.detail, 'No additional source detail'))}</td></tr>`).join('')}</tbody></table></div></section><aside class="minerals-boundary"><strong>Unit boundary</strong><p>Unlike units are never normalized, ranked, or plotted together. Monthly World Bank observations are dated reference data—not live quotes, dealer offers, or executable prices.</p></aside>`;
+    const list = renderChamberRows('minerals-annual', annualRows.map(({ mineral, price }) => {
+        const [value, unit] = yearlyPrice(price);
+        return `<tr data-quiet-key="price-${escapeHtml(mineral.id)}"><th scope="row">${escapeHtml(mineral.name)}<small>${escapeHtml(firstText(price.detail).replace(/^Price, (?:annual )?(?:average)?[^:]*: ?/, ''))}</small></th><td class="is-number">${escapeHtml(value)}<small>${escapeHtml(unit)}</small></td></tr>`;
+    }), { limit: 10, noun: 'prices', tag: 'tbody' });
+    return `<div class="room-filters minerals-market-controls"><select data-minerals-series aria-label="Choose a mineral">${entries.map(([id, option]) => `<option value="${escapeHtml(id)}"${id === seriesId ? ' selected' : ''}>${escapeHtml(firstText(option.name, option.seriesId, id))}</option>`).join('')}</select>
+        <div class="room-range minerals-range-rail" role="group" aria-label="Choose how far back">${MARKET_RANGES.map((item) => `<button type="button" data-minerals-range="${item.id}" aria-pressed="${item.id === currentRange}">${escapeHtml(item.label)}</button>`).join('')}</div></div>
+    <section class="room-panel minerals-market-panel">
+        <h3>${escapeHtml(firstText(series.name, seriesId))}</h3>
+        <p class="room-note">${escapeHtml(friendlyId(plainUnit(series.unit).per))}. ${escapeHtml(firstText(series.description))}</p>
+        ${marketChart(series, seriesId)}
+        ${rows.length > 1 ? `<div class="room-dates"><span>${escapeHtml(formatDate(rows[0].month, true))}</span><span>${escapeHtml(formatDate(rows.at(-1).month, true))}</span></div>` : ''}
+    </section>
+    <div class="chamber-more-detail">${renderChamberDisclosure('minerals-annual-prices', 'Yearly prices for more minerals', `<p>One figure a year from the US Geological Survey, each in its own unit and form. They cannot be ranked against each other.</p><div class="room-table-wrap"><table class="room-table"><thead><tr><th>Mineral</th><th class="is-number">Price</th></tr></thead>${list.rows}</table></div>${list.more}`, { hint: String(annualRows.length) })}</div>`;
 }
 
-function contractLine(label, address) {
-    if (!address) return `<div class="minerals-contract"><span>${escapeHtml(label)}</span><code>Unavailable</code></div>`;
-    return `<div class="minerals-contract"><span>${escapeHtml(label)}</span><code title="${escapeHtml(address)}">${escapeHtml(truncate(address))}</code><button type="button" data-minerals-copy="${escapeHtml(address)}" aria-label="Copy ${escapeHtml(label)} address">Copy</button></div>`;
-}
-
-function renderIssuerClaims(claims) {
-    if (!claims) return '<p>Issuer claims unavailable.</p>';
-    const fields = [
-        ['Summary', claims.summary],
-        ['Storage', claims.storage],
-        ['Redemption', claims.redemption],
-        ['Price discovery', claims.priceDiscovery]
-    ].filter(([, value]) => firstText(value));
-    const limitations = Array.isArray(claims.limitations) ? claims.limitations.filter(Boolean) : [];
-    return `<div class="minerals-claim-clock"><span>Issuer claim</span><b>${escapeHtml(formatSourceTimestamp(claims.claimAt))}</b></div>${fields.map(([label, value]) => `<div class="minerals-claim-row"><strong>${escapeHtml(label)}</strong><p>${escapeHtml(value)}</p></div>`).join('')}${limitations.length ? `<div class="minerals-limitations"><strong>Stated limitations</strong><ul>${limitations.map((item) => `<li>${escapeHtml(String(item))}</li>`).join('')}</ul></div>` : ''}`;
-}
-
-function issuerReview(snapshot) {
-    const receipt = snapshot.sources?.metalsIoProducts;
-    if (!receipt?.reviewedAt) return '<p class="minerals-issuer-review">Metals.io review unavailable</p>';
-    if (receipt.status === 'retired') return `<p class="minerals-issuer-review">Metals.io claims · last read ${escapeHtml(formatDate(receipt.reviewedAt))} · no longer checked</p>`;
-    const expired = Date.parse(receipt.expiresAt) <= Date.now();
-    const stale = expired || receipt.status === 'stale';
-    const expiry = receipt.expiresAt ? ` · ${expired ? 'expired' : 'expires'} ${formatDate(receipt.expiresAt)}` : '';
-    return `<p class="minerals-issuer-review${stale ? ' is-stale' : ''}">Metals.io claims · reviewed ${escapeHtml(formatDate(receipt.reviewedAt))}${escapeHtml(expiry)}${stale ? ' · stale review' : ''}</p>`;
+function renderIssuerClaims(claims, snapshot) {
+    if (!claims) return '<p>What the issuer says could not be read.</p>';
+    const read = snapshot.sources?.metalsIoProducts;
+    const fields = [['What it is', claims.summary], ['Storage', claims.storage], ['Redemption', claims.redemption], ['Price', claims.priceDiscovery]].filter(([, value]) => firstText(value));
+    return `<p>These are Metals.io’s own statements, ${read?.reviewedAt ? `last read ${escapeHtml(formatDate(read.reviewedAt))}` : 'with no reading date'}${read?.status === 'retired' ? ' and no longer checked' : ''}. Nothing here confirms them.</p>${fields.map(([label, value]) => `<p><strong>${escapeHtml(label)}.</strong> ${escapeHtml(value)}</p>`).join('')}`;
 }
 
 function renderTokenProduct(key, product, snapshot) {
@@ -598,62 +625,46 @@ function renderTokenProduct(key, product, snapshot) {
     const holders = Array.isArray(chain.topHolders) ? chain.topHolders.slice(0, 5) : [];
     const transfers = Array.isArray(chain.recentTransfers) ? chain.recentTransfers.slice(0, 5) : [];
     const controls = chain.controls || {};
-    return `<article class="minerals-token-product" data-quiet-key="token-${escapeHtml(key)}"><header><div><span class="minerals-token-symbol">${escapeHtml(firstText(product.symbol, token.symbol, key))}</span><h4>${escapeHtml(firstText(product.name, token.name, key))}</h4></div><div class="minerals-token-status"><span class="minerals-status ${statusClass(product.catalogStatus)}">${escapeHtml(firstText(product.catalogStatus, 'catalog unavailable'))}${snapshot.sources?.metalsIoCatalog?.status === 'retired' ? ` as of ${escapeHtml(formatDate(snapshot.sources.metalsIoCatalog.reviewedAt))}` : ''}</span><span class="minerals-status ${statusClass(chain.status)}">chain ${escapeHtml(firstText(chain.status, 'unavailable'))}</span></div></header><p class="minerals-token-commodities">Catalog commodities · ${escapeHtml(Array.isArray(product.commodityIds) && product.commodityIds.length ? product.commodityIds.join(' · ') : 'Unavailable')}</p>${contractLine('Etherlink token', token.address)}<div class="minerals-chain-kpis"><span><small>Total supply</small><strong>${escapeHtml(formatNumber(token.totalSupply, 6))}</strong></span><span><small>Holder addresses</small><strong>${escapeHtml(formatNumber(counters.holderAddresses, 0))}</strong></span><span><small>Indexed transfers</small><strong>${escapeHtml(formatNumber(counters.transfers, 0))}</strong></span><span><small>Observed</small><strong>${escapeHtml(formatSourceTimestamp(chain.observedAt))}</strong></span></div>${issuerReview(snapshot)}<details class="minerals-token-details"><summary>Issuer claims</summary>${renderIssuerClaims(product.issuerClaims)}</details><details class="minerals-token-details"><summary>Bounded holder and transfer receipts</summary><div class="minerals-receipt-columns"><div><h5>Top indexed holders</h5>${holders.length ? `<ol>${holders.map((holder) => `<li><code title="${escapeHtml(holder.address)}">${escapeHtml(truncate(holder.address))}</code><span>${escapeHtml(formatNumber(holder.value, 6))}</span></li>`).join('')}</ol>` : '<p>Unavailable.</p>'}</div><div><h5>Recent indexed transfers</h5>${transfers.length ? `<ol>${transfers.map((transfer) => `<li><span><time datetime="${escapeHtml(transfer.timestamp || '')}">${escapeHtml(formatSourceTimestamp(transfer.timestamp))}</time><code title="${escapeHtml(transfer.transactionHash)}">${escapeHtml(truncate(transfer.transactionHash))}</code></span><b>${escapeHtml(formatNumber(transfer.value, 6))}</b><small>${escapeHtml(truncate(transfer.from))} → ${escapeHtml(truncate(transfer.to))}</small></li>`).join('')}</ol>` : '<p>Unavailable.</p>'}</div></div></details><details class="minerals-token-details"><summary>Contract controls</summary><dl class="minerals-control-grid"><div><dt>Proxy type</dt><dd>${escapeHtml(firstText(controls.proxyType, 'Unavailable'))}</dd></div><div><dt>Implementation</dt><dd>${escapeHtml(firstText(controls.implementationName, 'Unavailable'))}</dd></div><div><dt>Implementation address</dt><dd><code title="${escapeHtml(controls.implementationAddress || '')}">${escapeHtml(controls.implementationAddress ? truncate(controls.implementationAddress) : 'Unavailable')}</code></dd></div><div><dt>Verified</dt><dd>${controls.verified === true ? 'Yes' : controls.verified === false ? 'No' : 'Unavailable'}</dd></div></dl></details></article>`;
-}
-
-function renderRareBasket(snapshot) {
-    const basket = snapshot?.tokenized?.rareBasket || {};
-    const rows = Array.isArray(basket.composition) ? basket.composition : [];
-    return `<section class="minerals-panel minerals-basket"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">RARE fixed basket receipt</span><h4>Published composition</h4>${issuerReview(snapshot)}<p>The listed quantities, units, and purity remain issuer-defined product terms. They are not inferred from token balances.</p></div><span class="minerals-status ${statusClass(basket.compositionStatus)}">${escapeHtml(firstText(basket.compositionStatus, 'unavailable'))}</span></div><div class="minerals-basket-grid">${rows.length ? rows.map((row) => `<article><span>${escapeHtml(firstText(row.label, row.commodityId, 'Component'))}</span><strong>${escapeHtml(formatNumber(row.quantity, 6))} ${escapeHtml(firstText(row.unit))}</strong><small>${escapeHtml(firstText(row.purity, 'Purity not stated'))}</small></article>`).join('') : '<p>Basket composition unavailable.</p>'}</div>${basket.conflictNote ? `<aside class="minerals-conflict"><strong>Receipt conflict</strong><p>${escapeHtml(basket.conflictNote)}</p></aside>` : ''}</section>`;
+    const basket = key === 'RARE' ? snapshot?.tokenized?.rareBasket : null;
+    const parts = Array.isArray(basket?.composition) ? basket.composition : [];
+    const symbol = firstText(product.symbol, token.symbol, key);
+    const commodities = (product.commodityIds || []).map((id) => mineralRows(snapshot).find((mineral) => mineral.id === id)?.name || friendlyId(id));
+    return `<article class="room-panel minerals-token-product" data-quiet-key="token-${escapeHtml(key)}">
+        <h3>${escapeHtml(symbol)}</h3>
+        <p class="room-note">${escapeHtml(commodities.join(', ') || firstText(product.name, token.name))}${chain.status === 'ok' ? '' : '. The chain reading is out of date'}</p>
+        <div class="chamber-stats">
+            <div><span>Tokens</span><strong>${escapeHtml(formatNumber(token.totalSupply, 2))}</strong></div>
+            <div><span>Addresses</span><strong>${escapeHtml(formatNumber(counters.holderAddresses, 0))}</strong></div>
+            <div><span>Transfers</span><strong>${escapeHtml(formatNumber(counters.transfers, 0))}</strong></div>
+        </div>
+        ${renderChamberDisclosure(`minerals-${key}-claims`, 'What the issuer says', `${renderIssuerClaims(product.issuerClaims, snapshot)}${parts.length ? `<h4>What is in one token</h4>${parts.map((row) => `<div class="chamber-row"><span>${escapeHtml(firstText(row.label, row.commodityId))}</span><strong>${escapeHtml(formatNumber(row.quantity, 6))} ${escapeHtml(firstText(row.unit))}</strong><small></small><small>${escapeHtml(firstText(row.purity, 'Purity not stated'))}</small></div>`).join('')}` : ''}${basket?.conflictNote ? `<p>${escapeHtml(basket.conflictNote)}</p>` : ''}`)}
+        ${renderChamberDisclosure(`minerals-${key}-chain`, 'On chain', `
+            ${token.address ? `<div class="market-room-contract"><span>Token contract</span><code title="${escapeHtml(token.address)}">${escapeHtml(truncate(token.address))}</code><button type="button" data-minerals-copy="${escapeHtml(token.address)}" aria-label="Copy the ${escapeHtml(symbol)} contract address">Copy</button></div>` : ''}
+            <p>Read ${escapeHtml(formatSourceTimestamp(chain.observedAt))}. ${controls.verified === true ? 'Its code is public and verified.' : controls.verified === false ? 'Its code is not verified.' : ''} ${controls.proxyType ? 'Its owner can replace the code.' : ''}</p>
+            ${holders.length ? `<h4>Biggest holders</h4>${holders.map((holder) => `<div class="chamber-row"><code title="${escapeHtml(holder.address)}">${escapeHtml(truncate(holder.address))}</code><strong>${escapeHtml(formatNumber(holder.value, 2))}</strong></div>`).join('')}` : ''}
+            ${transfers.length ? `<h4>Latest transfers</h4>${transfers.map((transfer) => `<div class="chamber-row"><span title="${escapeHtml(transfer.transactionHash)}">${escapeHtml(truncate(transfer.from, 6, 4))} to ${escapeHtml(truncate(transfer.to, 6, 4))}</span><strong>${escapeHtml(formatNumber(transfer.value, 2))}</strong><small>${escapeHtml(formatSourceTimestamp(transfer.timestamp))}</small></div>`).join('')}` : ''}`)}
+    </article>`;
 }
 
 function renderEtherlink(snapshot) {
     const products = tokenProductsMap(snapshot);
-    return `<section class="minerals-etherlink-hero"><div><span class="minerals-kicker">Three bounded product receipts</span><h3>Chain state is not an issuer claim.</h3><p>Addresses, indexed supply, holder-address counts, transfers, and controls are presented as dated Etherlink observations. Storage, redemption, composition, and price-discovery language remains explicitly attributed to each issuer.</p></div><div><strong>3</strong><span>xCo · xNi · RARE</span><small>No buy, sell, swap, bridge, or redeem action is provided.</small></div></section><div class="minerals-token-grid">${TOKEN_ORDER.map((key) => products[key] ? renderTokenProduct(key, products[key], snapshot) : `<article class="minerals-token-product"><h4>${escapeHtml(key)}</h4><p>Product receipt unavailable.</p></article>`).join('')}</div>${renderRareBasket(snapshot)}<aside class="minerals-boundary"><strong>Receipt boundary</strong><p>Token transfers do not prove custody, ownership of underlying material, liquidity, redemption availability, backing, or execution. Address counts are addresses, not people.</p></aside>`;
-}
-
-function sourceRows(snapshot) {
-    return Object.entries(snapshot?.sources || {}).map(([id, receipt]) => ({
-        id,
-        label: firstText(receipt?.label, friendlyId(id)),
-        url: safeExternalUrl(receipt?.url),
-        status: firstText(receipt?.status, 'unavailable'),
-        observedAt: firstText(receipt?.observedAt),
-        retrievedAt: firstText(receipt?.retrievedAt),
-        reviewedAt: firstText(receipt?.reviewedAt),
-        expiresAt: firstText(receipt?.expiresAt),
-        credit: firstText(receipt?.credit),
-        receipt: typeof receipt?.receipt === 'string'
-            ? receipt.receipt
-            : receipt?.receipt && typeof receipt.receipt === 'object'
-                ? `Structured receipt · ${Object.keys(receipt.receipt).length} fields`
-                : '',
-        error: firstText(receipt?.error, receipt?.note)
-    }));
-}
-
-function methodologyCards(methodology) {
-    if (!methodology) return '<article><strong>Methodology unavailable</strong><p>No methodology receipt was included.</p></article>';
-    if (typeof methodology === 'string') return `<article><strong>Methodology</strong><p>${escapeHtml(methodology)}</p></article>`;
-    if (Array.isArray(methodology)) return methodology.map((item, index) => `<article><strong>Step ${index + 1}</strong><p>${escapeHtml(typeof item === 'string' ? item : JSON.stringify(item))}</p></article>`).join('');
-    return Object.entries(methodology).map(([key, value]) => {
-        const text = Array.isArray(value) ? value.join(' · ') : typeof value === 'object' && value ? JSON.stringify(value) : String(value ?? 'Unavailable');
-        return `<article><strong>${escapeHtml(friendlyId(key))}</strong><p>${escapeHtml(text)}</p></article>`;
-    }).join('');
+    return `<div class="minerals-token-grid">${TOKEN_ORDER.map((key) => products[key] ? renderTokenProduct(key, products[key], snapshot) : `<article class="room-panel minerals-token-product"><h3>${escapeHtml(key)}</h3><p class="room-note">Could not be read.</p></article>`).join('')}</div>`;
 }
 
 function renderProofbook(snapshot) {
-    const sources = sourceRows(snapshot);
-    const unavailable = [
-        ...(Array.isArray(snapshot.unavailable) ? snapshot.unavailable : []),
-        ...annualCoverageNotes(snapshot).map(({ mineral, annual }) => ({
-            id: `mcs-${mineral.id}-coverage`,
-            label: `${mineral.name} annual coverage`,
-            reason: annual.coverageNote
-        }))
-    ];
-    const freshness = freshnessModel(snapshot);
-    return `<section class="minerals-proof-hero"><div><span class="minerals-kicker">Integrity before interpretation</span><h3>Every clock keeps its own name.</h3><p>List edition, annual report year, completed market month, issuer-claim date, chain observation, retrieval, review, and generation are different facts. The proofbook does not upgrade any of them to “live.”</p></div><div><strong>60</strong><span>taxonomy rows</span><small id="minerals-proof-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</small></div></section><section class="minerals-proof-grid">${methodologyCards(snapshot.methodology)}</section><section class="minerals-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">Public receipts</span><h4>Source clocks</h4><p>Status and clock fields are reproduced independently. Retrieval does not change an observation’s effective date.</p></div><span class="minerals-status ${lastRefreshError ? 'is-bad' : 'is-good'}" id="minerals-proof-refresh-status">${lastRefreshError ? 'last-good retained' : 'integrity verified'}</span></div><div class="minerals-table-wrap" tabindex="0" aria-label="Scrollable minerals source proofbook"><table class="chamber-table minerals-table minerals-source-table"><thead><tr><th>Source</th><th>Status</th><th>Observed / reviewed</th><th>Retrieved / expiry</th><th>Receipt</th></tr></thead><tbody>${sources.map((source) => `<tr data-quiet-key="source-${escapeHtml(source.id)}"><th scope="row"><b>${source.url ? `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)} ↗</a>` : escapeHtml(source.label)}</b><small>${escapeHtml(source.credit || source.id)}</small></th><td><span class="minerals-status ${statusClass(source.status)}">${escapeHtml(source.status === 'retired' ? 'no longer checked' : source.status)}</span>${source.error ? `<small>${escapeHtml(source.error)}</small>` : ''}</td><td><b>${escapeHtml(formatSourceTimestamp(source.observedAt || source.reviewedAt))}</b><small>${source.observedAt && source.reviewedAt ? `reviewed ${escapeHtml(formatSourceTimestamp(source.reviewedAt))}` : 'Natural clock shown'}</small></td><td><b>${escapeHtml(formatSourceTimestamp(source.retrievedAt))}</b><small>${source.expiresAt ? `expires ${escapeHtml(formatSourceTimestamp(source.expiresAt))}` : 'No expiry supplied'}</small></td><td>${escapeHtml(source.receipt || 'Public-source receipt')}</td></tr>`).join('')}</tbody></table></div></section><section class="minerals-panel"><div class="minerals-panel-head"><div><span class="minerals-eyebrow">Deliberate gaps</span><h4>Unavailable evidence</h4><p>Unavailable is retained as a first-class result, never silently converted to zero.</p></div></div><div class="minerals-unavailable-grid">${unavailable.length ? unavailable.map((item) => `<article><span>${escapeHtml(firstText(item.id, 'gap'))}</span><strong>${escapeHtml(firstText(item.label, 'Unavailable'))}</strong><p>${escapeHtml(firstText(item.reason, 'No defensible public receipt was retained.'))}</p></article>`).join('') : '<article><strong>No declared gaps</strong><p>The generator did not publish an unavailable-evidence row.</p></article>'}</div></section><section class="minerals-integrity"><div><span>Snapshot SHA-256 content receipt</span><code title="${escapeHtml(snapshot.contentHash)}">${escapeHtml(snapshot.contentHash)}</code></div><div><span>Schema</span><strong>v${escapeHtml(String(snapshot.schemaVersion))}</strong></div><div><span>Generated</span><strong>${escapeHtml(formatSourceTimestamp(snapshot.generatedAt))}</strong></div></section><nav class="minerals-pathways" aria-label="Adjacent commodity Chambers"><a href="/uranium/"><strong>Uranium Chamber</strong><small>xU3O8, uranium references, and bounded Etherlink receipts</small></a><a href="/metals/"><strong>Precious Metals Chamber</strong><small>Eight-metal assay, completed-month history, and VNXAU evidence</small></a></nav>`;
+    const gaps = Array.isArray(snapshot.unavailable) ? snapshot.unavailable : [];
+    const boundaries = snapshot.taxonomy?.boundaries || {};
+    return `<section class="room-panel market-room-limits">
+        <p><strong>Being on the list is not advice to buy.</strong> It means the US government sees a risk to supply.</p>
+        <p><strong>Prices are not comparable.</strong> Ore, metal and compounds are priced in different units, so nothing is ranked by price.</p>
+        <p><strong>Every source keeps its own date.</strong> Supply figures are yearly, prices are monthly and token counts are from the last reading of the chain.</p>
+        <p><strong>Tokens prove nothing about metal.</strong> Transfers and balances do not show storage, ownership, trading or redemption.</p>
+    </section>
+    <div class="chamber-more-detail">
+        ${gaps.length ? renderChamberDisclosure('minerals-gaps', 'What is missing', gaps.map((item) => `<p><strong>${escapeHtml(firstText(item.label, 'Missing'))}.</strong> ${escapeHtml(firstText(item.reason, 'No public source was found.'))}</p>`).join(''), { hint: String(gaps.length) }) : ''}
+        ${Object.keys(boundaries).length ? renderChamberDisclosure('minerals-list-rules', 'About the official list', Object.values(boundaries).map((text) => `<p>${escapeHtml(String(text))}</p>`).join('')) : ''}
+        ${renderChamberDisclosure('minerals-file', 'Check the data file', `<p class="minerals-integrity">Its fingerprint is <code>${escapeHtml(snapshot.contentHash)}</code></p>`)}
+    </div>`;
 }
 
 function renderView(snapshot) {
@@ -665,17 +676,26 @@ function renderView(snapshot) {
 }
 
 function renderChamber(snapshot) {
-    const view = VIEWS.find(({ id }) => id === currentView) || VIEWS[0];
     const freshness = freshnessModel(snapshot);
-    return `<div class="minerals-header market-room-header" data-quiet-key="minerals-header">${renderChamberHeader({ room: 'minerals-room', strip: ['Tezos.Systems', 'Critical Minerals', 'Strategic materials'], glyph: 'min', title: firstText(snapshot.identity?.title, 'Critical Minerals Chamber'), titleId: 'minerals-title', chips: `${renderChamberChip(freshness.stale ? 'Last-good receipt' : `${mineralRows(snapshot).length} minerals`, { tone: freshness.stale ? 'historical' : 'live', widest: 'Last-good receipt' })}<span class="minerals-freshness market-room-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="minerals-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`, meta: escapeHtml(`${mineralRows(snapshot).length} minerals · ${Object.keys(snapshot.markets?.series || {}).length} monthly series · final 2025 U.S. list`), className: 'chamber-anim-fade' })}</div><div class="minerals-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Critical Minerals Chamber views">${VIEWS.map((item) => `<button class="minerals-tab market-room-tab chamber-tab" id="minerals-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="minerals-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-minerals-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>${renderChamberVerdict({ key: 'minerals', state: lastRefreshError || freshness.stale ? 'watch' : 'snapshot', sentence: `World Bank monthly prices cover ${Object.keys(snapshot.markets?.series || {}).length} of ${mineralRows(snapshot).length} listed minerals.` })}<section class="minerals-view-shell market-room-view-shell" id="minerals-view-panel" role="tabpanel" aria-labelledby="minerals-tab-${view.id}" data-quiet-key="minerals-view-panel">${currentView === 'atlas' ? '' : `<div class="minerals-view-head market-room-view-head"><div><h3>${escapeHtml(view.title)}</h3><p>${escapeHtml(view.detail)}</p></div></div>`}<div class="minerals-view-content market-room-view-content" id="minerals-view-content" data-quiet-key="minerals-view-content">${renderView(snapshot)}</div></section>${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}${renderChamberGuide('minerals')}<p class="minerals-disclaimer">Information only · public-source observations · no investment, custody, legal, redemption, or execution advice.</p>`;
+    return `<div class="market-room-header" data-quiet-key="minerals-header">${renderChamberHeader({
+        room: 'minerals-room',
+        glyph: 'min',
+        title: 'Critical Minerals',
+        titleId: 'minerals-title',
+        meta: `<span class="minerals-freshness${freshness.stale ? ' is-stale' : ''}" id="minerals-freshness" aria-live="polite">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`
+    })}</div>
+    <div class="minerals-tabs market-room-tabs chamber-tabs" role="tablist" aria-label="Critical Minerals views">${VIEWS.map((item) => `<button class="minerals-tab market-room-tab chamber-tab" id="minerals-tab-${item.id}" type="button" role="tab" aria-selected="${item.id === currentView}" aria-controls="minerals-view-panel" tabindex="${item.id === currentView ? '0' : '-1'}" data-minerals-view="${item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>
+    ${renderChamberVerdict(mineralsReading(snapshot))}
+    <section class="minerals-view-shell market-room-view-shell" id="minerals-view-panel" role="tabpanel" aria-labelledby="minerals-tab-${currentView}" data-quiet-key="minerals-view-panel"><div class="minerals-view-content market-room-view-content" id="minerals-view-content" data-quiet-key="minerals-view-content">${renderView(snapshot)}</div></section>
+    <div class="chamber-more-detail" data-quiet-key="minerals-sources">${renderChamberGuide('minerals')}${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources)}</div>`;
 }
 
 function renderLoading(body) {
     paintChamberFrame(body, framePlan, { view: currentView, label: 'Opening Critical Minerals Chamber' });
 }
 
-function renderError(body, error) {
-    body.innerHTML = `<div class="minerals-error chamber-state chamber-state-error" role="alert"><div><strong>Critical-minerals snapshot unavailable</strong><span>${escapeHtml(error?.message || error || 'The generated snapshot could not be loaded.')}</span><button class="chamber-action" type="button" data-minerals-retry>Retry</button></div></div>`;
+function renderError(body) {
+    body.innerHTML = `<div class="minerals-error chamber-state chamber-state-error" role="alert"><div><strong>The minerals did not load</strong><span>Check your connection and try again.</span><button class="chamber-action" type="button" data-minerals-retry>Try again</button></div></div>`;
 }
 
 function renderBody(snapshot, { quiet = false } = {}) {
@@ -776,7 +796,7 @@ function markRefreshFailure(error) {
     syncSnapshotStatus(document.getElementById('minerals-chamber-body'), savedSnapshot, lastRefreshError);
     const freshness = document.getElementById('minerals-freshness');
     if (freshness && lastSnapshot) {
-        const failedLabel = `Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
+        const failedLabel = `Delayed, ${sourceAgeLabel(lastSnapshot.generatedAt)}`;
         quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, sourceAgeLabel(lastSnapshot.generatedAt)));
         setChamberReadingState(document.getElementById('minerals-chamber-body'), 'watch');
         freshness.classList.add('is-stale');
@@ -786,11 +806,6 @@ function markRefreshFailure(error) {
         card.dataset.updatedLabel = `Last good ${sourceAgeLabel(generatedAtOf(lastSnapshot || lastEntrySummary))} · refresh failed`;
         window.syncChamberEntryFooters?.(card);
     } else if (!lastSnapshot && !lastEntrySummary) renderEntryUnavailable(error);
-    const proofStatus = document.getElementById('minerals-proof-refresh-status');
-    if (proofStatus) {
-        proofStatus.textContent = 'last-good retained';
-        proofStatus.className = 'minerals-status is-bad';
-    }
 }
 
 function isMineralsRoute() {
@@ -832,26 +847,9 @@ function bindRouteState() {
     });
 }
 
-function applyAtlasFilters(body) {
-    if (!body) return;
-    const query = atlasQuery.trim().toLowerCase();
-    let visible = 0;
-    const cards = [...body.querySelectorAll('.minerals-atlas-card')];
-    for (const card of cards) {
-        const queryMatch = !query || String(card.dataset.mineralsSearch || '').includes(query);
-        const filterDatasetKeys = {
-            'rare-earths': 'mineralsRare',
-            'import-reliant': 'mineralsImportReliant',
-            'monthly-market': 'mineralsMonthlyMarket',
-            'token-receipt': 'mineralsTokenReceipt'
-        };
-        const filterMatch = atlasFilter === 'all' || card.dataset[filterDatasetKeys[atlasFilter]] === 'true';
-        card.hidden = !(queryMatch && filterMatch);
-        if (!card.hidden) visible += 1;
-    }
-    body.querySelectorAll('[data-minerals-filter]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mineralsFilter === atlasFilter)));
-    const count = body.querySelector('#minerals-atlas-count');
-    if (count) count.textContent = `${visible} of ${cards.length} minerals`;
+/** Redraw the list in place, so the search box keeps its focus and caret. */
+function applyAtlasFilters() {
+    renderBody(lastSnapshot, { quiet: true });
 }
 
 function bindBodyEvents(body) {
@@ -869,7 +867,7 @@ function bindBodyEvents(body) {
         const filterButton = event.target.closest('[data-minerals-filter]');
         if (filterButton && ATLAS_FILTER_IDS.has(filterButton.dataset.mineralsFilter)) {
             atlasFilter = filterButton.dataset.mineralsFilter;
-            applyAtlasFilters(body);
+            applyAtlasFilters();
             return;
         }
         const rangeButton = event.target.closest('[data-minerals-range]');
@@ -887,7 +885,7 @@ function bindBodyEvents(body) {
     body.addEventListener('input', (event) => {
         if (!event.target.matches('[data-minerals-search-input]')) return;
         atlasQuery = event.target.value;
-        applyAtlasFilters(body);
+        applyAtlasFilters();
     });
     body.addEventListener('change', (event) => {
         if (!event.target.matches('[data-minerals-series]')) return;
@@ -912,7 +910,7 @@ function bindBodyEvents(body) {
             event.preventDefault();
             event.target.value = '';
             atlasQuery = '';
-            applyAtlasFilters(body);
+            applyAtlasFilters();
         }
     });
 }
@@ -1060,7 +1058,7 @@ async function refreshMineralsChamber({ quiet = true, initial = false } = {}) {
             lastRefreshError = error?.message || String(error);
             markRefreshFailure(error);
             const body = document.getElementById('minerals-chamber-body');
-            if (!lastSnapshot && body && document.getElementById('minerals-modal')?.classList.contains('active')) renderError(body, error);
+            if (!lastSnapshot && body && document.getElementById('minerals-modal')?.classList.contains('active')) renderError(body);
             return lastSnapshot;
         }
     })().finally(() => { chamberRefreshWork = null; });

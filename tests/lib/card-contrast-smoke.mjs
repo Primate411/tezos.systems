@@ -4,6 +4,7 @@
  * a dark well written for the other themes turns grey there under dark ink.
  * Valley is the default theme, so the same labels are held to the same bar.
  */
+import { openFolds } from './open-folds.mjs';
 const CARDS = {
   '#capital-entry-card': '.capital-entry-kpi :is(span, strong, small), .capital-entry-price-copy, .capital-entry-price-copy strong, .capital-entry-value',
   '#lb-entry-card': '.lb-entry-switcher-head > :is(span, small), .lb-entry-switcher-empty, .lb-entry-switcher-name, .lb-entry-switcher-age, .lb-vote-badge',
@@ -15,7 +16,7 @@ const CARDS = {
   '#cycle-history-entry-card': '.feature-kicker',
   '#etherlink-governance-entry-card': '.etherlink-gov-entry-metric :is(span, strong)'
 };
-const REWARDS = '.rt-card-title, .rt-value, .rt-sub, .rt-accent, .rt-cal-title';
+const REWARDS = '.rt-card-title, .rt-value, .rt-sub, .rt-accent, .rt-cal-title span';
 
 async function readContrast(page, selector, labels) {
   const target = page.locator(selector);
@@ -116,7 +117,8 @@ export async function smokeCardContrast(browser, baseUrl, { address, assert, att
       await page.locator('#rt-lifetime-card').waitFor({ state: 'visible', timeout: 20000 });
       total += await read('#my-tezos-drawer .rt-grid', REWARDS, 9);
       await page.locator('#my-tezos-tab-baker-signal').click();
-      await page.locator('#my-tezos-drawer .rt-calendar').waitFor({ state: 'visible', timeout: 10000 });
+      await page.locator('#my-tezos-drawer .rt-calendar').waitFor({ state: 'attached' });
+      await openFolds(page, '#my-tezos-drawer');
       total += await read('#my-tezos-drawer .rt-calendar', REWARDS, 1);
       if (issues.length) failures.push(`${label} browser issues: ${issues.join('; ')}`);
       log(`ok - ${label} (${total} labels measured)`);

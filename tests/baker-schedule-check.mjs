@@ -102,7 +102,7 @@ assert.match(refresh, /!isDrawerOpen\(\) \|\| document.visibilityState !== 'visi
 assert.match(source, /limit: String\(BAKER_SCHEDULE_LIMIT\)/);
 assert.match(source, /RIGHTS_FETCH_TIMEOUT_MS, \{ visibleOnly: true \}/, 'Queued schedule reads cancel when the page becomes hidden');
 assert.match(source, /document.removeEventListener\('visibilitychange', stopWhenHidden\)/, 'Each visibility listener is released after its request');
-assert.match(source, /const next = renderBakerSchedule\(status.schedule\)/);
+assert.match(source, /\$\{renderBakerSchedule\(status\.schedule\)\}/);
 assert.match(source, /if \(container.children.length\) quietlySyncHtml\(container, html\)/, 'Subsequent schedule renders preserve the reading surface');
 assert.match(source, /Attestation and DAL duties continue; later-round baking is possible/);
 assert.match(source, /_lastGoodBakerSchedules.get\(bakerAddr\)/, 'Failure retention is scoped to the inspected baker');

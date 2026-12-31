@@ -1,8 +1,8 @@
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/tezoscrp.mjs';
 import { pendingText } from '../ui/text-loading.js';
-import { renderChamberStamp, renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
-import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
+import { renderChamberDisclosure, renderChamberRows, renderChamberVerdict, syncChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 /**
  * Tezos Community Rewards Chamber
  * Human-identity recognition archive sourced from official Tezos Commons posts.
@@ -19,14 +19,15 @@ import { ensureChamberStylesheet } from '../ui/chamber-styles.js';
 const SUMMARY_URL = versionedAsset('/data/tezoscrp-summary.json');
 const DATA_URL = versionedAsset('/data/tezoscrp-awards.compact.json');
 const CSS_URL = versionedAsset('/css/tezoscrp.min.css');
-const VIEW_KEYS = ['hall', 'records', 'latest', 'categories', 'archive'];
+const VIEW_KEYS = ['hall', 'latest', 'records', 'categories', 'archive'];
 const VIEW_LABELS = {
-    hall: 'Recognition Hall',
-    records: 'Records',
-    latest: 'Latest Winners',
-    categories: 'Categories',
-    archive: 'Monthly Archive'
+    hall: 'People',
+    latest: 'Latest',
+    records: 'Years',
+    categories: 'Awards',
+    archive: 'All'
 };
+const FIRST_ROWS = 10;
 const PAGE_SIZE = 50;
 
 let summaryPromise = null;
@@ -41,13 +42,13 @@ const state = {
     view: 'hall',
     hallQuery: '',
     hallSort: 'awards',
-    hallLimit: PAGE_SIZE,
+    hallLimit: FIRST_ROWS,
     selectedPersonId: '',
     recordYear: '',
     archivePeriod: '',
     archiveCategory: '',
     archiveQuery: '',
-    archiveLimit: PAGE_SIZE
+    archiveLimit: FIRST_ROWS
 };
 
 function ensureStyles() {
@@ -139,7 +140,7 @@ function personForAward(award) {
     return fullData?.people_summary?.find(({ person_id }) => person_id === award?.person_id) || award;
 }
 
-function sourceLink(award, label = 'Official source') {
+function sourceLink(award, label = 'Source') {
     const source = (award?.sources || []).find(({ url }) => safeUrl(url));
     const url = safeUrl(source?.url);
     if (!url) return '<span class="tezoscrp-source-missing">Source unavailable</span>';
@@ -334,81 +335,83 @@ function syncRoute() {
 }
 
 function roomHeader() {
-    const categoryIcons = (summaryData?.current_categories || []).map((category) => (
-        `<img src="${escapeHtml(category.icon)}" alt="" width="34" height="40" title="${escapeHtml(category.category)}" loading="lazy" decoding="async">`
-    )).join('');
     return `
-        <div class="tezoscrp-header">
-            ${renderChamberHeader({
-                room: 'tezoscrp',
-                strip: ['Tezos.Systems', 'TezosCRP', 'Human identity archive'],
-                glyph: 'crp',
-                title: 'TezosCRP Recognition Hall',
-                titleId: 'tezoscrp-title',
-                titleTag: 'h1',
-                chips: renderChamberChip('Official archive', { tone: 'live', id: 'tezoscrp-status' }),
-                summary: 'Category awards and recognized months',
-                meta: 'Tezos Commons · monthly since October 2020',
-                actions: '<a class="tezoscrp-official-link" href="https://tezoscommons.org/rewards/" target="_blank" rel="noopener noreferrer">Official program ↗</a>',
-                className: 'chamber-anim-fade'
-            })}
-            <div class="tezoscrp-hero-badges" aria-label="Nine current TezosCRP category badges">${categoryIcons}</div>
-        </div>
-        ${renderChamberVerdict(tezoscrpReading())}
-
-        <nav class="tezoscrp-tabs chamber-tabs" role="tablist" aria-label="TezosCRP Chamber views">
+        <div class="tezoscrp-header">${renderChamberHeader({
+            room: 'tezoscrp',
+            glyph: 'crp',
+            title: 'Community Rewards',
+            titleId: 'tezoscrp-title',
+            titleTag: 'h1',
+            meta: `<span id="tezoscrp-status">${escapeHtml(statusText())}</span>`
+        })}</div>
+        <nav class="tezoscrp-tabs chamber-tabs" role="tablist" aria-label="Community rewards views">
             ${VIEW_KEYS.map((view) => `<button type="button" class="chamber-tab" id="tezoscrp-tab-${view}" role="tab" aria-selected="${state.view === view}" aria-controls="tezoscrp-view" tabindex="${state.view === view ? '0' : '-1'}" data-tezoscrp-view="${view}">${escapeHtml(VIEW_LABELS[view])}</button>`).join('')}
         </nav>
+        ${renderChamberVerdict(tezoscrpReading())}
         <div class="tezoscrp-view" id="tezoscrp-view" role="tabpanel" aria-labelledby="tezoscrp-tab-${state.view}" tabindex="0">${viewMarkup()}</div>
-        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="tezoscrp-method"><summary>Archive totals &amp; counting method</summary>${renderChamberStamp(summaryData?.generated_at, 'Archive generated')}        ${overviewMetrics()}
-        <div class="tezoscrp-truth-note"><strong>What is counted:</strong> one official category listing equals one award. Monthly recognitions and known published amounts remain separate; most posts do not state a per-person XTZ payout. <strong>Identity continuity:</strong> verified aliases share one record, every published name stays on its receipt, and uncertain lookalikes remain separate.</div></details>
+        <div class="chamber-more-detail">${renderChamberDisclosure('tezoscrp-method', 'How this is counted', `
+            <p>One name in one award list counts as one award. Winning twice in a month is two awards and one month.</p>
+            <p>Names proven to be the same person share one record. Names that only look alike are kept apart.</p>
+            <p>Most announcements do not say how much each winner was paid, so amounts are shown only where they were published.</p>
+            <p>Every award comes from <a href="https://tezoscommons.org/rewards/" target="_blank" rel="noopener noreferrer">Tezos Commons ↗</a>.</p>`)}</div>
     `;
 }
 
-/** Lead with who the archive recognizes most; totals stay in the receipts. */
+function statusText() {
+    return `Through ${shortPeriod(fullData?.program?.latest_award_period)}`;
+}
+
+const plural = (count, one, many = `${one}s`) => `${formatNumber(count)} ${Number(count) === 1 ? one : many}`;
+
+/** "Ann", "Ann and Bo", or "5 people" once a tie is too long to read out. */
+function namesOf(leaders = []) {
+    const names = leaders.map(({ display_name: name }) => name);
+    if (names.length > 2) return `${formatNumber(names.length)} people`;
+    return names.join(' and ');
+}
+
+function yearRecord() {
+    const years = summaryData?.records?.years || [];
+    return years.find(({ year }) => String(year) === state.recordYear) || years[0] || null;
+}
+
+/** The answer for the open view. */
 function tezoscrpReading() {
-    const period = state.view === 'latest' ? fullData.program.latest_award_period
-        : state.view === 'archive' ? state.archivePeriod : '';
+    const base = { key: 'tezoscrp', state: 'archive' };
+    const totals = summaryData?.totals || {};
+    const latest = fullData.program.latest_award_period;
+    const period = state.view === 'latest' ? latest : state.view === 'archive' ? state.archivePeriod : '';
     if (period) {
         const awards = fullData.awards.filter(award => award.period === period);
-        const identities = new Set(awards.map(award => award.person_id));
+        const people = new Set(awards.map(award => award.person_id)).size;
         return {
-            key: 'tezoscrp', state: 'archive',
-            sentence: awards.length
-                ? `${formatPeriod(period)} · ${formatNumber(awards.length)} category listings for ${formatNumber(identities.size)} community identities.`
-                : `${formatPeriod(period)} · No published round in this archive.`,
-            note: 'The month totals include all categories. Multiple awards in one month count as one recognized month per identity.',
-            receipts: [['Month listings', formatNumber(awards.length)], ['Identities', formatNumber(identities.size)]]
+            ...base,
+            sentence: awards.length ? `${plural(people, 'person', 'people')} won in ${formatPeriod(period)}.` : `No awards found for ${formatPeriod(period)}.`,
+            note: awards.length ? `${plural(awards.length, 'award')} from Tezos Commons.` : ''
         };
     }
-    const totals = summaryData?.totals;
-    return {
-        key: 'tezoscrp', state: 'archive',
-        sentence: state.view === 'archive'
-            ? `All months · ${formatNumber(totals?.periods)} official rounds through ${formatPeriod(fullData.program.latest_award_period)}.`
-            : tezoscrpAnswer(),
-        note: `${formatNumber(totals?.periods)} monthly rounds through ${shortPeriod(fullData?.program?.latest_award_period)}. Each listing records a category award. Individual payouts are not inferred.`,
-        receipts: [['Award listings', formatNumber(totals?.awards)], ['Identities', formatNumber(totals?.people)]]
-    };
-}
-
-function tezoscrpAnswer() {
+    if (state.view === 'records') {
+        const record = yearRecord();
+        return {
+            ...base,
+            sentence: record ? `${namesOf(record.leaders)} ${record.leaders?.length === 1 ? 'won' : 'tied for'} the most in ${record.year}.` : 'No yearly figures yet.',
+            note: record ? `${plural(record.record, 'award')}${record.leaders?.length === 1 ? '' : ' each'}, over ${plural(record.periods, 'month')}.` : '',
+            receipts: record ? [['Awards', formatNumber(record.award_rows)], ['People', formatNumber(record.identities)]] : []
+        };
+    }
+    if (state.view === 'categories') {
+        return { ...base, sentence: `${formatNumber(categoryDefinitions().length)} awards are given each month.`, note: 'Pick one to see everyone who has won it.' };
+    }
+    if (state.view === 'archive') {
+        return { ...base, sentence: `${plural(totals.awards, 'award')} since October 2020.`, note: `Every month through ${formatPeriod(latest)}.` };
+    }
     const [leader] = summaryData?.top_people || [];
-    const totals = summaryData?.totals || {};
-    if (!leader) return `${formatNumber(totals.awards)} official category awards went to ${formatNumber(totals.people)} community identities.`;
-    return `${leader.display_name} leads the hall with ${formatNumber(leader.total_awards)} category awards across ${formatNumber(leader.distinct_periods)} months; ${formatNumber(totals.people)} identities have been recognized.`;
-}
-
-function overviewMetrics() {
-    const totals = summaryData?.totals || {};
-    return `
-        <section class="tezoscrp-metrics chamber-stats" aria-label="TezosCRP archive totals">
-            <div><span>Official awards</span><strong>${formatNumber(totals.awards)}</strong><small>category recognitions</small></div>
-            <div><span>Community identities</span><strong>${formatNumber(totals.people)}</strong><small>after verified alias merges</small></div>
-            <div><span>Monthly rounds</span><strong>${formatNumber(totals.periods)}</strong><small>${shortPeriod(fullData?.program?.first_award_period)} – ${shortPeriod(fullData?.program?.latest_award_period)}</small></div>
-            <div><span>Category names</span><strong>${formatNumber(totals.categories)}</strong><small>current + historical</small></div>
-        </section>
-    `;
+    return {
+        ...base,
+        sentence: leader ? `${leader.display_name} has won ${plural(leader.total_awards, 'award')}.` : `${plural(totals.people, 'person', 'people')} have won awards.`,
+        note: 'More than anyone else in the monthly community awards run by Tezos Commons.',
+        receipts: [['Awards given', formatNumber(totals.awards)], ['People', formatNumber(totals.people)], ['Months', formatNumber(totals.periods)]]
+    };
 }
 
 function personSearchText(person) {
@@ -429,57 +432,50 @@ function sortedPeople() {
 
 function hallResults() {
     const people = sortedPeople();
+    if (!people.length) return '<p class="room-note">Nobody matched. Try part of a name or an award.</p>';
     const visible = people.slice(0, state.hallLimit);
-    return people.length ? `
-        <div class="tezoscrp-ranking-head"><span>Rank</span><span>Identity</span><span>Awards</span><span>Months</span><span>Latest</span></div>
+    return `
+        <div class="tezoscrp-row tezoscrp-row-head" aria-hidden="true"><span></span><span>Person</span><span>Awards</span><span>Months</span><span>Last won</span></div>
         <ol class="tezoscrp-ranking">
             ${visible.map((person, index) => {
-                const name = displayPerson(person);
-                const topCategory = Object.entries(person.categories || {}).sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))[0];
-                return `<li data-quiet-key="crp-${escapeHtml(person.person_id)}" data-tezoscrp-place="${index + 1}" class="${index < 3 ? 'is-podium ' : ''}${state.selectedPersonId === person.person_id ? 'is-selected' : ''}">
-                    <button type="button" data-tezoscrp-person="${escapeHtml(person.person_id)}" aria-expanded="${state.selectedPersonId === person.person_id}">
+                const open = state.selectedPersonId === person.person_id;
+                const [topCategory] = Object.entries(person.categories || {}).sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]));
+                return `<li data-quiet-key="crp-${escapeHtml(person.person_id)}" data-tezoscrp-place="${index + 1}">
+                    <button class="tezoscrp-row" type="button" data-tezoscrp-person="${escapeHtml(person.person_id)}" aria-expanded="${open}">
                         <span class="tezoscrp-rank">${index + 1}</span>
-                        <span class="tezoscrp-person"><span>${escapeHtml(name)}</span><small>${topCategory ? `${escapeHtml(topCategory[0])} · ${formatNumber(topCategory[1])}` : 'Recognition archive'}</small></span>
+                        <span class="tezoscrp-person"><span>${escapeHtml(displayPerson(person))}</span>${topCategory ? `<small>Mostly ${escapeHtml(topCategory[0].replace(/ Award$/, ''))}</small>` : ''}</span>
                         <strong>${formatNumber(person.total_awards)}</strong>
                         <span>${formatNumber(person.distinct_periods)}</span>
                         <time datetime="${escapeHtml(person.periods?.at(-1) || '')}">${escapeHtml(shortPeriod(person.periods?.at(-1)))}</time>
                     </button>
+                    ${open ? `<div class="tezoscrp-person-detail" id="tezoscrp-person-detail">${personDetail(person)}</div>` : ''}
                 </li>`;
             }).join('')}
         </ol>
-        ${visible.length < people.length ? `<button class="tezoscrp-load-more" type="button" id="tezoscrp-hall-more">Show ${formatNumber(Math.min(PAGE_SIZE, people.length - visible.length))} more</button>` : ''}
-    ` : '<div class="tezoscrp-empty"><strong>No recognition record matched.</strong><span>Try a handle, display name, alias, or category.</span></div>';
+        ${visible.length < people.length ? `<button class="chamber-more" type="button" id="tezoscrp-hall-more">Show ${formatNumber(Math.min(PAGE_SIZE, people.length - visible.length))} more</button>` : ''}
+    `;
 }
 
-function personDetail() {
-    if (!state.selectedPersonId) return '';
-    const person = fullData.people_summary.find(({ person_id }) => person_id === state.selectedPersonId);
-    if (!person) return '';
-    const rows = fullData.awards.filter(({ person_id }) => person_id === person.person_id).sort((left, right) => right.period.localeCompare(left.period));
-    const latest = rows[0];
+function awardRow(award, label, detail) {
+    return `<div class="chamber-row"><span>${label}</span><strong>${sourceLink(award)}</strong><small>${escapeHtml(detail)}${hasPublishedAmount(award) ? ` · ${formatNumber(award.amount_tez)} ꜩ` : ''}</small></div>`;
+}
+
+function personDetail(person) {
+    const awards = fullData.awards.filter(({ person_id }) => person_id === person.person_id).sort((left, right) => right.period.localeCompare(left.period));
+    const list = renderChamberRows(`tezoscrp-person-${person.person_id}`, awards.map((award) => awardRow(award, escapeHtml(award.category), formatPeriod(award.period))), { limit: 6, noun: 'awards' });
     return `
-        <div class="tezoscrp-person-detail-head">
-            <div><span>Recognition record</span><h2>${profileLink(person, displayPerson(person))}</h2><p>${formatNumber(person.total_awards)} awards across ${formatNumber(person.distinct_periods)} ${person.distinct_periods === 1 ? 'month' : 'months'} and ${formatNumber(Object.keys(person.categories || {}).length)} ${Object.keys(person.categories || {}).length === 1 ? 'category' : 'categories'}.</p></div>
-            <button type="button" id="tezoscrp-person-close" aria-label="Close recognition record">×</button>
-        </div>
-        <div class="tezoscrp-person-categories">${Object.entries(person.categories || {}).sort((left, right) => right[1] - left[1]).map(([category, count]) => `<span>${categoryMark(category)}<b>${escapeHtml(category)}</b><small>${formatNumber(count)}</small></span>`).join('')}</div>
-        <div class="tezoscrp-receipts">
-            ${rows.map((award) => `<article><div>${categoryMark(award.category)}<span><strong>${escapeHtml(award.category)}</strong><small>${escapeHtml(formatPeriod(award.period))}${hasPublishedAmount(award) ? ` · ${formatNumber(award.amount_tez)} ꜩ published` : ''}</small></span></div>${sourceLink(award)}</article>`).join('')}
-        </div>
+        <p>${profileLink(person, 'Open profile ↗')}</p>
+        ${list.rows}${list.more}
     `;
 }
 
 function renderHall() {
     return `
-        <section class="tezoscrp-panel tezoscrp-hall-panel">
-            <div class="tezoscrp-panel-head"><div><p>Ranked by category awards, with recognized months shown separately.</p></div></div>
-            <div class="tezoscrp-controls">
-                <label><span>Find a person or category</span><input id="tezoscrp-hall-search" type="search" value="${escapeHtml(state.hallQuery)}" placeholder="Handle, name, alias, category…" autocomplete="off"></label>
-                <label><span>Order</span><select id="tezoscrp-hall-sort"><option value="awards" ${state.hallSort === 'awards' ? 'selected' : ''}>Most awards</option><option value="months" ${state.hallSort === 'months' ? 'selected' : ''}>Most months</option><option value="recent" ${state.hallSort === 'recent' ? 'selected' : ''}>Most recent</option></select></label>
-            </div>
-            <div id="tezoscrp-hall-results">${hallResults()}</div>
-        </section>
-        <section class="tezoscrp-panel tezoscrp-person-detail" id="tezoscrp-person-detail" ${state.selectedPersonId ? '' : 'hidden'}>${personDetail()}</section>
+        <div class="room-filters tezoscrp-controls">
+            <input id="tezoscrp-hall-search" type="search" value="${escapeHtml(state.hallQuery)}" placeholder="Find a person or award" aria-label="Find a person or award" autocomplete="off">
+            <select id="tezoscrp-hall-sort" aria-label="Order"><option value="awards" ${state.hallSort === 'awards' ? 'selected' : ''}>Most awards</option><option value="months" ${state.hallSort === 'months' ? 'selected' : ''}>Most months</option><option value="recent" ${state.hallSort === 'recent' ? 'selected' : ''}>Most recent</option></select>
+        </div>
+        <section class="room-panel tezoscrp-hall-panel" id="tezoscrp-hall-results">${hallResults()}</section>
     `;
 }
 
@@ -496,19 +492,15 @@ function groupAwardsByCategory(awards) {
 function renderLatest() {
     const period = fullData.program.latest_award_period;
     const awards = fullData.awards.filter((award) => award.period === period);
-    const article = articleForPeriod(period);
-    const articleUrl = safeUrl(article?.url);
+    const articleUrl = safeUrl(articleForPeriod(period)?.url);
     return `
-        <section class="tezoscrp-latest-hero">
-            <div><span>Latest official round</span><h2>${escapeHtml(formatPeriod(period))}</h2><p>${formatNumber(awards.length)} category recognitions across ${formatNumber(new Set(awards.map(({ person_id }) => person_id)).size)} community identities.</p></div>
-            ${articleUrl ? `<a href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener noreferrer">Read the official announcement ↗</a>` : ''}
+        <section class="room-panel tezoscrp-latest">
+            ${groupAwardsByCategory(awards).map(([category, rows]) => `<div class="tezoscrp-winners">
+                ${categoryMark(category)}
+                <div><h3>${escapeHtml(category)}</h3><p>${rows.map((award) => profileLink(personForAward(award), award.recipient_name || award.handle || award.person_id)).join(', ')}</p></div>
+            </div>`).join('')}
         </section>
-        <div class="tezoscrp-latest-grid">
-            ${groupAwardsByCategory(awards).map(([category, rows]) => `<section class="tezoscrp-category-winners">
-                <header>${categoryMark(category)}<div><span>${categoryDefinition(category) ? 'Current category' : 'Special recognition'}</span><h3>${escapeHtml(category)}</h3></div><strong>${formatNumber(rows.length)}</strong></header>
-                <div>${rows.map((award) => `<span>${profileLink(personForAward(award), award.recipient_name || award.handle || award.person_id)}<small>${sourceLink(award, 'Source')}</small></span>`).join('')}</div>
-            </section>`).join('')}
-        </div>
+        ${articleUrl ? `<p class="tezoscrp-source"><a href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener noreferrer">Read the announcement ↗</a></p>` : ''}
     `;
 }
 
@@ -535,8 +527,9 @@ function annualStandings(year) {
 }
 
 function openRecordIdentity(personId) {
-    state.hallQuery = '';
-    state.hallLimit = PAGE_SIZE;
+    // Searching for the person keeps their row, and the awards under it, in view.
+    state.hallQuery = displayPerson(fullData.people_summary.find(({ person_id }) => person_id === personId) || { person_id: personId });
+    state.hallLimit = FIRST_ROWS;
     state.selectedPersonId = personId;
     selectView('hall');
     requestAnimationFrame(() => document.getElementById('tezoscrp-person-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -544,94 +537,40 @@ function openRecordIdentity(personId) {
 
 function renderRecords() {
     const years = summaryData?.records?.years || [];
-    const availableYears = new Set(years.map(({ year }) => String(year)));
-    if (!availableYears.has(state.recordYear)) state.recordYear = String(years[0]?.year || '');
-    const annual = years.find(({ year }) => String(year) === state.recordYear) || years[0] || null;
-    const standings = annualStandings(state.recordYear);
-    const categoryRecords = summaryData?.records?.categories || [];
-    const currentCategories = categoryRecords.filter(({ current }) => current);
-    const historicalCategories = categoryRecords.filter(({ current }) => !current);
-    const leaderNames = annual?.leaders?.map(({ display_name: name }) => name) || [];
-    const leaderCopy = leaderNames.length === 1
-        ? `${leaderNames[0]} leads ${annual.year} with ${formatNumber(annual.record)} official recognitions.`
-        : `${formatNumber(leaderNames.length)} identities share the ${annual?.year || ''} record with ${formatNumber(annual?.record)} recognitions each.`;
-    const compactNames = (leaders, limit = 3) => {
-        const names = (leaders || []).slice(0, limit).map(({ display_name: name }) => name);
-        const remaining = Math.max(0, (leaders?.length || 0) - names.length);
-        return `${names.join(', ')}${remaining ? ` +${formatNumber(remaining)} more` : ''}`;
-    };
-    const holderCard = (row) => `<button type="button" class="tezoscrp-record-holder-card ${row.current ? 'is-current' : 'is-historical'}" data-tezoscrp-record-category="${escapeHtml(row.category)}">
-        <span class="tezoscrp-record-holder-mark">${categoryMark(row.category)}</span>
-        <span class="tezoscrp-record-holder-type">${row.current ? 'Current category record' : 'Historical category record'}</span>
-        <strong>${escapeHtml(row.category)}</strong>
-        <span class="tezoscrp-record-holder-names">${escapeHtml(compactNames(row.leaders))}</span>
-        <span class="tezoscrp-record-holder-total"><b>${formatNumber(row.record)}</b> recognitions${row.leaders?.length > 1 ? ` · ${formatNumber(row.leaders.length)}-way tie` : ''}</span>
-    </button>`;
+    if (!years.some(({ year }) => String(year) === state.recordYear)) state.recordYear = String(years[0]?.year || '');
+    const annual = yearRecord();
     let previousAwards = null;
-    let competitionRank = 0;
-
+    let rank = 0;
+    const list = renderChamberRows(`tezoscrp-year-${state.recordYear}`, annualStandings(state.recordYear).slice(0, 20).map((row, index) => {
+        if (row.awards !== previousAwards) rank = index + 1;
+        previousAwards = row.awards;
+        return `<div class="tezoscrp-record${row.awards === annual?.record ? ' is-record-leader' : ''}" data-tezoscrp-record-rank="${rank}"><button class="tezoscrp-row" type="button" data-tezoscrp-record-person="${escapeHtml(row.person.person_id)}"><span class="tezoscrp-rank">${rank}</span><span class="tezoscrp-person"><span>${escapeHtml(displayPerson(row.person))}</span></span><strong>${formatNumber(row.awards)}</strong><span>${formatNumber(row.months)}</span><span>${formatNumber(row.categories)}</span></button></div>`;
+    }), { limit: 10, noun: 'people' });
     return `
-        <section class="tezoscrp-record-hero">
-            <div><span>Recognition record desk</span><h2>Category and yearly records</h2><p>Official category listings are compared within their natural category or calendar year. Ties stay ties; no wallet score, payout estimate, or subjective points are added.</p></div>
-            <label><span>Year</span><select id="tezoscrp-record-year">${years.map(({ year }) => `<option value="${year}" ${String(year) === state.recordYear ? 'selected' : ''}>${year}</option>`).join('')}</select></label>
-        </section>
-        ${annual ? `<section class="tezoscrp-record-year-summary">
-            <div class="tezoscrp-record-year-lead"><span>${annual.year} official record</span><h3>${escapeHtml(leaderCopy)}</h3><p>${escapeHtml(compactNames(annual.leaders, 6))}</p></div>
-            <div class="tezoscrp-record-year-metrics">
-                <span><b>${formatNumber(annual.award_rows)}</b><small>recognitions</small></span>
-                <span><b>${formatNumber(annual.identities)}</b><small>identities</small></span>
-                <span><b>${formatNumber(annual.periods)}</b><small>monthly rounds</small></span>
-                <span><b>${formatNumber(annual.categories)}</b><small>category names</small></span>
-            </div>
-        </section>` : ''}
-        <section class="tezoscrp-record-section">
-            <div class="tezoscrp-record-section-head"><div><span>Annual leaders</span><h3>Every calendar-year record</h3></div><p>A partial first or current year remains labeled by its actual monthly coverage.</p></div>
-            <div class="tezoscrp-record-years">${years.map((record) => `<button type="button" class="${String(record.year) === state.recordYear ? 'is-selected' : ''}" data-tezoscrp-record-year="${record.year}"><span>${record.year}</span><strong>${escapeHtml(compactNames(record.leaders, 2))}</strong><small>${formatNumber(record.record)} awards · ${formatNumber(record.periods)} months${record.leaders.length > 1 ? ` · ${formatNumber(record.leaders.length)} tied` : ''}</small></button>`).join('')}</div>
-        </section>
-        <section class="tezoscrp-record-section">
-            <div class="tezoscrp-record-section-head"><div><span>${escapeHtml(state.recordYear)} standings</span><h3>Most recognized identities</h3></div><p>Ranks compare award rows first; months and category breadth are shown separately.</p></div>
-            <div class="tezoscrp-record-board-head"><span>Rank</span><span>Identity</span><span>Awards</span><span>Months</span><span>Categories</span></div>
-            <ol class="tezoscrp-record-board">${standings.slice(0, 20).map((row, index) => {
-                if (row.awards !== previousAwards) competitionRank = index + 1;
-                previousAwards = row.awards;
-                const leader = row.awards === annual?.record;
-                return `<li class="${leader ? 'is-record-leader' : ''}" data-tezoscrp-record-rank="${competitionRank}"><button type="button" data-tezoscrp-record-person="${escapeHtml(row.person.person_id)}"><span>${competitionRank}</span><span><strong>${escapeHtml(displayPerson(row.person))}</strong><small>${leader && annual?.leaders?.length > 1 ? 'Joint annual leader' : leader ? 'Annual leader' : `${formatNumber(row.categories)} category names`}</small></span><b>${formatNumber(row.awards)}</b><span>${formatNumber(row.months)}</span><span>${formatNumber(row.categories)}</span></button></li>`;
-            }).join('')}</ol>
-        </section>
-        <section class="tezoscrp-record-section">
-            <div class="tezoscrp-record-section-head"><div><span>All-time category records</span><h3>Current category record holders</h3></div><p>Open a record to inspect every source-receipted recognition in that category.</p></div>
-            <div class="tezoscrp-record-holder-grid">${currentCategories.map(holderCard).join('')}</div>
-            <details class="tezoscrp-record-history" data-chamber-disclosure data-quiet-key="crp-record-history"><summary>${formatNumber(historicalCategories.length)} historical and special category records</summary><div class="tezoscrp-record-holder-grid">${historicalCategories.map(holderCard).join('')}</div></details>
+        <div class="room-range tezoscrp-record-years" role="group" aria-label="Year">${[...years].reverse().map(({ year }) => `<button type="button" data-tezoscrp-record-year="${year}" aria-pressed="${String(year) === state.recordYear}">${year}</button>`).join('')}</div>
+        <section class="room-panel">
+            <div class="tezoscrp-row tezoscrp-row-head" aria-hidden="true"><span></span><span>Person</span><span>Awards</span><span>Months</span><span>Kinds</span></div>
+            <div class="tezoscrp-record-board">${list.rows}</div>${list.more}
         </section>
     `;
 }
 
-function categoryLeader(category) {
-    return (fullData.people_summary || [])
-        .filter((person) => Number(person.categories?.[category]) > 0)
-        .sort((left, right) => Number(right.categories[category]) - Number(left.categories[category]) || right.total_awards - left.total_awards || left.person_id.localeCompare(right.person_id))[0] || null;
-}
-
 function renderCategories() {
+    const records = new Map((summaryData?.records?.categories || []).map((record) => [record.category, record]));
     const current = categoryDefinitions();
     const currentNames = new Set(current.map(({ category }) => category));
     const historical = fullData.category_summary.filter(({ category }) => !currentNames.has(category));
-    const card = (row, isCurrent) => {
-        const leader = categoryLeader(row.category);
-        const definition = categoryDefinition(row.category);
-        return `<button type="button" class="tezoscrp-category-card ${isCurrent ? 'is-current' : 'is-historical'}" data-tezoscrp-category="${escapeHtml(row.category)}">
-            ${categoryMark(row.category)}
-            <span>${isCurrent ? 'Current TezosCRP category' : 'Historical category'}</span>
-            <h3>${escapeHtml(row.category)}</h3>
-            <p>${escapeHtml(definition?.description || 'Preserved under the original official category name used at the time.')}</p>
-            <div><strong>${formatNumber(row.award_rows)}</strong><small>awards</small></div>
-            ${leader ? `<em>Most recognized: ${escapeHtml(displayPerson(leader))} · ${formatNumber(leader.categories[row.category])}</em>` : ''}
+    const card = ({ category }) => {
+        const record = records.get(category);
+        return `<button type="button" class="tezoscrp-category-card" data-tezoscrp-category="${escapeHtml(category)}">
+            ${categoryMark(category)}
+            <span><strong>${escapeHtml(category)}</strong><span>${escapeHtml(categoryDefinition(category)?.description || '')}</span>
+            ${record?.leaders?.length ? `<small>Most wins: ${escapeHtml(namesOf(record.leaders))}, ${formatNumber(record.record)}${record.leaders.length > 1 ? ' each' : ''}</small>` : ''}</span>
         </button>`;
     };
     return `
-        <section class="tezoscrp-panel-head tezoscrp-categories-head"><div><span>Category map</span><h2>Nine current badges, full historical memory</h2><p>The official Tezos Commons icons belong to the current category set. Retired and one-off categories keep a neutral archive seal so history is not rewritten.</p></div></section>
-        <div class="tezoscrp-category-grid">${current.map((row) => card(row, true)).join('')}</div>
-        <details class="tezoscrp-historical-categories" data-chamber-disclosure data-quiet-key="crp-categories"><summary>${formatNumber(historical.length)} historical and special categories</summary><div class="tezoscrp-category-grid">${historical.map((row) => card(row, false)).join('')}</div></details>
+        <div class="tezoscrp-category-grid">${current.map(card).join('')}</div>
+        <div class="chamber-more-detail">${renderChamberDisclosure('crp-categories', 'Older awards', historical.map(({ category, award_rows: count }) => `<button type="button" class="chamber-row" data-tezoscrp-category="${escapeHtml(category)}"><span>${escapeHtml(category)}</span><strong>${formatNumber(count)}</strong></button>`).join(''), { hint: formatNumber(historical.length) })}</div>
     `;
 }
 
@@ -649,32 +588,25 @@ function archiveRows() {
 
 function archiveResults() {
     const rows = archiveRows();
+    if (!rows.length) return '<p class="room-note">Nothing matched. Clear a filter or try another name.</p>';
     const visible = rows.slice(0, state.archiveLimit);
-    return rows.length ? `
-        <div class="tezoscrp-archive-count">Showing ${formatNumber(visible.length)} of ${formatNumber(rows.length)} matching recognitions</div>
-        <div class="tezoscrp-archive-list">${visible.map((award) => `<article>
-            <time datetime="${escapeHtml(award.period)}">${escapeHtml(shortPeriod(award.period))}</time>
-            ${categoryMark(award.category)}
-            <div>${profileLink(personForAward(award), award.recipient_name || award.handle || award.person_id)}<small>${escapeHtml(award.category)}${hasPublishedAmount(award) ? ` · ${formatNumber(award.amount_tez)} ꜩ published` : ''}</small></div>
-            ${sourceLink(award)}
-        </article>`).join('')}</div>
-        ${visible.length < rows.length ? `<button class="tezoscrp-load-more" id="tezoscrp-archive-more" type="button">Show ${formatNumber(Math.min(PAGE_SIZE, rows.length - visible.length))} more</button>` : ''}
-    ` : '<div class="tezoscrp-empty"><strong>No award rows matched.</strong><span>Clear a filter or try a different identity.</span></div>';
+    return `
+        <p class="room-note tezoscrp-archive-count">${plural(rows.length, 'award')}</p>
+        <div class="tezoscrp-archive-list">${visible.map((award) => awardRow(award, profileLink(personForAward(award), award.recipient_name || award.handle || award.person_id), `${award.category} · ${shortPeriod(award.period)}`)).join('')}</div>
+        ${visible.length < rows.length ? `<button class="chamber-more" id="tezoscrp-archive-more" type="button">Show ${formatNumber(Math.min(PAGE_SIZE, rows.length - visible.length))} more</button>` : ''}
+    `;
 }
 
 function renderArchive() {
     const periods = [...new Set(fullData.awards.map(({ period }) => period))].sort().reverse();
     const categories = fullData.category_summary.map(({ category }) => category).sort((left, right) => left.localeCompare(right));
     return `
-        <section class="tezoscrp-panel tezoscrp-archive-panel">
-            <div class="tezoscrp-panel-head"><div><span>Source-receipted record</span><h2>Monthly Archive</h2><p>Every attached award row retains its official Tezos Commons article or X-post source.</p></div></div>
-            <div class="tezoscrp-controls tezoscrp-archive-controls">
-                <label><span>Month</span><select id="tezoscrp-archive-period"><option value="">All months</option>${periods.map((period) => `<option value="${period}" ${state.archivePeriod === period ? 'selected' : ''}>${escapeHtml(formatPeriod(period))}</option>`).join('')}</select></label>
-                <label><span>Category</span><select id="tezoscrp-archive-category"><option value="">All categories</option>${categories.map((category) => `<option value="${escapeHtml(category)}" ${state.archiveCategory === category ? 'selected' : ''}>${escapeHtml(category)}</option>`).join('')}</select></label>
-                <label class="tezoscrp-archive-search"><span>Identity</span><input id="tezoscrp-archive-search" type="search" value="${escapeHtml(state.archiveQuery)}" placeholder="Handle, name, or alias…" autocomplete="off"></label>
-            </div>
-            <div id="tezoscrp-archive-results">${archiveResults()}</div>
-        </section>
+        <div class="room-filters tezoscrp-controls">
+            <input id="tezoscrp-archive-search" type="search" value="${escapeHtml(state.archiveQuery)}" placeholder="Find a person" aria-label="Find a person" autocomplete="off">
+            <select id="tezoscrp-archive-period" aria-label="Month"><option value="">All months</option>${periods.map((period) => `<option value="${period}" ${state.archivePeriod === period ? 'selected' : ''}>${escapeHtml(formatPeriod(period))}</option>`).join('')}</select>
+            <select id="tezoscrp-archive-category" aria-label="Award"><option value="">All awards</option>${categories.map((category) => `<option value="${escapeHtml(category)}" ${state.archiveCategory === category ? 'selected' : ''}>${escapeHtml(category)}</option>`).join('')}</select>
+        </div>
+        <section class="room-panel" id="tezoscrp-archive-results">${archiveResults()}</section>
     `;
 }
 
@@ -695,11 +627,11 @@ function wireView() {
     view.oninput = ({ target }) => {
         if (target.id === 'tezoscrp-hall-search') {
             state.hallQuery = target.value;
-            state.hallLimit = PAGE_SIZE;
+            state.hallLimit = FIRST_ROWS;
             hall();
         } else if (target.id === 'tezoscrp-archive-search') {
             state.archiveQuery = target.value;
-            state.archiveLimit = PAGE_SIZE;
+            state.archiveLimit = FIRST_ROWS;
             syncRoute();
             archive();
         }
@@ -707,16 +639,12 @@ function wireView() {
     view.onchange = ({ target }) => {
         if (target.id === 'tezoscrp-hall-sort') {
             state.hallSort = target.value;
-            state.hallLimit = PAGE_SIZE;
+            state.hallLimit = FIRST_ROWS;
             hall();
-        } else if (target.id === 'tezoscrp-record-year') {
-            state.recordYear = target.value;
-            syncRoute();
-            quietlySyncHtml(view, renderRecords());
         } else if (target.id === 'tezoscrp-archive-period' || target.id === 'tezoscrp-archive-category') {
             if (target.id === 'tezoscrp-archive-period') state.archivePeriod = target.value;
             else state.archiveCategory = target.value;
-            state.archiveLimit = PAGE_SIZE;
+            state.archiveLimit = FIRST_ROWS;
             syncChamberVerdict(document.getElementById('tezoscrp-modal'), tezoscrpReading());
             syncRoute();
             archive();
@@ -732,24 +660,21 @@ function wireView() {
         } else if (button.id === 'tezoscrp-archive-more') {
             state.archiveLimit += PAGE_SIZE;
             archive();
-        } else if (data.tezoscrpPerson || button.id === 'tezoscrp-person-close') {
-            state.selectedPersonId = state.selectedPersonId === data.tezoscrpPerson ? '' : data.tezoscrpPerson || '';
+        } else if (data.tezoscrpPerson) {
+            state.selectedPersonId = state.selectedPersonId === data.tezoscrpPerson ? '' : data.tezoscrpPerson;
             hall();
-            const detail = view.querySelector('#tezoscrp-person-detail');
-            detail.hidden = !state.selectedPersonId;
-            quietlySyncHtml(detail, personDetail());
-            if (state.selectedPersonId) detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } else if (data.tezoscrpRecordYear) {
             state.recordYear = data.tezoscrpRecordYear;
             syncRoute();
+            syncChamberVerdict(document.getElementById('tezoscrp-modal'), tezoscrpReading());
             quietlySyncHtml(view, renderRecords());
         } else if (data.tezoscrpRecordPerson) {
             openRecordIdentity(data.tezoscrpRecordPerson);
-        } else if (data.tezoscrpRecordCategory || data.tezoscrpCategory) {
-            state.archiveCategory = data.tezoscrpRecordCategory || data.tezoscrpCategory;
+        } else if (data.tezoscrpCategory) {
+            state.archiveCategory = data.tezoscrpCategory;
             state.archivePeriod = '';
             state.archiveQuery = '';
-            state.archiveLimit = PAGE_SIZE;
+            state.archiveLimit = FIRST_ROWS;
             selectView('archive');
         }
     };
@@ -791,7 +716,7 @@ function wireTabs() {
 function renderLoading() {
     const body = document.querySelector('#tezoscrp-modal .tezoscrp-body');
     if (!body) return;
-    paintChamberFrame(body, framePlan, { view: state.view, label: 'Opening TezosCRP Recognition Hall' });
+    paintChamberFrame(body, framePlan, { view: state.view, label: 'Opening Community Rewards' });
 }
 
 function renderError(error) {
@@ -800,9 +725,9 @@ function renderError(error) {
     body.innerHTML = `
         <div class="chamber-error tezoscrp-error">
             <div class="chamber-error-icon">◇</div>
-            <h1 id="tezoscrp-title">Recognition archive unavailable</h1>
-            <p>${escapeHtml(error?.message || 'The same-origin TezosCRP dataset did not answer.')}</p>
-            <button class="chamber-retry-btn" id="tezoscrp-retry" type="button">Retry</button>
+            <h1 id="tezoscrp-title">The awards did not load</h1>
+            <p>Check your connection and try again.</p>
+            <button class="chamber-retry-btn" id="tezoscrp-retry" type="button">Try again</button>
         </div>
     `;
     body.querySelector('#tezoscrp-retry')?.addEventListener('click', () => loadRoom());
@@ -826,7 +751,7 @@ async function loadRoom() {
             if (!isCurrent()) return;
             if (fullData && summary.generated_at === fullData.generated_at) {
                 const badge = body.querySelector('#tezoscrp-status');
-                if (badge && badge.textContent !== 'Official archive') badge.textContent = 'Official archive';
+                if (badge && badge.textContent !== statusText()) badge.textContent = statusText();
                 return;
             }
             if (fullData && Date.parse(summary.generated_at) < Date.parse(fullData.generated_at)) {

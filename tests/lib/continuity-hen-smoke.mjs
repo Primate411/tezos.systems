@@ -1,3 +1,4 @@
+import { openFolds } from './open-folds.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -105,7 +106,8 @@ export async function smokeChainContinuity(browser, baseUrl, { installFeatureMoc
       });
       assert.deepEqual(idle, { insertedElements: 0, retiredNodes: 0 }, 'Home clock ticks must not recreate hidden digit trees');
       await page.evaluate(() => { location.hash = 'health'; });
-      await page.locator('#network-health-modal.active #chain-uptime-counter').waitFor();
+      await page.locator('#network-health-modal.active #chain-uptime-counter').waitFor({ state: 'attached' });
+      await openFolds(page, '#network-health-modal');
       await page.waitForFunction(() => window.__continuityTicks.health && /^\d+s$/.test(document.getElementById('hero-chain-uptime-finality')?.textContent || ''), null, { timeout: 25000 });
       const reading = await page.evaluate(async () => {
         const modal = document.getElementById('network-health-modal');
@@ -165,7 +167,8 @@ export async function smokeChainContinuity(browser, baseUrl, { installFeatureMoc
       }), 'A closed Chamber must not repaint its retained clock');
 
       await page.goto(`${baseUrl}/health/`, { waitUntil: 'domcontentloaded' });
-      await page.locator('#network-health-modal.active #chain-uptime-counter').waitFor();
+      await page.locator('#network-health-modal.active #chain-uptime-counter').waitFor({ state: 'attached' });
+      await openFolds(page, '#network-health-modal');
       assert.equal(await page.evaluate(async () => (await import('/js/core/chain-continuity.js')).readDashboardContinuity()), null, 'Standalone Health owns its sources before home initializes');
       for (const metric of ['bakers', 'staked', 'issuance']) assert.notEqual((await page.locator(`#chain-uptime-${metric}`).textContent()).trim(), '—');
       const origin = await page.evaluate(() => performance.timeOrigin);

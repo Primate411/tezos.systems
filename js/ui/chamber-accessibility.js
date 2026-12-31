@@ -114,7 +114,7 @@ export function bindChamberVisibility(overlayId, refresh) {
         Promise.resolve().then(refresh).catch(error => console.warn('Chamber catch-up unavailable:', error));
     });
 }
-const CHAMBER_SHELL_EXCLUSIONS = new Set(['release-radar-overlay', 'ctez-overlay']);
+const CHAMBER_SHELL_EXCLUSIONS = new Set(['release-radar-overlay']);
 // Every room shares the Network Health frame: one width, one exit position.
 const CHAMBER_ROOM_SIZE = 'standard';
 const CHAMBER_INTERACTIVE_SELECTOR = [

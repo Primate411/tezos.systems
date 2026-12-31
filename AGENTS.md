@@ -726,13 +726,37 @@ Stamping gotchas:
 
 - `js/ui/pulse-ticker.js`: continuously drifting Live Pulse bar, intent pause,
   two-step touch activation, source shelf, and quiet-refresh phase retention.
-- `js/ui/chamber-header.js`: the shared Network Health header anatomy for every
-  Chamber. New rooms use it with `renderChamberVerdict` (figure-first answer,
-  boundary as `note`) and the `chamber-tabs`/`chamber-stats`/`chamber-table`
-  vocabulary in `css/shell-extras.css`; set `--chamber-room-accent` for the
-  room's identity instead of restyling the parts. A chip whose wording changes
-  passes `widest` (its longest label) so the centred title never moves sideways. Chambers stay dark under the
-  light Clean theme; do not add light Clean room surfaces.
+- Room layout, the same in every Chamber: one quiet name line from
+  `renderChamberHeader()` (glyph, name, one small time, an optional Share); tabs
+  if the room has views; then `renderChamberVerdict()`, the room's answer in at
+  most about eight plain words, one sentence, and up to four large figures. One
+  main view follows. Everything else goes below it in folded rows from
+  `renderChamberDisclosure()` inside `.chamber-more-detail`.
+  Before adding a fact, ask whether a visitor came for it: if not, fold it, and
+  if it is already on the page, leave it out. A figure's explanation goes in
+  `FIGURE_NOTES` (`js/ui/chamber-reading.js`), shown on hover, focus or tap; a detail
+  that changes how the number reads stays visible. Lists open at about eight rows with
+  `renderChamberRows()`, whose Show all choice survives a refresh. Methods,
+  limits and sources belong in folds, never in the opening view, and an honesty
+  note that changes how a figure reads stays beside that figure.
+  Write for a visitor: sentence case, no slogans, breadcrumbs, refresh badges or
+  internal words such as receipt, tape, lane or proofbook.
+- The name line, side margins and the gap above the answer are the same in every
+  room, through `--chamber-pad-top/right/left`; do not restyle them in a room. That
+  gap holds the late-figures label, which must come and go without moving the page.
+  A failed refresh keeps the last reading and only changes the small time to
+  `Delayed, …`, through `markRoomDelayed()` or the room's own label. A room that
+  never loaded says what did not load and offers Try again; never print an error
+  message or HTTP code. Guarded by the `quiet-lead` smoke, which opens every room at
+  1440, 390 and 320px. Checks that read folded detail call `openFolds()`.
+- Shared parts are the `.room-*` classes, `.chamber-row`, `.chamber-more` and
+  `.chamber-tabs` in the last sections of `css/shell-extras.css`; use them before
+  writing a room style. Surfaces come from the theme (`--bg-primary`,
+  `--bg-secondary`, `--glass-border`); a room's own colour is an accent only,
+  through `--chamber-room-accent`. A phone tab row must fit beside the exit
+  without scrolling, so keep tab names to a word or two. A chip whose wording
+  changes passes `widest`. Chambers stay dark under the light Clean theme; do not
+  add light Clean room surfaces.
 - Dropdowns: the shared `select:not([multiple]):not([size])` rule in
   `css/shell-extras.css` owns the arrow. Chrome pins its native arrow against
   the border whatever the padding, so never restore `appearance`, a per-room
@@ -756,10 +780,9 @@ Stamping gotchas:
   a new room needs an entry there, and `npm run routes:chambers` after any new
   measurement. Never put an opening message back in front of a room. Guarded by
   the static frame contract and the `chamber-geometry` smoke.
-- Chamber finish: the last section of `css/shell-extras.css` gives every room
-  its lit edge (shell `::after`), cut room sigil, round glass exit (chrome on
-  the exit's `::after`), theme-face summary, tone-carrying verdict pills and
-  edge-to-edge rail rule, all derived from `--chamber-room-accent` and the
+- Chamber finish: `css/shell-extras.css` gives every room its lit edge (shell
+  `::after`), round glass exit (chrome on the exit's `::after`) and tone-carrying
+  verdict pills, all derived from `--chamber-room-accent` and the
   shared good/watch/risk tokens. Keep room palettes local and change chrome
   there, not per room. Never reference an undefined `--font-*` token; it falls
   back to Courier. Guarded by the static Chamber finish contract and the
@@ -1033,9 +1056,16 @@ fall back for themes such as `nerv`, `abyss`, `moss`, and `warzone`.
   staged-source outputs for CSS bundles, pretty chamber route shells, sitemap,
   chamber OG images, and compare pages; manual all mode refreshes the full
   generated set. `scripts/lib/page-summary.mjs` writes each room's and protocol's no-
-  JavaScript summary into its page. Protocol and widget preview cards
-  (`generate-chamber-og-images.mjs --stories`, words in
-  `scripts/lib/widget-cards.mjs`) regenerate only when their source changes. `sitemap.xml` is rendered from `js/core/site-map.js`, while
+  JavaScript summary into its page. Every preview picture is one drawn card in the
+  front page's look: the words come from `scripts/lib/preview-cards.mjs` (rooms and
+  protocols) and `scripts/lib/widget-cards.mjs`, never from a screenshot of the room.
+  A card says one thing in large type, never prints "unavailable", and keeps its words
+  out of the lower left, where X lays its title. `generate-chamber-og-images.mjs
+  --changed` redraws only cards whose words differ from the ledger `og/cards.json`;
+  the scheduled `preview-cards` lane runs it, and `--stories` covers protocols and
+  widgets. After changing the design raise `PREVIEW_VERSION` in
+  `scripts/lib/chamber-routes.mjs`, because X and Discord cache a picture by its
+  address. `sitemap.xml` is rendered from `js/core/site-map.js`, while
   pretty Chamber shells remain generated from `scripts/lib/chamber-routes.mjs`;
   static contracts keep those two route identities aligned.
 - `scripts/refresh-scheduled-data.mjs`: scheduled dynamic-data runner. Its lane

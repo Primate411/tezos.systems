@@ -491,12 +491,11 @@ export function createRoutingStaticChecks({
     if (index.includes('id="search-everything-feature-link"')) {
       fail('Explore must not duplicate the global search surface as another feature row');
     }
-    const nativePulse = await readText('js/features/network-pulse.js');
     const nativeStaking = await readText('js/features/staking-chamber.js');
-    const nativeWayfinders = [nativePulse, nativeStaking];
+    const nativeWayfinders = [nativeStaking];
     for (const native of nativeWayfinders) {
-      if (!native.includes('data-site-wayfinder-native') || !native.includes('siteMapJourneyLinks(') || !native.includes('href="/#chambers"') || !native.includes('href="/#search"')) {
-        fail('native Chamber wayfinders must expose four semantic neighbors plus Chambers and search exits');
+      if (!native.includes('data-site-wayfinder-native') || !native.includes('siteMapJourneyLinks(') || !native.includes('href="/#site-map"') || !native.includes('href="/#search"')) {
+        fail('native Chamber wayfinders must expose four semantic neighbors plus site map and search exits');
       }
     }
     const siteMapCss = await readText('css/site-map.css');
@@ -507,7 +506,7 @@ export function createRoutingStaticChecks({
     if (!siteMapCss.includes('.chamber-overlay [data-site-wayfinder-native]')) {
       fail('native Chamber wayfinders must inherit the shared wayfinder color and border variables');
     }
-    if ((nativePulse.match(/renderChamberLinks\(\)/g) || []).length < 3 || (nativeStaking.match(/renderNativeWayfinder\(\)/g) || []).length < 3) {
+    if ((nativeStaking.match(/renderNativeWayfinder\(\)/g) || []).length < 3) {
       fail('native Chamber wayfinders must survive both successful and failed live-data renders');
     }
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { openFolds } from './open-folds.mjs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -105,6 +106,7 @@ export async function smokeStandaloneChamberLifecycle(browser, baseUrl, { instal
       await page.goto(`${baseUrl}/${slug}/`, { waitUntil: 'domcontentloaded' });
       await ready(page, slug === 'stake' ? 'staking-chamber' : slug);
       assert.equal(chartRequests, 0, 'No Chart before a chart action');
+      await openFolds(page);
       const trigger = page.locator(button).first();
       await trigger.click();
       await page.locator('#card-history-modal .card-history-state-error').waitFor();

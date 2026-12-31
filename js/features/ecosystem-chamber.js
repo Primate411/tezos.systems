@@ -1,8 +1,8 @@
 import { pendingText } from '../ui/text-loading.js';
 import { paintChamberFrame } from '../ui/chamber-frame.js';
 import framePlan from '../ui/chamber-plans/ecosystem.mjs';
-import { setChamberReadingState, renderAgeingLabel, renderChamberVerdict, syncChamberReading } from '../ui/chamber-reading.js';
-import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
+import { setChamberReadingState, renderAgeingLabel, renderChamberDisclosure, renderChamberRows, renderChamberVerdict, syncChamberReading } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 /**
  * Ecosystem Activity Chamber
  *
@@ -19,7 +19,7 @@ import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
 import { assertSnapshotMatchesProjection } from '../core/snapshot-receipt.js';
 import { fetchGeneratedSnapshot } from '../core/generated-snapshot.js';
-import { escapeHtml, formatCompact, formatSourceTimestamp, numeric, safeExternalUrl, sourceAgeLabel } from '../core/utils.js';
+import { escapeHtml, formatCompact, numeric, safeExternalUrl, sourceAgeLabel } from '../core/utils.js';
 import {
     getChamberScrollContainer,
     activateChamberDialog,
@@ -42,9 +42,9 @@ const DEFAULT_REFRESH_MS = 5 * 60 * 1000;
 const STALE_AFTER_MS = 36 * 60 * 60 * 1000;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const LAYERS = Object.freeze([
-    { id: 'all', label: 'All layers', short: 'All' },
-    { id: 'tezos', label: 'Tezos L1', short: 'L1' },
-    { id: 'etherlink', label: 'Etherlink L2', short: 'L2' }
+    { id: 'all', label: 'Everything', short: 'All' },
+    { id: 'tezos', label: 'Tezos', short: 'L1' },
+    { id: 'etherlink', label: 'Etherlink', short: 'L2' }
 ]);
 const LAYER_IDS = new Set(LAYERS.map(({ id }) => id));
 const RANGES = Object.freeze([
@@ -347,14 +347,13 @@ function lineChart(rows, metricName, title, colorClass) {
     const last = data.at(-1);
     return `
         <figure class="ecosystem-chart">
-            <figcaption><strong>${escapeHtml(title)}</strong><span>${escapeHtml(formatCompact(last.value))} latest · ${escapeHtml(formatCompact(max))} peak</span></figcaption>
-            <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(`${title} from ${formatWeek(first.row.weekStart)} through ${formatWeek(last.row.weekStart)}`)}" preserveAspectRatio="none">
-                <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}" class="ecosystem-chart-axis"></line>
+            <figcaption>${escapeHtml(title)}</figcaption>
+            <svg viewBox="${padX} ${padY} ${width - (2 * padX)} ${height - (2 * padY)}" role="img" aria-label="${escapeHtml(`${title} from ${formatWeek(first.row.weekStart)} through ${formatWeek(last.row.weekStart)}`)}" preserveAspectRatio="none">
                 <polygon points="${area}" class="ecosystem-chart-area ${colorClass}"></polygon>
                 <polyline points="${points}" class="ecosystem-chart-line ${colorClass}"></polyline>
-                <circle cx="${x(data.length - 1)}" cy="${y(last.value)}" r="4" class="ecosystem-chart-dot ${colorClass}"></circle>
             </svg>
-            <div class="ecosystem-chart-dates"><span>${escapeHtml(formatWeek(first.row.weekStart))}</span><span>${escapeHtml(formatWeek(last.row.weekStart))}</span></div>
+            <span class="room-axis">${escapeHtml(formatCompact(max))}</span>
+            <div class="room-dates"><span>${escapeHtml(formatWeek(first.row.weekStart))}</span><span>${escapeHtml(formatWeek(last.row.weekStart))}</span></div>
         </figure>
     `;
 }
@@ -369,8 +368,8 @@ function renderLayerTabs() {
 
 function renderRangeTabs() {
     return `
-        <div class="ecosystem-ranges" aria-label="History range">
-            ${RANGES.map((range) => `<button type="button" class="${currentRange === range.id ? 'is-active' : ''}" aria-pressed="${currentRange === range.id}" data-ecosystem-range="${range.id}">${escapeHtml(range.label)}</button>`).join('')}
+        <div class="room-range" role="group" aria-label="History range">
+            ${RANGES.map((range) => `<button type="button" aria-pressed="${currentRange === range.id}" data-ecosystem-range="${range.id}">${escapeHtml(range.label)}</button>`).join('')}
         </div>
     `;
 }
@@ -378,11 +377,8 @@ function renderRangeTabs() {
 function renderCategoryFilters(snapshot) {
     const categories = ['all', ...(snapshot.universe?.categories || [])];
     return `
-        <div class="ecosystem-category-wrap">
-            <span class="sr-only">Filter ranking + directory</span>
-            <div class="ecosystem-categories" aria-label="App category">
-                ${categories.map((category) => `<button type="button" class="${currentCategory === category ? 'is-active' : ''}" aria-pressed="${currentCategory === category}" data-ecosystem-category="${escapeHtml(category)}">${escapeHtml(categoryLabel(category))}</button>`).join('')}
-            </div>
+        <div class="room-range ecosystem-categories" role="group" aria-label="App category">
+            ${categories.map((category) => `<button type="button" aria-pressed="${currentCategory === category}" data-ecosystem-category="${escapeHtml(category)}">${escapeHtml(category === 'all' ? 'All apps' : categoryLabel(category))}</button>`).join('')}
         </div>
     `;
 }
@@ -395,98 +391,57 @@ function networkSplit(row) {
     return `${formatNumber(metricFor(row, 'tezos')?.activeWallets)} L1 · ${formatNumber(metricFor(row, 'etherlink')?.activeWallets)} Etherlink`;
 }
 
-function renderKpis(rows, snapshot) {
-    const tracked = summarizeRows(rows);
-    const networkWeek = networkRows(snapshot).at(-1);
-    const network = metricFor(networkWeek);
-    const networkPartial = metricFor(snapshot.networkActivity?.partialWeek);
-    const networkLabel = currentLayer === 'all' ? 'All active' : `${layerLabel()} active`;
-    const trackedAppCount = currentLayer === 'all'
-        ? snapshot.universe?.eligibleApps
-        : snapshot.universe?.layers?.[currentLayer];
-    return `
-        <div class="ecosystem-kpis chamber-stats" role="group" aria-label="Network-wide addresses and the reviewed-app subset, measured separately.">
-            <article class="is-network-primary" data-ecosystem-network-kpi><span>${escapeHtml(`${networkLabel} addresses`)}</span><strong>${escapeHtml(formatNumber(network?.activeWallets))}</strong><small>${escapeHtml(currentLayer === 'all' ? networkSplit(networkWeek) : layerLabel())} · completed week</small></article>
-            <article><span>Tracked-app wallets</span><strong>${escapeHtml(formatNumber(tracked.activeWallets))}</strong><small>${escapeHtml(formatNumber(trackedAppCount))} reviewed dapps · same week</small></article>
-            <article><span>Tracked interactions</span><strong>${escapeHtml(formatNumber(tracked.interactions))}</strong><small>${escapeHtml(formatNumber(tracked.callsPerWallet, 2))} calls / tracked wallet</small></article>
-            <article><span>Returning tracked wallets</span><strong>${escapeHtml(formatPct(tracked.returningWalletRate))}</strong><small>from the prior completed week</small></article>
-            <article class="is-partial"><span>${escapeHtml(networkLabel)} · current week</span><strong>${escapeHtml(formatNumber(networkPartial?.activeWallets))}</strong><small>partial through ${escapeHtml(formatSourceTimestamp(snapshot.networkActivity?.partialWeek?.observedAt))}</small></article>
-        </div>
-    `;
-}
-
-function renderRankTable(snapshot) {
-    const ranking = rankedApps(snapshot).slice(0, 10);
-    const rows = ranking.length
-        ? ranking.map(({ rank, app, summary }) => `
-            <tr>
+/** One list of every reviewed app; the first ten show, a chosen app opens under its own row. */
+function renderApps(snapshot) {
+    const ranking = rankedApps(snapshot);
+    const chosen = ranking.findIndex(({ app }) => app.id === currentApp);
+    const list = renderChamberRows(`ecosystem-apps-${currentLayer}-${currentCategory}`, ranking.map(({ rank, app, summary }) => `
+            <tr data-quiet-key="ecosystem-row-${escapeHtml(app.id)}">
                 <td class="is-rank">${rank}</td>
-                <td><button type="button" class="ecosystem-app-link" data-ecosystem-app="${escapeHtml(app.id)}"><strong>${escapeHtml(app.name)}</strong><small>${escapeHtml(categoryLabel(app.category))}</small></button></td>
+                <td><button type="button" class="ecosystem-app-link" aria-expanded="${currentApp === app.id}" data-ecosystem-app="${escapeHtml(app.id)}"><strong>${escapeHtml(app.name)}</strong><small>${escapeHtml(app.description)}</small></button></td>
                 <td class="is-number"><strong>${escapeHtml(formatNumber(summary.activeWallets))}</strong></td>
-                <td>${app.layers.map((layer) => `<span class="ecosystem-layer-chip is-${escapeHtml(layer.id)}">${layer.id === 'tezos' ? 'L1' : 'L2'}</span>`).join(' ')}</td>
-                <td class="is-number">${escapeHtml(formatNumber(summary.interactions))}</td>
-                <td class="is-number"><span class="ecosystem-trend${trendClass(summary.wowPct)}">${escapeHtml(formatPct(summary.wowPct, { signed: true }))}</span></td>
-                <td class="is-number"><span class="ecosystem-trend${trendClass(summary.yoyPct)}">${escapeHtml(formatPct(summary.yoyPct, { signed: true }))}</span></td>
+                <td class="is-number is-extra">${escapeHtml(formatNumber(summary.interactions))}</td>
+                <td class="is-number ${trendClass(summary.wowPct).trim()}">${escapeHtml(formatPct(summary.wowPct, { signed: true }))}</td>
             </tr>
-            ${currentApp === app.id ? `<tr><td class="ecosystem-app-detail" colspan="7">${renderHistoryPanel(snapshot)}</td></tr>` : ''}
-        `).join('')
-        : '<tr><td colspan="7" class="ecosystem-empty-cell">No tracked apps have completed-week coverage for this filter.</td></tr>';
+            ${currentApp === app.id ? `<tr data-quiet-key="ecosystem-row-detail"><td class="ecosystem-app-detail" colspan="5">${renderHistoryPanel(snapshot)}</td></tr>` : ''}
+        `), { limit: Math.max(10, chosen + 1), noun: 'apps', tag: 'tbody' });
     return `
-        <section class="ecosystem-panel" data-quiet-key="ecosystem-top-ten">
-            <div class="ecosystem-panel-head"><h3>${ranking.length === 10 ? 'Top 10 dapps' : 'Matching dapps'} · weekly wallets</h3></div>
-            <div class="ecosystem-table-wrap ecosystem-ranking">
-                <table class="ecosystem-table chamber-table">
+        <section class="room-panel" data-quiet-key="ecosystem-apps">
+            <h3>Apps people used</h3>
+            ${renderCategoryFilters(snapshot)}
+            <div class="room-table-wrap ecosystem-ranking">
+                <table class="room-table chamber-table">
                     <caption class="sr-only">Distinct wallets in the last completed Monday-to-Monday UTC week</caption>
-                    <thead><tr><th>#</th><th>Dapp</th><th class="is-number">Wallets</th><th>Layer</th><th class="is-number">Interactions</th><th class="is-number">WoW</th><th class="is-number">YoY</th></tr></thead>
-                    <tbody>${rows}</tbody>
+                    <thead><tr><th>#</th><th>App</th><th class="is-number">Wallets</th><th class="is-number is-extra">Interactions</th><th class="is-number">In a week</th></tr></thead>
+                    <tbody>${list.rows || '<tr><td colspan="5">No apps match this layer and category.</td></tr>'}</tbody>
                 </table>
             </div>
-        </section>
-    `;
-}
-
-function renderDirectory(snapshot) {
-    const ranking = rankedApps(snapshot);
-    const cards = ranking.map(({ rank, app, summary }) => `
-        <button type="button" class="ecosystem-directory-card${currentApp === app.id ? ' is-selected' : ''}" data-ecosystem-app="${escapeHtml(app.id)}">
-            <span class="ecosystem-directory-rank">#${rank}</span>
-            <span class="ecosystem-directory-copy"><strong>${escapeHtml(app.name)}</strong><small>${escapeHtml(app.description)}</small></span>
-            <span class="ecosystem-directory-metric"><strong>${escapeHtml(formatNumber(summary.activeWallets))}</strong><small>active wallets</small></span>
-        </button>
-        ${currentApp === app.id && rank > 10 ? renderHistoryPanel(snapshot) : ''}
-    `).join('');
-    return `
-        <section class="ecosystem-panel" data-quiet-key="ecosystem-directory">
-            <div class="ecosystem-panel-head"><div><span class="ecosystem-eyebrow">Complete disclosed universe</span><h3>App directory</h3><p>${ranking.length} matching apps · select one for its complete weekly ledger and contract proofbook.</p></div></div>
-            <div class="ecosystem-directory">${cards || '<p class="ecosystem-empty-cell">No apps match this layer and category.</p>'}</div>
+            ${list.more}
         </section>
     `;
 }
 
 function renderHistoryTable(rows) {
-    const body = [...rows].reverse().map((row) => {
+    const list = renderChamberRows(`ecosystem-weeks-${currentApp || 'all'}`, [...rows].reverse().map((row) => {
         const metric = metricFor(row);
         return `
             <tr>
                 <td>${escapeHtml(formatWeek(row.weekStart))}</td>
                 <td class="is-number">${escapeHtml(formatNumber(metric?.activeWallets))}</td>
                 <td class="is-number">${escapeHtml(formatNumber(metric?.interactions))}</td>
-                <td class="is-number">${escapeHtml(formatNumber(metric?.callsPerWallet, 2))}</td>
-                <td class="is-number">${escapeHtml(formatPct(metric?.returningWalletRate))}</td>
+                <td class="is-number is-extra">${escapeHtml(formatPct(metric?.returningWalletRate))}</td>
             </tr>
         `;
-    }).join('');
+    }), { noun: 'weeks', tag: 'tbody' });
     return `
-        <details class="ecosystem-history-ledger">
-            <summary>Inspect ${rows.length} weekly rows</summary>
-            <div class="ecosystem-table-wrap">
-                <table class="ecosystem-table chamber-table">
-                    <caption class="sr-only">Weekly active wallet and interaction history</caption>
-                    <thead><tr><th>Week beginning</th><th class="is-number">Active wallets</th><th class="is-number">Interactions</th><th class="is-number">Calls / wallet</th><th class="is-number">Returning</th></tr></thead>
-                    <tbody>${body}</tbody>
-                </table>
-            </div>
-        </details>
+        <div class="room-table-wrap">
+            <table class="room-table chamber-table">
+                <caption class="sr-only">Weekly active wallet and interaction history</caption>
+                <thead><tr><th>Week of</th><th class="is-number">Wallets</th><th class="is-number">Interactions</th><th class="is-number is-extra">Came back</th></tr></thead>
+                <tbody>${list.rows}</tbody>
+            </table>
+        </div>
+        ${list.more}
     `;
 }
 
@@ -497,14 +452,13 @@ function renderContractProofbook(app) {
                 const visibleContracts = layer.contracts.slice(0, 24);
                 return `
                     <article class="ecosystem-proof-card">
-                        <div class="ecosystem-proof-title"><h4>${layer.id === 'tezos' ? 'Tezos L1' : 'Etherlink L2'} contracts</h4><span>${escapeHtml(formatNumber(layer.contractCount))}</span></div>
-                        <p>${layer.contractSource === 'tzkt_alias_catalog' ? 'Exhaustively resolved from the disclosed TzKT alias taxonomy; exact addresses are frozen in this artifact.' : 'Explicit reviewed address list.'}</p>
+                        <h4>${escapeHtml(formatNumber(layer.contractCount))} ${layer.id === 'tezos' ? 'Tezos' : 'Etherlink'} ${layer.contractCount === 1 ? 'contract' : 'contracts'}</h4>
                         <div class="ecosystem-contract-list">
-                            ${visibleContracts.map((contract) => `<a href="${escapeHtml(safeExternalUrl(contract.sourceUrl))}" target="_blank" rel="noopener" title="${escapeHtml(contract.address)}"><span>${escapeHtml(contract.alias || truncate(contract.address))}</span><code>${escapeHtml(truncate(contract.address, 20))}</code></a>`).join('')}
+                            ${visibleContracts.map((contract) => `<a href="${escapeHtml(safeExternalUrl(contract.sourceUrl))}" target="_blank" rel="noopener" title="${escapeHtml(contract.address)}"><span>${escapeHtml(contract.alias || truncate(contract.address))}</span><small>${escapeHtml(truncate(contract.address, 20))}</small></a>`).join('')}
                         </div>
-                        ${layer.contractCount > visibleContracts.length ? `<p class="ecosystem-proof-note">${escapeHtml(formatNumber(layer.contractCount - visibleContracts.length))} more frozen addresses are retained in the downloadable dataset.</p>` : ''}
+                        ${layer.contractCount > visibleContracts.length ? `<p class="room-note">${escapeHtml(formatNumber(layer.contractCount - visibleContracts.length))} more are in the full data file.</p>` : ''}
                         <div class="ecosystem-proof-links">
-                            ${(layer.proofUrls || []).map((url) => `<a href="${escapeHtml(safeExternalUrl(url))}" target="_blank" rel="noopener">Review identity proof ↗</a>`).join('')}
+                            ${(layer.proofUrls || []).map((url) => `<a href="${escapeHtml(safeExternalUrl(url))}" target="_blank" rel="noopener">How this app was identified ↗</a>`).join('')}
                         </div>
                     </article>
                 `;
@@ -513,37 +467,33 @@ function renderContractProofbook(app) {
     `;
 }
 
-function renderHistoryPanel(snapshot) {
-    const selected = currentApp ? snapshot.apps.find((app) => app.id === currentApp) : null;
-    const sourceRows = selected?.weekly || snapshot.weeks;
-    const rows = rangeRows(sourceRows).filter((row) => numeric(metricFor(row)?.activeWallets) !== null);
-    const title = selected ? selected.name : 'Tracked dapp universe';
-    const summary = summarizeRows(sourceRows);
-    const partial = selected ? metricFor(selected.partial) : metricFor(snapshot.partialWeek);
+function renderCharts(rows) {
     return `
-        <section class="ecosystem-panel ecosystem-history-panel" id="ecosystem-history-detail" data-quiet-key="ecosystem-history-detail">
-            <div class="ecosystem-panel-head">
-                <div>
-                    <span class="ecosystem-eyebrow">${selected ? escapeHtml(categoryLabel(selected.category)) : 'Historical activity'}</span>
-                    <h3 id="ecosystem-detail-title" tabindex="-1">${escapeHtml(title)}</h3>
-                    <p>${selected ? escapeHtml(selected.description) : 'Unique wallet-layer identities that touched the disclosed app universe. This is the reviewed-app subset, not the all-address network count.'}</p>
-                </div>
-                <div class="ecosystem-detail-actions">
-                    ${selected ? `<a href="${escapeHtml(safeExternalUrl(selected.website))}" target="_blank" rel="noopener">Open dapp ↗</a><button type="button" data-ecosystem-clear-app>Show ecosystem</button>` : ''}
-                </div>
+        <div class="room-grid">
+            ${lineChart(rows, 'activeWallets', 'Wallets a week', 'is-wallets')}
+            ${lineChart(rows, 'interactions', 'Interactions a week', 'is-interactions')}
+        </div>
+    `;
+}
+
+/** The chosen app's own page, opened inside its row. */
+function renderHistoryPanel(snapshot) {
+    const selected = snapshot.apps.find((app) => app.id === currentApp);
+    const rows = rangeRows(selected.weekly).filter((row) => numeric(metricFor(row)?.activeWallets) !== null);
+    const summary = summarizeRows(selected.weekly);
+    return `
+        <section class="ecosystem-history-panel" id="ecosystem-history-detail" data-quiet-key="ecosystem-history-detail">
+            <h3 id="ecosystem-detail-title" tabindex="-1">${escapeHtml(selected.name)}</h3>
+            <p class="ecosystem-detail-actions"><a href="${escapeHtml(safeExternalUrl(selected.website))}" target="_blank" rel="noopener">Open the app ↗</a><button type="button" data-ecosystem-clear-app>Close</button></p>
+            ${renderCharts(rows)}
+            <div class="chamber-stats">
+                <div><span>Last full week</span><strong>${escapeHtml(formatNumber(summary.activeWallets))}</strong><small>wallets</small></div>
+                <div><span>In a week</span><strong class="${trendClass(summary.wowPct).trim()}">${escapeHtml(formatPct(summary.wowPct, { signed: true }))}</strong></div>
+                <div><span>In a year</span><strong class="${trendClass(summary.yoyPct).trim()}">${escapeHtml(formatPct(summary.yoyPct, { signed: true }))}</strong></div>
+                <div><span>This week so far</span><strong>${escapeHtml(formatNumber(metricFor(selected.partial)?.activeWallets))}</strong><small>wallets</small></div>
             </div>
-            <div class="ecosystem-chart-grid">
-                ${lineChart(rows, 'activeWallets', `${title} active wallets`, 'is-wallets')}
-                ${lineChart(rows, 'interactions', `${title} interactions`, 'is-interactions')}
-            </div>
-            <div class="ecosystem-detail-kpis">
-                <span><small>Completed week</small><strong>${escapeHtml(formatNumber(summary.activeWallets))}</strong><em>${selected ? 'active wallets' : 'tracked-app wallets'}</em></span>
-                <span><small>WoW</small><strong class="${trendClass(summary.wowPct)}">${escapeHtml(formatPct(summary.wowPct, { signed: true }))}</strong><em>weekly change</em></span>
-                <span><small>YoY</small><strong class="${trendClass(summary.yoyPct)}">${escapeHtml(formatPct(summary.yoyPct, { signed: true }))}</strong><em>52-week change</em></span>
-                <span class="is-partial"><small>Partial week</small><strong>${escapeHtml(formatNumber(partial?.activeWallets))}</strong><em>not ranked</em></span>
-            </div>
-            ${renderHistoryTable(rows)}
-            ${selected ? renderContractProofbook(selected) : ''}
+            ${renderChamberDisclosure(`ecosystem-weeks-${selected.id}`, 'Week by week', renderHistoryTable(rows))}
+            ${renderChamberDisclosure(`ecosystem-contracts-${selected.id}`, 'Contracts counted', renderContractProofbook(selected))}
         </section>
     `;
 }
@@ -554,8 +504,8 @@ function freshnessPresentation(snapshot) {
     return {
         stale: stale || Boolean(lastRefreshError),
         label: lastRefreshError
-            ? `Last good ${sourceAgeLabel(snapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
-            : `Generated ${sourceAgeLabel(snapshot.generatedAt)} · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`
+            ? `Delayed, ${sourceAgeLabel(snapshot.generatedAt)}`
+            : `Updated ${sourceAgeLabel(snapshot.generatedAt)}`
     };
 }
 
@@ -581,9 +531,7 @@ function renderMethodology(snapshot) {
         .map((receipt) => `${formatNumber(receipt.aliasedContracts)} aliased ${String(receipt.kind || '').replace('_', ' ')} rows via ${receipt.pagination}, ${formatNumber(receipt.pageSize)} per page`)
         .join(' · ');
     return `
-        <details class="ecosystem-methodology">
-            <summary>Methodology and coverage boundary</summary>
-            <div class="ecosystem-method-grid">
+            <div class="ecosystem-methodology">
                 <p><strong>Week:</strong> ${escapeHtml(method.weekBoundary || '')}</p>
                 <p><strong>All active:</strong> ${escapeHtml(method.networkActivity || '')}</p>
                 <p><strong>L1 all active:</strong> ${escapeHtml(method.networkTezosWallet || '')}</p>
@@ -596,8 +544,6 @@ function renderMethodology(snapshot) {
                 <p><strong>Returning:</strong> ${escapeHtml(method.retention || '')}</p>
                 <p><strong>YoY:</strong> ${escapeHtml(method.yoy || '')}</p>
                 <p><strong>Boundary:</strong> ${escapeHtml(method.caveat || '')}</p>
-            </div>
-            <div class="ecosystem-receipts">
                 <p><strong>Network coverage begins:</strong> ${escapeHtml(formatWeek(snapshot.networkActivity?.coverageStart))}</p>
                 <p><strong>TzKT all-address scan:</strong> ${escapeHtml(snapshot.sourceReceipts?.tzkt?.networkActivity?.filter || 'Receipt unavailable')} · ${escapeHtml(snapshot.sourceReceipts?.tzkt?.networkActivity?.pagination || 'Pagination unavailable')}</p>
                 <p><strong>Etherlink all-address chart:</strong> ${escapeHtml(snapshot.sourceReceipts?.etherlink?.networkActivity?.chart || 'Receipt unavailable')} · ${escapeHtml(snapshot.sourceReceipts?.etherlink?.networkActivity?.resolution || 'Resolution unavailable')}</p>
@@ -605,84 +551,69 @@ function renderMethodology(snapshot) {
                 <p><strong>Content SHA-256:</strong> <code>${escapeHtml(snapshot.contentHash || 'Unavailable')}</code></p>
                 <p><strong>Contract-universe SHA-256:</strong> <code>${escapeHtml(snapshot.contractUniverseHash || 'Unavailable')}</code></p>
                 <p><strong>Manifest SHA-256:</strong> <code>${escapeHtml(snapshot.manifestHash || 'Unavailable')}</code></p>
+                <p><a href="/data/ecosystem-stats.json" target="_blank" rel="noopener">Full data file ↗</a> · <a href="/data/ecosystem-apps.json" target="_blank" rel="noopener">Reviewed apps ↗</a> · <a href="https://github.com/Primate411/tezos.systems/blob/main/scripts/refresh-ecosystem-stats.mjs" target="_blank" rel="noopener">How it is built ↗</a></p>
             </div>
-        </details>
     `;
 }
 
-function ecosystemHeaderMeta(snapshot) {
+function completedWeekLabel(snapshot) {
     const { weekStart, weekEnd } = snapshot.completeWeek;
     const calendar = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-    return `Completed week · ${calendar.formatRange(new Date(weekStart), new Date(weekEnd))} UTC`;
+    return calendar.formatRange(new Date(weekStart), new Date(weekEnd));
 }
 
 function ecosystemReading(snapshot, freshness) {
-    const ranking = rankedApps(snapshot);
-    const top = ranking[0];
-    const network = metricFor(networkRows(snapshot).at(-1));
-    const tracked = metricFor(snapshot.weeks.at(-1));
-    const category = categoryLabel(currentCategory);
-    const scope = `${category} · ${layerLabel()}`;
-    let sentence;
-    if (!top) sentence = `${scope} · No completed-week coverage.`;
-    else if (top.summary.activeWallets === 0) sentence = `${scope} · No active wallets across ${ranking.length} reviewed apps.`;
-    else if (currentCategory === 'all') {
-        sentence = `${layerLabel()} · ${network?.approximate ? '≈' : ''}${formatNumber(network?.activeWallets)} active addresses overall · ${formatNumber(tracked?.activeWallets)} tracked-app wallets.`;
-    } else {
-        const count = top.summary.activeWallets;
-        const tied = ranking.filter(row => row.summary.activeWallets === count);
-        const label = tied.length > 1 ? `${tied.length} apps tied at` : `${top.app.name} led with`;
-        sentence = `${scope} · ${label} ${formatNumber(count)} active wallets.`;
-    }
+    const networkWeek = networkRows(snapshot).at(-1);
+    const network = metricFor(networkWeek);
+    const tracked = summarizeRows(snapshot.weeks);
+    const partial = metricFor(snapshot.networkActivity?.partialWeek);
+    const apps = currentLayer === 'all' ? snapshot.universe?.eligibleApps : snapshot.universe?.layers?.[currentLayer];
+    const known = Number.isFinite(Number(network?.activeWallets));
+    const where = currentLayer === 'all' ? '' : ` on ${layerLabel()}`;
+    const split = currentLayer === 'all' ? `${formatNumber(metricFor(networkWeek, 'tezos')?.activeWallets)} on Tezos and ${formatNumber(metricFor(networkWeek, 'etherlink')?.activeWallets)} on Etherlink, ` : '';
     return {
         key: 'ecosystem',
         state: lastRefreshError || freshness.stale ? 'watch' : 'snapshot',
-        sentence,
-        note: 'Addresses can repeat across layers.'
+        sentence: known ? `${network.approximate ? 'About ' : ''}${formatNumber(network.activeWallets)} addresses were active${where} last week.` : `Last week’s count${where} is unavailable.`,
+        note: `${split}${completedWeekLabel(snapshot)}.`,
+        receipts: [
+            ['Used a known app', formatNumber(tracked.activeWallets), `${formatNumber(apps)} apps reviewed`],
+            ['App interactions', formatNumber(tracked.interactions)],
+            ['Came back', formatPct(tracked.returningWalletRate), 'from the week before'],
+            ['This week so far', `${partial?.approximate ? 'About ' : ''}${formatNumber(partial?.activeWallets)}`, 'active addresses']
+        ]
     };
 }
 
 function renderChamber(snapshot) {
     if (!snapshot.universe.categories.includes(currentCategory)) currentCategory = 'all';
     if (currentApp && !rankedApps(snapshot).some(({ app }) => app.id === currentApp)) currentApp = '';
-    const rows = snapshot.weeks;
     const freshness = freshnessPresentation(snapshot);
     return `
         <div class="ecosystem-header" data-quiet-key="ecosystem-header">
             ${renderChamberHeader({
                 room: 'ecosystem',
-                strip: ['Tezos.Systems', 'Ecosystem', 'Network-wide + app activity'],
                 glyph: 'eco',
-                title: 'Ecosystem Activity',
+                title: 'Ecosystem',
                 titleId: 'ecosystem-title',
-                chips: `${renderChamberChip(freshness.stale ? 'Stale snapshot' : 'Weekly ledger', { tone: freshness.stale ? 'historical' : 'live', widest: 'Stale snapshot' })}<span class="ecosystem-freshness lb-live-pill lb-refresh-pill${freshness.stale ? ' is-stale' : ''}" id="ecosystem-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`,
-                summary: ecosystemHeaderMeta(snapshot),
-                summaryClass: 'ecosystem-intro',
-                className: 'chamber-anim-fade'
+                meta: `<span class="ecosystem-freshness${freshness.stale ? ' is-stale' : ''}" id="ecosystem-freshness">${renderAgeingLabel(freshness.label, snapshot.generatedAt, sourceAgeLabel(snapshot.generatedAt))}</span>`
             })}
-            ${renderChamberVerdict(ecosystemReading(snapshot, freshness))}
         </div>
         ${renderLayerTabs()}
         <div id="ecosystem-layer-panel" role="tabpanel" aria-labelledby="ecosystem-tab-${currentLayer}" data-quiet-key="ecosystem-layer-panel">
-        <div class="ecosystem-toolbar" data-quiet-key="ecosystem-toolbar">
-            ${renderRangeTabs()}
-            ${renderCategoryFilters(snapshot)}
+            ${renderChamberVerdict(ecosystemReading(snapshot, freshness))}
+            ${renderApps(snapshot)}
+            <section class="room-panel" data-quiet-key="ecosystem-trend">
+                <h3>App activity over time</h3>
+                ${renderRangeTabs()}
+                ${renderCharts(rangeRows(snapshot.weeks))}
+            </section>
+            <div class="chamber-more-detail">
+                ${renderChamberDisclosure('ecosystem-weeks', 'Week by week', renderHistoryTable(rangeRows(snapshot.weeks).filter((row) => numeric(metricFor(row)?.activeWallets) !== null)))}
+                ${renderChamberDisclosure('ecosystem-method', 'How this is counted', renderMethodology(snapshot), { hint: 'An address is not a person' })}
+                ${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources || snapshot.sourceReceipts)}
+            </div>
         </div>
-        ${renderRankTable(snapshot)}
-        ${renderKpis(rows, snapshot)}
-        <div class="ecosystem-chart-grid ecosystem-overview-charts">
-            ${lineChart(rangeRows(rows), 'activeWallets', `${layerLabel()} tracked-app wallets`, 'is-wallets')}
-            ${lineChart(rangeRows(rows), 'interactions', `${layerLabel()} tracked-app interactions`, 'is-interactions')}
-        </div>
-        ${renderDirectory(snapshot)}
-        ${currentApp ? '' : renderHistoryPanel(snapshot)}
-        ${snapshotStatusMarkup(savedSnapshot, lastRefreshError, snapshot.sources || snapshot.sourceReceipts)}
-        ${renderMethodology(snapshot)}
-        </div>
-        <footer class="ecosystem-footer">
-            <span>Powered by <a href="${escapeHtml(safeExternalUrl(snapshot.sourceReceipts?.tzkt?.url))}" target="_blank" rel="noopener">TzKT API</a> and <a href="${escapeHtml(safeExternalUrl(snapshot.sourceReceipts?.etherlink?.url))}" target="_blank" rel="noopener">Etherlink Blockscout</a>.</span>
-            <span><a href="/data/ecosystem-stats.json" target="_blank" rel="noopener">Download full JSON ↗</a> · <a href="/data/ecosystem-apps.json" target="_blank" rel="noopener">Review app manifest ↗</a> · <a href="https://github.com/Primate411/tezos.systems/blob/main/scripts/refresh-ecosystem-stats.mjs" target="_blank" rel="noopener">Rebuild source ↗</a> · <a href="/history/">Network signal history →</a></span>
-        </footer>
     `;
 }
 
@@ -690,8 +621,8 @@ function renderLoading(body) {
     paintChamberFrame(body, framePlan, { label: 'Opening Ecosystem Activity' });
 }
 
-function renderError(body, error) {
-    body.innerHTML = `<div class="ecosystem-error"><div><strong>Ecosystem history unavailable</strong><span>${escapeHtml(error?.message || error || 'The generated snapshot could not be loaded.')}</span><button type="button" data-ecosystem-retry>Retry</button></div></div>`;
+function renderError(body) {
+    body.innerHTML = `<div class="ecosystem-error"><div><strong>The app figures did not load</strong><span>Check your connection and try again.</span><button type="button" data-ecosystem-retry>Try again</button></div></div>`;
 }
 
 function renderBody(snapshot, { quiet = false } = {}) {
@@ -797,8 +728,7 @@ function markRefreshFailure() {
     syncSnapshotStatus(document.getElementById('ecosystem-chamber-body'), savedSnapshot, lastRefreshError);
     const freshness = document.getElementById('ecosystem-freshness');
     if (freshness && lastSnapshot) {
-        const failedLabel = `Last good ${sourceAgeLabel(lastSnapshot.generatedAt)} · refresh failed · ${GENERATED_PROOFBOOK_SCHEDULE_LABEL}`;
-        quietlySyncHtml(freshness, renderAgeingLabel(failedLabel, lastSnapshot.generatedAt, sourceAgeLabel(lastSnapshot.generatedAt)));
+        quietlySyncHtml(freshness, renderAgeingLabel(freshnessPresentation(lastSnapshot).label, lastSnapshot.generatedAt, sourceAgeLabel(lastSnapshot.generatedAt)));
         setChamberReadingState(document.getElementById('ecosystem-chamber-body'), 'watch');
         freshness.classList.add('is-stale');
     }
@@ -1069,7 +999,7 @@ async function refreshEcosystemChamber({ quiet = true, initial = false } = {}) {
             lastRefreshError = error?.message || String(error);
             markRefreshFailure();
             const body = document.getElementById('ecosystem-chamber-body');
-            if (!lastSnapshot && body && document.getElementById('ecosystem-activity-modal')?.classList.contains('active')) renderError(body, error);
+            if (!lastSnapshot && body && document.getElementById('ecosystem-activity-modal')?.classList.contains('active')) renderError(body);
             return lastSnapshot;
         }
     })().finally(() => { chamberRefreshWork = null; });

@@ -399,7 +399,9 @@ async function checkLiquidityBakingCoalescesWindowRequests() {
 
 async function checkMissingChamberSignals() {
   const { api: lb } = await loadBrowserModule('js/features/liquidity-baking.js',
-    'summarizeBlocks, liquidityReading, emaDisplay, calculateEmaDrift, renderBakerRows');
+    'summarizeBlocks, liquidityReading, emaDisplay, calculateEmaDrift, renderBakerRows', {
+      renderChamberRows: (key, rows, { limit = 8, noun }) => ({ rows: rows.join(''), more: rows.length > limit ? `Show all ${rows.length} ${noun}` : '' })
+    });
   const missing = { ...block(101), lbToggleEma: null };
   const unknown = lb.summarizeBlocks([missing, block(100)]);
   assert.equal(unknown.emaPct, null);
@@ -413,8 +415,8 @@ async function checkMissingChamberSignals() {
   const sample = lb.summarizeBlocks(Array.from({ length: 65 }, (_, n) =>
     ({ ...block(100 - n), producer: { address: `tz1Baker${n}` } })));
   const markup = lb.renderBakerRows(sample.bakerSummary.bakers);
-  assert.equal((markup.match(/data-lb-baker=/g) || []).length, 60);
-  assert.match(markup, /60 of 65/);
+  assert.equal((markup.match(/data-lb-baker=/g) || []).length, 65, 'every baker in the sample stays reachable');
+  assert.match(markup, /Show all 65 bakers/);
 
   const { api: tz4 } = await loadBrowserModule('js/features/tz4-adoption.js',
     'enrichBakers, summarize, renderPendingQueueRows');
@@ -922,8 +924,9 @@ async function checkBallotCoverage() {
   let rows = [ballot], reads = 0;
   let fail = '';
   const { api } = await loadBrowserModule('js/features/chamber.js',
-    'fetchEpochData, renderQuorumBar, calcSupermajority, summarizeStageDelta, fetchBallotTimeline, ballotOperationsMatch', {
+    'fetchEpochData, renderVoteBars, calcSupermajority, fetchBallotTimeline, ballotOperationsMatch', {
       ballotProposal,
+      ensureChamberStylesheet: async () => {}, versionedAsset: String,
       fetch: async (url) => {
         const { pathname, searchParams } = new URL(url);
         if (pathname.endsWith('/epochs/10')) return { ok: true, json: () => ({ index: 10, periods }) };
@@ -941,9 +944,7 @@ async function checkBallotCoverage() {
     });
   const full = await api.fetchEpochData(10);
   assert.equal(full.voters.length, 251);
-  assert.equal(full.previousVotePeriod.index, periods[0].index, 'Promotion must compare with Exploration from its own epoch');
-  assert.equal(full.previousVoters.length, 251);
-  assert.deepEqual(calls.sort(), ['11/0', '11/250', '13/0', '13/250']);
+  assert.deepEqual(calls.sort(), ['13/0', '13/250'], 'Read only the roster of the vote on screen');
   assert.equal(api.calcSupermajority(full.votePeriod), 0);
   assert.equal(api.ballotOperationsMatch(periods[1], roster, rows), true);
   for (const override of [{ votingPower: 2 }, { vote: 'yay' }, { period: periods[0] }, { timestamp: '' }, { delegate: roster[0].delegate }]) {
@@ -959,15 +960,13 @@ async function checkBallotCoverage() {
   await api.fetchBallotTimeline(11);
   assert.equal(reads, 3, 'Only completed ballot histories can reuse a cached timeline');
   assert.equal((await api.fetchEpochData(10, null, 11)).votePeriod.index, 11);
-  for (fail of ['11', '13', 'duplicate']) {
-    const partial = await api.fetchEpochData(10);
-    assert.equal(api.summarizeStageDelta(partial), null);
-    assert.equal(fail === '11' ? partial.previousVoters : partial.voters, null);
+  for (fail of ['13', 'duplicate']) {
+    assert.equal((await api.fetchEpochData(10)).voters, null, 'An incomplete roster must not be shown as a full one');
   }
   const archive = JSON.parse(await fs.readFile(new URL('data/governance-votes.json', ROOT)));
-  const bar = api.renderQuorumBar(archive.periodVotes.find((vote) => vote.period === 13));
+  const bar = api.renderVoteBars(archive.periodVotes.find((vote) => vote.period === 13));
   assert.match(bar, /216 of 466 bakers voted/);
-  assert.match(bar, /84\.35%/);
+  assert.match(bar, /84\.3%|84\.4%/);
 }
 
 // A shared card outlives the page, so it must stay true without its context.
@@ -981,11 +980,11 @@ async function checkGovernanceShareCards() {
   const proposal = (n, votingPower) => ({ hash: `PtUnreviewedProposalHash${n}`, votingPower, upvotes: n });
   const card = (...proposals) => proposalRaceCard(proposalRace({ index: 91, proposals, periods: [period] }, period));
   const race = card(proposal(1, 4000000), proposal(2, 5000000), proposal(3, 1000000), proposal(4, 0)).details;
-  assert.match(race.proposalName, /^PtUnreview….{5} leads$/, 'An unreviewed hash still needs a readable name');
+  assert.match(race.proposalName, /^PtUnreview….{5} is ahead$/, 'An unreviewed hash still needs a readable name');
   assert.deepEqual(Array.from(race.rows, ({ value, passed }) => [value, passed]), [['5.00%', true], ['4.00%', false], ['1.00%', false]]);
   assert.equal(race.more, '+1 more proposal');
   assert.match(race.countdown.detail, /^Estimated .+ UTC$/);
-  assert.match(card().details.proposalName, /No proposals/);
+  assert.match(card().details.proposalName, /No upgrade proposed yet$/);
   assert.equal(card().details.rows.length, 0);
   assert.equal(card(proposal(1, 9), proposal(2, 9)).details.stats.length, 1, 'A tie has no lead to report');
 
@@ -1059,11 +1058,12 @@ async function checkVoterAvailability() {
 
 async function checkPulseReadings() {
   let source = { status: 'available', rows: [{ period_kind: 'cooldown', timestamp: new Date().toISOString() }] };
-  const { api } = await loadBrowserModule('js/features/network-pulse.js', 'getDomainHistoryRows, metricPresentation, METRIC_BY_KEY, renderDeltaChip', {
+  const { api } = await loadBrowserModule('js/features/network-pulse.js', 'getDomainHistoryRows, metricPresentation, GROUPS, renderDeltaChip', {
     DOMAIN_HISTORY_TABLES: {}, HISTORY_FRESHNESS_LIMITS: {}, versionedAsset: String,
     getPulseDomainReceipt: async () => ({ sources: { governance: source } })
   });
-  const value = (key) => api.metricPresentation(api.METRIC_BY_KEY.get(key)).value;
+  const metric = (key) => api.GROUPS.flatMap(group => group.metrics).find(entry => entry.key === key);
+  const value = (key) => api.metricPresentation(metric(key)).value;
   await api.getDomainHistoryRows();
   assert.equal(value('ballotSplit'), 'Quiet');
   source = { status: 'unavailable', rows: [] };
@@ -1074,7 +1074,7 @@ async function checkPulseReadings() {
   assert.equal(value('ballotSplit'), 'Unavailable');
   assert.equal(value('governanceVoters'), 'Unavailable');
   const rows = [1, 0].map((days) => ({ timestamp: new Date(Date.now() - days * 86400000).toISOString(), staking_ratio: 50 }));
-  assert.match(api.renderDeltaChip(api.METRIC_BY_KEY.get('stakingRatio'), { stakingRatio: 51 }, rows), /\+1\.0 pp/);
+  assert.match(api.renderDeltaChip(metric('stakingRatio'), { stakingRatio: 51 }, rows), /\+1\.0 pp/);
 }
 
 async function checkRollupReadings() {

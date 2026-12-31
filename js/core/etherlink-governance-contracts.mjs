@@ -48,19 +48,19 @@ export const ETHERLINK_GOVERNANCE_TRACKS = Object.freeze([
     Object.freeze({
         key: 'fast',
         label: 'FAST',
-        description: 'Kernel hotfix and fast-track Tezos X governance.',
+        description: 'Urgent fixes to Tezos X go through this vote.',
         quorumLabel: '15% promotion quorum'
     }),
     Object.freeze({
         key: 'slow',
         label: 'SLOW',
-        description: 'Longer-window kernel governance for standard upgrades.',
+        description: 'Regular Tezos X upgrades go through this longer vote.',
         quorumLabel: '5% promotion quorum'
     }),
     Object.freeze({
         key: 'sequencer',
         label: 'SEQUENCER',
-        description: 'Sequencer pool and public-key governance.',
+        description: 'This vote chooses who puts Tezos X transactions in order.',
         quorumLabel: '8% promotion quorum'
     })
 ]);

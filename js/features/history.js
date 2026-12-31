@@ -1,6 +1,6 @@
 import { setTextPending, loadingText } from '../ui/text-loading.js';
-import { renderChamberVerdict } from '../ui/chamber-reading.js';
-import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
+import { renderChamberDisclosure } from '../ui/chamber-reading.js';
+import { renderChamberHeader } from '../ui/chamber-header.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
 // Historical data visualization module
 // Handles sparklines and full charts using Chart.js
@@ -155,7 +155,7 @@ const DOMAIN_HISTORY_CHARTS = [
         unit: '%',
         statusText: 'No ballots',
         emptyTitle: 'No ballot samples in this range',
-        emptyBody: 'Governance participation only charts Exploration and Promotion ballot windows. Quiet periods stay tracked in the digest while the chart waits for ballot snapshots.'
+        emptyBody: 'Governance participation only charts Exploration and Promotion ballot windows. The chart fills in when the next vote opens.'
     }
 ];
 const CORE_HISTORY_CHARTS = [
@@ -432,28 +432,12 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
-function latestRow(data) {
-    return Array.isArray(data) && data.length ? data[data.length - 1] : null;
-}
-
-function latestNumericRow(data, metric) {
-    if (!Array.isArray(data)) return null;
-    for (let index = data.length - 1; index >= 0; index -= 1) {
-        if (Number.isFinite(metricValue(data[index]?.[metric]))) return data[index];
-    }
-    return latestRow(data);
-}
-
 function prepareCardHistoryData(data, config) {
     if (!Array.isArray(data) || typeof config?.deriveValue !== 'function') return data;
     return data.map(row => ({
         ...row,
         [config.metric]: config.deriveValue(row)
     }));
-}
-
-function numericField(row, metric) {
-    return row ? metricValue(row[metric]) : NaN;
 }
 
 function formatCompact(value, options = {}) {
@@ -467,46 +451,6 @@ function formatCompact(value, options = {}) {
         maximumFractionDigits,
         minimumFractionDigits
     }).format(number);
-}
-
-function formatPct(value, digits = 1) {
-    const number = Number(value);
-    return Number.isFinite(number) ? `${number.toFixed(digits)}%` : '--';
-}
-
-function formatUsd(value, options = {}) {
-    const number = Number(value);
-    if (!Number.isFinite(number)) return '--';
-    if (options.price || Math.abs(number) < 10) {
-        return `$${number.toLocaleString('en-US', {
-            minimumFractionDigits: number < 1 ? 3 : 2,
-            maximumFractionDigits: number < 1 ? 4 : 2
-        })}`;
-    }
-    return `$${formatCompact(number, { maximumFractionDigits: 2 })}`;
-}
-
-function formatXTZ(value) {
-    const number = Number(value);
-    return Number.isFinite(number) ? `${formatCompact(number, { maximumFractionDigits: 2 })} XTZ` : '--';
-}
-
-function formatMaybe(value, formatter) {
-    const number = Number(value);
-    return Number.isFinite(number) ? formatter(number) : '--';
-}
-
-function formatMs(value) {
-    const number = Number(value);
-    if (!Number.isFinite(number)) return '--';
-    if (number >= 1000) return `${(number / 1000).toFixed(2)}s`;
-    return `${Math.round(number)}ms`;
-}
-
-function shortHash(value) {
-    const text = String(value || '');
-    if (text.length <= 16) return text || '--';
-    return `${text.slice(0, 8)}...${text.slice(-5)}`;
 }
 
 function rangeLabel(range) {
@@ -535,7 +479,7 @@ function unavailableHistorySources(receipts) {
 
 function historySourceList(sources) {
     const labels = [...new Set(sources || [])].map(source => HISTORY_SOURCE_LABELS[source] || source);
-    if (!labels.length) return 'History';
+    if (!labels.length) return 'The charts';
     if (labels.length === 1) return labels[0];
     if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
     return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
@@ -606,296 +550,6 @@ function renderHistorySourceCoverage(receipts, range) {
             ? receipt?.error || `${HISTORY_SOURCE_LABELS[key] || key} history query unavailable`
             : 'Returned stored snapshots for the selected range';
     });
-}
-
-function formatUtcDate(value) {
-    if (!value) return '--';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '--';
-    return date.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'UTC',
-        timeZoneName: 'short'
-    });
-}
-
-function trendForMetric(data, metric, unit = '', options = {}) {
-    const points = normalizeMetricPoints(data || [], metric);
-    if (points.length < 2) return null;
-    const first = points[0].value;
-    const current = points[points.length - 1].value;
-    if (!Number.isFinite(first) || !Number.isFinite(current)) return null;
-
-    const change = options.points || unit === '%'
-        ? current - first
-        : first !== 0
-            ? ((current - first) / first) * 100
-            : 0;
-    if (!Number.isFinite(change)) return null;
-
-    const abs = Math.abs(change);
-    const suffix = options.points || unit === '%' ? 'pp' : '%';
-    const digits = abs < 1 ? 2 : 1;
-    const sign = change > 0 ? '+' : change < 0 ? '-' : '';
-    const tone = change > 0 ? (options.inverted ? 'negative' : 'positive') : change < 0 ? (options.inverted ? 'positive' : 'negative') : 'neutral';
-
-    return {
-        tone,
-        text: `${sign}${abs.toFixed(digits)}${suffix}`,
-        raw: change
-    };
-}
-
-function digestMetric(label, value) {
-    return `
-        <div class="history-digest-metric">
-            <span>${escapeHtml(label)}</span>
-            <strong>${escapeHtml(value)}</strong>
-        </div>
-    `;
-}
-
-function renderDigestCard(card) {
-    const trend = card.trend || { text: card.status || 'steady', tone: 'neutral' };
-    return `
-        <article class="history-digest-card" data-tone="${escapeAttr(card.tone || 'default')}">
-            <div class="history-digest-kicker">${escapeHtml(card.kicker)}</div>
-            <div class="history-digest-main">
-                <div>
-                    <h4>${escapeHtml(card.title)}</h4>
-                    <strong>${escapeHtml(card.value)}</strong>
-                </div>
-                <span class="history-digest-trend ${escapeAttr(trend.tone)}">${escapeHtml(trend.text)}</span>
-            </div>
-            <p>${escapeHtml(card.body)}</p>
-            <div class="history-digest-metrics">
-                ${(card.metrics || []).map(item => digestMetric(item.label, item.value)).join('')}
-            </div>
-        </article>
-    `;
-}
-
-function unavailableDigest(kicker, title, tone) {
-    return {
-        tone,
-        kicker,
-        title,
-        value: 'Unavailable',
-        trend: { text: 'not empty', tone: 'negative' },
-        body: 'The selected-range query failed. No empty, zero, or warming state is inferred from that failure.',
-        metrics: []
-    };
-}
-
-function buildConsensusDigest(data) {
-    const row = latestNumericRow(data, 'tz4_power_pct') || latestNumericRow(data, 'tz4_percentage');
-    const powerPct = numericField(row, 'tz4_power_pct');
-    const countPct = numericField(row, 'tz4_percentage');
-    const activePower = numericField(row, 'tz4_power_active');
-    const totalPower = numericField(row, 'tz4_power_total');
-    const gap = Number.isFinite(powerPct) && Number.isFinite(countPct) ? powerPct - countPct : NaN;
-    const body = Number.isFinite(gap)
-        ? `Power-weighted adoption is ${Math.abs(gap).toFixed(1)}pp ${gap >= 0 ? 'ahead of' : 'behind'} baker-count adoption.`
-        : 'Power-weighted tz4 capture is warming up from the expanded history rows.';
-
-    return {
-        tone: 'consensus',
-        kicker: 'Consensus',
-        title: 'tz4 power',
-        value: Number.isFinite(powerPct) ? formatPct(powerPct) : formatPct(countPct),
-        trend: trendForMetric(data, Number.isFinite(powerPct) ? 'tz4_power_pct' : 'tz4_percentage', '%'),
-        body,
-        metrics: [
-            { label: 'By count', value: formatPct(countPct) },
-            { label: 'Active power', value: formatXTZ(activePower) },
-            { label: 'Total power', value: formatXTZ(totalPower) }
-        ]
-    };
-}
-
-function buildEconomyDigest(data) {
-    const row = latestNumericRow(data, 'total_staked') || latestRow(data);
-    const staked = numericField(row, 'total_staked');
-    const delegated = numericField(row, 'total_delegated');
-    const supply = numericField(row, 'total_supply');
-    const stakePct = Number.isFinite(staked) && Number.isFinite(supply) && supply > 0 ? (staked / supply) * 100 : numericField(row, 'staking_ratio');
-    const delegatedPct = Number.isFinite(delegated) && Number.isFinite(supply) && supply > 0 ? (delegated / supply) * 100 : numericField(row, 'delegated_ratio');
-
-    return {
-        tone: 'economy',
-        kicker: 'Economy',
-        title: 'Staking base',
-        value: formatXTZ(staked),
-        trend: trendForMetric(data, 'total_staked', ' XTZ'),
-        body: `${formatPct(stakePct)} staked and ${formatPct(delegatedPct)} delegated in the latest global snapshot.`,
-        metrics: [
-            { label: 'Stake APY', value: formatPct(numericField(row, 'staking_apy_stake')) },
-            { label: 'Delegate APY', value: formatPct(numericField(row, 'staking_apy_delegate')) },
-            { label: 'Baking power', value: formatXTZ(numericField(row, 'total_baking_power')) }
-        ]
-    };
-}
-
-function buildLiquidityDigest(data) {
-    const row = latestNumericRow(data, 'lb_ema_pct') || latestRow(data);
-    const emaPct = numericField(row, 'lb_ema_pct');
-    const disabled = row?.lb_subsidy_disabled === true;
-    const distance = Number.isFinite(emaPct) ? Math.abs(emaPct - 50) : NaN;
-    const body = Number.isFinite(emaPct)
-        ? disabled
-            ? `Subsidy is disabled; OFF-vote EMA sits ${distance.toFixed(1)}pp past the 50% threshold.`
-            : `Subsidy is active; OFF-vote EMA is ${distance.toFixed(1)}pp from the 50% threshold.`
-        : 'Liquidity Baking EMA capture is warming up.';
-
-    return {
-        tone: disabled ? 'warning' : 'liquidity',
-        kicker: 'Liquidity Baking',
-        title: disabled ? 'Subsidy disabled' : 'Subsidy active',
-        value: formatPct(emaPct),
-        trend: trendForMetric(data, 'lb_ema_pct', '%', { inverted: true }),
-        body,
-        metrics: [
-            { label: 'Protocol issuance', value: formatPct(numericField(row, 'protocol_issuance_rate'), 2) },
-            { label: 'LB issuance', value: formatPct(numericField(row, 'lb_issuance_rate'), 2) },
-            { label: 'Raw EMA', value: formatCompact(numericField(row, 'lb_ema'), { maximumFractionDigits: 0 }) }
-        ]
-    };
-}
-
-function buildMarketDigest(rows) {
-    const row = latestNumericRow(rows, 'price_usd');
-    const change = numericField(row, 'change_24h_pct');
-    const body = Number.isFinite(change)
-        ? `CoinGecko 24h move is ${change >= 0 ? '+' : ''}${change.toFixed(2)}% with ${formatUsd(numericField(row, 'volume_24h_usd'))} in volume.`
-        : 'Market capture is warming up.';
-
-    return {
-        tone: 'market',
-        kicker: 'Market',
-        title: 'XTZ spot',
-        value: formatUsd(numericField(row, 'price_usd'), { price: true }),
-        trend: trendForMetric(rows, 'price_usd', ' USD'),
-        body,
-        metrics: [
-            { label: 'Market cap', value: formatUsd(numericField(row, 'market_cap_usd')) },
-            { label: 'Sats', value: formatMaybe(numericField(row, 'price_sats'), value => `${Math.round(value)} sats`) },
-            { label: 'EUR', value: formatUsd(numericField(row, 'price_eur'), { price: true }).replace('$', '€') }
-        ]
-    };
-}
-
-function buildHealthDigest(rows) {
-    const row = latestNumericRow(rows, 'health_score');
-    const missedSlots = numericField(row, 'missed_attestation_slots');
-    const sampleBlocks = numericField(row, 'sample_blocks');
-    const body = Number.isFinite(missedSlots)
-        ? `${formatCompact(missedSlots, { maximumFractionDigits: 0 })} missed attestation slots across the latest ${formatCompact(sampleBlocks, { maximumFractionDigits: 0 })}-block sample.`
-        : 'Network Health capture is warming up.';
-
-    return {
-        tone: 'health',
-        kicker: 'Network Health',
-        title: 'Attestation power',
-        value: formatPct(numericField(row, 'health_score'), 2),
-        trend: trendForMetric(rows, 'health_score', '%'),
-        body,
-        metrics: [
-            { label: 'Avg block', value: formatMaybe(numericField(row, 'avg_block_seconds'), value => `${value.toFixed(value < 10 ? 1 : 0)}s`) },
-            { label: 'Round zero', value: formatPct(numericField(row, 'round_zero_pct')) },
-            { label: 'Max round', value: formatCompact(numericField(row, 'max_round'), { maximumFractionDigits: 0 }) }
-        ]
-    };
-}
-
-function buildTezosXDigest(rows) {
-    const row = latestNumericRow(rows, 'tvl_usd');
-    const headGap = numericField(row, 'rpc_head') - numericField(row, 'explorer_head');
-    const share = numericField(row, 'tvl_share_pct');
-    const tx = numericField(row, 'transactions_24h');
-    const body = Number.isFinite(tx)
-        ? `${formatCompact(tx, { maximumFractionDigits: 1 })} L2 transactions in 24h${Number.isFinite(share) ? ` and ${formatPct(share)} of combined L1/L2 TVL` : ''}.`
-        : 'Tezos X capture is warming up.';
-
-    return {
-        tone: 'tezosx',
-        kicker: 'Tezos X',
-        title: 'Atomic L2 pulse',
-        value: formatUsd(numericField(row, 'tvl_usd')),
-        trend: trendForMetric(rows, 'tvl_usd', ' USD'),
-        body,
-        metrics: [
-            { label: 'Gas', value: formatMaybe(numericField(row, 'gas_gwei'), value => `${value.toFixed(2)} gwei`) },
-            { label: 'Block time', value: formatMs(numericField(row, 'average_block_time_ms')) },
-            { label: 'Head gap', value: Number.isFinite(headGap) ? formatCompact(Math.abs(headGap), { maximumFractionDigits: 0 }) : '--' }
-        ]
-    };
-}
-
-function buildGovernanceDigest(rows) {
-    const row = latestRow(rows);
-    const kind = String(row?.period_kind || 'period').replace(/_/g, ' ');
-    const status = String(row?.period_status || 'warming');
-    const participation = numericField(row, 'participation_pct');
-    const votePower = numericField(row, 'voting_power_voted');
-    const votersVoted = numericField(row, 'voters_voted');
-    const votersTotal = numericField(row, 'voters_total');
-    const body = Number.isFinite(participation)
-        ? `${formatPct(participation)} participation toward ${formatPct(numericField(row, 'quorum_pct'))} quorum.`
-        : `${kind || 'Governance'} is ${status}; ballot metrics appear during Exploration and Promotion.`;
-
-    return {
-        tone: 'governance',
-        kicker: 'Governance',
-        title: `${kind} ${status}`.trim(),
-        value: Number.isFinite(participation) ? formatPct(participation) : formatUtcDate(row?.period_end),
-        trend: trendForMetric(rows, 'participation_pct', '%') || { text: status, tone: status === 'active' ? 'positive' : 'neutral' },
-        body,
-        metrics: [
-            { label: 'Proposal', value: shortHash(row?.proposal) },
-            { label: 'Voters', value: Number.isFinite(votersVoted) && Number.isFinite(votersTotal) ? `${formatCompact(votersVoted, { maximumFractionDigits: 0 })}/${formatCompact(votersTotal, { maximumFractionDigits: 0 })}` : '--' },
-            { label: 'Vote power', value: formatXTZ(votePower) }
-        ]
-    };
-}
-
-function renderHistoryDigest(data, domainData, range, receipts = {}) {
-    const el = document.getElementById('history-digest');
-    if (!el) return;
-
-    const coreRows = Array.isArray(data) ? data : [];
-    const globalAvailable = !historyReceiptUnavailable(receipts.global);
-    const cards = [
-        globalAvailable ? buildConsensusDigest(coreRows) : unavailableDigest('Consensus', 'tz4 power', 'consensus'),
-        globalAvailable ? buildEconomyDigest(coreRows) : unavailableDigest('Economy', 'Staking base', 'economy'),
-        globalAvailable ? buildLiquidityDigest(coreRows) : unavailableDigest('Liquidity Baking', 'Subsidy signal', 'liquidity'),
-        historyReceiptUnavailable(receipts.market)
-            ? unavailableDigest('Market', 'XTZ spot', 'market')
-            : buildMarketDigest(domainData?.market || []),
-        historyReceiptUnavailable(receipts.networkHealth)
-            ? unavailableDigest('Network Health', 'Attestation power', 'health')
-            : buildHealthDigest(domainData?.networkHealth || []),
-        historyReceiptUnavailable(receipts.tezosx)
-            ? unavailableDigest('Tezos X', 'Atomic L2 pulse', 'tezosx')
-            : buildTezosXDigest(domainData?.tezosx || []),
-        historyReceiptUnavailable(receipts.governance)
-            ? unavailableDigest('Governance', 'Voting period', 'governance')
-            : buildGovernanceDigest(domainData?.governance || [])
-    ];
-
-    quietlySyncHtml(el, `
-        <section class="history-digest-panel">
-            <div class="history-digest-head">
-                <span>Captured Signals</span>
-                <strong>${escapeHtml(rangeLabel(range))}</strong>
-            </div>
-            <div class="history-digest-grid">
-                ${cards.map(renderDigestCard).join('')}
-            </div>
-        </section>
-    `);
 }
 
 function renderHistoryFreshness(rows, receipts = {}) {
@@ -1309,6 +963,14 @@ function calculateStats(data, metric, unit = '') {
     return { current, high, low, change, changeUnit };
 }
 
+function formatHistoryValue(value, unit) {
+    if (unit === '%') return `${value.toFixed(1)}%`;
+    const amount = Math.abs(value) >= 100_000
+        ? formatCompact(value, { maximumFractionDigits: 1 })
+        : value.toLocaleString('en-US', { maximumFractionDigits: Math.abs(value) < 10 ? 3 : 0 });
+    return unit === ' USD' ? `$${amount}` : `${amount}${unit.replace('XTZ', 'tez')}`;
+}
+
 // Create detailed line chart for history modal
 export function createFullChart(canvasId, data, metric, label, unit = '', options = {}) {
     const canvas = document.getElementById(canvasId);
@@ -1354,17 +1016,21 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
         const changeClass = stats.change > 0 ? 'positive' : stats.change < 0 ? 'negative' : 'neutral';
         const changeArrow = stats.change > 0 ? '↑' : stats.change < 0 ? '↓' : '→';
         quietlySyncHtml(statsEl, `
-            <span class="stat-item">
+            <span class="stat-item is-now">
+                <span class="stat-label">Now</span>
+                <span class="stat-value">${formatHistoryValue(stats.current, unit)}</span>
+            </span>
+            <span class="stat-item is-change">
                 <span class="stat-label">Change</span>
-                <span class="stat-value ${changeClass}">${changeArrow} ${Math.abs(stats.change).toFixed(2)}${stats.changeUnit}</span>
+                <span class="stat-value ${changeClass}">${changeArrow} ${Math.abs(stats.change).toFixed(1)}${stats.changeUnit}</span>
             </span>
-            <span class="stat-item">
+            <span class="stat-item is-extra">
                 <span class="stat-label">High</span>
-                <span class="stat-value">${stats.high.toFixed(2)}${unit}</span>
+                <span class="stat-value">${formatHistoryValue(stats.high, unit)}</span>
             </span>
-            <span class="stat-item">
+            <span class="stat-item is-extra">
                 <span class="stat-label">Low</span>
-                <span class="stat-value">${stats.low.toFixed(2)}${unit}</span>
+                <span class="stat-value">${formatHistoryValue(stats.low, unit)}</span>
             </span>
         `);
     }
@@ -1409,7 +1075,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
                 data: chartData,
                 borderColor: primaryColor,
                 backgroundColor: gradient,
-                borderWidth: 3,
+                borderWidth: 2,
                 fill: true,
                 pointRadius: 0,
                 pointHoverRadius: 8,
@@ -1504,7 +1170,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
                     ticks: {
                         color: lightSurface ? 'rgba(0, 0, 0, 0.5)' : 'rgba(255, 255, 255, 0.5)',
                         font: { size: 11 },
-                        callback: (value) => value.toLocaleString(undefined, {maximumFractionDigits: 1}) + unit,
+                        callback: (value) => formatHistoryValue(value, unit),
                         padding: 10
                     }
                 }
@@ -1527,7 +1193,7 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
                 const ctx = chart.ctx;
                 ctx.save();
                 ctx.shadowColor = glowColor;
-                ctx.shadowBlur = 15;
+                ctx.shadowBlur = 6;
                 ctx.shadowOffsetX = 0;
                 ctx.shadowOffsetY = 0;
             },
@@ -1536,6 +1202,8 @@ export function createFullChart(canvasId, data, metric, label, unit = '', option
             }
         }]
     };
+    const tile = canvas.closest('[data-history-metric]');
+    if (tile) setChartAxes(config.options, tile.classList.contains('is-route-focus'));
     if (retained) {
         retained.data = config.data;
         retained.options = config.options;
@@ -1680,10 +1348,6 @@ function canonicalCycleHistoryMetric(value) {
     return CYCLE_HISTORY_METRIC_ALIASES.get(normalizeHistoryRouteToken(value)) || '';
 }
 
-function cycleHistoryMetricConfig(metricKey) {
-    return CYCLE_HISTORY_METRICS.find(({ key }) => key === metricKey) || null;
-}
-
 function isCycleHistoryPrettyRoute() {
     const path = window.location.pathname
         .replace(/\/index\.html$/i, '')
@@ -1731,55 +1395,31 @@ function ensureCycleHistoryStyles() {
     return ensureChamberStylesheet('cycle-history-chamber-css', CYCLE_HISTORY_CSS_URL);
 }
 
-function renderCycleHistoryIntro(modal) {
-    if (modal.querySelector('.cycle-history-intro')) return;
-    const title = modal.querySelector('#history-modal-title');
-    if (!title) return;
-
-    const intro = document.createElement('section');
-    intro.className = 'cycle-history-intro';
-    intro.setAttribute('aria-label', 'Cycle History Chamber guide');
-    intro.innerHTML = `
-
-        <div class="cycle-history-route-controls">
-            <label for="cycle-history-metric">Focus a chart</label>
-            <select id="cycle-history-metric" aria-describedby="cycle-history-route-status">
-                <option value="">All charts</option>
-                ${CYCLE_HISTORY_METRICS.map(({ key, label }) => `<option value="${escapeAttr(key)}">${escapeHtml(label)}</option>`).join('')}
-            </select>
-            <span id="cycle-history-route-status" role="status" aria-live="polite">Choose a range or jump directly to one metric.</span>
-        </div>
-        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="history-sources"><summary>Sources, cadence &amp; coverage</summary><div class="chamber-disclosure-content"><section class="cycle-history-provenance" aria-labelledby="cycle-history-provenance-title">        <div class="cycle-history-system-strip" aria-label="History source ledgers">
-            <span>Global</span><span>Market</span><span>Health</span><span>Tezos X</span><span>Governance</span>
-        </div>
-            ${renderChamberVerdict({ key: 'history', state: 'archive', sentence: `${CYCLE_HISTORY_METRICS.length} captured signals from ${HISTORY_SOURCE_DISCLOSURES.length} source ledgers, each on its own capture cadence.`, note: 'These charts show captured history, not continuous observation; uncaptured intervals are never invented.', receipts: [['Signals', CYCLE_HISTORY_METRICS.length], ['Source ledgers', HISTORY_SOURCE_DISCLOSURES.length]] })}
-            <div class="cycle-history-provenance-head">
-                <strong id="cycle-history-provenance-title">Sources, cadence &amp; coverage</strong>
-                <span>Scheduled capture · returned snapshots only</span>
-            </div>
-            <div class="cycle-history-provenance-grid">
+function renderCycleHistoryLead(modal) {
+    if (modal.querySelector('.cycle-history-lead')) return;
+    const holder = document.createElement('div');
+    holder.innerHTML = `
+        <section class="cycle-history-lead">
+            <h3>How Tezos has changed.</h3>
+            <p id="cycle-history-route-status" role="status" aria-live="polite">Pick a chart to open it.</p>
+        </section>
+        <div class="chamber-more-detail">
+            ${renderChamberDisclosure('history-sources', 'Where these numbers come from', `
+                <p>Snapshots are saved on a schedule. Gaps are left as gaps and never filled in.</p>
+                <div class="history-freshness-strip" id="history-freshness-strip" aria-label="Last snapshot by source"></div>
                 ${HISTORY_SOURCE_DISCLOSURES.map(source => `
                     <article class="cycle-history-source" data-history-source="${escapeAttr(source.key)}">
-                        <div class="cycle-history-source-head">
-                            <strong>${escapeHtml(source.label)}</strong>
-                            <span>${escapeHtml(source.cadence)}</span>
-                        </div>
+                        <h4>${escapeHtml(source.label)} <small>${escapeHtml(source.cadence)}</small></h4>
                         <p>${escapeHtml(source.coverage)}</p>
-                        <div class="cycle-history-source-links">
-                            ${source.sources.map(item => `
-                                <a href="${escapeAttr(item.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.label)}<span aria-hidden="true">&#8599;</span></a>
-                            `).join('')}
-                        </div>
-                        <span class="cycle-history-source-coverage" data-history-source-coverage="${escapeAttr(source.key)}" data-text-pending="true">Coverage loads with the selected range.</span>
+                        <p>${source.sources.map(item => `<a href="${escapeAttr(item.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.label)} ↗</a>`).join(' · ')}</p>
+                        <small class="cycle-history-source-coverage" data-history-source-coverage="${escapeAttr(source.key)}" data-text-pending="true">Coverage loads with the selected range.</small>
                     </article>
                 `).join('')}
-            </div>
-            <p class="cycle-history-provenance-note">Coverage is the stored snapshot window returned for the selected range; uncaptured intervals are never invented.</p>
-        </section></div></details>
-
+            `)}
+        </div>
     `;
-    const header = modal.querySelector('[data-chamber-header="history"]');
-    (header || title).insertAdjacentElement('afterend', intro);
+    modal.querySelector('[data-chamber-header="history"]')?.after(holder.querySelector('.cycle-history-lead'));
+    modal.querySelector('.charts-container')?.after(holder.querySelector('.chamber-more-detail'));
 }
 
 function decorateCycleHistoryChamber(modal) {
@@ -1793,18 +1433,14 @@ function decorateCycleHistoryChamber(modal) {
         const holder = document.createElement('div');
         holder.innerHTML = renderChamberHeader({
             room: 'history',
-            strip: ['Tezos.Systems', 'Cycle History', 'Measured history'],
             glyph: 'hist',
-            title: 'Cycle History Chamber',
+            title: 'History',
             titleId: 'history-modal-title',
-            chips: renderChamberChip('Archive', { tone: 'live' }),
-            summary: 'Captured signals, each with its own source, cadence and returned coverage',
             className: 'cycle-history-header chamber-anim-fade'
         });
         const header = holder.firstElementChild;
         title.replaceWith(header);
         const rail = modal.querySelector('.cycle-history-header-actions');
-        // The icon actions share the chip row, like Whale Watch's Refresh, so they never cost a line.
         if (rail) (header.querySelector('.chamber-title-row') || header).appendChild(rail);
     }
     const closeBtn = modal.querySelector('#history-modal-close');
@@ -1820,7 +1456,7 @@ function decorateCycleHistoryChamber(modal) {
         button.type = 'button';
     });
     modal.querySelector('.charts-container')?.setAttribute('aria-label', 'Historical signal charts');
-    renderCycleHistoryIntro(modal);
+    renderCycleHistoryLead(modal);
 
     CYCLE_HISTORY_METRICS.forEach(({ key, canvasId, label }) => {
         const canvas = modal.querySelector(`#${canvasId}`);
@@ -1831,6 +1467,8 @@ function decorateCycleHistoryChamber(modal) {
         section.id ||= `cycle-history-${key}`;
         if (heading) {
             heading.id ||= `cycle-history-${key}-title`;
+            // The name opens its chart; the button covers the whole tile.
+            heading.innerHTML = `<button type="button" data-history-focus="${escapeAttr(key)}" aria-expanded="false">${escapeHtml(label)}</button>`;
             section.setAttribute('aria-labelledby', heading.id);
         } else {
             section.setAttribute('aria-label', label);
@@ -1847,20 +1485,29 @@ function setCycleHistoryRangeState(modal, range) {
     modal.dataset.historyRange = range;
 }
 
+/** A closed tile is only the line; the open chart adds its axes. */
+function setChartAxes(options, open) {
+    options.scales.x.display = open;
+    options.scales.y.display = open;
+}
+
 function setCycleHistoryMetricState(modal, metric) {
     const canonical = canonicalCycleHistoryMetric(metric);
     cycleHistoryCurrentMetric = canonical;
     modal.dataset.historyMetric = canonical;
-    const select = modal.querySelector('#cycle-history-metric');
-    if (select) select.value = canonical;
-    modal.querySelectorAll('.chart-section.is-route-focus').forEach((section) => {
-        section.classList.remove('is-route-focus');
-        section.removeAttribute('aria-current');
+    modal.querySelectorAll('.chart-section[data-history-metric]').forEach((section) => {
+        const open = section.dataset.historyMetric === canonical;
+        section.classList.toggle('is-route-focus', open);
+        if (open) section.setAttribute('aria-current', 'true');
+        else section.removeAttribute('aria-current');
+        section.querySelector('[data-history-focus]')?.setAttribute('aria-expanded', String(open));
+        const chart = chartInstances[section.querySelector('canvas')?.id];
+        if (!chart) return;
+        setChartAxes(chart.options, open);
+        chart.resize();
+        chart.update('none');
     });
-    if (!canonical) return null;
-    const target = modal.querySelector(`[data-history-metric="${canonical}"]`);
-    target?.classList.add('is-route-focus');
-    target?.setAttribute('aria-current', 'true');
+    return canonical ? modal.querySelector(`[data-history-metric="${canonical}"]`) : null;
     return target || null;
 }
 
@@ -1874,7 +1521,6 @@ function syncCycleHistoryRouteState() {
 }
 
 function setCycleHistoryStatus(message) {
-    setTextPending(document.getElementById('cycle-history-route-status'), false);
     const status = document.getElementById('cycle-history-route-status');
     if (status) status.textContent = message;
 }
@@ -1883,7 +1529,7 @@ function restoreCycleHistoryRangeAfterFailure(modal, attemptedRange, fallbackRan
     if (!modal?.classList.contains('active') || cycleHistoryCurrentRange !== attemptedRange) return;
     const failedSources = historySourceList(cycleHistoryLastFailureSources);
     if (!cycleHistoryRenderedRange) {
-        setCycleHistoryStatus(`Refresh unavailable: ${failedSources} history could not refresh for ${rangeLabel(attemptedRange)}. No empty range was inferred; try again.`);
+        setCycleHistoryStatus(`${failedSources} could not be read. Try again in a moment.`);
         return;
     }
     const retainedRange = normalizeCycleHistoryRange(
@@ -1893,7 +1539,7 @@ function restoreCycleHistoryRangeAfterFailure(modal, attemptedRange, fallbackRan
     cycleHistoryCurrentRange = retainedRange;
     setCycleHistoryRangeState(modal, retainedRange);
     syncCycleHistoryRouteState();
-    setCycleHistoryStatus(`Refresh unavailable: ${failedSources} history could not refresh. Showing last-good ${rangeLabel(retainedRange)} charts; the route was restored.`);
+    setCycleHistoryStatus(`${failedSources} could not refresh. Still showing the last good ${rangeLabel(retainedRange)} charts.`);
 }
 
 function focusCycleHistoryMetric(metric, { behavior = 'auto' } = {}) {
@@ -2166,17 +1812,13 @@ export function initCycleHistoryChamber() {
         });
     });
 
-    modal.querySelector('#cycle-history-metric')?.addEventListener('change', (event) => {
-        cycleHistoryCurrentMetric = canonicalCycleHistoryMetric(event.currentTarget.value);
-        setCycleHistoryMetricState(modal, cycleHistoryCurrentMetric);
+    modal.querySelector('.charts-container')?.addEventListener('click', (event) => {
+        const key = event.target.closest('[data-history-focus]')?.dataset.historyFocus;
+        if (!key) return;
+        const next = key === cycleHistoryCurrentMetric ? '' : key;
+        setCycleHistoryMetricState(modal, next);
         syncCycleHistoryRouteState();
-        if (cycleHistoryCurrentMetric) {
-            const label = cycleHistoryMetricConfig(cycleHistoryCurrentMetric)?.label || 'selected chart';
-            setCycleHistoryStatus(`Focused ${label}. The route now opens at this chart.`);
-            focusCycleHistoryMetric(cycleHistoryCurrentMetric, { behavior: 'smooth' });
-        } else {
-            setCycleHistoryStatus('Showing all charts. Choose a metric to create a focused route.');
-        }
+        if (next) focusCycleHistoryMetric(next, { behavior: 'smooth' });
     });
 
     document.getElementById('history-share-btn')?.addEventListener('click', async () => {
@@ -2202,8 +1844,7 @@ async function updateHistoryCharts(range, { isCurrent } = {}) {
         && modal.dataset.historyRange === normalizedRange && (!quiet || isCurrent());
     if (!quiet) {
         modal?.setAttribute('aria-busy', 'true');
-        setCycleHistoryStatus(`Reading ${rangeLabel(normalizedRange)} snapshots across five source ledgers…`);
-        setTextPending(modal?.querySelector('#cycle-history-route-status'), !cycleHistoryRenderedRange);
+        setCycleHistoryStatus('Pick a chart to open it.');
         // Reserve the capture line under each chart; it arrives with the ledger.
         if (!cycleHistoryRenderedRange) modal?.querySelectorAll('[data-history-metric] canvas').forEach(canvas => {
             if (canvas.closest('[data-history-metric]').querySelector('.history-metric-coverage')) return;
@@ -2213,7 +1854,7 @@ async function updateHistoryCharts(range, { isCurrent } = {}) {
             canvas.after(receipt);
         });
         if (!cycleHistoryRenderedRange) modal?.querySelectorAll('.chart-stats').forEach(node => {
-            node.innerHTML = ['Change', 'High', 'Low'].map(label => `<span class="stat-item"><span class="stat-label">${label}</span><span class="stat-value neutral" data-text-pending="true" aria-label="Reading ${label.toLowerCase()}">00.00%</span></span>`).join('');
+            node.innerHTML = ['Now', 'Change'].map(label => `<span class="stat-item"><span class="stat-label">${label}</span><span class="stat-value neutral" data-text-pending="true" aria-label="Reading ${label.toLowerCase()}">00.00%</span></span>`).join('');
         });
     }
     try {
@@ -2267,15 +1908,14 @@ async function updateHistoryCharts(range, { isCurrent } = {}) {
                 node.textContent = 'Unavailable';
             });
             modal?.removeAttribute('aria-busy');
-            setTextPending(modal?.querySelector('#cycle-history-route-status'), false);
         }
     }
 }
 
 function showHistoryDelay(modal) {
     quietlyMutate(modal, () => setCycleHistoryStatus(cycleHistoryRenderedRange
-        ? `Refresh delayed · showing last-good ${rangeLabel(cycleHistoryRenderedRange)} charts`
-        : 'History delayed · retrying automatically'));
+        ? `Update delayed. Showing the last good ${rangeLabel(cycleHistoryRenderedRange)} charts.`
+        : 'History is delayed. Trying again automatically.'));
 }
 
 function renderHistoryCharts(receipts, freshness, normalizedRange, failedSources, quiet) {
@@ -2285,7 +1925,6 @@ function renderHistoryCharts(receipts, freshness, normalizedRange, failedSources
         Object.entries(domainReceipts).map(([source, receipt]) => [source, historyReceiptRows(receipt)])
     );
     renderHistoryFreshness(freshness, receipts);
-    renderHistoryDigest(data, domainData, normalizedRange, receipts);
     renderHistorySourceCoverage(receipts, normalizedRange);
 
     if (historyReceiptUnavailable(globalReceipt)) {
@@ -2296,7 +1935,7 @@ function renderHistoryCharts(receipts, freshness, normalizedRange, failedSources
                 statusText: 'Unavailable',
                 emptyKicker: 'Source unavailable',
                 emptyTitle: `${label} history unavailable`,
-                emptyBody: `The Global ledger did not answer for ${rangeLabel(normalizedRange)}. This failed query is not shown as an empty range.`
+                emptyBody: `The Global source did not answer. Trying again automatically.`
             });
         });
     } else if (data.length === 0) {
@@ -2318,7 +1957,7 @@ function renderHistoryCharts(receipts, freshness, normalizedRange, failedSources
                 statusText: 'Unavailable',
                 emptyKicker: 'Source unavailable',
                 emptyTitle: `${label} history unavailable`,
-                emptyBody: `The ${HISTORY_SOURCE_LABELS[source] || source} ledger did not answer for ${rangeLabel(normalizedRange)}. This failed query is not shown as an empty range.`
+                emptyBody: `The ${HISTORY_SOURCE_LABELS[source] || source} source did not answer. Trying again automatically.`
             });
             return;
         }
@@ -2334,12 +1973,12 @@ function renderHistoryCharts(receipts, freshness, normalizedRange, failedSources
     const allSourcesUnavailable = failedSources.length === Object.keys(receipts).length;
     if (!allSourcesUnavailable) cycleHistoryRenderedRange = normalizedRange;
     if (allSourcesUnavailable) {
-        setCycleHistoryStatus(`${rangeLabel(normalizedRange)} · all five history ledgers unavailable · no empty data inferred`);
+        setCycleHistoryStatus('None of the five history sources answered. Trying again automatically.');
     } else if (failedSources.length) {
-        setCycleHistoryStatus(`${rangeLabel(normalizedRange)} · ${historySourceList(failedSources)} unavailable · successful ledgers shown without inferring empty data`);
+        setCycleHistoryStatus(`${historySourceList(failedSources)} could not be read. The other charts are up to date.`);
     } else {
         cycleHistoryLastFailureSources = [];
-        setCycleHistoryStatus(`${rangeLabel(normalizedRange)} · ${data.length.toLocaleString('en-US')} global snapshots · five source ledgers`);
+        setCycleHistoryStatus('Pick a chart to open it.');
     }
 }
 

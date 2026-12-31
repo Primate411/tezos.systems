@@ -1,8 +1,8 @@
 import { pendingText } from '../ui/text-loading.js';
 import { chamberFrame } from '../ui/chamber-frame.js';
-import summaryPlan from '../ui/chamber-plans/ledger-summary.mjs';
 import resultsPlan from '../ui/chamber-plans/ledger-results.mjs';
-import { renderChamberVerdict, renderChamberGuide, renderChamberStamp, settleChamberArrival } from '../ui/chamber-reading.js';
+import { renderChamberChip, renderChamberHeader } from '../ui/chamber-header.js';
+import { markRoomDelayed, renderChamberDisclosure, renderChamberGuide, renderChamberStamp, renderChamberVerdict, settleChamberArrival } from '../ui/chamber-reading.js';
 import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Ledger Flow Chamber
@@ -56,25 +56,25 @@ const NODE_HEIGHT = 62;
 const NODE_TEXT_PAD = 30;
 const NODE_MIN_GAP = 18;
 const DESKTOP_DIRECTION_PREVIEW = 4;
+const COUNTERPARTY_FIRST_PAGE = 8;
 const COUNTERPARTY_PAGE_SIZE = 25;
-const MOBILE_DIRECTION_PREVIEW = 5;
 
 const WINDOW_OPTIONS = [
-    { key: '24h', label: '24H', ms: 24 * 60 * 60 * 1000 },
-    { key: '7d', label: '7D', ms: 7 * 24 * 60 * 60 * 1000 },
-    { key: '30d', label: '30D', ms: 30 * 24 * 60 * 60 * 1000 },
-    { key: '1y', label: '1Y', ms: 365 * 24 * 60 * 60 * 1000 },
-    { key: 'all', label: 'All', ms: null }
+    { key: '24h', label: 'Day', words: 'the last day', ms: 24 * 60 * 60 * 1000 },
+    { key: '7d', label: 'Week', words: 'the last 7 days', ms: 7 * 24 * 60 * 60 * 1000 },
+    { key: '30d', label: 'Month', words: 'the last 30 days', ms: 30 * 24 * 60 * 60 * 1000 },
+    { key: '1y', label: 'Year', words: 'the last year', ms: 365 * 24 * 60 * 60 * 1000 },
+    { key: 'all', label: 'All', words: 'its whole history', ms: null }
 ];
 
 const THRESHOLDS = [
-    { label: '0 XTZ', mutez: 0 },
-    { label: '1 XTZ', mutez: 1e6 },
-    { label: '10 XTZ', mutez: 10e6 },
-    { label: '100 XTZ', mutez: 100e6 },
-    { label: '1K XTZ', mutez: 1000e6 },
-    { label: '10K XTZ', mutez: 10000e6 },
-    { label: '100K XTZ', mutez: 100000e6 }
+    { label: 'Any amount', mutez: 0 },
+    { label: '1 XTZ or more', mutez: 1e6 },
+    { label: '10 XTZ or more', mutez: 10e6 },
+    { label: '100 XTZ or more', mutez: 100e6 },
+    { label: '1,000 XTZ or more', mutez: 1000e6 },
+    { label: '10,000 XTZ or more', mutez: 10000e6 },
+    { label: '100,000 XTZ or more', mutez: 100000e6 }
 ];
 
 const pageScroll = createPageScrollLock();
@@ -82,7 +82,7 @@ let activeWindow = loadStoredWindow();
 let thresholdIndex = loadStoredThresholdIndex();
 let activeTarget = '';
 let activeLabel = '';
-const EXAMPLE_REASON = 'Example account selected from the sender of Whale Watch’s largest archived 24-hour transfer.';
+const EXAMPLE_REASON = 'An example: it sent the largest transfer of the last day.';
 let activeData = null;
 let renderSeq = 0;
 let activeLoad = null;
@@ -91,7 +91,6 @@ let retryTarget = '';
 let thresholdReloadTimer = null;
 let whaleSeed = null;
 let initialSelection = null;
-let selectedEdgeId = '';
 let chamberOpenGeneration = 0;
 let whaleArtifactState = null;
 let whaleArtifactUnsubscribe = null;
@@ -99,11 +98,7 @@ let ledgerEntryProjection = null;
 let entryResumeListenersReady = false;
 let counterpartyQuery = '';
 let counterpartySort = 'total';
-let counterpartyVisibleCount = COUNTERPARTY_PAGE_SIZE;
-const mobileExpandedDirections = {
-    received: false,
-    sent: false
-};
+let counterpartyVisibleCount = COUNTERPARTY_FIRST_PAGE;
 
 function ensureLedgerFlowStyles() {
     return ensureChamberStylesheet('ledger-flow-css', LEDGER_FLOW_CSS_URL);
@@ -377,7 +372,7 @@ function nodeSubLabel(item) {
     if (item.isCohort) {
         return `${groupDigits(item.memberCount)} counterparties · ${formatCompactXTZ(item.total)}${sample}`;
     }
-    if (item.isContext) return 'all-time first value';
+    if (item.isContext) return 'first ever sender';
     if (item.isFirstValue) return `first value · ${formatCompactXTZ(item.total)}${sample}`;
     return `${formatCompactXTZ(item.total)}${sample}`;
 }
@@ -416,16 +411,9 @@ function accountLinksMarkup(account, options = {}) {
     return `
         <span class="ledger-flow-account-actions${wrapClass}" title="${escapeHtml(address)}">
             <a class="ledger-flow-account-link ledger-flow-my-tezos-link${nameClass}" href="${accountHref(address)}" title="Open in My Tezos">${escapeHtml(label)}</a>
-            <a class="lb-baker-source-link ledger-flow-tzkt-pill" href="${tzktAccountHref(address)}" target="_blank" rel="noopener" title="View on TzKT">TzKT</a>
+            <a class="lb-baker-source-link ledger-flow-tzkt-pill" href="${tzktAccountHref(address)}" target="_blank" rel="noopener" title="View on TzKT" aria-label="View on TzKT">↗</a>
         </span>
     `;
-}
-
-function addressLinkMarkup(address, options = {}) {
-    if (!address) return '';
-    const text = options.text || shortAddress(address);
-    const className = options.className ? ` ${options.className}` : '';
-    return `<a class="ledger-flow-address-link ledger-flow-my-tezos-link${className}" href="${accountHref(address)}" title="Open ${escapeHtml(address)} in My Tezos">${escapeHtml(text)}</a>`;
 }
 
 function renderEdge(edge, layout, maxAmount, index) {
@@ -461,7 +449,7 @@ function renderEdge(edge, layout, maxAmount, index) {
     ].filter(Boolean).join(' ');
     const path = `M ${from.x} ${from.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${to.x} ${to.y}`;
     return `
-        <path class="${classes}" data-ledger-edge="${escapeHtml(edge.id)}" d="${path}" stroke-width="${width}" opacity="${opacity}" marker-end="url(#ledger-arrow-${marker})">
+        <path class="${classes}" d="${path}" stroke-width="${width}" opacity="${opacity}" marker-end="url(#ledger-arrow-${marker})">
             <title>${escapeHtml(label)}</title>
         </path>
         ${edge.isFirstValue ? `<circle class="ledger-flow-first-pulse" cx="${from.x}" cy="${from.y}" r="${14 + (index % 2) * 3}"></circle>` : ''}
@@ -488,31 +476,6 @@ function renderNode(item, layout) {
     `;
 }
 
-function renderFlowRow(edge, model, options = {}) {
-    const counterparty = edge.counterparty;
-    const selected = selectedEdgeId === edge.id;
-    const direction = edge.direction === 'sent'
-        ? 'Out to'
-        : edge.direction === 'first'
-            ? 'All-time first value from'
-            : 'In from';
-    const amount = edge.amount > 0 ? formatCompactXTZ(edge.amount) : 'origin receipt';
-    const scope = model.coverage?.mode === 'sample' ? ' · sample' : '';
-    const links = !counterparty.isCohort && counterparty.address
-        ? accountLinksMarkup(counterparty, { wrapClass: 'ledger-flow-row-links' })
-        : '';
-    return `
-        <article class="ledger-flow-flow-row${selected ? ' is-selected' : ''}" data-chamber-arrival="row" data-quiet-key="${escapeHtml(edge.id)}">
-            <button type="button" class="ledger-flow-path-button" data-ledger-edge="${escapeHtml(edge.id)}" aria-pressed="${selected ? 'true' : 'false'}" aria-controls="${escapeHtml(options.controls || 'ledger-flow-detail-panel')}">
-                <span class="ledger-flow-path-direction">${escapeHtml(direction)}</span>
-                <strong>${escapeHtml(nodeLabel(counterparty))}</strong>
-                <small>${escapeHtml(amount)}${scope} · ${escapeHtml(groupDigits(edge.count))} ${edge.count === 1 ? 'row' : 'rows'}</small>
-            </button>
-            ${links}
-        </article>
-    `;
-}
-
 function renderDirectionRatio(model) {
     const received = Number(model.totals.received || 0);
     const sent = Number(model.totals.sent || 0);
@@ -525,8 +488,8 @@ function renderDirectionRatio(model) {
     return `
         <div class="ledger-flow-direction-ratio" role="img" aria-label="${escapeHtml(ratioLabel)}">
             <div class="ledger-flow-direction-ratio-labels">
-                <span><i data-kind="received"></i>In ${escapeHtml(formatCompactXTZ(received))}</span>
-                <span>Out ${escapeHtml(formatCompactXTZ(sent))}<i data-kind="sent"></i></span>
+                <span data-kind="received">In ${escapeHtml(formatCompactXTZ(received))}</span>
+                <span data-kind="sent">Out ${escapeHtml(formatCompactXTZ(sent))}</span>
             </div>
             <div class="ledger-flow-direction-ratio-track" aria-hidden="true">
                 <i data-kind="received" style="width:${receivedPercent.toFixed(2)}%"></i>
@@ -536,61 +499,12 @@ function renderDirectionRatio(model) {
     `;
 }
 
-function renderMobileDirection(edges, model, direction) {
-    const inbound = direction === 'received';
-    const label = inbound ? 'Into account' : 'Out of account';
-    const visible = edges.slice(0, MOBILE_DIRECTION_PREVIEW);
-    const hidden = edges.slice(MOBILE_DIRECTION_PREVIEW);
-    return `
-        <section class="ledger-flow-mobile-direction" aria-labelledby="ledger-flow-mobile-${escapeHtml(direction)}">
-            <h3 id="ledger-flow-mobile-${escapeHtml(direction)}">${escapeHtml(label)}</h3>
-            <div class="ledger-flow-mobile-rows">
-                ${visible.length
-                    ? visible.map((edge) => renderFlowRow(edge, model, { controls: 'ledger-flow-mobile-detail' })).join('')
-                    : `<p class="ledger-flow-muted">No ${inbound ? 'inbound' : 'outbound'} tez transfers match this view.</p>`}
-            </div>
-            ${hidden.length ? `
-                <details class="ledger-flow-mobile-more" data-ledger-mobile-direction="${escapeHtml(direction)}" data-quiet-key="mobile-more:${escapeHtml(direction)}"${mobileExpandedDirections[direction] ? ' open' : ''}>
-                    <summary>Show ${escapeHtml(groupDigits(hidden.length))} more ${inbound ? 'incoming' : 'outgoing'} ${hidden.length === 1 ? 'path' : 'paths'}</summary>
-                    <div class="ledger-flow-mobile-rows">
-                        ${hidden.map((edge) => renderFlowRow(edge, model, { controls: 'ledger-flow-mobile-detail' })).join('')}
-                    </div>
-                </details>
-            ` : ''}
-        </section>
-    `;
-}
-
-function renderMobileDiagram(model) {
-    const inbound = model.edges.filter((edge) => edge.direction !== 'sent');
-    const outbound = model.edges.filter((edge) => edge.direction === 'sent');
-    const selected = [...model.edges, ...model.counterpartyEdges]
-        .find((edge) => edge.id === selectedEdgeId)
-        || model.edges[0]
-        || null;
-    return `
-        <div class="ledger-flow-mobile-map" aria-label="Ledger Flow paths">
-            <div class="ledger-flow-mobile-account">
-                <span>Selected account</span>
-                <strong>${escapeHtml(model.account?.alias || activeLabel || shortAddress(model.address))}</strong>
-                <small>${escapeHtml(shortAddress(model.address))}</small>
-            </div>
-            ${renderDirectionRatio(model)}
-            <div class="ledger-flow-mobile-inline-detail" id="ledger-flow-mobile-detail" aria-live="polite">
-                ${edgeDetail(selected, model)}
-            </div>
-            ${renderMobileDirection(inbound, model, 'received')}
-            ${renderMobileDirection(outbound, model, 'sent')}
-        </div>
-    `;
-}
-
 function renderDiagram(model) {
     if (!model.visibleCounterparties.length || !model.edges.length) {
         return `
             <div class="ledger-flow-empty-graph">
-                <strong>No visible transfers</strong>
-                <span>Lower the minimum amount or widen the time window.</span>
+                <strong>No transfers to draw</strong>
+                <span>Try a longer time or a smaller amount.</span>
             </div>
         `;
     }
@@ -600,14 +514,7 @@ function renderDiagram(model) {
     });
     const maxAmount = Math.max(...model.edges.map((edge) => edge.amount), 1);
     const centerY = layout.center.y;
-    const mapStartX = model.visibleCounterparties.some((item) => item.side !== 'right')
-        ? Math.max(60, layout.columns.left - 120)
-        : layout.center.x - 130;
-    const mapEndX = model.visibleCounterparties.some((item) => item.side === 'right')
-        ? Math.min(940, layout.columns.right + 120)
-        : layout.center.x + 130;
     return `
-        ${renderMobileDiagram(model)}
         <svg class="ledger-flow-svg" viewBox="0 0 1000 ${layout.viewHeight}" aria-hidden="true" focusable="false">
             <defs>
                 <marker id="ledger-arrow-sent" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -620,18 +527,13 @@ function renderDiagram(model) {
                     <path d="M 0 0 L 10 5 L 0 10 z" class="ledger-flow-arrow-first"></path>
                 </marker>
             </defs>
-            <g class="ledger-flow-grid-lines" aria-hidden="true">
-                <line x1="${layout.center.x}" x2="${layout.center.x}" y1="36" y2="${layout.viewHeight - 36}"></line>
-                <line x1="${mapStartX}" x2="${mapEndX}" y1="${centerY}" y2="${centerY}"></line>
-            </g>
             <g class="ledger-flow-edges">
                 ${model.edges.map((edge, index) => renderEdge(edge, layout, maxAmount, index)).join('')}
             </g>
             <g class="ledger-flow-center-node" transform="translate(${layout.center.x - 110} ${centerY - 60})">
                 <rect width="220" height="120" rx="16"></rect>
-                <text class="ledger-flow-center-kicker" x="110" y="34" text-anchor="middle">selected account</text>
-                <text class="ledger-flow-center-title" x="110" y="62" text-anchor="middle">${escapeHtml(truncate(model.account?.alias || activeLabel || shortAddress(model.address), 20))}</text>
-                <text class="ledger-flow-center-address" x="110" y="86" text-anchor="middle">${escapeHtml(shortAddress(model.address))}</text>
+                <text class="ledger-flow-center-title" x="110" y="56" text-anchor="middle">${escapeHtml(truncate(model.account?.alias || activeLabel || shortAddress(model.address), 20))}</text>
+                <text class="ledger-flow-center-address" x="110" y="80" text-anchor="middle">${escapeHtml(shortAddress(model.address))}</text>
             </g>
             <g class="ledger-flow-nodes">
                 ${model.visibleCounterparties.map((item) => renderNode(item, layout)).join('')}
@@ -640,109 +542,31 @@ function renderDiagram(model) {
     `;
 }
 
-function edgeDetail(edge, model) {
-    if (!edge) {
-        const selectedAccount = {
-            address: model.address,
-            alias: model.account?.alias || activeLabel || shortAddress(model.address)
-        };
-        return `
-            <div class="ledger-flow-detail-empty">
-                ${accountLinksMarkup(selectedAccount, { nameClass: 'ledger-flow-detail-name', wrapClass: 'ledger-flow-detail-account' })}
-                ${addressLinkMarkup(model.address, { text: model.address, className: 'ledger-flow-detail-address' })}
-                <p>Select a path to inspect its direction, amount, row count, and latest matching receipt.</p>
-            </div>
-        `;
-    }
-    const counterparty = edge.counterparty;
-    const verb = edge.direction === 'sent'
-        ? 'Sent to'
-        : edge.direction === 'first'
-            ? edge.event?.kind === 'origination' ? 'Funded at origination by' : 'First inbound from'
-            : edge.isFirstValue ? 'First inbound from' : 'Received from';
-    const links = counterparty.isCohort
-        ? `<strong class="ledger-flow-detail-name">${escapeHtml(nodeLabel(counterparty))}</strong>`
-        : `
-            ${accountLinksMarkup(counterparty, { nameClass: 'ledger-flow-detail-name', wrapClass: 'ledger-flow-detail-account' })}
-            ${addressLinkMarkup(counterparty.address, { text: counterparty.address, className: 'ledger-flow-detail-address' })}
-        `;
-    const when = edge.event?.timestamp || edge.latest || '';
-    const amount = edge.amount > 0 ? formatCompactXTZ(edge.amount) : 'n/a';
-    const scope = edge.direction === 'first'
-        ? 'All-time first-value context'
-        : model.coverage?.mode === 'sample'
-            ? 'Largest-row sample'
-            : 'Exact observed window';
-    return `
-        <div class="ledger-flow-detail-card" data-direction="${escapeHtml(edge.direction)}">
-            <span class="ledger-flow-detail-kicker">${escapeHtml(verb)}</span>
-            ${links}
-            <div class="ledger-flow-detail-metrics">
-                <span><small>${edge.direction === 'first' ? 'First value' : model.coverage?.mode === 'sample' ? 'Sample amount' : 'Amount'}</small><b>${escapeHtml(amount)}</b></span>
-                <span><small>Rows</small><b>${escapeHtml(groupDigits(edge.count))}</b></span>
-                <span><small>Latest</small><b>${escapeHtml(when ? formatAge(when) : 'n/a')}</b></span>
-            </div>
-            <small class="ledger-flow-detail-scope">${escapeHtml(scope)}${counterparty.isCohort ? ` · ${groupDigits(counterparty.memberCount)} counterparties` : ''}</small>
-        </div>
-    `;
-}
-
 function renderOriginContext(model) {
-    const origin = model.accountOrigin;
-    const inbound = model.firstInbound;
-    if (!origin && !inbound) {
-        return '<div class="ledger-flow-origin-empty">No origination or first inbound receipt was found.</div>';
-    }
-    const eventMarkup = (event, label) => {
-        if (!event) return '';
-        const counterparty = event.counterparty;
-        const amount = Number(event.amountMutez || 0);
-        return `
-            <div class="ledger-flow-origin-row">
-                <span>${escapeHtml(label)}</span>
-                <strong>${counterparty?.address ? accountLinksMarkup(counterparty) : 'unknown'}</strong>
-                <small>${escapeHtml(formatDate(event.timestamp))}${amount > 0 ? ` · ${escapeHtml(formatCompactXTZ(amount))}` : event.kind === 'origination' ? ' · zero initial balance' : ''}</small>
-            </div>
-        `;
-    };
-    return `
-        <div class="ledger-flow-origin-context" aria-label="All-time account context">
-            <div class="ledger-flow-origin-heading">All-time account context</div>
-            ${eventMarkup(origin, 'Origination')}
-            ${eventMarkup(inbound, 'First inbound transaction')}
-        </div>
-    `;
+    const row = (event, label) => event ? `
+        <div class="chamber-row">
+            <span>${escapeHtml(label)}</span>
+            <strong>${event.counterparty?.address ? accountLinksMarkup(event.counterparty) : 'Unknown'}</strong>
+            <small>${escapeHtml(formatDate(event.timestamp))}</small>
+            <small>${event.amountMutez > 0 ? escapeHtml(formatCompactXTZ(event.amountMutez)) : 'No tez sent'}</small>
+        </div>` : '';
+    return row(model.accountOrigin, 'Contract created by') + row(model.firstInbound, 'First tez came from')
+        || '<p>No first transfer was found.</p>';
 }
 
-function counterpartyEdgesFor(model, address) {
-    return model.counterpartyEdges.filter((edge) => edge.counterparty.address === address);
-}
-
-function renderCounterpartyRow(item, model) {
-    const edges = counterpartyEdgesFor(model, item.address);
+function renderCounterpartyRow(item) {
     const latest = [item.sentLatest, item.receivedLatest]
         .filter(Boolean)
         .sort((left, right) => Date.parse(right) - Date.parse(left))[0] || '';
-    const actions = edges.map((edge) => {
-        const direction = edge.direction === 'received' ? 'Inspect inbound' : 'Inspect outbound';
-        return `
-            <button type="button" class="ledger-flow-row-select" data-ledger-edge="${escapeHtml(edge.id)}" aria-pressed="${selectedEdgeId === edge.id ? 'true' : 'false'}" aria-controls="ledger-flow-detail-panel ledger-flow-mobile-detail">${escapeHtml(direction)}</button>
-        `;
-    }).join('');
-    const selected = edges.some((edge) => selectedEdgeId === edge.id);
+    const amount = (value) => Number(value) > 0 ? escapeHtml(formatCompactXTZ(value).replace(' XTZ', ' ꜩ')) : '—';
     return `
-        <article class="ledger-flow-counterparty-row${selected ? ' is-selected' : ''}" data-quiet-key="counterparty:${escapeHtml(item.address)}">
-            <span class="ledger-flow-row-name">
-                ${accountLinksMarkup(item)}
-                ${item.alias ? addressLinkMarkup(item.address) : ''}
-            </span>
-            <span class="ledger-flow-row-directions">
-                <small data-kind="received">In <b>${escapeHtml(formatCompactXTZ(item.received))}</b></small>
-                <small data-kind="sent">Out <b>${escapeHtml(formatCompactXTZ(item.sent))}</b></small>
-            </span>
-            <span class="ledger-flow-row-receipts">${escapeHtml(groupDigits(item.count))} ${item.count === 1 ? 'row' : 'rows'} · ${escapeHtml(latest ? formatAge(latest) : 'time unknown')}</span>
-            <span class="ledger-flow-row-actions">${actions}</span>
-        </article>
+        <tr class="ledger-flow-counterparty-row" data-quiet-key="counterparty:${escapeHtml(item.address)}">
+            <td>${accountLinksMarkup(item)}</td>
+            <td class="is-number">${amount(item.received)}</td>
+            <td class="is-number">${amount(item.sent)}</td>
+            <td class="is-number is-extra">${escapeHtml(groupDigits(item.count))}</td>
+            <td class="is-number is-extra">${escapeHtml(latest ? formatAge(latest) : 'Unknown')}</td>
+        </tr>
     `;
 }
 
@@ -757,60 +581,35 @@ function renderCounterpartyResults(model) {
     const rows = counterpartyResults(model);
     const visible = rows.slice(0, counterpartyVisibleCount);
     const remaining = Math.max(0, rows.length - visible.length);
-    const queryCopy = counterpartyQuery
-        ? ` matching “${counterpartyQuery}”`
-        : '';
     return `
-        <div class="ledger-flow-counterparty-status" role="status">
-            Showing ${escapeHtml(groupDigits(visible.length))} of ${escapeHtml(groupDigits(rows.length))}${escapeHtml(queryCopy)} · ${escapeHtml(groupDigits(model.counterparties.length))} loaded total. The map above keeps the ${escapeHtml(groupDigits(DESKTOP_DIRECTION_PREVIEW))} largest paths per direction and reconciles the rest into “Other”.
+        <div class="room-table-wrap">
+            <table class="room-table ledger-flow-counterparty-list">
+                <thead><tr><th scope="col">Account</th><th scope="col" class="is-number">In</th><th scope="col" class="is-number">Out</th><th scope="col" class="is-number is-extra">Transfers</th><th scope="col" class="is-number is-extra">Latest</th></tr></thead>
+                <tbody>${visible.map(renderCounterpartyRow).join('')}</tbody>
+            </table>
         </div>
-        <div class="ledger-flow-counterparty-list">
-            ${visible.length
-                ? visible.map((item) => renderCounterpartyRow(item, model)).join('')
-                : '<div class="ledger-flow-muted">No loaded counterparty matches that alias or address prefix.</div>'}
-        </div>
-        ${remaining ? `<button type="button" class="ledger-flow-show-more" data-ledger-counterparty-more>Show ${escapeHtml(groupDigits(Math.min(COUNTERPARTY_PAGE_SIZE, remaining)))} more</button>` : ''}
+        <p class="room-note" role="status">${rows.length ? `${escapeHtml(groupDigits(visible.length))} of ${escapeHtml(groupDigits(rows.length))} shown` : 'No account matches that name or address.'}</p>
+        ${remaining ? `<button type="button" class="chamber-more" data-ledger-counterparty-more>Show ${escapeHtml(groupDigits(Math.min(COUNTERPARTY_PAGE_SIZE, remaining)))} more</button>` : ''}
     `;
 }
 
 function renderCounterpartyExplorer(model) {
     const sortOptions = [
-        ['total', 'Total tez'],
-        ['received', 'Received'],
-        ['sent', 'Sent'],
-        ['count', 'Row count'],
+        ['total', 'Most tez'],
+        ['received', 'Most received'],
+        ['sent', 'Most sent'],
+        ['count', 'Most transfers'],
         ['latest', 'Most recent']
     ];
     return `
-        <div class="ledger-flow-counterparty-controls">
-            <label for="ledger-flow-counterparty-query">
-                <span>Find counterparty</span>
-                <input id="ledger-flow-counterparty-query" type="search" value="${escapeHtml(counterpartyQuery)}" placeholder="Alias or address prefix" autocomplete="off" spellcheck="false">
-            </label>
-            <label for="ledger-flow-counterparty-sort">
-                <span>Sort</span>
-                <select id="ledger-flow-counterparty-sort">
-                    ${sortOptions.map(([value, label]) => `<option value="${escapeHtml(value)}"${counterpartySort === value ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}
-                </select>
-            </label>
+        <div class="room-filters">
+            <input id="ledger-flow-counterparty-query" type="search" aria-label="Find an account by name or address" value="${escapeHtml(counterpartyQuery)}" placeholder="Find an account" autocomplete="off" spellcheck="false">
+            <select id="ledger-flow-counterparty-sort" aria-label="Sort accounts">
+                ${sortOptions.map(([value, label]) => `<option value="${escapeHtml(value)}"${counterpartySort === value ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}
+            </select>
         </div>
         <div id="ledger-flow-counterparty-results">
             ${renderCounterpartyResults(model)}
-        </div>
-    `;
-}
-
-function renderStats(model) {
-    const sample = model.coverage?.mode === 'sample';
-    const shown = model.threshold > 0;
-    const qualifier = sample ? ' sample' : shown ? ' shown' : '';
-    const firstValue = model.firstValueEvent;
-    return `
-        <div class="ledger-flow-stats" aria-label="Ledger Flow summary">
-            <div><span>Received${escapeHtml(qualifier)}</span><strong>${escapeHtml(formatCompactXTZ(model.totals.received))}</strong></div>
-            <div><span>Sent${escapeHtml(qualifier)}</span><strong>${escapeHtml(formatCompactXTZ(model.totals.sent))}</strong></div>
-            <div><span>Counterparties${sample ? ' in sample' : shown ? ' shown' : ''}</span><strong>${escapeHtml(groupDigits(model.counterparties.length))}</strong></div>
-            <div><span>First value</span><strong>${firstValue?.amountMutez > 0 ? escapeHtml(formatCompactXTZ(firstValue.amountMutez)) : firstValue ? 'receipt' : 'n/a'}</strong></div>
         </div>
     `;
 }
@@ -835,43 +634,25 @@ function directionShape(model, direction) {
 }
 
 function renderShapeSummary(model) {
-    const sample = model.coverage?.mode === 'sample';
     const directions = [
-        ['received', 'Inbound'],
-        ['sent', 'Outbound']
+        ['received', 'Money in'],
+        ['sent', 'Money out']
     ];
-    const items = directions.map(([direction, label]) => {
+    return directions.map(([direction, label]) => {
         const shape = directionShape(model, direction);
-        if (!shape) {
-            return `<div><span>${escapeHtml(label)}</span><strong>No matching tez</strong></div>`;
-        }
-        const topLabel = nodeLabel(shape.topCounterparty);
-        return `
-            <div>
-                <span>${escapeHtml(label)}${sample ? ' sample' : ''}</span>
-                <strong>${escapeHtml(shape.categoryPercent.toFixed(1))}% of ${escapeHtml(label.toLowerCase())} tez ${direction === 'received' ? 'from' : 'to'} ${escapeHtml(shape.category.label.toLowerCase())}</strong>
-                <small>Largest counterparty: ${escapeHtml(topLabel)} · ${escapeHtml(shape.topPercent.toFixed(1))}% of ${escapeHtml(label.toLowerCase())} tez</small>
-            </div>
-        `;
+        if (!shape) return '';
+        return `<p class="ledger-flow-shape"><strong>${label}.</strong> ${escapeHtml(shape.categoryPercent.toFixed(1))}% of the tez ${direction === 'received' ? 'came from' : 'went to'} ${escapeHtml(shape.category.label.toLowerCase())}. The largest single account was ${escapeHtml(nodeLabel(shape.topCounterparty))}, with ${escapeHtml(shape.topPercent.toFixed(1))}%.</p>`;
     }).join('');
-    return `
-        <div class="ledger-flow-shape" aria-label="Receipt-proven account shape">
-            ${items}
-            <p>${sample ? 'Within the largest-row sample. ' : ''}Categories use only contract address form and aliases returned with TzKT transfer rows; they do not infer ownership or business type.</p>
-        </div>
-    `;
 }
 
-function timelineBoundaryLabel(value) {
+function timelineBoundaryLabel(value, { time = true } = {}) {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return '';
     return date.toLocaleString('en-US', {
         timeZone: 'UTC',
         month: 'short',
         day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
+        ...(time ? { hour: '2-digit', minute: '2-digit', hour12: false } : {})
     });
 }
 
@@ -879,13 +660,11 @@ function renderTimeline(model) {
     const timeline = buildLedgerFlowTimeline(model);
     if (!timeline.available) {
         const copy = timeline.reason === 'sample'
-            ? 'Time profile hidden: the largest-row sample cannot represent activity over time.'
+            ? 'No chart: only the largest transfers were read, so it would mislead.'
             : timeline.reason === 'all-window'
-                ? 'Choose 24H, 7D, 30D, or 1Y for a bounded time profile.'
-                : timeline.reason === 'invalid-rows'
-                    ? `Time profile hidden: ${groupDigits(timeline.ignoredRows)} loaded ${timeline.ignoredRows === 1 ? 'row has' : 'rows have'} invalid or out-of-window time receipts.`
-                : 'Time profile unavailable for this window.';
-        return `<div class="ledger-flow-timeline-unavailable">${escapeHtml(copy)}</div>`;
+                ? 'Pick a day, week, month or year to see it over time.'
+                : 'No chart for this time.';
+        return `<p class="room-note ledger-flow-timeline-unavailable">${escapeHtml(copy)}</p>`;
     }
     const maximum = Math.max(
         ...timeline.buckets.map((bucket) => Math.max(bucket.received, bucket.sent)),
@@ -898,7 +677,7 @@ function renderTimeline(model) {
         const sentHeight = bucket.sent > 0
             ? Math.max(4, (bucket.sent / maximum) * 100)
             : 0;
-        const title = `${timelineBoundaryLabel(bucket.start)}–${timelineBoundaryLabel(bucket.end)} UTC · received ${formatCompactXTZ(bucket.received)} · sent ${formatCompactXTZ(bucket.sent)} · ${groupDigits(bucket.count)} rows`;
+        const title = `${timelineBoundaryLabel(bucket.start)}–${timelineBoundaryLabel(bucket.end)} UTC · received ${formatCompactXTZ(bucket.received)} · sent ${formatCompactXTZ(bucket.sent)} · ${groupDigits(bucket.count)} ${bucket.count === 1 ? 'transfer' : 'transfers'}`;
         return `
             <li title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">
                 <i data-kind="received" style="height:${receivedHeight.toFixed(2)}%"></i>
@@ -907,18 +686,11 @@ function renderTimeline(model) {
         `;
     }).join('');
     return `
-        <section class="ledger-flow-timeline" aria-labelledby="ledger-flow-timeline-title">
-            <div class="ledger-flow-timeline-heading">
-                <div>
-                    <span id="ledger-flow-timeline-title">Flow over time</span>
-                    <small>${escapeHtml(timeline.unit === 'hour' ? 'Hourly' : timeline.unit === 'day' ? 'Daily' : 'Monday-to-Monday weekly')} UTC calendar buckets · exact window${timeline.partialEndpoints ? ' · partial endpoints' : ''}</small>
-                </div>
-                <div class="ledger-flow-timeline-legend"><i data-kind="received"></i>In <i data-kind="sent"></i>Out</div>
-            </div>
+        <section class="ledger-flow-timeline" aria-label="Tez in and out over time">
             <ol class="ledger-flow-timeline-bars">${bars}</ol>
-            <div class="ledger-flow-timeline-axis">
-                <span>${escapeHtml(timelineBoundaryLabel(timeline.since))} UTC</span>
-                <span>${escapeHtml(timelineBoundaryLabel(timeline.until))} UTC</span>
+            <div class="room-dates">
+                <span>${escapeHtml(timelineBoundaryLabel(timeline.since, { time: timeline.unit === 'hour' }))}</span>
+                <span>${escapeHtml(timelineBoundaryLabel(timeline.until, { time: timeline.unit === 'hour' }))}</span>
             </div>
         </section>
     `;
@@ -927,165 +699,109 @@ function renderTimeline(model) {
 function renderWindowContext(model) {
     const windowKey = model.coverage?.windowKey || activeWindow;
     if (model.totals.count > 0 || windowKey === 'all') return '';
-    const label = WINDOW_OPTIONS.find((item) => item.key === windowKey)?.label || windowKey.toUpperCase();
+    const label = windowWords(windowKey);
     return `
         <div class="ledger-flow-window-empty" role="status">
-            <span>No transfers were found in ${escapeHtml(label)}.</span>
-            <small>The origination and first-inbound facts below are all-time context and are not counted as current-window counterparties.</small>
-            <button type="button" data-ledger-window="all">Show all time</button>
+            <p class="room-note">No transfers in ${escapeHtml(label)}.</p>
+            <button type="button" class="chamber-more" data-ledger-window="all">Show all time</button>
         </div>
     `;
 }
 
-function renderControls(model = null, valueOverride = '') {
-    const threshold = THRESHOLDS[thresholdIndex] || THRESHOLDS[0];
+function windowWords(key) {
+    return WINDOW_OPTIONS.find((item) => item.key === key)?.words || 'this window';
+}
+
+function renderControls(valueOverride = '') {
     const value = valueOverride || activeLabel || activeTarget || '';
     return `
-        <form class="ledger-flow-search" id="ledger-flow-search-form" autocomplete="off">
-            <label for="ledger-flow-input">Account</label>
-            <input id="ledger-flow-input" name="ledger-flow-input" type="search" spellcheck="false" placeholder="tz1 / KT1 / name.tez" value="${escapeHtml(value)}">
-            <button type="submit">Map</button>
+        <form class="room-filters ledger-flow-search" id="ledger-flow-search-form" autocomplete="off">
+            <input id="ledger-flow-input" name="ledger-flow-input" type="search" aria-label="Account to map" spellcheck="false" placeholder="A wallet, contract or .tez name" value="${escapeHtml(value)}">
+            <select id="ledger-flow-threshold" aria-label="Smallest transfer">
+                ${THRESHOLDS.map((item, index) => `<option value="${index}"${index === thresholdIndex ? ' selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}
+            </select>
+            <button type="submit">Map it</button>
         </form>
-        <div class="ledger-flow-controls" aria-label="Ledger Flow controls">
-            <div class="ledger-flow-segmented" role="group" aria-label="Time window">
-                ${WINDOW_OPTIONS.map((item) => `
-                    <button type="button" data-ledger-window="${escapeHtml(item.key)}" class="${activeWindow === item.key ? 'active' : ''}" aria-pressed="${activeWindow === item.key ? 'true' : 'false'}">${escapeHtml(item.label)}</button>
-                `).join('')}
-            </div>
-            <label class="ledger-flow-threshold" for="ledger-flow-threshold">
-                <span>Min transfer</span>
-                <input id="ledger-flow-threshold" type="range" min="0" max="${THRESHOLDS.length - 1}" step="1" value="${thresholdIndex}" aria-valuetext="${escapeHtml(threshold.label)}">
-                <output id="ledger-flow-threshold-label" for="ledger-flow-threshold">${escapeHtml(threshold.label)}</output>
-            </label>
-        </div>
-        <div class="ledger-flow-load-status" id="ledger-flow-load-status" role="status" aria-live="polite"></div>
+        <p class="ledger-flow-load-status" id="ledger-flow-load-status" role="status" aria-live="polite"></p>
     `;
 }
 
-function renderLegend() {
+function renderWindowPicker() {
     return `
-        <div class="ledger-flow-legend" aria-label="Ledger Flow legend">
-            <span><i data-kind="received"></i>Received</span>
-            <span><i data-kind="sent"></i>Sent</span>
-            <span><i data-kind="first"></i>All-time first value</span>
+        <div class="room-range" role="group" aria-label="Time">
+            ${WINDOW_OPTIONS.map((item) => `<button type="button" data-ledger-window="${escapeHtml(item.key)}" class="${activeWindow === item.key ? 'active' : ''}" aria-pressed="${activeWindow === item.key ? 'true' : 'false'}">${escapeHtml(item.label)}</button>`).join('')}
         </div>
     `;
+}
+
+function renderHeader({ meta = '', sample = false } = {}) {
+    return renderChamberHeader({
+        room: 'ledger-flow',
+        glyph: 'flow',
+        title: 'Ledger Flow',
+        titleId: 'ledger-flow-title',
+        chips: sample ? renderChamberChip('Sample', { tone: 'historical' }) : '',
+        meta
+    });
 }
 
 function renderExampleChips() {
     if (!whaleSeed?.target) return '';
     const label = whaleSeed.alias || shortAddress(whaleSeed.target);
-    const observed = whaleSeed.timestamp ? formatAge(whaleSeed.timestamp) : 'time unknown';
-    return `
-        <div class="ledger-flow-examples" aria-label="Live Ledger Flow starting point">
-            <button type="button" data-ledger-example="${escapeHtml(whaleSeed.target)}" aria-label="Map ${escapeHtml(label)}, sender of Whale Watch's largest archived 24-hour move">
-                <span>Largest archived 24h sender · ${escapeHtml(observed)}</span>
-                <strong>${escapeHtml(label)}</strong>
-                <small>${escapeHtml(shortAddress(whaleSeed.target))} · TzKT alias if named</small>
-            </button>
-        </div>
-    `;
+    return `<button type="button" class="chamber-more" data-ledger-example="${escapeHtml(whaleSeed.target)}">Try ${escapeHtml(label)}, sender of today’s largest transfer</button>`;
 }
 
 function renderScopeDisclosure() {
-    return `
-        <div class="ledger-flow-scope">
-            <strong>Scope:</strong> applied tez transaction rows only. Account-to-itself rows are excluded from path totals. Token transfers, delegations, originations, tickets, and stake moves are not part of the window totals.
-            <a href="/my/?view=portfolio">View tokens in My Tezos</a>.
-        </div>
-    `;
+    return `<p class="ledger-flow-scope">Only tez transfers that went through are counted. Transfers to itself, tokens, delegations and staking are left out. <a href="/my/?view=portfolio">See tokens in My Tezos</a>.</p>
+        <p>Trading with someone does not mean they share an owner.</p>`;
 }
 
+/** What the figures cover, in one sentence. */
 function renderCoverage(model) {
     const coverage = model.coverage || {};
-    const windowLabel = WINDOW_OPTIONS.find((item) => item.key === coverage.windowKey)?.label || String(coverage.windowKey || '').toUpperCase();
-    const selfRows = Number(model.selfTransferRows || 0);
-    const selfDisclosure = selfRows
-        ? ` ${groupDigits(selfRows)} account-to-itself ${selfRows === 1 ? 'row is' : 'rows are'} excluded from the map totals.`
-        : '';
+    const minimum = model.threshold > 0 ? ` of ${THRESHOLDS.find((item) => item.mutez === model.threshold)?.label || formatCompactXTZ(model.threshold)}` : '';
+    const span = windowWords(coverage.windowKey);
     if (Number(coverage.thresholdMutez || 0) !== Number(model.threshold || 0)) {
-        return `
-            <div class="ledger-flow-coverage is-pending" role="note">
-                <strong>Local filter preview</strong>
-                <span>The mounted rows are filtered at ${escapeHtml(THRESHOLDS[thresholdIndex]?.label || '0 XTZ')} per transfer. Release the control to re-count this window and verify whether the result is exact or sampled.</span>
-            </div>
-        `;
+        return '<p class="ledger-flow-coverage is-pending">Counting again with the new amount.</p>';
     }
     if (coverage.mode === 'sample') {
-        return `
-            <div class="ledger-flow-coverage is-sample" role="note">
-                <strong>Largest-row sample</strong>
-                <span>${escapeHtml(groupDigits(coverage.fetchedRows))} largest matching tez transaction rows of ${escapeHtml(groupDigits(coverage.totalRows))} observed in ${escapeHtml(windowLabel)} at ${escapeHtml(THRESHOLDS[thresholdIndex].label)} or more per transfer. Every amount, rank, and counterparty count below describes this sample, not the complete account.${escapeHtml(selfDisclosure)}</span>
-            </div>
-        `;
+        return `<p class="ledger-flow-coverage is-sample">Only the ${escapeHtml(groupDigits(coverage.fetchedRows))} largest of ${escapeHtml(groupDigits(coverage.totalRows))} transfers${escapeHtml(minimum)} from ${escapeHtml(span)} were read. Every figure here describes those, not the whole account.</p>`;
     }
-    return `
-            <div class="ledger-flow-coverage is-exact" role="note">
-                <strong>Exact observed window</strong>
-            <span>All ${escapeHtml(groupDigits(coverage.totalRows))} matching tez transaction rows through ${escapeHtml(formatDate(coverage.until))}${model.threshold > 0 ? ` at ${escapeHtml(THRESHOLDS.find((item) => item.mutez === coverage.thresholdMutez)?.label || formatCompactXTZ(coverage.thresholdMutez))} or more per transfer` : ''}.${escapeHtml(selfDisclosure)}</span>
-        </div>
-    `;
+    const selfRows = Number(model.selfTransferRows || 0);
+    return `<p class="ledger-flow-coverage is-exact">All ${escapeHtml(groupDigits(coverage.totalRows))} transfers${escapeHtml(minimum)} from ${escapeHtml(span)} are counted${selfRows ? `, except ${escapeHtml(groupDigits(selfRows))} the account made to itself` : ''}.</p>`;
+}
+
+function renderMethod(model = null) {
+    return `<div class="chamber-more-detail">
+        ${model ? renderChamberDisclosure('ledger-origin', 'Where this account started', renderOriginContext(model)) : ''}
+        ${renderChamberDisclosure('ledger-method', 'What is counted', `
+            ${model ? renderCoverage(model) + renderShapeSummary(model) : ''}
+            ${renderScopeDisclosure()}
+            <p>Source: TzKT.${model ? ` ${renderChamberStamp(model.latest, 'Last matching transfer')} · <a href="https://tzkt.io/${encodeURIComponent(model.address)}/operations/" target="_blank" rel="noopener">All operations on TzKT ↗</a>` : ''}</p>`)}
+        ${renderChamberGuide('ledger-flow')}
+    </div>`;
 }
 
 function renderEmptyState(container, valueOverride = '') {
     container.innerHTML = `
-        <div class="chamber-header lb-header ledger-flow-header chamber-anim-fade">
-            <div class="chamber-title-row">
-                <h2 class="chamber-title" id="ledger-flow-title">Ledger Flow</h2>
-                <span class="chamber-badge current" data-widest="Account map">Account map</span>
-            </div>
-            <div class="chamber-proposal-info">Map bounded tez transfers with receipt-backed origination and first-inbound context.</div>
-        </div>
-        <section class="lb-explainer ledger-flow-explainer chamber-anim-fade">
-            ${renderControls(null, valueOverride)}
-            ${renderChamberVerdict({ key: 'ledger-flow', state: 'guide', sentence: 'Choose a wallet, contract, or .tez name to map where its tez came from and went.', note: 'No account data is loaded yet.', receipts: [['Input', 'Wallet, contract, or .tez'], ['Source', 'TzKT']] })}
-            ${renderChamberGuide('ledger-flow')}
-            ${renderExampleChips()}
-            <div class="ledger-flow-empty-panel">
-                <strong>Choose an account</strong>
-                <span>Paste a wallet, contract, or .tez name, or start with the latest validated Whale Watch receipt.</span>
-            </div>
-            ${renderScopeDisclosure()}
-        </section>
-        <div class="chamber-footer chamber-anim-fade">
-            <span>Source: TzKT transactions</span>
-            <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="/ledger-flow/" aria-label="Direct link to Ledger Flow">Direct: /ledger-flow/</a>
-        </div>
+        ${renderHeader()}
+        ${renderControls(valueOverride)}
+        ${renderChamberVerdict({ key: 'ledger-flow', state: 'guide', sentence: 'See where an account’s tez came from.', note: 'Enter a wallet, a contract or a .tez name above.' })}
+        ${renderExampleChips()}
+        <div class="ledger-flow-empty-panel"></div>
+        ${renderMethod()}
     `;
     wireLedgerFlowControls(container);
 }
 
 function renderPendingAccount(container, target = '') {
     const framed = Boolean(container.querySelector('[data-chamber-frame]'));
-    const reason = !target ? EXAMPLE_REASON : initialSelection?.target === target ? initialSelection.reason : '';
     const markup = `
-        <div class="chamber-header lb-header ledger-flow-header">
-            <div class="chamber-title-row">
-                <h2 class="chamber-title" id="ledger-flow-title">Ledger Flow</h2>
-                <span class="chamber-badge current" data-widest="Account map">Reading</span>
-            </div>
-            <div class="chamber-proposal-info">${target ? `${escapeHtml(target)} · ` : ''}<span data-text-pending="true">${target ? '' : 'tz1000000000000000000000000000000000 · '}${escapeHtml(shortAddress('tz1000000000000000000000000000000000'))}</span></div>
-        </div>
-        <section class="lb-explainer ledger-flow-explainer">
-            ${renderControls(null, target)}
-            ${reason ? `<p class="ledger-flow-filter-note">${escapeHtml(reason)}</p>` : ''}
-            ${renderChamberVerdict({ key: 'ledger-flow', state: 'partial', pending: true, sentence: 'This account received and sent the tez counted in the window selected above.', note: 'This account map is a bounded sample; its flows must not be read as the complete history of the account or as proof of common ownership.', receipts: [['Inbound', '000K ꜩ'], ['Outbound', '000K ꜩ']] })}
-            ${renderChamberGuide('ledger-flow')}
-            <div id="ledger-flow-summary">${chamberFrame(summaryPlan, { label: 'Reading transfers' })}</div>
-        </section>
-        <div id="ledger-flow-results">${chamberFrame(resultsPlan, { label: 'Mapping counterparties' })}</div>
-        <div class="chamber-footer">
-            <span>Source: TzKT transactions</span>
-            <span class="chamber-footer-sep">·</span>
-            <span class="chamber-reading-clock" data-text-pending="true">Fetched <time>under 1m ago</time></span>
-            <span class="chamber-footer-sep">·</span>
-            <span class="chamber-reading-clock" data-text-pending="true">Last matching transfer <time>00h ago</time></span>
-            <span class="chamber-footer-sep">·</span>
-            <span data-text-pending="true">TzKT operations</span>
-            <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="/ledger-flow/" aria-label="Direct link to Ledger Flow">Direct: /ledger-flow/</a>
-        </div>
+        ${renderHeader()}
+        ${renderControls(target)}
+        ${renderChamberVerdict({ key: 'ledger-flow', state: 'partial', pending: true, sentence: '00.00M XTZ in, 00.00M XTZ out.', note: 'tz1000…0000 over the last 30 days. An example: it sent the largest transfer of the last day.', receipts: [['Other accounts', '0,000'], ['Transfers', '0,000'], ['First funded by', 'Some account', '00 months ago']] })}
+        ${renderWindowPicker()}
+        <div id="ledger-flow-results">${chamberFrame(resultsPlan, { label: 'Mapping transfers' })}</div>
     `;
     container.dataset.chamberFramed = '';
     // Naming the account keeps the frame and whatever is being typed above it.
@@ -1120,74 +836,41 @@ function renderLedgerFlow(data, options = {}) {
             item.sample = true;
         });
     }
-    const selectableEdges = [...model.edges, ...model.counterpartyEdges];
-    if (!selectableEdges.some((edge) => edge.id === selectedEdgeId)) {
-        selectedEdgeId = selectableEdges.find((edge) => edge.isFirstValue)?.id
-            || selectableEdges[0]?.id
-            || '';
-    }
-    const firstDetail = selectableEdges.find((edge) => edge.id === selectedEdgeId) || null;
-    const windowLabel = WINDOW_OPTIONS.find((item) => item.key === model.coverage?.windowKey)?.label
-        || String(model.coverage?.windowKey || '').toUpperCase();
+    const sample = model.coverage?.mode === 'sample';
     const ownerFallback = model.resolution?.source === 'owner';
-    const identity = ownerFallback
-        ? `${model.resolution.name} · owner wallet · ${shortAddress(model.address)}`
-        : `${model.account?.alias || model.label || shortAddress(model.address)} · ${shortAddress(model.address)}`;
+    const short = shortAddress(model.address);
+    const alias = ownerFallback ? `${model.resolution.name} (its owner’s wallet)` : model.account?.alias || model.label || short;
+    const who = alias === short || alias === model.address ? short : `${alias} · ${short}`;
+    const first = model.firstValueEvent;
     const markup = `
-        <div class="chamber-header lb-header ledger-flow-header chamber-anim-fade">
-            <div class="chamber-title-row">
-                <h2 class="chamber-title" id="ledger-flow-title">Ledger Flow</h2>
-                <span class="chamber-badge ${model.coverage?.mode === 'sample' ? 'current' : 'live'}" data-widest="Account map">${model.coverage?.mode === 'sample' ? 'Sample' : 'Exact'}</span>
-            </div>
-            <div class="chamber-proposal-info${ownerFallback ? ' is-owner-fallback' : ''}">
-                ${escapeHtml(identity)} · ${escapeHtml(windowLabel)}
-            </div>
-        </div>
-        <section class="lb-explainer ledger-flow-explainer chamber-anim-fade">
-            ${renderControls(model)}
-            ${initialSelection?.target === model.address ? `<p class="ledger-flow-filter-note">${escapeHtml(initialSelection.reason)}</p>` : ''}
-            ${renderChamberVerdict({ key: 'ledger-flow', state: model.coverage?.mode === 'sample' ? 'partial' : 'observed', sentence: `${identity} received ${formatCompactXTZ(model.totals.received)} and sent ${formatCompactXTZ(model.totals.sent)} in the ${windowLabel} ${model.coverage?.mode === 'sample' ? 'sample' : 'window'} (minimum ${THRESHOLDS[thresholdIndex].label}).`, note: model.coverage?.mode === 'sample' ? 'This account map is a bounded sample; its flows must not be read as complete account history.' : 'These are gross transfers in the selected window; counterparties do not establish common ownership.', receipts: [['Received', formatCompactXTZ(model.totals.received)], ['Sent', formatCompactXTZ(model.totals.sent)]] })}
-            ${renderChamberGuide('ledger-flow')}
-            <div id="ledger-flow-summary">${renderCoverage(model)}
-            ${renderStats(model)}</div>
-        </section>
+        ${renderHeader({ sample, meta: renderChamberStamp(model.updatedAt, 'Updated') })}
+        ${renderControls()}
+        ${renderChamberVerdict({
+            key: 'ledger-flow',
+            state: sample ? 'partial' : 'observed',
+            sentence: `${formatCompactXTZ(model.totals.received)} in, ${formatCompactXTZ(model.totals.sent)} out.`,
+            note: `${who} over ${windowWords(model.coverage?.windowKey)}.${sample ? ` This counts only the ${groupDigits(model.coverage.fetchedRows)} largest transfers.` : ''}${initialSelection?.target === model.address ? ` ${initialSelection.reason}` : ''}`,
+            receipts: [
+                ['Other accounts', groupDigits(model.counterparties.length)],
+                ['Transfers', groupDigits(model.totals.count)],
+                ['First funded by', first?.counterparty ? nodeLabel(first.counterparty) : 'Not found', first?.timestamp ? formatAge(first.timestamp) : '']
+            ]
+        })}
+        ${renderWindowPicker()}
         <div id="ledger-flow-results">
-        <section class="lb-panel ledger-flow-panel ledger-flow-map-panel chamber-anim-fade" style="animation-delay:70ms">
-            <div class="lb-panel-title">Transfer Map</div>
-            ${renderDiagram(model)}
-            ${renderTimeline(model)}
-        </section>
-        <details class="chamber-disclosure" data-chamber-disclosure data-quiet-key="ledger-method"><summary>Transfer shape, window &amp; method</summary>
-            ${renderShapeSummary(model)}
-            ${renderWindowContext(model)}
-            ${renderLegend()}
-            ${renderScopeDisclosure()}
-        </details>
-        <section class="lb-panel ledger-flow-panel ledger-flow-origin-panel chamber-anim-fade" style="animation-delay:100ms">
-            ${renderOriginContext(model)}
-        </section>
-        <div class="ledger-flow-lower-grid">
-            <section class="lb-panel ledger-flow-panel ledger-flow-counterparties chamber-anim-fade" style="animation-delay:120ms">
-                <div class="lb-panel-title">${model.coverage?.mode === 'sample' ? 'Counterparties in Sample' : 'Loaded Counterparties'}</div>
+            <section class="room-panel ledger-flow-map-panel">
+                <h3>Where the tez moved</h3>
+                ${renderWindowContext(model)}
+                ${renderDirectionRatio(model)}
+                ${renderDiagram(model)}
+                ${renderTimeline(model)}
+            </section>
+            <section class="room-panel ledger-flow-counterparties">
+                <h3>Who it traded with</h3>
                 ${renderCounterpartyExplorer(model)}
             </section>
-            <section class="lb-panel ledger-flow-panel ledger-flow-detail chamber-anim-fade" style="animation-delay:160ms">
-                <div class="lb-panel-title">Selected Path</div>
-                <div id="ledger-flow-detail-panel" aria-live="polite">${edgeDetail(firstDetail, model)}</div>
-            </section>
         </div>
-        </div>
-        <div class="chamber-footer chamber-anim-fade" style="animation-delay:220ms">
-            <span>Source: TzKT transactions</span>
-            <span class="chamber-footer-sep">·</span>
-            ${renderChamberStamp(model.updatedAt, 'Fetched')}
-            <span class="chamber-footer-sep">·</span>
-            ${renderChamberStamp(model.latest, 'Last matching transfer')}
-            <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="https://tzkt.io/${encodeURIComponent(model.address)}/operations/" target="_blank" rel="noopener">TzKT operations</a>
-            <span class="chamber-footer-sep">·</span>
-            <a class="panel-direct-link" href="/ledger-flow/" aria-label="Direct link to Ledger Flow">Direct: /ledger-flow/</a>
-        </div>
+        ${renderMethod(model)}
     `;
     applyLedgerBodyMarkup(container, markup, { quiet: options.quiet });
     container.dataset.ledgerFlowModel = 'ready';
@@ -1196,42 +879,7 @@ function renderLedgerFlow(data, options = {}) {
     container._ledgerFlowModel = model;
     wireLedgerFlowControls(container);
     const mountedThreshold = container.querySelector('#ledger-flow-threshold');
-    if (mountedThreshold) {
-        const label = THRESHOLDS[thresholdIndex]?.label || THRESHOLDS[0].label;
-        mountedThreshold.value = String(thresholdIndex);
-        mountedThreshold.setAttribute('aria-valuetext', label);
-        const output = container.querySelector('#ledger-flow-threshold-label');
-        if (output) output.textContent = label;
-    }
-}
-
-function setDetailForEdge(edgeId, container) {
-    const model = container?._ledgerFlowModel;
-    if (!model || !edgeId) return;
-    const edge = [...model.edges, ...model.counterpartyEdges].find((item) => item.id === edgeId);
-    if (!edge) return;
-    selectedEdgeId = edgeId;
-    const content = container.closest('.ledger-flow-content') || container;
-    quietlyMutate(content, () => {
-        const markup = edgeDetail(edge, model);
-        const panel = container.querySelector('#ledger-flow-detail-panel');
-        const mobilePanel = container.querySelector('#ledger-flow-mobile-detail');
-        if (panel) panel.innerHTML = markup;
-        if (mobilePanel) mobilePanel.innerHTML = markup;
-        container.querySelectorAll('[data-ledger-edge]').forEach((item) => {
-            const selected = item.dataset.ledgerEdge === edgeId;
-            item.classList.toggle('is-selected', selected);
-            if (item.matches('button')) item.setAttribute('aria-pressed', selected ? 'true' : 'false');
-        });
-        container.querySelectorAll('[data-quiet-key]').forEach((item) => {
-            item.classList.toggle('is-selected', item.getAttribute('data-quiet-key') === edgeId);
-        });
-        container.querySelectorAll('.ledger-flow-counterparty-row').forEach((row) => {
-            row.classList.toggle('is-selected', Boolean(
-                row.querySelector(`[data-ledger-edge="${CSS.escape(edgeId)}"]`)
-            ));
-        });
-    });
+    if (mountedThreshold) mountedThreshold.value = String(thresholdIndex);
 }
 
 function updateCounterpartyResults(container) {
@@ -1271,18 +919,11 @@ function wireLedgerFlowControls(container) {
     const threshold = container.querySelector('#ledger-flow-threshold');
     if (threshold && !threshold.dataset.ledgerFlowWired) {
         threshold.dataset.ledgerFlowWired = '1';
-        threshold.addEventListener('input', () => {
+        threshold.addEventListener('change', () => {
             const next = Number(threshold.value);
             thresholdIndex = Number.isFinite(next) ? Math.max(0, Math.min(THRESHOLDS.length - 1, next)) : 0;
             writeStorage(THRESHOLD_KEY, String(thresholdIndex));
-            const label = THRESHOLDS[thresholdIndex]?.label || THRESHOLDS[0].label;
-            threshold.setAttribute('aria-valuetext', label);
-            const output = container.querySelector('#ledger-flow-threshold-label');
-            if (output) output.textContent = label;
             if (activeData) renderLedgerFlow(activeData, { quiet: true });
-            else renderLedgerFlow(null);
-        });
-        threshold.addEventListener('change', () => {
             window.clearTimeout(thresholdReloadTimer);
             thresholdReloadTimer = window.setTimeout(() => {
                 thresholdReloadTimer = null;
@@ -1297,7 +938,7 @@ function wireLedgerFlowControls(container) {
         counterpartyInput.dataset.ledgerFlowWired = '1';
         counterpartyInput.addEventListener('input', () => {
             counterpartyQuery = counterpartyInput.value.slice(0, 96);
-            counterpartyVisibleCount = COUNTERPARTY_PAGE_SIZE;
+            counterpartyVisibleCount = COUNTERPARTY_FIRST_PAGE;
             updateCounterpartyResults(container);
         });
     }
@@ -1308,21 +949,10 @@ function wireLedgerFlowControls(container) {
         counterpartySelect.addEventListener('change', () => {
             if (!['total', 'received', 'sent', 'count', 'latest'].includes(counterpartySelect.value)) return;
             counterpartySort = counterpartySelect.value;
-            counterpartyVisibleCount = COUNTERPARTY_PAGE_SIZE;
+            counterpartyVisibleCount = COUNTERPARTY_FIRST_PAGE;
             updateCounterpartyResults(container);
         });
     }
-
-    container.querySelectorAll('[data-ledger-mobile-direction]').forEach((details) => {
-        if (details.dataset.ledgerFlowWired) return;
-        details.dataset.ledgerFlowWired = '1';
-        details.addEventListener('toggle', () => {
-            const direction = details.dataset.ledgerMobileDirection;
-            if (direction in mobileExpandedDirections) {
-                mobileExpandedDirections[direction] = details.open;
-            }
-        });
-    });
 
     if (!container.dataset.ledgerFlowEdgeWired) {
         container.dataset.ledgerFlowEdgeWired = '1';
@@ -1345,11 +975,6 @@ function wireLedgerFlowControls(container) {
                 if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) closeLedgerFlowChamber();
                 return;
             }
-            if (event.target.closest('a')) return;
-            const target = event.target.closest('[data-ledger-edge]');
-            if (!target) return;
-            event.preventDefault();
-            setDetailForEdge(target.dataset.ledgerEdge, container);
         });
     }
 }
@@ -1453,7 +1078,6 @@ async function loadLedgerFlow(rawTarget, { isCurrent } = {}) {
         activeTarget = '';
         activeLabel = '';
         activeData = null;
-        selectedEdgeId = '';
         renderLedgerFlow(null);
         return;
     }
@@ -1541,10 +1165,7 @@ async function loadLedgerFlow(rawTarget, { isCurrent } = {}) {
         if (resolved.address !== previous.target) {
             counterpartyQuery = '';
             counterpartySort = 'total';
-            counterpartyVisibleCount = COUNTERPARTY_PAGE_SIZE;
-            mobileExpandedDirections.received = false;
-            mobileExpandedDirections.sent = false;
-            selectedEdgeId = '';
+            counterpartyVisibleCount = COUNTERPARTY_FIRST_PAGE;
         }
         retryTarget = '';
         activeTarget = resolved.address;
@@ -1572,8 +1193,7 @@ async function loadLedgerFlow(rawTarget, { isCurrent } = {}) {
         const abortedByClose = error?.name === 'AbortError' && load.abortReason === 'closed';
         if (!current() || abortedByNewLoad || abortedByClose) return;
         if (background) {
-            const badge = body.querySelector('.chamber-badge');
-            if (badge) quietlySyncHtml(badge, 'Delayed');
+            markRoomDelayed(body);
             return;
         }
         console.warn('Ledger Flow failed', error);
@@ -1585,11 +1205,11 @@ async function loadLedgerFlow(rawTarget, { isCurrent } = {}) {
         writeStorage(WINDOW_KEY, activeWindow);
         writeStorage(THRESHOLD_KEY, String(thresholdIndex));
         const reason = load.timedOut
-            ? 'The bounded request timed out.'
-            : error?.message || 'TzKT did not answer.';
+            ? 'TzKT took too long.'
+            : /^HTTP \d/.test(error?.message || '') ? 'TzKT did not answer.' : error?.message || 'TzKT did not answer.';
         if (activeData) {
             renderLedgerFlow(activeData, { quiet: true });
-            setLoadStatus(`Could not load ${target}; still showing the last-good ${String(activeData.coverage?.windowKey || '').toUpperCase()} view. ${reason}`, 'error');
+            setLoadStatus(`Could not load ${target}; still showing the last good reading. ${reason}`, 'error');
         } else {
             if (isTezosAccount(target) || isTezDomainName(target)) retryTarget = target;
             renderError('Ledger Flow data is delayed', `${reason} Try again in a moment.`);
@@ -1677,7 +1297,7 @@ export async function openLedgerFlowChamber(target = '', { isCurrent = () => tru
     let nextTarget = explicitTarget || defaultTarget();
     initialSelection = explicitTarget ? null : {
         target: nextTarget,
-        reason: readStorage(LAST_TARGET_KEY) ? 'Last account mapped on this device.' : 'Your saved My Tezos address.'
+        reason: readStorage(LAST_TARGET_KEY) ? 'The last account you looked at.' : 'Your saved account.'
     };
     if (!nextTarget) {
         const body = overlay.querySelector('.ledger-flow-body');

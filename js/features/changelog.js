@@ -5,6 +5,18 @@
 
 export const CHANGELOG = [
     {
+        date: '2026-12-31',
+        entries: [
+            { type: '🎨', text: 'Every preview picture is redrawn in the style of the front page, with one large answer for each room, protocol and widget. A shared link now shows something you can read at a glance.' },
+            { type: '🎨', text: 'Every room is rebuilt to be calm and quick to read. Each one opens with a plain answer and a few large figures, then one main view. Repeated numbers are gone, long lists start short, and the detail is still there in rows you can open. Most rooms are less than half as long on a phone.' },
+            { type: '🎨', text: 'My Tezos follows the same layout, with your balance, baker and rewards first and the rest folded away.' },
+            { type: '✨', text: 'Underlined figures explain themselves when you point at them, tab to them or tap them.' },
+            { type: '🔧', text: 'Room names, tabs and labels use everyday words instead of insider terms.' },
+            { type: '🔧', text: 'A figure that arrives late, or a refresh that fails, is now marked without moving the page.' },
+            { type: '🔧', text: 'Shared pictures of your rewards and of History have clean margins and no longer include page links.' }
+        ]
+    },
+    {
         date: '2026-12-29',
         entries: [
             { type: '🔧', text: 'Rooms open after an update even if a tab was left open. Some returning visitors were given new files beside old ones, and Governance said it could not open until they cleared their browser cache.' }
