@@ -394,7 +394,7 @@ export function createMyTezosStaticChecks({
       'readScopedMyTezosEntries(entries)',
       'schedulePortfolioCompositionRefresh',
       'setPortfolioRefreshState',
-      'Updating ${count} wallet',
+      'Updating portfolio…',
       "refresh.dataset.portfolioRefreshWired = 'true'",
       'wirePortfolioControls();',
       'quietlySyncHtml(container, header + body)',
@@ -565,7 +565,7 @@ export function createMyTezosStaticChecks({
         const live = operatorSummary.summarizeLiveOperatorStatus({ state: blockState, text: blockState }, recent);
         assert.equal(live.state, expectedState);
         assert.equal(live.value, successful === 0 ? 'Check now' : successful === 10 ? (blockState === 'issue' ? 'Back online' : 'Working') : 'Recovering');
-        if (successful > 0 && successful < 10) assert(live.detail.includes(`latest ${successful} OK`) && live.detail.includes(`${10 - successful}/10 recent attestation issue`));
+        if (successful > 0 && successful < 10) assert(live.detail.includes(`The latest ${successful} went through`) && live.detail.includes(`Missed ${10 - successful} of its last 10 block votes`));
       }
     }
     assert.equal(summarizeRights(['missed', ...Array(9).fill('realized')]).state, 'issue', 'A new miss must end recovery even when the issue count is low');

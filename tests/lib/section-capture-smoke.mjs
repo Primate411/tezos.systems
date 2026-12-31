@@ -46,19 +46,14 @@ const CLONE_PROBE = `;(() => {
   window.html2canvas = (element, options = {}) => render(element, {
     ...options,
     onclone: async (doc, root) => {
-      // A colour caught part-way through a fade is not the one the image shows.
-      // The app settles fades itself, so read both sides of it settled, with one
-      // fade always running to prove it.
-      const fading = root.querySelector('.stat-value, .live-head-row') || root.firstElementChild;
-      const view = doc.defaultView;
-      fading.style.transition = 'color 20s linear';
-      fading.style.color = view.getComputedStyle(fading).color;
-      void view.getComputedStyle(fading).color;
-      fading.style.color = 'rgb(1, 200, 30)';
-      const fades = doc.getAnimations().filter((animation) => animation instanceof view.CSSTransition);
-      window.__captureFades = fades.length;
-      fades.forEach((animation) => animation.finish());
+      // When the clone's stylesheets arrive late, its text fades in from black.
+      // Read the settled colours, then start one long fade that only the app can
+      // finish: left running, that text no longer matches what was read here.
+      const { CSSTransition } = doc.defaultView;
+      doc.getAnimations().filter((animation) => animation instanceof CSSTransition).forEach((fade) => fade.finish());
       const before = inspect(doc, root);
+      const text = root.querySelector('.stat-value, .live-head-row') || root.firstElementChild;
+      text.animate({ color: ['rgb(1, 200, 30)', doc.defaultView.getComputedStyle(text).color] }, 20000);
       await options.onclone?.(doc, root);
       window.__captureClone = { before, after: inspect(doc, root) };
     }
@@ -115,7 +110,6 @@ export async function smokeSectionCapture(browser, baseUrl, {
     await waitForShareModal(page, label, issues);
 
     const { before, after } = await page.evaluate(() => window.__captureClone);
-    assert(await page.evaluate(() => window.__captureFades) > 0, `${label}: no fade was running, so the colour comparison cannot catch one`);
     assert(before.modernColors > 0, `${label}: the dashboard clone no longer exercises color-mix(), so this check proves nothing`);
     assert(after.modernColors === 0, `${label}: ${after.modernColors} elements still carry colors html2canvas cannot parse`);
     const drifted = before.colors.filter((color, index) => {

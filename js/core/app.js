@@ -2702,7 +2702,7 @@ async function renderProtocolAnthologyBoard(protocols) {
             ${renderChamberVerdict({
                 key: 'anthology', state: 'archive',
                 sentence: `Tezos has upgraded itself ${chapterCount} times.`,
-                note: `Each one was chosen by a vote. The latest, ${latest?.name || 'the current one'}, went live${live ? ` in ${live}` : ''}.`
+                note: `Each one was chosen by a vote. The last one voted in, ${latest?.name || 'the current one'}, went live${live ? ` in ${live}` : ''}.`
             })}
             <section class="room-panel" aria-labelledby="protocol-anthology-index-title">
                 <h3 id="protocol-anthology-index-title">Every upgrade, newest first</h3>

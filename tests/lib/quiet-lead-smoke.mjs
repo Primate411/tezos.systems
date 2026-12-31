@@ -75,6 +75,9 @@ async function checkNotes(page, route, width) {
     }, `${at}: moving away puts the note back`);
   }
   const first = figures.first();
+  // A tap's hover can land late on a busy machine; start with no figure under the pointer.
+  await page.mouse.move(2, 2);
+  await page.waitForFunction(() => !document.querySelector('[data-figure-note]:hover'), null, { timeout: 5000 });
   await first.focus();
   // The same figure survives a background update with its note still open.
   const kept = await page.evaluate(async selector => {
@@ -83,9 +86,10 @@ async function checkNotes(page, route, width) {
     const figure = document.activeElement, copy = verdict.parentElement.cloneNode(true);
     copy.querySelector('.chamber-reading-receipts strong').textContent = '1,234';
     quietlySyncHtml(verdict.parentElement, copy.innerHTML);
-    return { same: figure === document.activeElement && figure.isConnected, shown: getComputedStyle(figure.querySelector('.chamber-figure-note')).visibility, value: figure.parentElement.querySelector('strong').textContent };
+    const hovered = document.querySelector('[data-figure-note]:hover')?.textContent.slice(0, 30) || '';
+    return { hovered, same: figure === document.activeElement && figure.isConnected, shown: getComputedStyle(figure.querySelector('.chamber-figure-note')).visibility, value: figure.parentElement.querySelector('strong').textContent };
   }, VERDICT);
-  assert.deepEqual(kept, { same: true, shown: 'visible', value: '1,234' }, `${at}: an open note survives a refresh ${JSON.stringify(kept)}`);
+  assert.deepEqual(kept, { hovered: '', same: true, shown: 'visible', value: '1,234' }, `${at}: an open note survives a refresh ${JSON.stringify(kept)}`);
   await page.keyboard.press('Escape');
   const put = await first.evaluate(node => ({ note: getComputedStyle(node.querySelector('.chamber-figure-note')).visibility, hover: node.matches(':hover'), focus: document.activeElement === node, active: document.activeElement?.className }));
   assert.equal(put.note, 'hidden', `${at}: Escape puts the note away ${JSON.stringify(put)}`);
