@@ -58,7 +58,7 @@ export const HISTORY_START = '2024-01-01';
 // from source by scripts/refresh-chain-comparison.mjs and must carry two checks
 // in data/chain-comparison-verification.json before this date can advance.
 export const CHAIN_COMPARISON = {
-    lastUpdated: '2026-12-29',
+    lastUpdated: '2027-01-01',
     verification: {
         numericClaims: 10,
         checksPerClaim: 2,
