@@ -204,6 +204,8 @@ tezos.systems/
 │   │   ├── api.js                     # TzKT, Octez RPC, Supabase, Tezos data fetches
 │   │   ├── config.js                  # Endpoints, refresh intervals, constants
 │   │   ├── etherlink-governance-contracts.mjs # Reviewed L2 governance lineage
+│   │   ├── governance-record.mjs      # How rounds and stages ended, and how often bakers vote
+│   │   ├── governance-careers.js      # Integrity checks for the voting-record files
 │   │   ├── tzkt-throttle.js           # Browser-local TzKT request pacing
 │   │   ├── protocol-count.js          # Human-facing upgrade count convention
 │   │   ├── home-layout-preload.js      # Render-blocking saved Home visibility
@@ -1490,8 +1492,13 @@ inline modal styles in `js/core/app.js`.
   model plus quiet Chambers/search exits. Full internal routes prevent modal
   stacks during room-to-room navigation.
 - Tezos L1 Governance for live and historical amendment voting, including a
-  newest-first ballot feed and searchable historical vote log
-  sourced from `data/governance-votes.json`. The command deck does not carry a
+  newest-first ballot feed and a searchable list of every round with a proposal
+  sourced from `data/governance-votes.json`, the failed ones too. Each round
+  opens to its proposals and stages, and each stage to its own record; voters
+  are read only then. One line says how the stage before the current one ended.
+  Beside each baker's vote is how often they usually vote, from
+  `data/baker-governance-signals.json`, and a baker's name opens their whole
+  record from `data/maxis-careers.json`. The command deck does not carry a
   separate governance prompt; live and quiet governance context lives
   in the Tezos L1 Governance card and modal. The Tezos L1 Governance card refreshes every 60 seconds
   and shows the leading proposal, voting power, threshold and candidate count
@@ -1503,8 +1510,7 @@ inline modal styles in `js/core/app.js`.
   on return. Failed checks retain the last complete result and its time.
   The latest upvote links to six recent actions. Separate submissions by the
   same baker have separate UTC times, while proposals in one operation share
-  a row. Show all expands in the room. Historical lists can switch to oldest
-  first. During active ballots the card shows proposal name, time left,
+  a row. Show all expands in the room. During active ballots the card shows proposal name, time left,
   quorum, supermajority, and ballot context; during Adoption it expands with a
   no-ballot runway explanation and activation timing. During an empty Proposal
   period, the compact card leads with `No Proposal` while retaining the current

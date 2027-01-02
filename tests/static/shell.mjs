@@ -29,6 +29,7 @@ export function createShellStaticChecks({
     const styles = await readText('css/styles.css');
     const heroSearch = await readText('js/features/search.js');
     const leaderboard = await readText('js/features/leaderboard.js');
+    const governanceCareers = await readText('js/core/governance-careers.js');
     const ledgerFlow = await readText('js/features/ledger-flow.js');
     const networkPulse = await readText('js/features/network-pulse.js');
     const stakingChamber = await readText('js/features/staking-chamber.js');
@@ -594,6 +595,7 @@ export function createShellStaticChecks({
     const toastQueue = await readText('js/ui/toast-queue.js');
     const governanceAlerts = await readText('js/features/governance-alerts.js');
     const leaderboard = await readText('js/features/leaderboard.js');
+    const governanceCareers = await readText('js/core/governance-careers.js');
     const myTezos = await readText('js/features/my-tezos.js');
     const myBaker = await readText('js/features/my-baker.js');
     const softwareModel = vm.runInNewContext(`${octezVersions.slice(
@@ -932,7 +934,7 @@ export function createShellStaticChecks({
       ['Chamber vote timeline', 'function renderVoteTimeline', chamber],
       ['Chamber vote rules fold', "'chamber-rules'", chamber],
       ['Chamber proposal changes fold', "'chamber-changes'", chamber],
-      ['Chamber past votes fold', "'l1-history'", chamber],
+      ['Chamber past votes fold', "'l1-history'", await readText('js/features/governance-history.js')],
       ['Chamber branded share capture helper', 'captureBrandedChamberShare', share],
       ['Chamber share direct link baked into image', 'tezos.systems/chamber/', chamber],
       ['Governance alerts reuse voting status', 'fetchVotingStatus', governanceAlerts],
@@ -1568,8 +1570,8 @@ export function createShellStaticChecks({
       ['Leaderboard column sort state', 'aria-sort="${direction}"', leaderboard],
       ['Leaderboard explicit baker action', 'class="lb-baker-open"', leaderboard],
       ['Leaderboard compact governance signal source', "GOVERNANCE_SIGNALS_URL = '/data/baker-governance-signals.json'", leaderboard],
-      ['Leaderboard governance signal integrity receipt', 'failed its SHA-256 integrity receipt', leaderboard],
-      ['Leaderboard accepted proposal projection', 'record.acceptedProposals.map', leaderboard],
+      ['Leaderboard governance signal integrity receipt', 'failed its SHA-256 integrity receipt', governanceCareers],
+      ['Leaderboard accepted proposal projection', 'record.acceptedProposals.map', governanceCareers],
       ['Leaderboard completed ballot streak signal', 'currentBallotPeriodStreak', leaderboard],
       ['Leaderboard multi-signal badge rail', 'class="lb-badge-rail"', leaderboard],
       ['Leaderboard progressive signal legend', '.leaderboard-signal-legend', leaderboardCss],
@@ -1697,8 +1699,8 @@ export function createShellStaticChecks({
     }
     if (!leaderboard.includes('const OG_LAST_YEAR = 2018;')
         || !leaderboard.includes('const VETERAN_LAST_YEAR = 2021;')
-        || !leaderboard.includes("artifact?.kind !== 'baker-governance-signals'")
-        || !leaderboard.includes('acceptedProposalCount !== Number(artifact.acceptedProposalCount)')) {
+        || !governanceCareers.includes("artifact?.kind !== 'baker-governance-signals'")
+        || !governanceCareers.includes('acceptedProposalCount !== Number(artifact.acceptedProposalCount)')) {
       fail('Baker Leaderboard badge cutoffs or compact governance receipt validation have drifted');
     }
     if (leaderboard.includes('computeBakerScores') || leaderboard.includes("value: 'reliability'") || leaderboard.includes('grade ${')) {

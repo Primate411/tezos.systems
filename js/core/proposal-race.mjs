@@ -40,10 +40,12 @@ export function supportPercent(candidate, { threshold, period }) {
 
 const validPower = value => Number.isSafeInteger(value) && value >= 0;
 
-export function proposalRace(epoch, period) {
+/** `nameOf` names past proposals, which no list here covers. */
+export function proposalRace(epoch, period, nameOf = () => '') {
     if (epoch?.index !== period.epoch || !Array.isArray(epoch.proposals)) throw new Error('Proposal list unavailable');
     const snapshot = epoch.periods?.find(p => p.index === period.index);
-    if (snapshot && (snapshot.kind !== 'proposal' || snapshot.status !== 'active')) throw new Error('Proposal period changed');
+    // An open round must still be open; a finished one must be the one asked for.
+    if (snapshot && (snapshot.kind !== 'proposal' || snapshot.status !== (period.status || 'active'))) throw new Error('Proposal period changed');
     // Use the totals returned alongside the candidates. The current-period
     // request may have preceded the epoch request by several blocks.
     const current = { ...period, ...snapshot };
@@ -61,7 +63,7 @@ export function proposalRace(epoch, period) {
         const power = validPower(p.votingPower) ? p.votingPower : null;
         return {
             hash: p.hash, initiator: p.initiator, upvotes: p.upvotes, ...info, power,
-            name: info?.name || p.alias || p.extras?.alias || p.metadata?.alias || `${p.hash.slice(0, 10)}…${p.hash.slice(-5)}`,
+            name: info?.name || nameOf(p) || p.alias || p.extras?.alias || p.metadata?.alias || `${p.hash.slice(0, 10)}…${p.hash.slice(-5)}`,
             color: info?.color ?? (hashes.indexOf(p.hash) + paletteOffset) % 6,
             percent: power !== null && validPower(total) && total > 0 ? 100 * power / total : null
         };

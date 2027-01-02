@@ -236,8 +236,11 @@ const RULES = [
     files: [
       'js/features/governance*',
       'js/core/proposal-race.mjs',
+      'js/core/governance-record.mjs',
+      'js/core/governance-careers.js',
       'css/governance-proposals*',
       'tests/lib/l1-proposals-smoke.mjs',
+      'tests/lib/l1-history-smoke.mjs',
       'js/features/etherlink-governance.js',
       'js/features/liquidity-baking.js',
       'js/features/tz4-adoption.js',

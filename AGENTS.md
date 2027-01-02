@@ -128,6 +128,8 @@ Shared building blocks, by job. Paths are checked by `checkReuseMap` in
   `js/core/generated-snapshot.js` (compressed snapshots),
   `js/core/chamber-snapshot-cache.js` (last good copy per room), and
   `js/core/pulse-history.mjs` (Supabase history).
+- **Governance history:** `js/core/governance-record.mjs` (outcomes, turnout, usual
+  record) and `js/core/governance-careers.js` (checks the two voting-record files).
 - **Names and addresses:** `js/core/tezos-domains.js` (`.tez` lookups both ways),
   `js/core/wallet.js`, `js/core/my-tezos-entries.mjs` (saved accounts).
 - **Format and escape:** `js/core/utils.js`. Use `escapeHtml` on anything remote,
@@ -521,6 +523,15 @@ Stamping gotchas:
   `findMyBaker()` resolves the saved account, which is often a delegator's wallet, to its
   baker; never look that address up on a voting list directly. Early turnout is normally
   low, so name missing bakers without calling it a risk.
+- Governance history: `js/core/governance-record.mjs` (DOM-free) owns how a stage or round
+  ended and how often a baker votes. `js/features/governance-history.js` draws the list of
+  rounds from `data/governance-votes.json`, with the live TzKT round over it. Any control
+  with `stageAttributes()` opens that stage in the room, and `bakerLink()` opens a baker's
+  record (`governance-baker.js`, which alone loads the 1.6 MB careers file). Read voters
+  only when a stage opens, and never poll a closed one. Name past proposals with
+  `proposalLabel()`: two in a round can share a protocol's hash prefix. Today's streak
+  under an old vote needs `USUAL_TODAY` beside it. The careers file is hours behind, so
+  an open vote it lacks reads "Open now", never as missed.
 - Governance share cards: `js/features/governance-share.js` builds the Proposal,
   Cooldown and Adoption cards, loaded on the first Share click; live votes keep
   `liveVoteShare()` in `chamber.js`. A picture outlives its countdown, so always

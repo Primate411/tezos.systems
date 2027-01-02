@@ -93,6 +93,7 @@ import { createMetalsSmokeSuites } from './smoke/metals.mjs';
 import { createUraniumSmokeSuites } from './smoke/uranium.mjs';
 import { createEcosystemSmokeSuites } from './smoke/ecosystem.mjs';
 import { createGovernanceSmokeSuites } from './smoke/governance.mjs';
+import { smokeGovernanceHistory } from './lib/l1-history-smoke.mjs';
 import { createStakingSmokeSuites } from './smoke/staking.mjs';
 import { createActivitySmokeSuites } from './smoke/activity.mjs';
 import { createToolsSmokeSuites } from './smoke/tools.mjs';
@@ -6181,6 +6182,7 @@ function getSuiteCatalog(browser, baseUrl) {
     { name: 'tezos-domains', description: 'Tezos Domains opens #domains with fresh .tez names, auctions, offers, and expiring-name pressure', run: () => smokeTezosDomainsChamber(browser, baseUrl) },
     { name: 'ctez', description: 'ctez End of Life opens #ctez with opt-in oven discovery and wallet-reviewed operations', run: () => smokeCtezChamber(browser, baseUrl) },
     { name: 'governance-lb-active', description: 'Active Governance, Tezos X Governance, LB dashboard/modal receipts, lore, links, and smooth refresh', run: () => smokeGovernanceTestingPeriod(browser, baseUrl, 'active') },
+    { name: 'governance-lb-history', description: 'L1 Governance leads to the stage before this one, every past round and each baker\'s record', run: () => smokeGovernanceHistory(browser, baseUrl, { installFeatureMocks }) },
     { name: 'governance-lb-quiet', description: 'Quiet L1, L2, and LB periods retain truthful sizing, gaps, receipts, and room geometry', run: () => smokeGovernanceTestingPeriod(browser, baseUrl, 'quiet') },
     { name: 'hash-modal-cleanup', description: 'Hash-routed modal navigation closes stale history and chamber overlays before opening the next room', run: () => smokeHashModalCleanup(browser, baseUrl) },
     { name: 'overlay-stack', description: 'Share, Protocol Stories, nested card history, Native Explorer, and the shared stack preserve modal focus, isolation, topmost Escape, routes, and scroll', run: async () => {

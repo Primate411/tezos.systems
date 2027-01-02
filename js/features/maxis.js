@@ -12,6 +12,7 @@ import { createPageScrollLock, requestChamberClose } from '../ui/chamber-accessi
 import { GENERATED_PROOFBOOK_SCHEDULE_LABEL } from '../core/freshness-contracts.mjs';
 import { versionedAsset } from '../core/asset-version.js';
 import { sha256Text, stableJsonValue } from '../core/sha256.js?serialization=1';
+import { assertCareerArtifact } from '../core/governance-careers.js';
 import { fetchGeneratedSnapshot } from '../core/generated-snapshot.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
@@ -564,23 +565,6 @@ async function loadL2GovernanceData({ force = false } = {}) {
         });
     l2GovernancePromise = request;
     return request;
-}
-
-async function assertCareerArtifact(artifact) {
-    if (Number(artifact?.schema) !== 1 || artifact?.kind !== 'maxis-governance-careers'
-        || artifact?.coverage?.status !== 'complete' || artifact?.coverage?.absenceMeansZero !== true
-        || !artifact?.records || typeof artifact.records !== 'object') {
-        throw new Error('The Governance career artifact has an unsupported or incomplete schema.');
-    }
-    const { integrity, ...unsigned } = artifact;
-    if (integrity?.algorithm !== 'sha256-stable-json-v1' || !integrity?.contentHash) {
-        throw new Error('The Governance career artifact has no integrity receipt.');
-    }
-    const contentHash = await sha256Text(JSON.stringify(stableJsonValue(unsigned)));
-    if (contentHash !== integrity.contentHash) {
-        throw new Error('The Governance career artifact failed its SHA-256 integrity receipt.');
-    }
-    return artifact;
 }
 
 async function loadCareerData({ force = false } = {}) {

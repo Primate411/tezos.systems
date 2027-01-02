@@ -5,7 +5,8 @@ import { loadModule } from './lib/browser-source-vm.mjs';
 import vm from 'node:vm';
 import { CHAMBER_FEATURES } from '../js/core/chamber-features.mjs';
 import { ETHERLINK_ROLLUP_ADDRESS } from '../js/core/block-story.mjs';
-import { ballotProposal, proposalOperationRows, proposalRace, proposalSupporters, supportPercent } from '../js/core/proposal-race.mjs';
+import * as record from '../js/core/governance-record.mjs';
+import { ballotProposal, proposalInfo, proposalOperationRows, proposalRace, proposalSupporters, supportPercent } from '../js/core/proposal-race.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 
@@ -926,7 +927,7 @@ async function checkBallotCoverage() {
   // The saved account is often a wallet that delegates; its baker is the one with a vote.
   const saved = { value: null };
   const { api: room } = await loadBrowserModule('js/features/governance-proposals.js', 'findMyBaker, renderTally', {
-    esc: String, localStorage: { getItem: () => saved.value }
+    ...record, esc: String, localStorage: { getItem: () => saved.value }
   });
   const lookups = [];
   const account = answer => async path => { lookups.push(path); if (!answer) throw new Error('offline'); return answer; };
@@ -946,7 +947,7 @@ async function checkBallotCoverage() {
   assert.equal(room.renderTally({ voted: null, total: 10, percent: 5, word: 'absent' }), '');
   const { api } = await loadBrowserModule('js/features/chamber.js',
     'fetchEpochData, renderVoteBars, renderVoteTally, calcSupermajority, fetchBallotTimeline, ballotOperationsMatch', {
-      ballotProposal, ...room,
+      ballotProposal, ...record, ...room,
       ensureChamberStylesheet: async () => {}, versionedAsset: String,
       fetch: async (url) => {
         const { pathname, searchParams } = new URL(url);
@@ -991,10 +992,47 @@ async function checkBallotCoverage() {
   assert.match(bar, /84\.3%|84\.4%/);
 }
 
+// Every past round must open, and say what happened in it.
+async function checkGovernanceRecord() {
+  const read = async (file) => JSON.parse(await fs.readFile(new URL(`data/${file}`, ROOT)));
+  const [history, signals, careers, protocolData] = await Promise.all(['governance-votes.json', 'baker-governance-signals.json', 'maxis-careers.json', 'protocol-data.json'].map(read));
+  const { api } = await loadBrowserModule('js/features/chamber.js', 'proposalLabel', { ...record, proposalInfo });
+  const nameOf = (proposal) => api.proposalLabel(proposal, protocolData.protocols);
+  const { rounds, empty } = record.readRounds(history, null, nameOf);
+  assert.equal(rounds.length + empty, history.epochs.length, 'Every round is listed or counted as empty');
+  const round = (epoch) => rounds.find((item) => item.epoch === epoch);
+  assert.deepEqual([round(78).name, round(78).result, round(67).result, round(68).result, round(100).result],
+    ['Seoul', 'Went live', 'Voted down', 'Too few voters', 'Too little support']);
+  for (const { epoch, proposals, stages } of rounds) {
+    assert.ok(proposals.every((proposal) => nameOf(proposal) && !/undefined/.test(nameOf(proposal))), `Round ${epoch} names every proposal`);
+    const named = proposals.map(nameOf).filter((name) => protocolData.protocols.some((protocol) => protocol.name === name));
+    assert.equal(new Set(named).size, named.length, `Round ${epoch}: only the winner may take the protocol's name`);
+    const period = stages.find(({ kind }) => kind === 'proposal');
+    if (period.status !== 'active') assert.ok(proposalRace({ index: epoch, proposals, periods: stages }, { ...period, epoch }, nameOf).leader, `Round ${epoch} opens in the race view`);
+  }
+  const closed = round(78).stages[0];
+  assert.throws(() => proposalRace({ index: 78, proposals: round(78).proposals, periods: round(78).stages }, { ...closed, status: 'active', epoch: 78 }), /changed/, 'A live race that closed is not redrawn as live');
+  const fresh = { ...history.epochs[78], periods: history.epochs[78].periods.slice(0, 1).map((period) => ({ ...period, status: 'active' })), status: 'proposal' };
+  assert.equal(record.readRounds(history, fresh, nameOf).rounds.find((item) => item.epoch === 78).result, 'Open now', 'The live round wins over the published file');
+  assert.equal(record.ballotFigures({ totalVotingPower: 1000, yayVotingPower: 799, nayVotingPower: 201, passVotingPower: 0 }), '79% yes, 100% turnout', 'A near miss never rounds up to a pass');
+  const before = record.previousResult(history.epochs[78], history.epochs[78].periods.at(-1).index);
+  assert.equal(before.kind, 'promotion', 'Cooldown has no result of its own');
+  assert.equal(record.previousResult(history.epochs[78], closed.index), null);
+  const usual = (currentBallotPeriodStreak, lifetimeBallots) => record.usualRecord({ currentBallotPeriodStreak, lifetimeBallots });
+  assert.deepEqual([usual(45, 47), usual(1, 1), usual(0, 1), usual(0, 9), usual(0, 0), record.usualRecord(undefined)],
+    ['Voted in 45 straight ballots', 'Voted in the last ballot', 'Voted in 1 ballot, not the last one', 'Voted in 9 ballots, not the last one', 'No finished ballot yet', '']);
+  for (const [address, signal] of Object.entries(signals.records)) {
+    const career = record.bakerCareer(careers.records[address], careers.periodLedger);
+    let run = 0;
+    while (run < career.ballots.length && career.ballots.at(-1 - run).voted) run++;
+    assert.deepEqual([run, career.voted], [signal.currentBallotPeriodStreak, careers.records[address]?.completedBallotPeriodsParticipated || 0], `${address}: the marks must add up to the record beside the name`);
+  }
+}
+
 // A shared card outlives the page, so it must stay true without its context.
 async function checkGovernanceShareCards() {
   const { api: utils } = await loadBrowserModule('js/core/utils.js', 'formatLiveCountdown, formatUtcDateTime');
-  const { api: room } = await loadBrowserModule('js/features/governance-proposals.js', 'formatProposalPower, raceSummary');
+  const { api: room } = await loadBrowserModule('js/features/governance-proposals.js', 'formatProposalPower, raceSummary', { stageDates: () => 'Dec 17 – 31, 2026' });
   const { api: { proposalRaceCard, quietPeriodCard } } = await loadBrowserModule('js/features/governance-share.js',
     'proposalRaceCard, quietPeriodCard', { ...utils, ...room, supportPercent });
   const endTime = new Date(Date.now() + 76.5 * 3600000).toISOString();
@@ -1122,6 +1160,7 @@ async function checkRollupReadings() {
 await checkChamberCoverage();
 await checkChamberClock();
 await checkBallotCoverage();
+await checkGovernanceRecord();
 await checkVoterAvailability();
 await checkPulseReadings();
 await checkRollupReadings();

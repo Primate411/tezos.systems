@@ -66,6 +66,7 @@ export function createMaxisStaticChecks({
     const l2GovernanceArtifact = JSON.parse(await readText('data/maxis-l2-governance.json'));
     const snapshot = JSON.parse(await readText('data/maxis-leaders.json'));
     const maxis = await readText('js/features/maxis.js');
+    const governanceCareers = await readText('js/core/governance-careers.js');
     const maxisCss = await readText('css/maxis.css');
     const shellExtrasCss = await readText('css/shell-extras.css');
     const app = await readText('js/core/app.js');
@@ -1272,7 +1273,7 @@ export function createMaxisStaticChecks({
       ['maxis explicit season phase', 'data-maxis-season-phase=', maxis],
       ['maxis stale summary request guard', 'refreshSerial !== summaryRequestSerial', maxis],
       ['maxis independent Governance career artifact', "const CAREER_DATA_URL = '/data/maxis-careers.json'", maxis],
-      ['maxis Governance career integrity check', 'The Governance career artifact failed its SHA-256 integrity receipt.', maxis],
+      ['maxis Governance career integrity check', 'The Governance career artifact failed its SHA-256 integrity receipt.', governanceCareers],
       ['maxis Passport exact Governance career record', 'maxis-governance-career', maxis],
       ['maxis independent L2 Governance career artifact', "const L2_GOVERNANCE_DATA_URL = '/data/maxis-l2-governance.json'", maxis],
       ['maxis L2 Governance career integrity check', 'The L2 Governance Maxi artifact failed its SHA-256 integrity receipt.', maxis],
