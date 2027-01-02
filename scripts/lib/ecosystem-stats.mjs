@@ -4,6 +4,7 @@ export const ECOSYSTEM_SCHEMA_VERSION = 1;
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export const LAYER_IDS = Object.freeze(['tezos', 'etherlink']);
 export const TEZOS_IMPLICIT_ADDRESS_PATTERN = /^tz[1-4][1-9A-HJ-NP-Za-km-z]{33}$/;
+const TEZOS_CONTRACT_PATTERN = /^KT1[1-9A-HJ-NP-Za-km-z]{33}$/;
 
 export function stableValue(value) {
   if (Array.isArray(value)) return value.map(stableValue);
@@ -107,6 +108,35 @@ export function publicMetric(metric, previousMetric = null) {
   };
 }
 
+// Joins finished layer numbers without the wallets behind them. Identities never
+// overlap across layers, so sums are exact; the returning count comes back from
+// each rounded rate, which is exact below 10,000 wallets a layer.
+export function combineLayerMetrics(layers, previousLayers = null) {
+  const total = { activeWallets: 0, interactions: 0, previous: 0, returned: 0 };
+  for (const layerId of LAYER_IDS) {
+    const metric = layers?.[layerId];
+    const prior = previousLayers?.[layerId];
+    total.previous += prior?.activeWallets || 0;
+    if (!Number.isFinite(metric?.activeWallets)) continue;
+    total.activeWallets += metric.activeWallets;
+    total.interactions += metric.interactions;
+    total.returned += Math.round(((metric.returningWalletRate || 0) * (prior?.activeWallets || 0)) / 100);
+  }
+  const round = (value) => Math.round(value * 100) / 100;
+  return {
+    activeWallets: total.activeWallets,
+    interactions: total.interactions,
+    callsPerWallet: total.activeWallets ? round(total.interactions / total.activeWallets) : null,
+    returningWalletRate: total.previous ? round((total.returned / total.previous) * 100) : null
+  };
+}
+
+// An app's ledger starts in its first week, not with years of blank rows.
+export function trimBeforeLaunch(rows) {
+  const first = rows.findIndex((row) => row.status !== 'not-active');
+  return first < 0 ? rows.slice(-1) : rows.slice(first);
+}
+
 function rowMetric(row, layer) {
   if (layer === 'all') return row?.status === 'complete' ? row.all : null;
   return row?.layers?.[layer]?.status === 'complete' ? row.layers[layer] : null;
@@ -186,19 +216,26 @@ export function validateManifest(manifest) {
       }
       const source = layer.contractSource;
       if (!['addresses', 'tzkt_alias_catalog'].includes(source?.type)) errors.push(`invalid contract source for ${app.id}/${layer.id}`);
-      if (source?.type === 'addresses') {
-        if (!Array.isArray(source.addresses) || !source.addresses.length) errors.push(`missing addresses for ${app.id}/${layer.id}`);
-        for (const address of source?.addresses || []) {
-          const valid = layer.id === 'tezos'
-            ? /^KT1[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)
-            : /^0x[0-9a-fA-F]{40}$/.test(address);
-          if (!valid) errors.push(`invalid ${layer.id} address ${address} for ${app.id}`);
-          const key = `${layer.id}:${address.toLowerCase()}`;
-          if (explicitAddresses.has(key)) errors.push(`address ${address} is assigned to ${explicitAddresses.get(key)} and ${app.id}`);
-          explicitAddresses.set(key, app.id);
-        }
+      if (source?.type === 'addresses' && (!Array.isArray(source.addresses) || !source.addresses.length)) {
+        errors.push(`missing addresses for ${app.id}/${layer.id}`);
+      }
+      // An alias family may also list contracts TzKT has not named, and any
+      // Tezos app may name the factories whose contracts its visitors use.
+      for (const address of source?.addresses || []) {
+        const valid = layer.id === 'tezos'
+          ? TEZOS_CONTRACT_PATTERN.test(address)
+          : /^0x[0-9a-fA-F]{40}$/.test(address);
+        if (!valid) errors.push(`invalid ${layer.id} address ${address} for ${app.id}`);
+        const key = `${layer.id}:${address.toLowerCase()}`;
+        if (explicitAddresses.has(key)) errors.push(`address ${address} is assigned to ${explicitAddresses.get(key)} and ${app.id}`);
+        explicitAddresses.set(key, app.id);
+      }
+      if (source?.creators && (layer.id !== 'tezos' || !source.creators.length
+        || source.creators.some((address) => !TEZOS_CONTRACT_PATTERN.test(address)))) {
+        errors.push(`invalid contract creators for ${app.id}/${layer.id}`);
       }
       if (source?.type === 'tzkt_alias_catalog') {
+        if (!Array.isArray(source.kinds) || !source.kinds.length) errors.push(`missing contract kinds for ${app.id}`);
         if (!Array.isArray(source.aliasPatterns) || !source.aliasPatterns.length) errors.push(`missing alias patterns for ${app.id}`);
         for (const pattern of source?.aliasPatterns || []) {
           try { new RegExp(pattern, 'i'); } catch { errors.push(`invalid alias pattern for ${app.id}: ${pattern}`); }
@@ -413,8 +450,12 @@ export function validateSnapshot(snapshot, manifest = null, { allowMissingNetwor
       errors.push(`${app.id} identity does not match manifest`);
     }
     if (!Array.isArray(app.layers) || !app.layers.length) errors.push(`${app.id} is missing resolved layers`);
-    if (!Array.isArray(app.weekly) || app.weekly.length !== snapshot?.weeks?.length) errors.push(`${app.id} weekly history does not match ecosystem coverage`);
-    else if (app.weekly.some((row, index) => row.weekStart !== snapshot.weeks[index].weekStart)) errors.push(`${app.id} weekly boundaries drifted`);
+    const skipped = (snapshot?.weeks?.length || 0) - (app.weekly?.length || 0);
+    const launch = Math.min(...(app.layers || []).map((layer) => Date.parse(layer.since)));
+    if (!app.weekly?.length || skipped < 0
+      || (skipped > 0 && !(Date.parse(snapshot.weeks[skipped - 1].weekEnd) <= launch || app.weekly.length === 1))) {
+      errors.push(`${app.id} weekly history does not match ecosystem coverage`);
+    } else if (app.weekly.some((row, index) => row.weekStart !== snapshot.weeks[skipped + index].weekStart)) errors.push(`${app.id} weekly boundaries drifted`);
     if (stableHash(app.summary || null) !== stableHash(summarizeApp(app))) errors.push(`${app.id} summary does not match its weekly ledger`);
     for (const layer of app.layers || []) {
       const layerDefinition = definition?.layers?.find((candidate) => candidate.id === layer.id);

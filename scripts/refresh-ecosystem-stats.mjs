@@ -7,11 +7,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { MAX_GENERATED_SOURCE_BYTES } from '../js/core/generated-transport.mjs';
 import {
   ECOSYSTEM_SCHEMA_VERSION,
   LAYER_IDS,
   WEEK_MS,
   addWeeks,
+  combineLayerMetrics,
   combineNetworkActivity,
   contractUniverseHash,
   emptyMetric,
@@ -24,6 +26,7 @@ import {
   stableHash,
   summarizeApp,
   tezosNetworkWallet,
+  trimBeforeLaunch,
   utcWeekStart,
   validateManifest,
   validateSnapshot
@@ -221,15 +224,33 @@ async function fetchExplicitTzktContracts(addresses) {
   return rows;
 }
 
+async function fetchCreatedTzktContracts(creators) {
+  const rows = [];
+  let after = 0;
+  while (true) {
+    const query = new URLSearchParams({
+      'creator.in': creators.join(','),
+      select: 'id,address,alias,kind,firstActivityTime,lastActivityTime',
+      'sort.asc': 'id',
+      limit: String(TZKT_PAGE_SIZE)
+    });
+    if (after) query.set('id.gt', String(after));
+    const page = await requestJson(`${TZKT}/contracts?${query}`);
+    rows.push(...page);
+    if (page.length < TZKT_PAGE_SIZE) return rows;
+    const next = Number(page.at(-1)?.id);
+    assert(Number.isSafeInteger(next) && next > after, 'TzKT created-contract keyset did not advance');
+    after = next;
+  }
+}
+
 async function resolveContracts(manifest, previousSnapshot = null) {
   const kinds = manifest.apps.flatMap((app) => app.layers.flatMap((layer) => (
     layer.contractSource.type === 'tzkt_alias_catalog' ? layer.contractSource.kinds : []
   )));
   const catalog = kinds.length ? await fetchTzktCatalog(kinds) : [];
   const explicitTezos = manifest.apps.flatMap((app) => app.layers.flatMap((layer) => (
-    layer.id === 'tezos' && layer.contractSource.type === 'addresses'
-      ? layer.contractSource.addresses
-      : []
+    layer.id === 'tezos' ? layer.contractSource.addresses || [] : []
   )));
   const explicitRows = explicitTezos.length ? await fetchExplicitTzktContracts(explicitTezos) : [];
   const explicitLookup = new Map(explicitRows.map((contract) => [contract.address, contract]));
@@ -241,23 +262,28 @@ async function resolveContracts(manifest, previousSnapshot = null) {
       const source = layer.contractSource;
       let contracts;
       let previousContracts = [];
-      if (layer.id === 'tezos' && source.type === 'tzkt_alias_catalog') {
-        contracts = catalog.filter((contract) => (
-          contract.alias
-          && source.aliasPatterns.some((pattern) => new RegExp(pattern, 'i').test(contract.alias))
-        ));
-        const previousLayer = previousSnapshot?.apps
-          ?.find((candidate) => candidate.id === app.id)
-          ?.layers?.find((candidate) => candidate.id === layer.id);
-        previousContracts = previousLayer?.contracts || [];
-      } else if (layer.id === 'tezos') {
-        contracts = source.addresses.map((address) => explicitLookup.get(address) || {
+      if (layer.id === 'tezos') {
+        contracts = (source.addresses || []).map((address) => explicitLookup.get(address) || {
           address,
           alias: null,
           kind: 'smart_contract',
           firstActivityTime: layer.since,
           lastActivityTime: null
         });
+        if (source.type === 'tzkt_alias_catalog') {
+          contracts.push(...catalog.filter((contract) => (
+            contract.alias
+            && source.kinds.includes(contract.kind)
+            && source.aliasPatterns.some((pattern) => new RegExp(pattern, 'i').test(contract.alias))
+          )));
+        }
+        if (source.creators) contracts.push(...await fetchCreatedTzktContracts(source.creators));
+        if (source.type === 'tzkt_alias_catalog' || source.creators) {
+          previousContracts = previousSnapshot?.apps
+            ?.find((candidate) => candidate.id === app.id)
+            ?.layers?.find((candidate) => candidate.id === layer.id)
+            ?.contracts || [];
+        }
       } else {
         contracts = source.addresses.map((address) => ({
           address,
@@ -334,12 +360,13 @@ async function fetchTzktMetrics(assignments, from, to) {
           'timestamp.ge': iso(from),
           'timestamp.lt': iso(to),
           status: 'applied',
+          'initiator.null': 'true',
           select: 'id,nonce,sender,target,timestamp',
           'sort.asc': 'id',
           limit: String(TZKT_PAGE_SIZE)
         });
         if (after) query.set('id.gt', String(after));
-        const rows = await requestJson(`${TZKT}/operations/transactions?${query}`);
+        const rows = await requestJson(`${TZKT}/operations/transactions?${query}`, { attempts: 8 });
         for (const row of rows) {
           const sender = row?.sender?.address;
           const target = row?.target?.address?.toLowerCase();
@@ -818,21 +845,45 @@ function resolvedLayerReceipt(app, layer, contracts) {
   };
 }
 
+// `--backfill-tezos` rebuilds every Tezos week after the list changes and keeps
+// the published Etherlink numbers, so it needs no explorer key. It refuses to
+// run if the Etherlink list changed too.
+function assertEtherlinkUnchanged(manifest, existing) {
+  const source = (apps) => apps.flatMap((app) => app.layers
+    .filter((layer) => layer.id === 'etherlink')
+    .map((layer) => [app.id, layer.since, (layer.contracts?.map(({ address }) => address) || layer.contractSource.addresses)
+      .map((address) => address.toLowerCase()).sort()]))
+    .sort(([left], [right]) => left.localeCompare(right, 'en'));
+  assert(stableHash(source(manifest.apps)) === stableHash(source(existing.apps)),
+    'The Etherlink app list changed; run a full --backfill with BLOCKSCOUT_API_KEY');
+}
+
+function keepPublishedEtherlink(row, published, previousRow = null) {
+  const layers = { ...row.layers, etherlink: published.layers.etherlink };
+  return { ...row, layers, all: { ...row.all, ...combineLayerMetrics(layers, previousRow?.layers) } };
+}
+
 async function buildSnapshot(manifest, existing, generatedAt) {
   const manifestHash = stableHash(manifest);
+  const tezosOnly = hasFlag('--backfill-tezos');
+  if (tezosOnly) {
+    assert(existing && !validateSnapshot(existing).length, 'A Tezos rebuild needs a valid published snapshot');
+    assert(iso(generatedAt) === existing.generatedAt, 'A Tezos rebuild keeps the published observation time');
+    assertEtherlinkUnchanged(manifest, existing);
+  }
   const reusableExisting = existing
     && existing.manifestHash === manifestHash
     && validateSnapshot(existing, manifest, { allowMissingNetworkActivity: true }).length === 0
     ? existing
     : null;
-  const resolved = await resolveContracts(manifest, reusableExisting);
+  const resolved = await resolveContracts(manifest, tezosOnly ? existing : reusableExisting);
   const resolvedHash = contractUniverseHash(resolvedApps(manifest, resolved));
   const currentWeekStart = utcWeekStart(generatedAt);
   const lastCompleteStart = addWeeks(currentWeekStart, -1);
   const earliest = utcWeekStart(new Date(Math.min(...manifest.apps.flatMap((app) => (
     app.layers.map((layer) => Date.parse(layer.since))
   )))));
-  const incremental = !hasFlag('--backfill') && reusableExisting;
+  const incremental = !hasFlag('--backfill') && !tezosOnly && reusableExisting;
   const recentReplaceFrom = addWeeks(lastCompleteStart, -(RECENT_WEEKS_TO_REBUILD - 1));
   const newContractStart = incremental ? earliestNewContract(manifest, resolved, reusableExisting) : null;
   const replaceFrom = incremental
@@ -847,17 +898,23 @@ async function buildSnapshot(manifest, existing, generatedAt) {
   const collectFrom = incremental && replaceFrom > earliest ? addWeeks(replaceFrom, -1) : replaceFrom;
   const completeStarts = [];
   for (let cursor = collectFrom; cursor <= lastCompleteStart; cursor = addWeeks(cursor, 1)) completeStarts.push(cursor);
-  const etherlinkHistory = await prepareBlockscoutHistory(manifest, resolved, collectFrom, generatedAt);
+  const collected = !tezosOnly ? manifest : {
+    ...manifest,
+    apps: manifest.apps
+      .map((app) => ({ ...app, layers: app.layers.filter((layer) => layer.id === 'tezos') }))
+      .filter((app) => app.layers.length)
+  };
+  const etherlinkHistory = await prepareBlockscoutHistory(collected, resolved, collectFrom, generatedAt);
 
   const appRows = new Map(manifest.apps.map((app) => [app.id, []]));
   const ecosystemRows = [];
   let previousRaw = null;
   for (const [index, weekStart] of completeStarts.entries()) {
     const weekEnd = addWeeks(weekStart, 1);
-    const raw = await collectWeek(manifest, resolved, weekStart, weekEnd, etherlinkHistory);
+    const raw = await collectWeek(collected, resolved, weekStart, weekEnd, etherlinkHistory);
     const isWarmup = weekStart < replaceFrom;
     if (!isWarmup) {
-      for (const app of manifest.apps) {
+      for (const app of collected.apps) {
         appRows.get(app.id).push(buildPublicWeek(app, raw.get(app.id), weekStart, weekEnd, previousRaw?.get(app.id)));
       }
       ecosystemRows.push(buildEcosystemWeek(raw, previousRaw, weekStart, weekEnd));
@@ -868,10 +925,15 @@ async function buildSnapshot(manifest, existing, generatedAt) {
     }
   }
 
-  const partialRaw = await collectWeek(manifest, resolved, currentWeekStart, generatedAt, etherlinkHistory);
+  const partialRaw = await collectWeek(collected, resolved, currentWeekStart, generatedAt, etherlinkHistory);
   const apps = manifest.apps.map((definition) => {
     const prior = existing?.apps?.find((app) => app.id === definition.id);
-    const weekly = mergeRows(prior?.weekly, appRows.get(definition.id), replaceFrom);
+    if (tezosOnly && definition.layers.some((layer) => layer.id === 'etherlink')) {
+      assert(definition.layers.length === 1, `${definition.id} spans both layers; run a full --backfill`);
+      return { ...prior, name: definition.name, category: definition.category, website: definition.website,
+        description: definition.description, weekly: trimBeforeLaunch(prior.weekly) };
+    }
+    const weekly = trimBeforeLaunch(mergeRows(prior?.weekly, appRows.get(definition.id), replaceFrom));
     const result = partialRaw.get(definition.id);
     const partialLayers = {};
     const partialAll = emptyMetric();
@@ -913,8 +975,23 @@ async function buildSnapshot(manifest, existing, generatedAt) {
   const partialAll = emptyMetric();
   for (const layerId of LAYER_IDS) mergeMetric(partialAll, partialTotals[layerId], `${layerId}:`);
 
-  const weeks = normalizeEcosystemCoverage(mergeRows(existing?.weeks, ecosystemRows, replaceFrom), manifest);
-  const networkActivity = await buildNetworkActivity(
+  const partialWeek = {
+    weekStart: iso(currentWeekStart),
+    observedAt: iso(generatedAt),
+    status: 'partial',
+    layers: Object.fromEntries(LAYER_IDS.map((layerId) => [layerId, {
+      status: 'partial',
+      ...publicMetric(partialTotals[layerId])
+    }])),
+    all: { status: 'partial', ...publicMetric(partialAll) }
+  };
+  const ledger = !tezosOnly ? ecosystemRows : ecosystemRows.reduce((rows, row, index) => {
+    const published = existing.weeks[index];
+    assert(published?.weekStart === row.weekStart, 'The published Etherlink weeks do not line up with the Tezos rebuild');
+    return [...rows, keepPublishedEtherlink(row, published, rows.at(-1))];
+  }, []);
+  const weeks = normalizeEcosystemCoverage(mergeRows(existing?.weeks, ledger, replaceFrom), manifest);
+  const networkActivity = tezosOnly ? existing.networkActivity : await buildNetworkActivity(
     reusableExisting?.networkActivity,
     lastCompleteStart,
     currentWeekStart,
@@ -977,16 +1054,7 @@ async function buildSnapshot(manifest, existing, generatedAt) {
       weekStart: iso(lastCompleteStart),
       weekEnd: iso(currentWeekStart)
     },
-    partialWeek: {
-      weekStart: iso(currentWeekStart),
-      observedAt: iso(generatedAt),
-      status: 'partial',
-      layers: Object.fromEntries(LAYER_IDS.map((layerId) => [layerId, {
-        status: 'partial',
-        ...publicMetric(partialTotals[layerId])
-      }])),
-      all: { status: 'partial', ...publicMetric(partialAll) }
-    },
+    partialWeek: tezosOnly ? keepPublishedEtherlink(partialWeek, existing.partialWeek) : partialWeek,
     networkActivity,
     sourceReceipts,
     weeks,
@@ -1011,19 +1079,19 @@ async function main() {
     const errors = validateSnapshot(existing, manifest);
     assert(!errors.length, `Invalid ecosystem snapshot: ${errors.join('; ')}`);
     const text = await fs.readFile(OUTPUT_FILE, 'utf8');
-    assert(Buffer.byteLength(text) <= 4 * 1024 * 1024, 'Ecosystem snapshot exceeds the 4 MiB browser payload budget');
+    assert(Buffer.byteLength(text) <= MAX_GENERATED_SOURCE_BYTES, 'Ecosystem snapshot exceeds the browser payload budget');
     console.log(`ok - ecosystem snapshot covers ${existing.apps.length} apps, ${existing.weeks.length} weeks, and ${existing.rankings.all.length} ranked apps (${existing.contentHash.slice(0, 12)})`);
     return;
   }
 
   const nowArg = argValue('--now');
-  const generatedAt = nowArg ? new Date(nowArg) : new Date();
+  const generatedAt = nowArg || hasFlag('--backfill-tezos') ? new Date(nowArg || existing?.generatedAt) : new Date();
   assert(Number.isFinite(generatedAt.getTime()), `Invalid --now value: ${nowArg}`);
   const snapshot = await buildSnapshot(manifest, existing, generatedAt);
   const errors = validateSnapshot(snapshot, manifest);
   assert(!errors.length, `Generated invalid ecosystem snapshot: ${errors.join('; ')}`);
   const output = `${JSON.stringify(snapshot)}\n`;
-  assert(Buffer.byteLength(output) <= 4 * 1024 * 1024, 'Generated ecosystem snapshot exceeds the 4 MiB payload budget');
+  assert(Buffer.byteLength(output) <= MAX_GENERATED_SOURCE_BYTES, 'Generated ecosystem snapshot exceeds the browser payload budget');
   const temporaryFile = `${OUTPUT_FILE}.tmp-${process.pid}`;
   try {
     await fs.writeFile(temporaryFile, output);

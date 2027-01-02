@@ -7,6 +7,7 @@ import { blockscoutApiUrl, blockscoutFetch, blockscoutRetryDelay, createBlocksco
 import { fetchBlockscoutHistory } from '../scripts/lib/blockscout-history.mjs';
 import {
   addWeeks,
+  combineLayerMetrics,
   combineNetworkActivity,
   contractUniverseHash,
   emptyMetric,
@@ -19,6 +20,7 @@ import {
   retentionRate,
   stableHash,
   tezosNetworkWallet,
+  trimBeforeLaunch,
   utcWeekStart,
   validateManifest
 } from '../scripts/lib/ecosystem-stats.mjs';
@@ -213,10 +215,33 @@ for (const name of ['refresh-governance-surfaces', 'collect-chamber-history']) {
   assert(keyedCalls.length === 2 && keyedCalls.every(({ url }) => url.startsWith(`https://api.blockscout.com/42793/api/v2/addresses/${address}/transactions?`)), 'a keyed scan follows the same continuation receipts');
 }
 assert.deepEqual(validateManifest(manifest), [], 'reviewed app manifest should validate');
-assert.equal(manifest.apps.length, 23, 'the launch universe should retain 23 disclosed apps');
-assert(['objkt', 'fxhash', 'teia', 'tezos-domains', 'morpho-blue', 'oku-uniswap-v3', 'curve', 'hanji', 'iguanadex', 'etherlink-bridge']
+assert(manifest.apps.length >= 71, 'reviewed apps are only ever added');
+assert(['objkt', 'fxhash', 'teia', 'tezos-domains', 'aleatory', 'tezcity', 'hic-et-nunc', 'bootloader', 'teia-cafe', 'morpho-blue', 'oku-uniswap-v3', 'curve', 'hanji', 'iguanadex', 'etherlink-bridge']
   .every((id) => manifest.apps.some((app) => app.id === id)),
 'the reviewed universe should retain representative L1, L2, NFT, identity, DeFi, and bridge apps');
+{
+  // TzKT has no name for Objkt's main market, so a list built from names alone
+  // missed most of its visitors.
+  const source = (id) => manifest.apps.find((app) => app.id === id).layers[0].contractSource;
+  assert(source('objkt').addresses.includes('KT1SwbTqhSKF6Pdokiu1K4Fpi17ahPPzmt1X'));
+  assert.equal(source('aleatory').creators.length, 2, 'Aleatory visitors mint on contracts its two factories deploy');
+  const broken = (change) => { const copy = structuredClone(manifest); change(copy.apps.find((app) => app.id === 'objkt').layers[0].contractSource, copy); return validateManifest(copy); };
+  assert(broken((item) => { item.creators = []; }).some((error) => /contract creators/.test(error)));
+  assert(broken((item) => { item.creators = ['tz1aZqaWzV9hi2hxRNdRfQrMep1fvLJ2N5Xj']; }).some((error) => /contract creators/.test(error)));
+  assert(broken((item) => { item.addresses = ['KT1nope']; }).some((error) => /invalid tezos address/.test(error)));
+  assert(broken((item) => { item.addresses.push(source('teia').addresses[0]); }).some((error) => /assigned to/.test(error)), 'one contract never counts for two apps');
+  assert(broken((item) => { delete item.kinds; }).some((error) => /contract kinds/.test(error)));
+  const published = JSON.parse(await fs.readFile(new URL('../data/ecosystem-stats.json', import.meta.url), 'utf8'));
+  for (const [index, week] of published.weeks.entries()) {
+    assert.deepEqual(combineLayerMetrics(week.layers, index ? published.weeks[index - 1].layers : null), week.all, `layer totals rebuild ${week.weekStart}`);
+  }
+  assert.deepEqual(combineLayerMetrics({ tezos: { activeWallets: 3, interactions: 9, returningWalletRate: 33.33 } }, { tezos: { activeWallets: 3 }, etherlink: { activeWallets: 1 } }),
+    { activeWallets: 3, interactions: 9, callsPerWallet: 3, returningWalletRate: 25 });
+  const rows = ['not-active', 'not-active', 'complete', 'complete'].map((status, index) => ({ status, index }));
+  assert.deepEqual(trimBeforeLaunch(rows).map((row) => row.index), [2, 3]);
+  assert.deepEqual(trimBeforeLaunch(rows.slice(0, 2)).map((row) => row.index), [1], 'an app that launches this week keeps one blank week');
+  for (const app of published.apps) assert(app.weekly.length === 1 || app.weekly[0].status !== 'not-active', `${app.id} starts in its first week`);
+}
 
 assert.equal(utcWeekStart('2026-07-26T23:59:59Z').toISOString(), '2026-07-20T00:00:00.000Z');
 assert.equal(utcWeekStart('2026-07-27T00:00:00Z').toISOString(), '2026-07-27T00:00:00.000Z');

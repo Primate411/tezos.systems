@@ -759,7 +759,7 @@ export function createLoadingStaticChecks({
       }
     }
     const cache = await fs.readFile(path.join(ROOT, 'js/core/chamber-snapshot-cache.js'), 'utf8');
-    for (const contract of ['4 * 1024 * 1024', '7 * 24 * 60 * 60 * 1000', 'STORAGE_TIMEOUT_MS',
+    for (const contract of ['8 * 1024 * 1024', '7 * 24 * 60 * 60 * 1000', 'STORAGE_TIMEOUT_MS',
       'validateSnapshot(JSON.parse(record.text))', 'validateSummary(record.summary)', 'assertSnapshotMatchesProjection(',
       'sha256Text(record.text)', 'snapshot.generatedAt !== record.generatedAt']) assert(cache.includes(contract), `cache safety: ${contract}`);
     assert(!cache.includes('fetch(') && !cache.includes('localStorage'), 'saved snapshots must not intercept HTTP or exhaust localStorage');

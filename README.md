@@ -2003,6 +2003,12 @@ providers. A failed source preserves only that source's last-good section as
 stale; it cannot make another source appear current or turn missing data into
 zero. Scheduled/full generated runs refresh and optionally stage both artifacts;
 normal pre-commit runs only validate them.
+After changing only Tezos entries in `data/ecosystem-apps.json`, run
+`npm run refresh:ecosystem -- --backfill-tezos`. It rebuilds every Tezos week at
+the published observation time and keeps the published Etherlink and network-wide
+numbers, so it needs no explorer key; it stops if the Etherlink list changed too.
+An app's Tezos contracts come from TzKT name patterns, explicit `addresses`, and
+`creators`, factories whose deployed contracts belong to the app.
 `npm run refresh:ecosystem -- --backfill` exhaustively pages the aliased TzKT
 smart-contract and asset catalogs, resolves and freezes the reviewed contract
 universe, reconstructs every completed UTC week from the earliest declared app
@@ -2037,7 +2043,7 @@ kept separate from the reviewed-dapp ledger and begin at the first monitored
 completed week; future completed weeks append to that history.
 `npm run check:ecosystem` is network-free and validates the manifest receipt,
 stable content and contract-universe hashes, network layer sums and continuity,
-app and contract coverage, top-10 availability, and 4 MiB browser payload
+app and contract coverage, top-10 availability, and 8 MiB browser payload
 budget. Scheduled/full generated runs
 refresh and optionally stage the ledger; pre-commit validates it without
 rescanning chain history.

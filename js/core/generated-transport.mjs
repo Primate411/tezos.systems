@@ -3,7 +3,7 @@
 // ordering, and the source serialization survive byte for byte.
 export const GENERATED_TRANSPORT_VERSION = 'chamber-json-shapes-v1';
 export const GENERATED_TRANSPORT_PREFIX = '/data/transports/v1/';
-export const MAX_GENERATED_SOURCE_BYTES = 4 * 1024 * 1024;
+export const MAX_GENERATED_SOURCE_BYTES = 8 * 1024 * 1024;
 const MAX_NODES = 500_000;
 const MAX_DEPTH = 64;
 const MAX_SHAPES = 2048;

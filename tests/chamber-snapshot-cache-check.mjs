@@ -71,7 +71,7 @@ for (const [name, mutate] of [
   ['expired retention', record => { record.storedAt = Date.now() - 8 * 86_400_000; }],
   ['future cache clock', record => { record.storedAt = Date.now() + 86_400_000; }],
   ['unsupported envelope', record => { record.version = 2; }],
-  ['oversized cache', record => { record.text = 'x'.repeat(4 * 1024 * 1024 + 1); record.fileSha256 = digest(record.text); }]
+  ['oversized cache', record => { record.text = 'x'.repeat(8 * 1024 * 1024 + 1); record.fileSha256 = digest(record.text); }]
 ]) {
   const bad = structuredClone(good); mutate(bad); records.set('capital', bad);
   assert.equal(await fresh().read(), null, `${name} must be a cold cache miss`);
@@ -79,7 +79,7 @@ for (const [name, mutate] of [
 records.set('capital', good);
 await fresh().save(JSON.stringify({ ...snapshot, generatedAt: '2026-09-01T00:00:00Z' }), null);
 assert.equal(records.get('capital').text, text, 'a delayed older tab must not overwrite a newer generation');
-await fresh().save('x'.repeat(4 * 1024 * 1024 + 1));
+await fresh().save('x'.repeat(8 * 1024 * 1024 + 1));
 assert.equal(records.get('capital').text, text, 'oversized writes do not replace the last good record');
 denied = true;
 assert.equal(await fresh().read(), null, 'private/storage-denied mode falls back to normal loading');

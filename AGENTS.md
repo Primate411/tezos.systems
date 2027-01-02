@@ -896,7 +896,13 @@ fall back for themes such as `nerv`, `abyss`, `moss`, and `warzone`.
   awakening moved amounts limited to applied transfers or actual processed
   stake/unstake amounts. Coverage and receipt semantics are validated offline.
 - `data/ecosystem-apps.json`: reviewed L1/L2 app identity, start, contract
-  discovery, and proof manifest.
+  discovery, and proof manifest. TzKT names few new contracts, so an alias family
+  may also list `addresses`, and `creators` adds every contract a factory deploys
+  (Aleatory pieces, Objkt galleries). Take addresses from the app's own code,
+  contract metadata or Objkt's `marketplace_contract` API. Leave out tokens people
+  only move or approve: selling an old piece elsewhere is not using the app.
+  After a Tezos-only change run `npm run refresh:ecosystem -- --backfill-tezos`,
+  which rebuilds Tezos history and keeps the published Etherlink numbers.
 - `data/ecosystem-stats.json`: generated complete weekly app and ecosystem
   aggregates, completed-week rankings, partial current-week pulse, frozen
   contract receipts, and stable content hash. Raw wallet sets are never

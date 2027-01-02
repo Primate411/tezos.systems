@@ -414,8 +414,8 @@ export function createChambersStaticChecks({
       || !/^[0-9a-f]{64}$/.test(snapshot.contractUniverseHash || '')) {
       fail('Ecosystem snapshot must retain valid generatedAt, manifest, contract-universe, and stable content-hash receipts');
     }
-    if (Buffer.byteLength(snapshotText) > 4 * 1024 * 1024) {
-      fail(`Ecosystem snapshot exceeds the 4 MiB browser payload budget: ${Buffer.byteLength(snapshotText)} bytes`);
+    if (Buffer.byteLength(snapshotText) > 8 * 1024 * 1024) {
+      fail(`Ecosystem snapshot exceeds the 8 MiB browser payload budget: ${Buffer.byteLength(snapshotText)} bytes`);
     }
     if (snapshotText.includes('"wallets":')) {
       fail('Ecosystem browser artifact must publish aggregate counts, never raw wallet cohorts');
@@ -514,7 +514,8 @@ export function createChambersStaticChecks({
     }
     for (const tracked of snapshot.apps) {
       if (!tracked.id
-        || tracked.weekly?.length !== snapshot.weeks.length
+        || !tracked.weekly?.length
+        || tracked.weekly.some((row, index) => row.weekStart !== snapshot.weeks[snapshot.weeks.length - tracked.weekly.length + index]?.weekStart)
         || !tracked.layers?.length
         || tracked.layers.some((layer) => layer.contractCount < 1 || layer.contracts?.length !== layer.contractCount)) {
         fail(`Ecosystem app ${tracked.id || '<unknown>'} is missing complete weekly or frozen-contract coverage`);
@@ -564,7 +565,10 @@ export function createChambersStaticChecks({
       'daily id.gt keyset',
       '/lines/activeAccounts',
       "resolution: 'WEEK'",
-      'combineNetworkActivity'
+      'combineNetworkActivity',
+      '--backfill-tezos',
+      'assertEtherlinkUnchanged',
+      'fetchCreatedTzktContracts'
     ]) {
       if (!generator.includes(snippet)) fail(`Ecosystem source/continuity contract is missing: ${snippet}`);
     }
@@ -601,6 +605,8 @@ export function createChambersStaticChecks({
       'data-ecosystem-leader-rank',
       'All active addresses plus the reviewed-dapp subset',
       'more are in the full data file',
+      'See its contract ↗',
+      "social: 'Social'",
       'Contract-universe SHA-256',
       'syncChamberReading(body, markup, { quiet:',
       "document.visibilityState !== 'visible'",

@@ -60,7 +60,8 @@ const CATEGORY_LABELS = Object.freeze({
     gaming: 'Gaming',
     identity: 'Identity',
     nft: 'NFT',
-    rwa: 'RWA'
+    rwa: 'RWA',
+    social: 'Social'
 });
 
 let currentLayer = 'all';
@@ -484,7 +485,7 @@ function renderHistoryPanel(snapshot) {
     return `
         <section class="ecosystem-history-panel" id="ecosystem-history-detail" data-quiet-key="ecosystem-history-detail">
             <h3 id="ecosystem-detail-title" tabindex="-1">${escapeHtml(selected.name)}</h3>
-            <p class="ecosystem-detail-actions"><a href="${escapeHtml(safeExternalUrl(selected.website))}" target="_blank" rel="noopener">Open the app ↗</a><button type="button" data-ecosystem-clear-app>Close</button></p>
+            <p class="ecosystem-detail-actions"><a href="${escapeHtml(safeExternalUrl(selected.website))}" target="_blank" rel="noopener">${/^https:\/\/tzkt\.io\//.test(selected.website) ? 'See its contract ↗' : 'Open the app ↗'}</a><button type="button" data-ecosystem-clear-app>Close</button></p>
             ${renderCharts(rows)}
             <div class="chamber-stats">
                 <div><span>Last full week</span><strong>${escapeHtml(formatNumber(summary.activeWallets))}</strong><small>wallets</small></div>

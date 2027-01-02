@@ -6,7 +6,7 @@ import { assertSnapshotMatchesProjection } from './snapshot-receipt.js';
 const DATABASE = 'tezos-chamber-snapshots-v1';
 const STORE = 'snapshots';
 const ROOMS = new Set(['capital', 'ecosystem', 'minerals', 'metals', 'uranium', 'whales']);
-const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const STORAGE_TIMEOUT_MS = 350;
 const CACHE_SHA256_HEX = /^[0-9a-f]{64}$/i;

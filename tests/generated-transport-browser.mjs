@@ -18,7 +18,7 @@ const browser = await launchChromium(chromium);
 const rooms = [
     { key: 'capital', source: 'data/capital-snapshot.json', route: '/capital/', body: '#capital-chamber-body', ready: '#capital-view-content', views: ['system', 'markets', 'assets', 'art'] },
     { key: 'minerals', source: 'data/minerals-snapshot.json', route: '/minerals/', body: '#minerals-chamber-body', ready: '#minerals-view-content', views: ['atlas', 'supply', 'markets', 'etherlink', 'proofbook'] },
-    { key: 'ecosystem', source: 'data/ecosystem-stats.json', route: '/ecosystem/', body: '#ecosystem-chamber-body', ready: '.ecosystem-overview-charts', views: ['all', 'tezos', 'etherlink'] }
+    { key: 'ecosystem', source: 'data/ecosystem-stats.json', route: '/ecosystem/', body: '#ecosystem-chamber-body', ready: '.ecosystem-chart', views: ['all', 'tezos', 'etherlink'] }
 ];
 const fixedNow = Date.now();
 try {
@@ -43,7 +43,7 @@ try {
                     page.on('request', request => requests.push(new URL(request.url()).pathname));
                     page.on('pageerror', error => errors.push(error.message));
                     await page.goto(`${baseUrl}${room.route}`, { waitUntil: 'domcontentloaded' });
-                    await page.locator(`${room.body} ${room.ready}`).waitFor({ timeout: 20000 });
+                    await page.locator(`${room.body} ${room.ready}`).first().waitFor({ timeout: 20000 });
                     const readings = [];
                     for (const view of room.views) {
                         const attribute = room.key === 'ecosystem' ? 'data-ecosystem-layer' : `data-${room.key}-view`;

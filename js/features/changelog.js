@@ -7,6 +7,8 @@ export const CHANGELOG = [
     {
         date: '2027-01-01',
         entries: [
+            { type: '✨', text: 'Ecosystem Activity now follows 71 apps instead of 23. New in the list: Aleatory, TezCity, bootloader:, drop.art, Art Collect, hic et nunc, Teia Cafe, hack.tez, TezTowers, TezInvaders and many more, each with its history.' },
+            { type: '🔧', text: 'Objkt’s count now includes its current main market, which had been left out. Its weekly users were far too low before.' },
             { type: '⚡', text: 'The Staking room shows its headline figures much sooner on a first visit.' },
             { type: '✨', text: 'L1 Governance now opens with turnout in one line, such as “62 of 187 bakers · 33.9% of power”, in every stage and every past vote.' },
             { type: '✨', text: 'The largest bakers who have not taken part are named right below it. Tap them for the full list, in proposal rounds too.' },
