@@ -515,6 +515,12 @@ Stamping gotchas:
 ## Feature Modules
 
 - Governance: `js/features/governance.js`, `js/features/chamber.js`
+- Governance turnout: `renderTally()` in `governance-proposals.js` is the one line under
+  the answer in every vote stage. In a proposal round a baker's tez counts once however
+  many proposals it backs, and the voting list, fixed for the period, is read once.
+  `findMyBaker()` resolves the saved account, which is often a delegator's wallet, to its
+  baker; never look that address up on a voting list directly. Early turnout is normally
+  low, so name missing bakers without calling it a risk.
 - Governance share cards: `js/features/governance-share.js` builds the Proposal,
   Cooldown and Adoption cards, loaded on the first Share click; live votes keep
   `liveVoteShare()` in `chamber.js`. A picture outlives its countdown, so always

@@ -923,9 +923,30 @@ async function checkBallotCoverage() {
   const ballot = { id: 1, timestamp: '2026-01-01T13:00:00Z', vote: 'nay', votingPower: 1, delegate: roster[250].delegate };
   let rows = [ballot], reads = 0;
   let fail = '';
+  // The saved account is often a wallet that delegates; its baker is the one with a vote.
+  const saved = { value: null };
+  const { api: room } = await loadBrowserModule('js/features/governance-proposals.js', 'findMyBaker, renderTally', {
+    esc: String, localStorage: { getItem: () => saved.value }
+  });
+  const lookups = [];
+  const account = answer => async path => { lookups.push(path); if (!answer) throw new Error('offline'); return answer; };
+  assert.equal(await room.findMyBaker(account({ type: 'user' })), null);
+  assert.equal(lookups.length, 0, 'Nothing saved, nothing looked up');
+  saved.value = 'tz1-wallet';
+  assert.equal((await room.findMyBaker(account(null))).address, undefined, 'A failed lookup is not an account without a baker');
+  assert.equal((await room.findMyBaker(account({ type: 'user', delegate: { address: 'tz1-7' } }))).address, 'tz1-7');
+  assert.equal((await room.findMyBaker(account(null))).address, 'tz1-7', 'One good lookup lasts');
+  saved.value = 'tz1-8';
+  assert.equal((await room.findMyBaker(account({ type: 'delegate' }))).address, 'tz1-8');
+  saved.value = 'tz1-idle';
+  assert.equal((await room.findMyBaker(account({ type: 'user' }))).address, '');
+  saved.value = null;
+  assert.match(room.renderTally({ voted: 10, total: 10, percent: 100, missing: [], word: 'absent' }), /Every baker has taken part/);
+  assert.match(room.renderTally({ voted: 9, total: 10, percent: null, word: 'still to vote' }), /9 of 10 bakers<\/p>[\s\S]*1 baker <span data-tally-word>still to vote/);
+  assert.equal(room.renderTally({ voted: null, total: 10, percent: 5, word: 'absent' }), '');
   const { api } = await loadBrowserModule('js/features/chamber.js',
-    'fetchEpochData, renderVoteBars, calcSupermajority, fetchBallotTimeline, ballotOperationsMatch', {
-      ballotProposal,
+    'fetchEpochData, renderVoteBars, renderVoteTally, calcSupermajority, fetchBallotTimeline, ballotOperationsMatch', {
+      ballotProposal, ...room,
       ensureChamberStylesheet: async () => {}, versionedAsset: String,
       fetch: async (url) => {
         const { pathname, searchParams } = new URL(url);
@@ -964,8 +985,9 @@ async function checkBallotCoverage() {
     assert.equal((await api.fetchEpochData(10)).voters, null, 'An incomplete roster must not be shown as a full one');
   }
   const archive = JSON.parse(await fs.readFile(new URL('data/governance-votes.json', ROOT)));
-  const bar = api.renderVoteBars(archive.periodVotes.find((vote) => vote.period === 13));
-  assert.match(bar, /216 of 466 bakers voted/);
+  const past = archive.periodVotes.find((vote) => vote.period === 13);
+  assert.match(api.renderVoteTally({ voters: null, votePeriod: past }), /216 of 466 bakers · \d+\.\d% of power[\s\S]*250 bakers <span data-tally-word>absent/);
+  const bar = api.renderVoteBars(past);
   assert.match(bar, /84\.3%|84\.4%/);
 }
 

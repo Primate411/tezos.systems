@@ -46,6 +46,22 @@ function proposalFixture(revision, now) {
     return { period, epoch: { index: 103, status: 'voting', periods: [period], proposals }, operations };
 }
 
+// The voting list is fixed for the period: everyone who upvotes in any revision,
+// then bakers who never do, the largest first.
+const WAITING = 'tz1' + 'w'.repeat(30) + '001';
+function votingList(now) {
+    const backers = new Map(proposalFixture(2, now).operations.map(op => [op.delegate.address, op]));
+    const rest = [300_000, 200_000, 83_000, ...Array(156).fill(2000)];
+    return [
+        ...rest.map((power, index) => ({
+            delegate: { alias: 'Waiting ' + (index + 1), address: 'tz1' + 'w'.repeat(30) + String(index + 1).padStart(3, '0') },
+            votingPower: power * 1_000_000 + (index ? 0 : 2_000_000_000), status: 'none'
+        })),
+        ...[...backers.values()].map(({ delegate, votingPower }) => ({ delegate, votingPower, status: 'upvoted' }))
+    ];
+}
+const ROSTER = /\/v1\/voting\/periods\/189\/voters(\?|$)/;
+
 // A settled Proposal window, with two variants unless told otherwise, for suites
 // that only need it rendered. Returns its open period.
 export async function installProposalWindow(context, { proposals = 2 } = {}) {
@@ -54,6 +70,7 @@ export async function installProposalWindow(context, { proposals = 2 } = {}) {
     fixture.epoch.proposals.push(...kept);
     fixture.operations = fixture.operations.filter(op => kept.some(p => p.hash === op.proposal.hash));
     fixture.period.proposalsCount = proposals;
+    await context.route(ROSTER, route => route.fulfill({ json: votingList(Date.now()) }));
     await context.route(/\/v1\/(voting\/periods\/current|voting\/epochs\/(current|103)|operations\/proposals)(\?|$)/, route => {
         const url = new URL(route.request().url());
         if (url.searchParams.has('level.ge')) return route.fallback();
@@ -61,6 +78,22 @@ export async function installProposalWindow(context, { proposals = 2 } = {}) {
         return route.fulfill({ json: url.pathname.includes('/epochs/') ? fixture.epoch : fixture.period });
     });
     return fixture.period;
+}
+
+/** A list row lines up with its panel: no box of its own, nothing cut at the edge. */
+export async function assertRowFits(row, label) {
+    const fit = await row.evaluate(node => {
+        const panel = node.closest('.room-panel'), style = getComputedStyle(panel), box = panel.getBoundingClientRect();
+        const [name, answer] = [...node.children].map(child => child.getBoundingClientRect());
+        return {
+            left: name.left - box.left - parseFloat(style.paddingLeft) - parseFloat(style.borderLeftWidth),
+            right: box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth) - answer.right,
+            text: getComputedStyle(node).textAlign, sides: getComputedStyle(node).borderLeftWidth,
+            cut: [...node.children].some(child => child.scrollWidth > child.clientWidth + 1)
+        };
+    });
+    assert.ok(Math.abs(fit.left) <= 1 && Math.abs(fit.right) <= 1 && fit.sides === '0px' && fit.text !== 'center' && !fit.cut,
+        `${label}: your baker reads as a plain row ${JSON.stringify(fit)}`);
 }
 
 export function installChamberClock() {
@@ -88,7 +121,17 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
         try {
             await installFeatureMocks(context);
             const now = Date.now();
-            let fixture = proposalFixture(0, now), failed = false, reads = 0;
+            let fixture = proposalFixture(0, now), failed = false, reads = 0, rosterReads = 0;
+            // One reader saved a wallet that delegates to Baker 24, the other a baker who has not chosen.
+            const delegator = width === 1440, saved = delegator ? 'tz1' + 'd'.repeat(33) : WAITING;
+            await context.route(ROSTER, route => { rosterReads++; return route.fulfill({ json: votingList(now) }); });
+            await context.route(`**/v1/accounts/${saved}`, route => route.fulfill({ json: delegator
+                ? { type: 'user', address: saved, delegate: fixture.operations.find(op => op.delegate.alias === 'Baker 24').delegate }
+                : { type: 'delegate', address: saved } }));
+            await context.addInitScript(saved => {
+                if (location.pathname === '/chamber/') localStorage.setItem('tezos-systems-my-baker-address', saved);
+                else localStorage.removeItem('tezos-systems-my-baker-address');
+            }, saved);
             await context.route(/\/v1\/(voting\/periods\/current|voting\/epochs\/(current|103)|operations\/proposals)(\?|$)/, route => {
                 const url = new URL(route.request().url());
                 // Home's Network Health requests a block range on the same endpoint.
@@ -136,6 +179,29 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             assert.equal(await room.locator('.pr-seats [data-color="multi"]').count(), 1);
             if (width >= 1024) assert.ok(await candidates.last().evaluate(el => el.getBoundingClientRect().bottom <= innerHeight),
                 'Both variants must be visible before scrolling');
+            // 26 bakers hold 62,000 of 1,000,000 tez; the one who backs both counts once.
+            const tally = room.locator('.vote-tally');
+            await tally.locator('[data-tally-left]').waitFor();
+            assert.equal(await tally.locator('.vote-count').innerText(), '26 of 187 bakers · 6.2% of power');
+            assert.equal(await tally.locator('[data-tally-left]').innerText(), 'Largest still to choose: Waiting 1, Waiting 2');
+            const mine = room.locator('#proposal-standings .chamber-my-baker');
+            assert.match(await mine.innerText(), delegator ? /Your baker, Baker 24\s+Backs Vienna A/ : /Your baker, Waiting 1\s+Not yet/);
+            await assertRowFits(mine, `${width} proposal`);
+            const order = await room.evaluate(node => ['.chamber-reading-copy', '.vote-tally', '.vote-clock', '#proposal-standings'].map(part => node.querySelector(part).getBoundingClientRect().top));
+            assert.ok(order.every((top, index) => !index || top > order[index - 1]) && order[1] < height,
+                `${width}: turnout sits under the answer, above the standings ${order}`);
+            const waiting = room.locator('#chamber-still-to-choose');
+            assert.equal(await waiting.evaluate(node => node.open), false, 'The full list stays folded until asked for');
+            await tally.locator('[data-tally-left]').click();
+            assert.ok(await waiting.evaluate(node => {
+                const top = node.getBoundingClientRect().top;
+                return node.open && document.activeElement === node.querySelector('summary') && top > 0 && top < innerHeight;
+            }), `${width}: the line about missing bakers opens their list and takes the reader there`);
+            assert.match(await waiting.locator('.chamber-row').first().innerText(), /Waiting 1\s+302K/);
+            assert.match(await waiting.locator('.chamber-more').innerText(), /Show all 161 bakers/);
+            await waiting.locator('.chamber-more').click();
+            assert.equal(await waiting.locator('.chamber-row:visible').count(), 161);
+            await room.locator('.chamber-content').evaluate(node => { node.scrollTop = 0; });
             const expand = room.locator('#proposal-expand');
             const newest = roll.locator('.proposal-baker').first();
             assert.match(await newest.innerText(), /Baker 26[\s\S]*Vienna B/i);
@@ -224,6 +290,9 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
                     .every(node => getComputedStyle(node).opacity === '1' && getComputedStyle(node).transform === 'none');
                 return { state, moved, final: roll.scrollTop, settled };
             });
+            assert.equal(await tally.locator('.vote-count').innerText(), '27 of 187 bakers · 7.5% of power');
+            assert.deepEqual([await waiting.locator('.chamber-row:visible').count(), rosterReads], [160, 1],
+                `${width}: a refresh keeps the opened list and never reads the fixed voting list again`);
             assert.equal(await room.locator('.proposal-explainer[open]').count(), 1, `${width}: a refresh keeps the opened explainer open`);
             assert.deepEqual(after.state, before, `${width}: quiet refresh preserves the reader's position and search`);
             assert.ok(after.moved > before.room && after.final === after.moved && after.settled);
@@ -268,6 +337,7 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             assert.match(await newest.innerText(), /Baker 24[\s\S]*Vienna B/i);
             assert.equal(await roll.locator('li').count(), 29);
             assert.equal(await room.locator('.pr-seats strong').textContent(), '28', 'One baker, two separate operations');
+            if (delegator) assert.match(await mine.innerText(), /Backs both/);
             await search.fill('Baker 24');
             assert.equal(await visible.count(), 2);
             assert.match(await visible.first().innerText(), /Vienna B/i);
@@ -279,6 +349,7 @@ export async function smokeL1Proposals(browser, baseUrl, { installFeatureMocks }
             await currentPeriod.waitFor();
             assert.equal(await visible.count(), 2, 'Period rollover keeps the prior filtered receipts in place');
             assert.equal(await room.locator('#chamber-share-vote').isDisabled(), true, 'A closed race cannot be shared as live');
+            assert.match(await tally.innerText(), /Largest absent: Waiting 1/, 'Nobody is still to choose once it has closed');
             fixture = proposalFixture(0, now);
             await currentPeriod.click();
             await newest.filter({ hasText: 'Baker 26' }).waitFor();

@@ -9,6 +9,16 @@
 #chamber-modal [data-color="multi"] { --ink: #c9a0ff; }
 #chamber-modal [data-color="none"] { --ink: var(--bg-tertiary); }
 
+/* Who has taken part: one line, and the largest bakers missing in another. It
+   sits under the answer, inside the gap the answer leaves below itself. */
+#chamber-modal .vote-tally { display: grid; gap: 2px; margin: calc(12px - clamp(22px, 3vw, 36px)) 0 clamp(22px, 3vw, 36px); }
+#chamber-modal .vote-last + .vote-tally { margin-top: 4px; }
+#chamber-modal .vote-tally p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+#chamber-modal .vote-tally .vote-count { color: var(--text-primary); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#chamber-modal .vote-tally button { padding: 3px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#chamber-modal .vote-tally b { color: var(--text-primary); font-weight: 500; text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-color: var(--text-secondary); }
+#chamber-modal .vote-tally button:hover b { text-decoration-style: solid; }
+
 /* Where the upgrade is, and how long this stage runs. */
 #chamber-modal .vote-clock { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 20px 48px; margin: 0 0 28px; }
 #chamber-modal .governance-phase-main { display: grid; gap: 2px; padding: 0; border: 0; background: none; text-align: left; }
@@ -31,6 +41,8 @@
 :is(.vote-bar, .proposal-candidate) p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
 .proposal-candidate + .proposal-candidate { margin-top: 24px; }
 #proposal-standings > .room-note { margin: 20px 0 0; }
+#proposal-standings > .chamber-row { margin-top: 16px; padding-bottom: 0; }
+#chamber-proposals:has(> .chamber-more-detail) + .chamber-more-detail { margin-top: -1px; }
 
 .pr-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 0 20px; }
 .pr-seats { position: relative; width: min(100%, 300px); margin: 0 auto 16px; }

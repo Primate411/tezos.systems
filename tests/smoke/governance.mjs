@@ -1,7 +1,7 @@
 // Browser workflows owned by governance. Shared dependencies remain explicit.
 import { waitForSettledAnimations } from '../lib/smoke-animation-ready.mjs';
 import { openFolds } from '../lib/open-folds.mjs';
-import { installChamberClock, smokeGovernanceBeacon, smokeL1Proposals } from '../lib/l1-proposals-smoke.mjs';
+import { assertRowFits, installChamberClock, smokeGovernanceBeacon, smokeL1Proposals } from '../lib/l1-proposals-smoke.mjs';
 import { installChamberClock as installPollingClock } from '../lib/chamber-clock.mjs';
 export function createGovernanceSmokeSuites({
   ETHERLINK_FAST_CONTRACT,
@@ -83,7 +83,10 @@ export function createGovernanceSmokeSuites({
         await context.addInitScript(theme => {
           localStorage.setItem('tezos-systems-theme', theme);
           for (const flag of ['tezos-toured', 'tezos-welcomed', 'tezos-systems-my-tezos-dismissed']) localStorage.setItem(flag, '1');
+          localStorage.setItem('tezos-systems-my-baker-address', 'tz1' + 'd'.repeat(33));
         }, theme);
+        // A saved wallet that delegates: its baker is the one with a vote.
+        await context.route('**/v1/accounts/tz1' + 'd'.repeat(33), route => route.fulfill({ json: { type: 'user', delegate: { address: 'tz1' + 'a'.repeat(32) + 2 } } }));
         const now = Date.now();
         let votes = 7, incomplete = false, ended = false, reads = 0;
         await context.route(/\/v1\/(voting\/periods\/(current|173\/voters)|voting\/epochs\/(current|91)|operations\/ballots)(\?|$)/, route => {
@@ -133,6 +136,16 @@ export function createGovernanceSmokeSuites({
           modalOverflow: el.closest('.chamber-content').scrollWidth - el.closest('.chamber-content').clientWidth
         }));
         assert(!fit.clipped && fit.overflow === 'visible' && fit.modalOverflow <= 2, `${kind}: no hidden scroller at ${width}px ${JSON.stringify(fit)}`);
+        const tally = room.locator('.vote-tally');
+        assert(/^7 of 10 bakers · 70\.0% of power\s+Largest still to vote: Ballot Baker 8, Ballot Baker 9$/.test(await tally.innerText()), `${kind}: turnout belongs under the answer: ${await tally.innerText()}`);
+        const sides = await room.locator('.vote-bar').first().innerText();
+        assert(/6 bakers yes \(6\D*ꜩ\), 1 no \(1\D*ꜩ\), 0 pass\./.test(sides), `${kind}: each side needs its bakers beside its tez: ${sides}`);
+        const mine = room.locator('.chamber-my-baker');
+        assert(/Your baker, Ballot Baker 3\s+Yes/.test(await mine.innerText()), `${kind}: a delegator's own baker must be found`);
+        await assertRowFits(mine, `${width} ${kind}`);
+        await tally.locator('[data-tally-left]').click();
+        assert(await room.locator('.voter-filter-btn.active').getAttribute('data-filter') === 'none' && await room.locator('.voter-row').count() === 3,
+          `${kind}: the line about missing bakers must open exactly those`);
         await toggle.click();
         assert(await ids() === '7,6,5,4,3,2,1', `${kind}: expansion must expose every ballot`);
         await room.locator('[data-filter="voted_yay"]').click();
@@ -209,6 +222,7 @@ export function createGovernanceSmokeSuites({
           const beforeEnd = reads;
           await page.evaluate(() => window.__chamberTick());
           const closedVote = await room.locator('.chamber-live-ballots .current-vote-context').innerText();
+          assert(/Largest absent: Ballot Baker 10/.test(await tally.innerText()), 'A closed vote has nobody still to vote');
           assert(closedVote === 'Closed' && await room.locator('.governance-phase-main .current-period').isVisible() && reads === beforeEnd && await ids() === '9,8,7,6,5,4',
             'A closed Promotion must retain observed ballots and offer an explicit way to open the new period');
         }

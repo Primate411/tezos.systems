@@ -6,7 +6,7 @@ import oneProposalPlan from '../ui/chamber-plans/chamber-proposals-one.mjs';
 import noProposalsPlan from '../ui/chamber-plans/chamber-proposals-none.mjs';
 import { governanceShape, governanceStage } from '../core/governance-stage.mjs';
 import publishedStage from '../../data/governance-stage.mjs';
-import { renderChamberDisclosure, renderChamberVerdict, settleChamberArrival, syncChamberVerdict } from '../ui/chamber-reading.js';
+import { renderChamberDisclosure, renderChamberRows, renderChamberVerdict, settleChamberArrival, syncChamberVerdict } from '../ui/chamber-reading.js';
 import { requestChamberClose } from '../ui/chamber-accessibility.js';
 /**
  * Tezos L1 Governance: the room for every stage of an upgrade vote. Proposal
@@ -16,7 +16,7 @@ import { requestChamberClose } from '../ui/chamber-accessibility.js';
 
 import { escapeHtml, formatFreshnessStamp, formatLiveCountdown, groupDigits, matchesTextQuery, setDataFreshnessState, startLiveTimeTicker } from '../core/utils.js';
 import { ballotProposal, proposalInfo, proposalRace, supportPercent } from '../core/proposal-race.mjs';
-import { STAGES, closeGovernanceShare, renderExplainers, renderStageClock, renderVoteHeader, showProposalRace } from './governance-proposals.js';
+import { STAGES, closeGovernanceShare, closeTally, findMyBaker, openFoldedList, renderExplainers, renderMyBaker, renderStageClock, renderTally, renderVoteHeader, showProposalRace } from './governance-proposals.js';
 import { quietlyMutate, quietlySyncElement, quietlySyncHtml } from '../core/quiet-refresh.js';
 import { startChamberPolling } from '../core/chamber-polling.js';
 import { versionedAsset } from '../core/asset-version.js';
@@ -142,6 +142,7 @@ async function fetchBallotRoster(period, visible = null) {
     if (!period) return [];
     const expected = period.totalBakers;
     if (!Number.isSafeInteger(expected) || expected <= 0 || expected > 10000) return null;
+    const statuses = period.kind === 'proposal' ? ['none', 'upvoted'] : ['none', 'voted_yay', 'voted_nay', 'voted_pass'];
     const voters = [];
     const addresses = new Set();
     const limit = 250;
@@ -152,13 +153,14 @@ async function fetchBallotRoster(period, visible = null) {
         for (const voter of page) {
             const address = voter?.delegate?.address;
             if (!address || addresses.has(address) || !Number.isSafeInteger(voter.votingPower) || voter.votingPower < 0
-                || !['none', 'voted_yay', 'voted_nay', 'voted_pass'].includes(voter.status)) return null;
+                || !statuses.includes(voter.status)) return null;
             addresses.add(address);
             voters.push(voter);
         }
     }
     const power = (rows) => rows.reduce((sum, row) => sum + row.votingPower, 0);
     if (power(voters) !== period.totalVotingPower) return null;
+    if (period.kind === 'proposal') return voters;
     for (const vote of ['yay', 'nay', 'pass']) {
         const rows = voters.filter((voter) => voter.status === `voted_${vote}`);
         if (rows.length !== period[`${vote}Ballots`] || power(rows) !== period[`${vote}VotingPower`]) return null;
@@ -183,8 +185,10 @@ async function fetchEpochData(epochIndex, currentPeriod = null, periodIndex = nu
         ? (race ? null : chooseVotePeriod(epoch, currentPeriod))
         : epoch.periods?.find((period) => period.index === periodIndex && isBallotPeriod(period));
     if (periodIndex !== null && !votePeriod) throw new Error('Requested ballot is missing from its epoch');
-    const voters = votePeriod ? await fetchBallotRoster(votePeriod).catch(() => null) : [];
-    return { epoch, proposal, race, votePeriod, voters, protocols, report };
+    const [voters, mine] = votePeriod ? await Promise.all([
+        fetchBallotRoster(votePeriod).catch(() => null), findMyBaker(path => fetchJson(`${TZKT}/${path}`))
+    ]) : [[], null];
+    return { epoch, proposal, race, votePeriod, voters, mine, protocols, report };
 }
 
 async function fetchChamberData(epochIndex, periodIndex = null) {
@@ -441,15 +445,20 @@ const pct = value => Number.isFinite(value) ? `${value.toFixed(1)}%` : 'Not know
 function renderVoteBars(period) {
     const yes = calcSupermajority(period);
     const turnout = calcEntryParticipation(period);
-    const ballots = calcEntryBallots(period);
     const bar = (label, value, target, detail) => `<div class="vote-bar${Number.isFinite(value) && Number.isFinite(target) && value >= target ? ' is-met' : ''}">
         <div class="pr-pair"><h4>${label}</h4><strong>${pct(value)}</strong></div>
         <div class="pr-track" aria-hidden="true"><i style="width:${Number.isFinite(value) ? Math.min(100, value) : 0}%"></i>${Number.isFinite(target) ? `<b style="left:${Math.min(100, target)}%"></b>` : ''}</div>
         <p>${detail}${Number.isFinite(target) ? `${detail ? ' ' : ''}Needs ${pct(target)}.` : ''}</p>
     </div>`;
-    const amount = value => Number.isFinite(value) ? `${fmtPower(value)} ꜩ` : '—';
-    return `${bar('Yes', yes, period.supermajority ?? 80, `${amount(period.yayVotingPower)} yes, ${amount(period.nayVotingPower)} no, ${amount(period.passVotingPower)} pass.`)}
-        ${bar('Turnout', turnout, period.ballotsQuorum, ballots !== null && Number.isSafeInteger(period.totalBakers) ? `<span class="vote-count">${ballots} of ${period.totalBakers} bakers voted.</span>` : '')}`;
+    const amount = value => Number.isFinite(value) ? `${fmtPower(value)}\u00a0ꜩ` : '—';
+    const cast = ['yay', 'nay', 'pass'].map(vote => ({ count: period[`${vote}Ballots`], power: period[`${vote}VotingPower`] }));
+    const counted = cast.every(({ count }) => Number.isSafeInteger(count) && count >= 0);
+    // Bakers first, then the tez behind them: the vote is decided by tez.
+    const side = ({ count, power }, word, index) => !counted ? `${amount(power)} ${word}`
+        : `${count}${index ? '' : ` baker${count === 1 ? '' : 's'}`} ${word}${count ? ` (${amount(power)})` : ''}`;
+    const voted = cast.reduce((sum, { power }) => sum + power, 0);
+    return `${bar('Yes', yes, period.supermajority ?? 80, `${['yes', 'no', 'pass'].map((word, index) => side(cast[index], word, index)).join(', ')}.`)}
+        ${bar('Turnout', turnout, period.ballotsQuorum, turnout === null ? '' : `${amount(voted)} of ${amount(period.totalVotingPower)}.`)}`;
 }
 
 // ─── How the votes came in ───
@@ -548,32 +557,49 @@ async function fillMomentumTimeline(periodIndex, totalPower, startTime, endTime,
 const VOTES = { voted_yay: 'Yes', voted_nay: 'No', voted_pass: 'Pass', none: 'Not yet' };
 const voteWord = (status, open) => status === 'none' && !open ? 'Did not vote' : VOTES[status] || 'Unknown';
 
-function renderMyBakerVote(voters, votePeriod) {
-    const myBaker = localStorage.getItem('tezos-systems-my-baker-address');
-    if (!myBaker || !voters?.length) return '';
-    const baker = voters.find(v => v.delegate.address === myBaker);
-    if (!baker) return '<p class="room-note chamber-my-baker">Your baker cannot vote this time.</p>';
-    return `<div class="chamber-row chamber-my-baker"><span>Your baker, ${escapeHtml(bakerDisplay(baker))}</span><strong>${voteWord(baker.status, votePeriod?.status === 'active')}</strong></div>`;
+function renderMyBakerVote({ voters, votePeriod, mine }) {
+    if (!mine || !voters?.length) return '';
+    const own = address => address && voters.find(v => v.delegate.address === address);
+    const baker = own(mine.saved) || own(mine.address);
+    return baker ? renderMyBaker(mine, bakerDisplay(baker), voteWord(baker.status, votePeriod?.status === 'active')) : renderMyBaker(mine);
+}
+
+// ─── Who has voted ───
+
+function renderVoteTally({ voters, votePeriod }) {
+    if (!votePeriod) return '';
+    const missing = voters?.filter(voter => voter.status === 'none').sort((a, b) => b.votingPower - a.votingPower).map(bakerDisplay);
+    return renderTally({
+        voted: calcEntryBallots(votePeriod), total: votePeriod.totalBakers, percent: calcEntryParticipation(votePeriod),
+        missing, word: votePeriod.status === 'active' ? 'still to vote' : 'absent'
+    });
+}
+
+/** The line about missing bakers opens the full list, already filtered to them. */
+function showMissingVoters(root) {
+    const list = root.querySelector('.chamber-voters');
+    list?.querySelector('[data-filter="none"]').click();
+    openFoldedList(root, list?.closest('details'));
 }
 
 // ─── Every baker ───
 
 function renderVoterRows(voters) {
     const open = Boolean(window._chamberVoterVoteOpen);
-    return voters.map((v) => `<div class="chamber-row voter-row" data-quiet-key="voter-${escapeHtml(v.delegate.address)}"><span title="${escapeHtml(v.delegate.address)}">${escapeHtml(bakerDisplay(v))}</span><strong class="voter-vote" data-vote="${escapeHtml(v.status.replace('voted_', ''))}">${voteWord(v.status, open)}</strong><small>${fmtPower(v.votingPower)} ꜩ</small></div>`).join('');
+    const list = renderChamberRows('l1-voters', voters.map((v) => `<div class="chamber-row voter-row" data-quiet-key="voter-${escapeHtml(v.delegate.address)}"><span title="${escapeHtml(v.delegate.address)}">${escapeHtml(bakerDisplay(v))}</span><strong class="voter-vote" data-vote="${escapeHtml(v.status.replace('voted_', ''))}">${voteWord(v.status, open)}</strong><small>${fmtPower(v.votingPower)} ꜩ</small></div>`), { noun: 'bakers' });
+    return list.rows + list.more;
 }
 
 function renderTopVoters(voters, open) {
     if (!voters?.length) return '';
-    const top20 = [...voters].sort((a, b) => b.votingPower - a.votingPower).slice(0, 20);
+    const largest = [...voters].sort((a, b) => b.votingPower - a.votingPower);
     window._chamberVoters = voters;
     window._chamberVoterVoteOpen = open;
     const filters = [['all', 'All'], ['voted_yay', 'Yes'], ['voted_nay', 'No'], ['voted_pass', 'Pass'], ['none', open ? 'Not yet' : 'Did not vote']];
     return renderChamberDisclosure('chamber-voters', 'How each baker voted', `<div class="chamber-voters">
         <div class="room-filters"><input type="search" data-voter-search placeholder="Find a baker" aria-label="Find a baker" autocomplete="off"></div>
         <div class="room-range">${filters.map(([key, label]) => `<button type="button" class="voter-filter-btn${key === 'all' ? ' active' : ''}" data-filter="${key}" aria-pressed="${key === 'all'}">${label}</button>`).join('')}</div>
-        <div class="voters-list" id="chamber-voters-list">${renderVoterRows(top20)}</div>
-        <p class="room-note">Showing up to 20, the largest first.</p>
+        <div class="voters-list" id="chamber-voters-list">${renderVoterRows(largest)}</div>
     </div>`);
 }
 
@@ -585,7 +611,7 @@ function applyVoterFilters(container) {
     filtered = filtered.filter((voter) => matchesTextQuery(query, voter.delegate?.alias, voter.delegate?.address));
     const list = document.getElementById('chamber-voters-list');
     if (list) {
-        quietlySyncHtml(list, renderVoterRows(filtered.slice(0, 20))
+        quietlySyncHtml(list, renderVoterRows(filtered)
             || '<p class="room-note">Nobody matched.</p>');
     }
 }
@@ -712,6 +738,8 @@ function ballotOperationsMatch(period, voters, ballots) {
 
 function syncLiveBallotStats(root, data) {
     syncChamberVerdict(root, governanceReading(data));
+    const tally = root.querySelector('.vote-tally');
+    if (tally) quietlySyncElement(tally, renderVoteTally(data));
     quietlySyncElement(root.querySelector('.chamber-grid'), renderBallotGrid(data));
     const directory = root.querySelector('.chamber-voters');
     if (directory) {
@@ -740,6 +768,7 @@ function markPeriodClosed(root, kind, note) {
         root.querySelector('.governance-phase-main strong').textContent = 'Closed';
         root.querySelector('.governance-phase-main p').replaceChildren(currentPeriodButton());
         root.querySelector('.vote-steps .active')?.classList.replace('active', 'complete');
+        if (isBallotPeriod(kind)) closeTally(root);
         closeGovernanceShare(root);
     });
 }
@@ -1044,7 +1073,7 @@ function renderBallotGrid(data) {
     const { votePeriod, voters } = data;
     return `<section class="room-panel chamber-grid" aria-label="Result">
         ${renderVoteBars(votePeriod)}
-        ${renderMyBakerVote(voters, votePeriod)}
+        ${renderMyBakerVote(data)}
         ${renderVoteTimeline(data)}
         ${voters ? '' : '<p class="room-note" role="status">The list of bakers is incomplete, so single votes are not shown. The totals above are complete.</p>'}
     </section>`;
@@ -1068,8 +1097,9 @@ function renderChamber(data, container) {
         <div class="chamber-more-detail">${renderRules()}${renderPastVotes()}</div>` : `
         ${renderVoteHeader({ share: isLive && currentPeriod ? isLiveVote ? 'Share this vote' : 'Share this stage' : '', meta: isLive ? '' : 'Past vote' })}
         ${renderChamberVerdict(governanceReading(data))}
+        ${quiet ? '' : renderVoteTally(data)}
         ${isLiveVote || quiet ? renderStageClock(normalizedGovernanceStage(currentPeriod.kind), currentPeriod.endTime) : isLive ? '' : '<p class="vote-back"></p>'}
-        ${quiet && votePeriod ? `<h3 class="vote-last">Last vote: ${votePeriodTitle(votePeriod)}</h3>` : ''}
+        ${quiet && votePeriod ? `<h3 class="vote-last">Last vote: ${votePeriodTitle(votePeriod)}</h3>${renderVoteTally(data)}` : ''}
         ${votePeriod ? renderBallotGrid(data) : ''}
         ${renderProposalNotes(data)}
         ${renderCurrentStageVoteOrder(data)}
@@ -1078,10 +1108,13 @@ function renderChamber(data, container) {
             ${renderRules()}${renderPastVotes()}
         </div>`;
     container.querySelector('.vote-back')?.append(currentPeriodButton());
+    if (!data.race) container.querySelector('.vote-tally')?.addEventListener('click', ({ target }) => {
+        if (target.closest('[data-tally-left]')) showMissingVoters(container);
+    });
 
     if (data.race) {
         stopPeriodPolling = showProposalRace(container.querySelector('#chamber-proposals'), data.race,
-            path => fetchJson(`${TZKT}/${path}`), CHAMBER_LIVE_REFRESH_MS, () => navigateEpoch(), shareRace);
+            path => fetchJson(`${TZKT}/${path}`), CHAMBER_LIVE_REFRESH_MS, () => navigateEpoch(), shareRace, fetchBallotRoster);
     }
     if (isLiveVote) stopPeriodPolling = startLiveBallots(container, data);
     else {

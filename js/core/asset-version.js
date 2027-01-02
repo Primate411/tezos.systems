@@ -4,9 +4,9 @@
  * HTML and the service worker are checked against this value in CI. Runtime
  * modules should use versionedAsset() instead of carrying private ?v= stamps.
  * `npm run release:stamp` raises it whenever the code below it changed.
- * served code: 13a4be6689f0379c
+ * served code: 61e12d22ec285762
  */
-export const ASSET_VERSION = '770';
+export const ASSET_VERSION = '772';
 
 export function versionedAsset(pathname) {
     const path = String(pathname || '');

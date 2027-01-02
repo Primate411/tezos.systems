@@ -7,7 +7,11 @@ export const CHANGELOG = [
     {
         date: '2027-01-01',
         entries: [
-            { type: '⚡', text: 'The Staking room shows its headline figures much sooner on a first visit.' }
+            { type: '⚡', text: 'The Staking room shows its headline figures much sooner on a first visit.' },
+            { type: '✨', text: 'L1 Governance now opens with turnout in one line, such as “62 of 187 bakers · 33.9% of power”, in every stage and every past vote.' },
+            { type: '✨', text: 'The largest bakers who have not taken part are named right below it. Tap them for the full list, in proposal rounds too.' },
+            { type: '✨', text: 'Yes, No and Pass show how many bakers chose each, beside the tez behind them.' },
+            { type: '✨', text: 'Proposal rounds show what your baker backs. If you saved a wallet that delegates, Governance now finds its baker instead of saying it cannot vote.' }
         ]
     },
     {
