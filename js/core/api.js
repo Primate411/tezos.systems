@@ -217,7 +217,7 @@ let _statsPromise = null;
 export async function fetchSharedStats() {
     // Request lifetime owns deduplication; fetchWithRetry owns the data TTL.
     if (!_statsPromise) {
-        _statsPromise = fetchWithRetry(`${ENDPOINTS.tzkt.base}${ENDPOINTS.tzkt.statistics}`, { validate: validateStatistics, __tezosSystemsSurface: '.top-continuity-row, #network-pulse-modal.active, #my-tezos-drawer.open' })
+        _statsPromise = fetchWithRetry(`${ENDPOINTS.tzkt.base}${ENDPOINTS.tzkt.statistics}`, { validate: validateStatistics, __tezosSystemsSurface: '.top-continuity-row, #network-pulse-modal.active, #my-tezos-drawer.open, #staking-chamber-modal.active' })
             .finally(() => { _statsPromise = null; });
     }
     return _statsPromise;
@@ -371,7 +371,7 @@ async function fetchText(url) {
 }
 
 async function fetchLiquidityBakingSubsidyState() {
-    const blocks = await fetchWithRetry(`${ENDPOINTS.tzkt.base}/blocks?sort.desc=level&limit=1&select=level,lbToggleEma`, { validate: validateLbBlocks, __tezosSystemsSurface: '.top-continuity-row, #network-pulse-modal.active, #my-tezos-drawer.open' });
+    const blocks = await fetchWithRetry(`${ENDPOINTS.tzkt.base}/blocks?sort.desc=level&limit=1&select=level,lbToggleEma`, { validate: validateLbBlocks, __tezosSystemsSurface: '.top-continuity-row, #network-pulse-modal.active, #my-tezos-drawer.open, #staking-chamber-modal.active' });
     const latest = Array.isArray(blocks) ? blocks[0] : null;
     const ema = latest?.lbToggleEma == null || latest.lbToggleEma === '' ? NaN : Number(latest.lbToggleEma);
     const hasEma = Number.isFinite(ema);

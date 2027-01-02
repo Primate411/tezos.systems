@@ -5,6 +5,12 @@
 
 export const CHANGELOG = [
     {
+        date: '2027-01-01',
+        entries: [
+            { type: '⚡', text: 'The Staking room shows its headline figures much sooner on a first visit.' }
+        ]
+    },
+    {
         date: '2026-12-31',
         entries: [
             { type: '✨', text: 'Your Tezos 2026: paste an address at /2026/ and get a card of your year, with what you earned, the cycles you baked or delegated, the votes cast and your best month. Share it as a picture.' },

@@ -432,9 +432,10 @@ function normalizeCompactRow(row, action) {
     };
 }
 
-function readStakingOperations(params) {
+// The list of past moves is long, so it is 'enrichment': the headline's reads go first.
+function readStakingOperations(params, priority = 'normal') {
     return fetchWithDeadline(`${API_URLS.tzkt}/operations/staking?${params}`, {
-        cache: 'no-store', __tezosSystemsSurface: '#staking-chamber-modal.active, #staking-entry-card'
+        cache: 'no-store', __tezosSystemsSurface: '#staking-chamber-modal.active, #staking-entry-card', __tezosSystemsPriority: priority
     }, 20_000, async response => {
         if (!response.ok) throw new Error(`TzKT staking HTTP ${response.status}`);
         const rows = await response.json();
@@ -443,7 +444,7 @@ function readStakingOperations(params) {
     });
 }
 
-async function fetchStakingPage({ action, limit, cursor = null, afterId = 0, rich = false, staker = '' }) {
+async function fetchStakingPage({ action, limit, cursor = null, afterId = 0, rich = false, staker = '', priority }) {
     const params = new URLSearchParams();
     params.set('action', action);
     params.set('status', 'applied');
@@ -455,7 +456,7 @@ async function fetchStakingPage({ action, limit, cursor = null, afterId = 0, ric
     params.set('select', rich
         ? 'id,level,timestamp,hash,staker,sender,baker,action,amount,status'
         : 'id,timestamp,amount');
-    return readStakingOperations(params);
+    return readStakingOperations(params, priority);
 }
 
 async function scanLatestLargeMove(action) {
@@ -505,7 +506,7 @@ async function scanActionArchive(action, sharedProgress, afterId, isCurrent) {
     let newestId = afterId;
     while (true) {
         if (isCurrent && !isCurrent()) return;
-        const page = await fetchStakingPage({ action, limit: ARCHIVE_SCAN_LIMIT, cursor, afterId });
+        const page = await fetchStakingPage({ action, limit: ARCHIVE_SCAN_LIMIT, cursor, afterId, priority: 'enrichment' });
         const normalized = page.map((row) => normalizeCompactRow(row, action));
         rows.push(...normalized.filter(isLargeMove));
         newestId = Math.max(newestId, ...normalized.map((row) => row.id));
@@ -566,7 +567,7 @@ async function fetchLargeMoveArchive({ force = false, isCurrent } = {}) {
         scanActionArchive('unstake', progress, hasStoredArchive ? archiveBoundaries.unstake : 0, isCurrent)
     ]).then(async ([stakes, unstakes]) => {
         if (isCurrent && !isCurrent()) return;
-        const additions = await hydrateRows([...stakes.rows, ...unstakes.rows], isCurrent);
+        const additions = await hydrateRows([...stakes.rows, ...unstakes.rows], isCurrent, 'enrichment');
         if (isCurrent && !isCurrent()) return;
         if (!archiveRows || additions.length) {
             const unique = new Map((archiveRows || []).map(row => [row.id, row]));
@@ -588,7 +589,7 @@ async function fetchLargeMoveArchive({ force = false, isCurrent } = {}) {
     return request;
 }
 
-async function hydrateRows(rows, isCurrent) {
+async function hydrateRows(rows, isCurrent, priority) {
     const missing = rows.filter((row) => row?.id && !richRowCache.has(row.id));
     for (let offset = 0; offset < missing.length; offset += TABLE_PAGE_SIZE) {
         if (isCurrent && !isCurrent()) return;
@@ -597,7 +598,7 @@ async function hydrateRows(rows, isCurrent) {
         const params = new URLSearchParams();
         params.set('id.in', ids.join(','));
         params.set('select', 'id,level,timestamp,hash,staker,sender,baker,action,amount,status');
-        const payload = await readStakingOperations(params);
+        const payload = await readStakingOperations(params, priority);
         payload.forEach((row) => {
             const normalized = normalizeRichRow(row);
             if (normalized.id) richRowCache.set(normalized.id, normalized);

@@ -263,6 +263,33 @@ export function createStakingSmokeSuites({
     const kept = await throttledAnswer.innerText();
     assert(/Latest big stake\s*…/i.test(kept) && /Latest big unstake\s*…/i.test(kept), `${label}: a failed quick read dropped the two latest figures ${kept}`);
     await throttled.close();
+    // On a first visit the list of past moves takes dozens of reads. The headline's own reads go first.
+    const firstVisit = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    await installFeatureMocks(firstVisit);
+    const cold = await firstVisit.newPage();
+    const past = Array.from({ length: 1500 }, (_, index) => ({
+      id: 900000 - index, level: 14000000 - index, hash: `opPast${index}`, timestamp: new Date(Date.now() - (index + 1) * 3600000).toISOString(),
+      status: 'applied', action: 'stake', amount: 20_000_000_000, staker: { address: SAMPLE_LARGE_STAKER_ADDRESS }, baker: { address: SAMPLE_ADDRESS }
+    }));
+    const pastById = new Map(past.map(row => [String(row.id), row]));
+    const order = [];
+    await cold.route('https://api.tzkt.io/v1/operations/staking**', route => {
+      const params = new URL(route.request().url()).searchParams, ids = params.get('id.in')?.split(',');
+      const rows = ids ? ids.map(id => pastById.get(id)) : params.get('action') === 'stake' ? past : [];
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(rows) });
+    });
+    cold.on('request', request => {
+      const url = new URL(request.url());
+      if (url.hostname !== 'api.tzkt.io') return;
+      if ((url.searchParams.get('id.in') || '').includes(',')) order.push('past moves');
+      else if (url.pathname.endsWith('/statistics/current')) order.push('staked share');
+      else if (url.search.includes('lbToggleEma')) order.push('issuance');
+    });
+    await cold.goto(`${baseUrl}/stake/`, { waitUntil: 'domcontentloaded' });
+    await cold.locator('[data-chamber-verdict="staking-chamber"]').filter({ hasText: /27\.62% of all tez is staked/ }).waitFor({ timeout: 30000 });
+    const ahead = order.slice(0, Math.max(order.indexOf('staked share'), order.indexOf('issuance'))).filter(name => name === 'past moves').length;
+    assert(order.includes('staked share') && order.includes('issuance') && ahead <= 3, `${label}: the headline waited behind ${ahead} reads for past moves ${JSON.stringify(order)}`);
+    await firstVisit.close();
     const prettyResponse = await page.goto(`${baseUrl}/stake/`, { waitUntil: 'domcontentloaded' });
     assert(prettyResponse?.ok(), `${label}: /stake/ failed with HTTP ${prettyResponse?.status()}`);
     await page.locator('#staking-chamber-modal.active').waitFor({ state: 'visible', timeout: 15000 });
