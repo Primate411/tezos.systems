@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const A = 'PsViennaAZVMmEM7Fm8VfaY6fyRkyLiN7Cv96jM2yJywf24zK1N';
 const B = 'PtViennaBpBo7SqMhW2PbXBeBDnKS4QyyaBb3pQNkAx86WL8Ezc';
 
-function proposalFixture(revision, now) {
+export function proposalFixture(revision, now) {
     const period = {
         index: 189, epoch: 103, kind: 'proposal', status: 'active',
         firstLevel: 16277089, lastLevel: 16478688,

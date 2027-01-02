@@ -1,10 +1,12 @@
 import { escapeHtml as esc, formatLiveCountdown, formatUtcDateTime, matchesTextQuery } from '../core/utils.js';
-import { proposalOperationRows, proposalRace, proposalSupporters, supportPercent } from '../core/proposal-race.mjs';
+import { proposalInfo, proposalOperationRows, proposalRace, proposalSupporters, supportPercent } from '../core/proposal-race.mjs';
+import { STAGES, stageKey } from '../core/governance-record.mjs';
 import { explainersFor } from '../core/proposal-explainers.mjs';
 import { quietlySyncHtml } from '../core/quiet-refresh.js';
 import { getChamberScrollContainer } from '../ui/chamber-accessibility.js';
 import { renderChamberHeader } from '../ui/chamber-header.js';
 import { renderChamberDisclosure, renderChamberRows, renderChamberVerdict } from '../ui/chamber-reading.js';
+import { bakerLink, loadUsualRecords, stageAttributes, stageDates, usualNote, USUAL_TODAY } from './governance-history.js';
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 const exact = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
@@ -13,6 +15,11 @@ export const formatProposalPower = value => value === null || value < 10000 ? fu
 const out = 'target="_blank" rel="noopener"';
 
 export function raceSummary({ leader, tied, gap, candidates, period }) {
+    if (period.status !== 'active') {
+        const when = `Proposal round, ${stageDates(period)}.`;
+        if (period.status === 'success' && leader) return [`${leader.name} won this round.`, `${when} It went on to the first vote.`];
+        return ['No upgrade had enough support.', leader ? `${when} ${leader.name} came closest. It needed ${period.upvotesQuorum}%.` : when];
+    }
     if (!candidates.length) return ['No upgrade proposed yet.', 'Bakers can still suggest one before this round closes.'];
     if (tied) return ['Two upgrades are tied.', 'If it ends this way, the round starts again.'];
     if (!leader) return ['The count is not in yet.', 'Waiting for the voting totals.'];
@@ -23,23 +30,40 @@ export function raceSummary({ leader, tied, gap, candidates, period }) {
         : `It has the ${period.upvotesQuorum}% support it needs. If it stays ahead, it goes on to the first vote.`];
 }
 
-/** The five official stages of an upgrade, in order. */
-export const STAGES = [
-    { key: 'proposal', label: 'Proposal', detail: 'Bakers suggest upgrades and back the ones they like. Only the leader goes on, and only with enough support.' },
-    { key: 'exploration', label: 'Exploration', detail: 'The first vote. It needs enough voters, and 80% of the yes and no votes must be yes.' },
-    { key: 'testing', label: 'Cooldown', detail: 'No voting. The upgrade is tested and reviewed.' },
-    { key: 'promotion', label: 'Promotion', detail: 'The final vote, with the same rules as the first.' },
-    { key: 'adoption', label: 'Adoption', detail: 'Everyone gets time to update, then the upgrade goes live.' }
-];
+/** The stages a finished round reached, each a way into its own record. */
+export function renderStagePath(epoch, viewing) {
+    const periods = [...epoch?.periods || []].sort((a, b) => a.index - b.index);
+    if (periods.length < 2) return '';
+    return `<ol class="vote-steps" aria-label="Stages of this round">${periods.map(period => {
+        const current = period.index === viewing;
+        const { label } = STAGES.find(({ key }) => key === stageKey(period.kind)) || { label: period.kind };
+        return `<li class="${current ? 'active' : 'complete'}"${current ? ' aria-current="step"' : ''}>${current ? esc(label)
+            : `<button type="button" ${stageAttributes(epoch.index, period)}>${esc(label)}</button>`}</li>`;
+    }).join('')}</ol>`;
+}
 
-/** Where the upgrade is, and how long this stage still runs. */
-export function renderStageClock(stage, endTime, kicker = 'Time left') {
+/** One line on how the stage before this one ended, and the way to every other round. */
+export function renderEarlier(epoch, line, period, withAll = true) {
+    return !line && !withAll ? '' : `<p class="vote-before">${line ? `<button type="button" ${stageAttributes(epoch.index, period)}>${esc(line[0])}: <b>${esc(line[1])}</b></button>` : ''}${withAll ? '<button type="button" data-all-rounds><b>All proposals</b></button>' : ''}</p>`;
+}
+
+/**
+ * Where the upgrade is, and how long this stage still runs. With an `epoch`,
+ * the stages already finished open their own records.
+ */
+export function renderStageClock(stage, endTime, { kicker = 'Time left', epoch = null, earlier = '' } = {}) {
     const active = STAGES.findIndex(({ key }) => key === stage);
+    const finished = key => epoch?.periods?.find(period => stageKey(period.kind) === key && period.status !== 'active');
+    const step = ({ key, label }, index) => {
+        const done = index < active && finished(key);
+        return done ? `<button type="button" ${stageAttributes(epoch.index, done)}>${label}</button>` : label;
+    };
     return `<section class="vote-clock" id="governance-phase-hero" aria-label="Stage and time left">
         <div class="governance-phase-main"><span class="feature-kicker">${esc(kicker)}</span>
             <strong${endTime ? ` data-live-countdown="${esc(endTime)}" data-live-ended="Closing"` : ''}>${endTime ? esc(formatLiveCountdown(endTime)) : 'Not known'}</strong>
             <p>${endTime ? `Until about ${esc(formatUtcDateTime(endTime))} UTC` : 'The end time could not be read.'}</p></div>
-        <ol class="vote-steps">${STAGES.map(({ key, label }, index) => `<li class="${index < active ? 'complete' : index === active ? 'active' : ''}" data-stage="${key}"${index === active ? ' aria-current="step"' : ''}>${label}</li>`).join('')}</ol>
+        <ol class="vote-steps">${STAGES.map(({ key, label }, index) => `<li class="${index < active ? 'complete' : index === active ? 'active' : ''}" data-stage="${key}"${index === active ? ' aria-current="step"' : ''}>${step({ key, label }, index)}</li>`).join('')}</ol>
+        ${earlier}
     </section>`;
 }
 
@@ -96,27 +120,28 @@ export async function findMyBaker(read) {
 }
 
 /** `name` and `answer` describe the baker found on the voting list, if any. */
-export function renderMyBaker(mine, name, answer) {
+export function renderMyBaker(mine, name, answer, { address = '', closed = false } = {}) {
     if (!mine) return '';
-    if (name) return `<div class="chamber-row chamber-my-baker"><span>Your baker, ${esc(name)}</span><strong>${esc(answer)}</strong></div>`;
-    const note = mine.address ? 'Your baker cannot vote this time.'
+    if (name) return `<div class="chamber-row chamber-my-baker"><span>Your baker, ${address ? bakerLink(address, name) : esc(name)}</span><strong>${esc(answer)}</strong></div>`;
+    const note = mine.address ? closed ? 'Your baker was not on this voting list.' : 'Your baker cannot vote this time.'
         : mine.address === '' ? 'Your saved account has no baker.' : 'Your baker could not be looked up right now.';
     return `<p class="room-note chamber-my-baker">${note}</p>`;
 }
 
-function renderMyBacker({ candidates }, bakers, roster, mine) {
+function renderMyBacker({ candidates, period }, bakers, roster, mine) {
+    const closed = period.status !== 'active';
     if (!mine) return '';
     if (mine.pending) return `<div class="chamber-row chamber-my-baker"><span>${pendingText('Your baker, name')}</span><strong>${pendingText('Not yet')}</strong></div>`;
     const own = list => list?.find(row => row.address === mine.saved) || list?.find(row => row.address === mine.address);
     const backer = own(bakers);
     if (backer) {
         const backed = candidates.filter(p => backer.supports.has(p.hash)).map(p => p.name);
-        return renderMyBaker(mine, bakerName(backer), `Backs ${backed.length === 2 && candidates.length === 2 ? 'both' : backed.join(', ')}`);
+        return renderMyBaker(mine, bakerName(backer), `${closed ? 'Backed' : 'Backs'} ${backed.length === 2 && candidates.length === 2 ? 'both' : backed.length > 3 ? `${backed.length} proposals` : backed.join(', ')}`, { address: backer.address });
     }
     const voter = own(roster);
     // Without the voting list, an absent baker may simply not be known yet.
-    if (voter) return renderMyBaker(mine, bakerName(voter), 'Not yet');
-    return renderMyBaker(roster || mine.address === '' ? mine : {});
+    if (voter) return renderMyBaker(mine, bakerName(voter), closed ? 'Did not choose' : 'Not yet', { address: voter.address });
+    return renderMyBaker(roster || mine.address === '' ? mine : {}, '', '', { closed });
 }
 
 /** Everyone on the voting list who has not backed anything, largest first. */
@@ -127,28 +152,32 @@ function stillToChoose(roster, bakers) {
 }
 
 function renderStillToChoose({ period }, bakers, roster) {
+    const closed = period.status !== 'active';
     const left = period.totalBakers - (bakers?.length || 0);
     if (!Number.isInteger(left) || left < 1) return '';
     const waiting = stillToChoose(roster, bakers);
     const list = waiting && renderChamberRows('l1-still-to-choose', waiting.map(b => `<div class="chamber-row" data-quiet-key="waiting-${esc(b.address)}">
-        <a href="https://tzkt.io/${encodeURIComponent(b.address)}" title="${esc(b.address)}" ${out}>${esc(bakerName(b))}</a><strong title="${fullPower(b.power)}">${formatProposalPower(b.power)}</strong></div>`), { noun: 'bakers' });
-    return `<div class="chamber-more-detail">${renderChamberDisclosure('l1-still-to-choose', 'Bakers still to choose',
+        ${bakerLink(b.address, bakerName(b))}<strong title="${fullPower(b.power)}">${formatProposalPower(b.power)}</strong><small>${esc(usualNote(b.address, closed && period.endTime))}</small></div>`), { noun: 'bakers' });
+    return `<div class="chamber-more-detail">${renderChamberDisclosure('l1-still-to-choose', closed ? 'Bakers who did not choose' : 'Bakers still to choose',
         list ? list.rows + list.more : `<p class="room-note">${roster === null ? 'The list could not be read right now.' : 'Reading the list.'}</p>`,
         { id: 'chamber-still-to-choose', hint: bakers ? String(left) : '' })}</div>`;
 }
 
 function renderStandings(race, myBaker) {
     const { candidates, period, threshold } = race;
-    const target = threshold === null ? null : period.upvotesQuorum;
+    // The first rounds had no minimum.
+    const target = threshold ? period.upvotesQuorum : null;
     const scale = Math.max(target || 100, ...candidates.map(p => Math.ceil(p.percent || 0)));
-    return `<section id="proposal-standings" class="room-panel" aria-label="Support for each upgrade">
-        <h3>Support</h3>
-        ${candidates.map(p => `<article class="proposal-candidate" data-color="${p.color}" data-hash="${esc(p.hash)}">
+    // A round can draw twenty copies of one proposal; the real contest is at the top.
+    const rows = renderChamberRows('l1-candidates', candidates.map(p => `<article class="proposal-candidate" data-color="${p.color}" data-hash="${esc(p.hash)}">
             <div class="pr-pair"><h4><a href="https://api.tzkt.io/v1/voting/proposals/${encodeURIComponent(p.hash)}" ${out} title="${esc(p.hash)}" aria-label="${esc(p.name)} on TzKT">${esc(p.name)} ↗</a></h4><strong>${esc(supportPercent(p, race))}</strong></div>
             <div class="pr-track" aria-hidden="true"><i style="width:${100 * (p.percent || 0) / scale}%"></i>${target !== null ? `<b style="left:${100 * target / scale}%"></b>` : ''}</div>
             <p title="${fullPower(p.power)}">${formatProposalPower(p.power)} from ${esc(p.upvotes ?? '—')} baker${p.upvotes === 1 ? '' : 's'}</p>
-        </article>`).join('')}
-        ${target !== null ? `<p class="room-note">The line marks the ${target}% an upgrade needs.</p>` : ''}
+        </article>`), { limit: 5, noun: 'proposals' });
+    return `<section id="proposal-standings" class="room-panel" aria-label="Support for each upgrade">
+        <h3>Support</h3>
+        ${[rows.rows, rows.more].join('')}
+        ${target !== null ? `<p class="room-note">The line marks the ${target}% an upgrade ${period.status === 'active' ? 'needs' : 'needed'}.</p>` : ''}
         ${myBaker}
     </section>`;
 }
@@ -220,14 +249,17 @@ function renderTurnout({ period, candidates }, bakers) {
     const pending = !bakers;
     const value = count => pending ? '<span data-text-pending="true">00</span>' : count;
     bakers ||= [];
-    const groups = candidates.map(p => ({
+    // Past a handful of proposals, only name the ones somebody chose alone.
+    const groups = (candidates.length > 3 ? candidates.slice(0, 3) : candidates).map(p => ({
         label: p.name + (candidates.length > 1 ? ' only' : ''), color: p.color,
         count: bakers.filter(b => b.supports.size === 1 && b.supports.has(p.hash)).length
     }));
     if (candidates.length > 1) groups.push({
         label: candidates.length === 2 ? 'Both' : 'Multiple', color: 'multi', count: bakers.filter(b => b.supports.size > 1).length
     });
-    groups.push({ label: 'Not yet', color: 'none', count: total - bakers.length });
+    const other = bakers.length - groups.reduce((sum, { count }) => sum + count, 0);
+    if (other > 0) groups.push({ label: 'Another one', color: 5, count: other });
+    groups.push({ label: period.status === 'active' ? 'Not yet' : 'Did not choose', color: 'none', count: total - bakers.length });
     const seats = chamberSeats(total, groups);
     return `<div class="pr-seats">${seats}
             <div><strong>${value(bakers.length)}</strong>of ${total}</div>
@@ -249,27 +281,28 @@ function voteTime(timestamp) {
         : '—';
 }
 
-function bakerRow(row, candidates, hidden) {
+function bakerRow(row, candidates, hidden, closedAt) {
     const { address, hash, proposals } = row;
     const links = candidates.filter(p => proposals.includes(p.hash)).map(p =>
         `<a href="https://tzkt.io/${encodeURIComponent(hash)}" ${out} data-color="${p.color}" data-proposal="${esc(p.hash)}"
             title="See this vote on TzKT">${esc(p.name)} ↗</a>`);
     return `<li class="proposal-baker" data-quiet-key="upvote-${esc(hash)}" data-address="${esc(address)}"${hidden ? ' hidden' : ''}>
-        <a class="pr-baker" href="https://tzkt.io/${encodeURIComponent(address)}" title="${esc(address)}" ${out}>${esc(bakerName(row))}</a>
-        <span class="pr-choices">${links.join('')}</span>
+        <span class="pr-who">${bakerLink(address, bakerName(row), 'pr-baker')}<small>${esc(usualNote(address, closedAt)) || '&nbsp;'}</small></span>
+        <span class="pr-choices">${links.slice(0, 3).join('')}${links.length > 3 ? `<span>and ${links.length - 3} more</span>` : ''}</span>
         ${voteTime(row.timestamp)}
         <span class="pr-weight" title="${fullPower(row.power)}">${formatProposalPower(row.power)}</span>
     </li>`;
 }
 
-function renderRoll(candidates, actions, { query, filter, expanded }) {
+function renderRoll({ candidates, period }, actions, { query, filter, expanded }) {
+    const closedAt = period.status === 'active' ? '' : period.endTime;
     let count = 0;
     const rows = actions?.map(row => {
         const matched = (!filter || row.proposals.includes(filter)) && matchesTextQuery(query, bakerName(row), row.address);
         if (matched) count++;
-        return bakerRow(row, candidates, !matched || (!expanded && count > PREVIEW_ROWS));
+        return bakerRow(row, candidates, !matched || (!expanded && count > PREVIEW_ROWS), closedAt);
     }).join('') ?? Array.from({ length: PREVIEW_ROWS }, () => `<li class="proposal-baker" aria-hidden="true">
-        <a class="pr-baker"><span data-text-pending="true">Baker name</span></a><span class="pr-choices"><a><span data-text-pending="true">Proposal ↗</span></a></span>
+        <span class="pr-who"><a class="pr-baker"><span data-text-pending="true">Baker name</span></a><small><span data-text-pending="true">Voted in 00 straight ballots</span></small></span><span class="pr-choices"><a><span data-text-pending="true">Proposal ↗</span></a></span>
         <time><span data-text-pending="true">Dec 01, 00:00</span></time><span class="pr-weight"><span data-text-pending="true">0.0M</span></span></li>`).join('');
     const showAll = count > PREVIEW_ROWS;
     return `<ul id="proposal-roll" aria-label="Bakers who backed an upgrade, newest first">${rows}</ul>
@@ -277,38 +310,41 @@ function renderRoll(candidates, actions, { query, filter, expanded }) {
         <button type="button" class="chamber-more" id="proposal-expand" aria-controls="proposal-roll" aria-expanded="${expanded}"${!actions ? ' disabled style="visibility:hidden"' : showAll ? '' : ' hidden'}>${expanded ? 'Show fewer' : `Show all ${count}`}</button>`;
 }
 
-function renderSupporters({ candidates }, actions, state) {
+function renderSupporters(race, actions, state) {
+    const { candidates, period } = race;
     return `<section id="proposal-supporters" class="room-panel" aria-labelledby="proposal-roll-title">
-        <h3 id="proposal-roll-title">Latest backers</h3>
+        <h3 id="proposal-roll-title">${period.status === 'active' ? 'Latest backers' : 'Who backed what'}</h3>
+        ${period.status === 'active' ? '' : `<p class="room-note">${USUAL_TODAY}</p>`}
         <div class="room-filters">
             <input id="proposal-search" type="search" aria-label="Find a baker" placeholder="Find a baker" autocomplete="off">
             <select id="proposal-filter" aria-label="Upgrade"><option value="">All upgrades</option>
                 ${candidates.map(p => `<option value="${esc(p.hash)}"${p.hash === state.filter ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
             </select>
         </div>
-        <div id="proposal-results">${renderRoll(candidates, actions, state)}</div>
+        <div id="proposal-results">${renderRoll(race, actions, state)}</div>
     </section>`;
 }
 
-function renderResults(race, bakers, actions, state, roster, mine) {
+function renderResults(race, bakers, actions, state, roster, mine, { top = '', earlier = '' } = {}) {
     const { period, candidates } = race;
+    const live = period.status === 'active';
     const [sentence, note] = raceSummary(race);
     const total = period.totalVotingPower;
     // A baker may back several proposals, but their tez takes part once.
     const power = bakers?.reduce((sum, baker) => sum + baker.power, 0);
-    return `${renderVoteHeader({ share: 'Share where the upgrades stand', meta: `<span id="proposal-freshness">${esc(state.status)}</span>` })}
-    <div id="proposal-summary">${renderChamberVerdict({ key: 'chamber', state: 'observed', sentence, note })}</div>
+    return `${renderVoteHeader({ share: live ? 'Share where the upgrades stand' : '', meta: `<span id="proposal-freshness">${esc(state.status)}</span>` })}
+    <div id="proposal-summary">${renderChamberVerdict({ key: 'chamber', state: live ? 'observed' : 'archive', sentence, note })}</div>
     ${candidates.length ? renderTally({
         voted: bakers?.length, total: period.totalBakers, percent: total > 0 ? 100 * power / total : null,
-        missing: stillToChoose(roster, bakers)?.map(bakerName), word: 'still to choose',
+        missing: stillToChoose(roster, bakers)?.map(bakerName), word: live ? 'still to choose' : 'absent',
         pending: !bakers && Number.isSafeInteger(period.totalBakers)
     }) : ''}
-    ${renderStageClock('proposal', period.endTime)}
+    ${live ? renderStageClock('proposal', period.endTime, { earlier }) : top}
     ${candidates.length ? `<div class="pr-grid">
         ${renderStandings(race, renderMyBacker(race, bakers, roster, mine))}
-        <section class="room-panel pr-turnout"><h3>Bakers who have chosen</h3>${renderTurnout(race, bakers)}</section>
+        <section class="room-panel pr-turnout"><h3>${live ? 'Bakers who have chosen' : 'Bakers who chose'}</h3>${renderTurnout(race, bakers)}</section>
     </div>` : ''}
-    ${renderExplainers(candidates)}
+    ${live ? renderExplainers(candidates) : renderExplainers(candidates.filter(p => proposalInfo(p.hash)), null)}
     ${candidates.length ? renderSupporters(race, actions, state) + renderStillToChoose(race, bakers, roster) : ''}`;
 }
 
@@ -359,7 +395,13 @@ export function closeGovernanceShare(root) {
     if (button) Object.assign(button, { disabled: true }).dataset.shareClosed = '1';
 }
 
-export function showProposalRace(root, race, read, interval, openCurrentPeriod, share, readRoster) {
+/**
+ * Draws a proposal round. An open one is read again every `interval`; a past
+ * one is read until it is complete, then never again. `around` holds the
+ * markup that leads to other stages.
+ */
+export function showProposalRace(root, race, read, interval, openCurrentPeriod, share, readRoster, around) {
+    const live = race.period.status === 'active';
     let stopped = false;
     let pending = false;
     let catchUp = false;
@@ -369,6 +411,9 @@ export function showProposalRace(root, race, read, interval, openCurrentPeriod, 
     // The voting list is fixed for the whole period, so one good read lasts.
     let roster;
     let mine = localStorage.getItem('tezos-systems-my-baker-address') ? { pending: true } : null;
+    // Draws the newest complete reading again. A closed round is settled once it is whole.
+    let repaint = null;
+    let settled = false;
     const visible = () => !stopped && document.visibilityState === 'visible' && root.closest('#chamber-modal.active');
     const view = status => ({
         query: root.querySelector('#proposal-search')?.value || '',
@@ -382,12 +427,12 @@ export function showProposalRace(root, race, read, interval, openCurrentPeriod, 
     };
 
     async function refresh(first = false) {
-        if (!visible()) return;
+        if (!visible() || settled) return;
         if (pending) { catchUp = true; return; }
         pending = true;
         try {
             let next = race;
-            if (!first) {
+            if (live && !first) {
                 const epoch = await read(`voting/epochs/${race.period.epoch}`);
                 if (!visible()) return;
                 if (epoch.index !== race.period.epoch) throw new Error('Unexpected epoch');
@@ -404,8 +449,7 @@ export function showProposalRace(root, race, read, interval, openCurrentPeriod, 
                     root.querySelector('#proposal-summary p').textContent = 'This round has closed.';
                     root.querySelector('#proposal-summary .chamber-reading-note').textContent = 'These are the last counts seen here. The final result may differ.';
                     stopped = true;
-                    clearInterval(timer);
-                    document.removeEventListener('visibilitychange', onVisibility);
+                    finish();
                     return;
                 }
                 next = proposalRace(epoch, { ...period, epoch: epoch.index });
@@ -416,21 +460,25 @@ export function showProposalRace(root, race, read, interval, openCurrentPeriod, 
             const checked = new Date().toISOString().slice(11, 16) + ' UTC';
             const paint = () => {
                 const restore = captureReadingPosition(root);
-                quietlySyncHtml(root, renderResults(next, bakers, rows, view(`Checked ${checked}`), roster, mine));
+                quietlySyncHtml(root, renderResults(next, bakers, rows, view(live ? `Checked ${checked}` : 'Past round'), roster, mine, around));
                 restore?.();
             };
             // Only a complete, reconciled response may advance the check time.
             paint();
+            repaint = paint;
             actions = rows;
             race = next;
             lastGood = checked;
             // The votes never wait for these two: one names who is missing, one finds your baker.
             if (!next.candidates.length) return;
             const [list, found] = await Promise.all([roster || readVotingList(next), findMyBaker(read)]);
-            if (!visible() || (list === roster && found === mine)) return;
-            roster = list;
-            mine = found;
-            paint();
+            if (!visible()) return;
+            if (list !== roster || found !== mine) {
+                roster = list;
+                mine = found;
+                paint();
+            }
+            if (!live && list) { settled = true; finish(); }
         } catch {
             if (!visible()) return;
             root.querySelector('#proposal-freshness').textContent = lastGood
@@ -443,7 +491,7 @@ export function showProposalRace(root, race, read, interval, openCurrentPeriod, 
 
     function updateRoll() {
         const results = root.querySelector('#proposal-results');
-        if (results) quietlySyncHtml(results, renderRoll(race.candidates, actions, view()));
+        if (results) quietlySyncHtml(results, renderRoll(race, actions, view()));
     }
     function filterRows(event) {
         if (!event.target.matches(event.type === 'input' ? '#proposal-search' : '#proposal-filter')) return;
@@ -464,7 +512,11 @@ export function showProposalRace(root, race, read, interval, openCurrentPeriod, 
         }
     }
     const onVisibility = () => { if (visible()) refresh(); };
-    root.innerHTML = renderResults(race, null, null, view('Checking…'), roster, mine);
+    const finish = () => {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', onVisibility);
+    };
+    root.innerHTML = renderResults(race, null, null, view(live ? 'Checking…' : 'Past round'), roster, mine, around);
     requestAnimationFrame(() => { if (!stopped) showRequestedExplainer(root); });
     root.addEventListener('click', onClick);
     root.addEventListener('input', filterRows);
@@ -472,10 +524,10 @@ export function showProposalRace(root, race, read, interval, openCurrentPeriod, 
     document.addEventListener('visibilitychange', onVisibility);
     const timer = window.setInterval(() => refresh(), interval);
     refresh(true);
+    loadUsualRecords().then(() => { if (!stopped && (!live || visible())) repaint?.(); });
     return () => {
         stopped = true;
-        clearInterval(timer);
-        document.removeEventListener('visibilitychange', onVisibility);
+        finish();
         root.removeEventListener('click', onClick);
         root.removeEventListener('input', filterRows);
         root.removeEventListener('change', filterRows);

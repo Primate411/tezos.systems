@@ -8,6 +8,9 @@ export const CHANGELOG = [
         date: '2027-01-01',
         entries: [
             { type: '⚡', text: 'The Staking room shows its headline figures much sooner on a first visit.' },
+            { type: '✨', text: 'L1 Governance says in one line how the stage before this one ended. Tap it for that stage’s full record.' },
+            { type: '✨', text: 'Every Tezos upgrade round is now in one list under All proposals, with the ones that failed. Open a round to see its proposals and stages, and open any stage for who backed or voted for what.' },
+            { type: '✨', text: 'Beside each baker’s vote is how often they usually vote. Tap a baker’s name for their whole governance record.' },
             { type: '✨', text: 'L1 Governance now opens with turnout in one line, such as “62 of 187 bakers · 33.9% of power”, in every stage and every past vote.' },
             { type: '✨', text: 'The largest bakers who have not taken part are named right below it. Tap them for the full list, in proposal rounds too.' },
             { type: '✨', text: 'Yes, No and Pass show how many bakers chose each, beside the tez behind them.' },

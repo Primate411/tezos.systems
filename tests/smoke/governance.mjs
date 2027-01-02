@@ -308,7 +308,8 @@ export function createGovernanceSmokeSuites({
           && await page.evaluate(() => window.__phaseReader.input === document.activeElement && window.__phaseReader.row.isConnected),
         kind + ' rollover must stop the clock and preserve the ledger until requested');
         assert(await page.locator('#chamber-share-vote').isDisabled(), kind + ' cannot be shared as current once it has closed');
-        await page.locator('#chamber-vote-log .vote-log-row[data-vote-period="173"]').click();
+        // The fixture's live round reuses this number; the published round 90 is last.
+        await page.locator('#chamber-vote-log .vote-log-row[data-stage-period="173"]').last().click();
         await page.locator('#chamber-modal .vote-back .current-period').waitFor();
         assert(await tick() === 0 && checks === before + 3, kind + ' historical epoch must not poll the current period');
       } finally {
@@ -1271,7 +1272,7 @@ export function createGovernanceSmokeSuites({
     assert(await page.locator('#chamber-modal .chamber-more-detail > details[open], #chamber-modal .chamber-more-detail > div > details[open]').count() === 0, 'Every baker, the rules and past votes start folded');
     await openFolds(page, '#chamber-modal');
     await archiveLog.locator('.vote-log-row').first().waitFor();
-    assert(await archiveLog.locator('.vote-log-row').count() === 6, 'History previews six recent ballots');
+    assert(await archiveLog.locator('.vote-round').count() === 6, 'History previews six recent rounds');
     await archiveLog.locator('.current-vote-toggle').click();
     assert(await archiveLog.locator('.vote-log-table').evaluate(el => el.clientHeight === el.scrollHeight), 'No nested vote log scrollbar');
     const chamberState = await page.evaluate(() => ({
@@ -1287,14 +1288,12 @@ export function createGovernanceSmokeSuites({
         return Number(rows[index - 1].dataset.ballotTime) >= Number(row.dataset.ballotTime);
       }),
       voteLogContext: document.querySelector('#chamber-vote-log .vote-log-context')?.textContent?.trim() || '',
-      voteLogRows: document.querySelectorAll('#chamber-vote-log .vote-log-row').length,
+      voteLogRows: document.querySelectorAll('#chamber-vote-log .vote-round').length,
       voteLogFirstText: document.querySelector('#chamber-vote-log .vote-log-row')?.textContent || '',
-      voteLogChronological: Array.from(document.querySelectorAll('#chamber-vote-log .vote-log-row')).every((row, index, rows) => {
+      voteLogChronological: Array.from(document.querySelectorAll('#chamber-vote-log .vote-round')).every((row, index, rows) => {
         if (index === 0) return true;
         const prev = rows[index - 1];
-        const prevKey = [Number(prev.dataset.voteEpoch), Number(prev.dataset.votePeriod)];
-        const key = [Number(row.dataset.voteEpoch), Number(row.dataset.votePeriod)];
-        return prevKey[0] > key[0] || (prevKey[0] === key[0] && prevKey[1] >= key[1]);
+        return Number(prev.dataset.round) > Number(row.dataset.round);
       })
     }));
     assert(/is being tested\./.test(chamberState.reading) && /passed the first vote/.test(chamberState.reading), `governance testing period: the room must say what the Cooldown is for: ${chamberState.reading}`);
@@ -1304,15 +1303,15 @@ export function createGovernanceSmokeSuites({
     assert(/^2 votes$/.test(chamberState.currentVoteContext), `governance testing period: current-stage vote count mismatch: ${chamberState.currentVoteContext}`);
     assert(chamberState.currentVoteChronological, 'governance testing period: current-stage votes should be newest first');
     assert(/Second Baker/.test(chamberState.currentVoteFirstText) && /Pass/i.test(chamberState.currentVoteFirstText), `governance testing period: current-stage first ballot mismatch: ${chamberState.currentVoteFirstText}`);
-    assert(chamberState.voteLogRows >= 40, `governance testing period: chronological vote log should show the full local history, saw ${chamberState.voteLogRows}`);
-    assert(chamberState.voteLogChronological, 'governance testing period: vote log should be newest first by epoch and period');
+    assert(chamberState.voteLogRows >= 38, `governance testing period: the list should show every round with a proposal, saw ${chamberState.voteLogRows}`);
+    assert(chamberState.voteLogChronological, 'governance testing period: vote log should be newest first');
     await archiveLog.locator('[data-vote-log-search]').fill('Athens');
-    assert(/Athens/.test(await archiveLog.locator('.vote-log-row').first().innerText()), 'Search still reaches Athens');
+    assert(/Athens/.test(await archiveLog.locator('.vote-round').first().innerText()), 'Search still reaches Athens');
     await archiveLog.locator('[data-vote-log-search]').fill('');
-    assert(await archiveLog.locator('.vote-log-row').count() === 6, 'Clearing the search returns to the short list');
+    assert(await archiveLog.locator('.vote-round').count() === 6, 'Clearing the search returns to the short list');
     await archiveLog.locator('.current-vote-toggle').click();
     await archiveLog.locator('.current-vote-toggle').click();
-    assert(await archiveLog.locator('.vote-log-row').count() === 6, 'Show fewer collapses the historical list');
+    assert(await archiveLog.locator('.vote-round').count() === 6, 'Show fewer collapses the historical list');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => window.matchMedia('(max-width: 640px)').matches, null, { timeout: 5000 });
@@ -1353,7 +1352,7 @@ export function createGovernanceSmokeSuites({
 
       return {
         current: inspectRows('#chamber-current-vote-order .current-vote-row'),
-        log: inspectRows('#chamber-vote-log .vote-log-row')
+        log: inspectRows('#chamber-vote-log .vote-round > summary')
       };
     });
     const funkyCurrentRows = chamberMobileRows.current.filter((row) => row.overflowX || row.overlaps.length);
@@ -1750,7 +1749,7 @@ export function createGovernanceSmokeSuites({
     await quietPage.locator('#chamber-modal.active').waitFor({ state: 'visible', timeout: 10000 });
     await quietPage.waitForFunction(() => /No upgrade proposed yet/.test(document.querySelector('#chamber-modal .chamber-body')?.textContent || ''), null, { timeout: 15000 });
     const quietChamberText = await quietPage.locator('#chamber-modal .chamber-body').textContent();
-    assert(/No upgrade proposed yet/.test(quietChamberText || '') && /Past votes/.test(quietChamberText || ''), `quiet governance sizing: empty live proposal window borrowed stale proposal lore ${quietChamberText}`);
+    assert(/No upgrade proposed yet/.test(quietChamberText || '') && /All proposals and votes/.test(quietChamberText || ''), `quiet governance sizing: empty live proposal window borrowed stale proposal lore ${quietChamberText}`);
     await quietContext.close();
     }
 
